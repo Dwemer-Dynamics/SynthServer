@@ -176,7 +176,7 @@ class GoogleOpenAiJsonDriver
                                 "content"=>synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue))
                             ];
                             
-                        $gameRequestCopy=$GLOBALS["gameRequest"];    
+                        $gameRequestCopy=\Synth\Bootstrap::gameRequest();    
                         $gameRequestCopy[3]=synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue));
                         $gameRequestCopy[0]="logaction";
                         logEvent($gameRequestCopy);   
@@ -338,8 +338,8 @@ class GoogleOpenAiJsonDriver
             $error=error_get_last();
             Logger::error(print_r($error,true));
 
-            if ($GLOBALS["db"]) {
-                $GLOBALS["db"]->insert(
+            if (\Synth\Bootstrap::db()) {
+                \Synth\Bootstrap::db()->insert(
                 'audit_request',
                     array(
                         'request' => json_encode($data),
@@ -359,8 +359,8 @@ class GoogleOpenAiJsonDriver
                 $error_message = "Request to google_openaijson connector failed: {$status_line}.\nResponse body: {$response}";
                 trigger_error($error_message, E_USER_WARNING);
 
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -372,8 +372,8 @@ class GoogleOpenAiJsonDriver
                 $this->primary_handler=false;
                 return null;
             } else  {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                     array(
                         'request' => json_encode($data),

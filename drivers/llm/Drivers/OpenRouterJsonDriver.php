@@ -547,7 +547,7 @@ class OpenRouterJsonDriver
                                 "content"=>synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue))
                             ];
                             
-                        $gameRequestCopy=$GLOBALS["gameRequest"];    
+                        $gameRequestCopy=\Synth\Bootstrap::gameRequest();    
                         $gameRequestCopy[3]=synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue));
                         $gameRequestCopy[0]="logaction";
                         logEvent($gameRequestCopy);   
@@ -956,8 +956,8 @@ class OpenRouterJsonDriver
             $error=error_get_last();
             Logger::error(trim(print_r($error,true)));
 
-            if ($GLOBALS["db"]) {
-                $GLOBALS["db"]->insert(
+            if (\Synth\Bootstrap::db()) {
+                \Synth\Bootstrap::db()->insert(
                 'audit_request',
                     array(
                         'request' => json_encode($data),
@@ -975,8 +975,8 @@ class OpenRouterJsonDriver
                 $error_message = "Request to openrouterjson connector failed: {$status_code}.\n Response body: {$response}.\n model: {$this->_model}";
                 trigger_error($error_message, E_USER_WARNING);
 
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -1185,8 +1185,8 @@ class OpenRouterJsonDriver
             $json_response["usage"]=[];
         
         if ($json_response) {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($this->_dataSent),
@@ -1199,8 +1199,8 @@ class OpenRouterJsonDriver
                 
         }
         else {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($this->_dataSent),
@@ -1541,8 +1541,8 @@ class OpenRouterJsonDriver
                     $errorMsg .= "|" . substr($text_response["error"], 0, 200);
                 }
                 \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'fast_request', "API error from '{$this->_url}': " . json_encode($text_response["error"]));
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -1560,8 +1560,8 @@ class OpenRouterJsonDriver
                     date(DATE_ATOM)."\n=\n".json_encode($text_response, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n=\n",
                     FILE_APPEND
                 );
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -1579,8 +1579,8 @@ class OpenRouterJsonDriver
                     date(DATE_ATOM)."\n=\n".$json_response."\n=\n",
                     FILE_APPEND
                 );
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -1603,8 +1603,8 @@ class OpenRouterJsonDriver
             $lastError = error_get_last();
             $errorDetail = $lastError ? $lastError['message'] : 'unknown';
             \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'fast_request', "No response from '{$this->_url}': {$errorDetail}");
-            if ($GLOBALS["db"]) {
-                $GLOBALS["db"]->insert(
+            if (\Synth\Bootstrap::db()) {
+                \Synth\Bootstrap::db()->insert(
                 'audit_request',
                     array(
                         'request' => json_encode($data),

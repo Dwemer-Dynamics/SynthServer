@@ -59,10 +59,10 @@ namespace Synth\Drivers\Tts\Drivers {
     // Prefer API Badge 'Azure' if schema key is empty
     if ($apiKey === '' && !isset($GLOBALS['SYNTH_ACTIVE_TTS_PLAN'])) {
         try {
-            if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) require_once($localPath . "lib/{$GLOBALS["DBDRIVER"]}.class.php");
-            if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) $GLOBALS["db"] = new sql();
+            if (!isset($GLOBALS["db"]) || !\Synth\Bootstrap::db()) require_once($localPath . "lib/{$GLOBALS["DBDRIVER"]}.class.php");
+            if (!isset($GLOBALS["db"]) || !\Synth\Bootstrap::db()) $GLOBALS["db"] = new sql();
             require_once SYNTH_TTS_SCRIPT_DIR . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
-            $row = (new \Synth\Core\ApiBadgeRepository($GLOBALS["db"]))->keyByLowerLabel('azure');
+            $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('azure');
             if (is_array($row) && !empty($row['api_key'])) $apiKey = trim($row['api_key']);
         } catch (Throwable $_e) {}
     }

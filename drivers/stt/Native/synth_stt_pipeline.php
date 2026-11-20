@@ -21,15 +21,15 @@ function synth_protocol_transcribe_media(array $media): string
         || !hash_equals($published['sha256'], $sha256)) {
         throw new RuntimeException('media_integrity_error');
     }
-    $event = is_array($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? null)
-        ? $GLOBALS['SYNTH_REQUEST_EVENT']['json']
+    $event = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
+        ? \Synth\Bootstrap::requestEvent()['json']
         : [];
-    synth_media_register($GLOBALS['db'] ?? null, $published, [
+    synth_media_register(\Synth\Bootstrap::db() ?? null, $published, [
         'request_id' => $event['request_id'] ?? '',
         'turn_id' => $event['turn_id'] ?? '',
         'generation' => $event['generation'] ?? null,
     ]);
-    synth_media_require_ready($GLOBALS['db'] ?? null, $published);
+    synth_media_require_ready(\Synth\Bootstrap::db() ?? null, $published);
 
     $extension = $contentType === 'audio/ogg' ? '.ogg' : '.wav';
     $resolvedRoot = realpath(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'soundcache');

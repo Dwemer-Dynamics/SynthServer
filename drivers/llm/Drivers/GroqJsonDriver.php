@@ -234,7 +234,7 @@ class GroqJsonDriver
                                 "content"=>synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue))
                             ];
 
-                        $gameRequestCopy=$GLOBALS["gameRequest"];
+                        $gameRequestCopy=\Synth\Bootstrap::gameRequest();
                         $gameRequestCopy[3]=synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue));
                         $gameRequestCopy[0]="logaction";
                         logEvent($gameRequestCopy);
@@ -410,8 +410,8 @@ class GroqJsonDriver
             $error=error_get_last();
             Logger::error(trim(print_r($error,true)));
 
-            if ($GLOBALS["db"]) {
-                $GLOBALS["db"]->insert(
+            if (\Synth\Bootstrap::db()) {
+                \Synth\Bootstrap::db()->insert(
                 'audit_request',
                     array(
                         'request' => json_encode($data),
@@ -433,8 +433,8 @@ class GroqJsonDriver
                 $error_message = "Request to groqjson connector failed: {$this->_url} {$status_line}.\n Response body: {$response}.\n model: {$this->_model}";
                 trigger_error($error_message, E_USER_WARNING);
 
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -559,8 +559,8 @@ class GroqJsonDriver
         $json_response=$this->_lastStreamedObject;
 
         if ($json_response) {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($this->_dataSent),
@@ -573,8 +573,8 @@ class GroqJsonDriver
 
         }
         else {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($this->_dataSent),

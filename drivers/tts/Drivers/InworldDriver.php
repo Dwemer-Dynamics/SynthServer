@@ -165,13 +165,13 @@ function findInworldVoiceSamplePath(string $voiceName): string {
 }
 
 function ensureInworldDb() {
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+    if (!isset($GLOBALS["db"]) || !\Synth\Bootstrap::db()) {
         require_once(SYNTH_TTS_SCRIPT_DIR . "/../lib/{$GLOBALS["DBDRIVER"]}.class.php");
     }
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+    if (!isset($GLOBALS["db"]) || !\Synth\Bootstrap::db()) {
         $GLOBALS["db"] = new sql();
     }
-    return $GLOBALS["db"] ?? null;
+    return \Synth\Bootstrap::db() ?? null;
 }
 
 function normalizeInworldWorkspaceName($workspace): string {
@@ -1192,12 +1192,12 @@ function getInworldVoiceName() {
         if (!empty($codename)) {
             // Try to get voiceid from NPC profile first
             try {
-                if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+                if (!isset($GLOBALS["db"]) || !\Synth\Bootstrap::db()) {
                     require_once(SYNTH_TTS_SCRIPT_DIR . "/../lib/{$GLOBALS["DBDRIVER"]}.class.php");
                     $GLOBALS["db"] = new sql();
                 }
-                $npcRow = $GLOBALS["db"]->fetchOne(
-                    "SELECT voiceid FROM core_npc_master WHERE lower(npc_name) = lower('" . $GLOBALS["db"]->escape($GLOBALS["SYNTH_NAME"] ?? '') . "') LIMIT 1"
+                $npcRow = \Synth\Bootstrap::db()->fetchOne(
+                    "SELECT voiceid FROM core_npc_master WHERE lower(npc_name) = lower('" . \Synth\Bootstrap::db()->escape($GLOBALS["SYNTH_NAME"] ?? '') . "') LIMIT 1"
                 );
                 if (is_array($npcRow) && !empty($npcRow['voiceid'])) {
                     $voice = trim($npcRow['voiceid']);

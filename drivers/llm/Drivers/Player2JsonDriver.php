@@ -176,9 +176,9 @@ class Player2JsonDriver
             Logger::error("{$this->name} connector - missing url!");
 
         // Check for hardcoded IP address override in conf_opts table
-        if (isset($GLOBALS["db"]) && is_object($GLOBALS["db"])) {
+        if (isset($GLOBALS["db"]) && is_object(\Synth\Bootstrap::db())) {
             try {
-                $hostIpRecord = $GLOBALS["db"]->fetchAll("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'conf' AND config_key='Network/HOST_IP'");
+                $hostIpRecord = \Synth\Bootstrap::db()->fetchAll("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'conf' AND config_key='Network/HOST_IP'");
                 if (!empty($hostIpRecord) && !empty(trim($hostIpRecord[0]['value']))) {
                     $hardcodedIp = trim($hostIpRecord[0]['value']);
                     
@@ -382,7 +382,7 @@ class Player2JsonDriver
                                 "content"=>synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue))
                             ];
                             
-                        $gameRequestCopy=$GLOBALS["gameRequest"];    
+                        $gameRequestCopy=\Synth\Bootstrap::gameRequest();    
                         $gameRequestCopy[3]=synth_provider_action_history(strval($GLOBALS["SYNTH_NAME"]), strval($actionDialogueTarget["target"] ?? ""), strval($lastActionName), strval($actionTargetValue));
                         $gameRequestCopy[0]="logaction";
                         logEvent($gameRequestCopy);   
@@ -507,8 +507,8 @@ class Player2JsonDriver
             $error=error_get_last();
             Logger::error(trim(print_r($error,true)));
 
-            if ($GLOBALS["db"]) {
-                $GLOBALS["db"]->insert(
+            if (\Synth\Bootstrap::db()) {
+                \Synth\Bootstrap::db()->insert(
                 'audit_request',
                     array(
                         'request' => json_encode($data),
@@ -528,8 +528,8 @@ class Player2JsonDriver
                 $error_message = "Request to player2json connector failed: {$status_line}.\n Response body: {$response}.\n model: {$this->_model}";
                 trigger_error($error_message, E_USER_WARNING);
 
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                         array(
                             'request' => json_encode($data),
@@ -541,8 +541,8 @@ class Player2JsonDriver
                 $this->primary_handler=false;
                 return null;
             } else  {
-                if ($GLOBALS["db"]) {
-                    $GLOBALS["db"]->insert(
+                if (\Synth\Bootstrap::db()) {
+                    \Synth\Bootstrap::db()->insert(
                     'audit_request',
                     array(
                         'request' => json_encode($data),

@@ -96,7 +96,7 @@ function minimeExtract($text,$useOnlyDetector=false) {
         return null;
     }
 
-    $nativeRecall = ($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? 1) === 2
+    $nativeRecall = (\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1) === 2
         && !empty($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']);
     // Detection and tag extraction have different response shapes; native text fallback must not reuse a detector result.
     $cacheKey = $nativeRecall ? 'native:'.($useOnlyDetector ? 'detect:' : 'extract:').hash('sha256',_minimeServiceBaseUrl()."\0".$text) : md5($text);

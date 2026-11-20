@@ -277,7 +277,7 @@ function call_llm_internal() {
 
 
         if ($gameRequest[0] === "narrator_inputtext") {
-            require_once($GLOBALS["ENGINE_PATH"]."/functions".DIRECTORY_SEPARATOR."json_response.php");
+            require_once(\Synth\Bootstrap::enginePath()."/functions".DIRECTORY_SEPARATOR."json_response.php");
             if (function_exists('synthEnsureNarratorJsonResponseState')) {
                 synthEnsureNarratorJsonResponseState('DATA_FUNCTIONS_FAST_STANDARD');
             }
@@ -304,7 +304,7 @@ function call_llm_internal() {
         error_log("[STEP 1] Elapsed time: " . (microtime(true) - $startTime) . " seconds");
 
         if ($GLOBALS["FUNCTIONS_ARE_ENABLED"]) {
-            require_once($GLOBALS["ENGINE_PATH"]."/functions".DIRECTORY_SEPARATOR."json_response.php");
+            require_once(\Synth\Bootstrap::enginePath()."/functions".DIRECTORY_SEPARATOR."json_response.php");
             $GLOBALS["COMMAND_PROMPT"]="";
 
             setActions();
@@ -559,7 +559,7 @@ function call_llm_internal() {
 
         }
         // This is intended to stop the generation as soon as user input is detected, so we will attend new request instead of keeping generating this
-        $user_input_after=$GLOBALS["db"]->fetchAll("select rowid as N from core_context_event where type='user_input' and ts>$gameRequest[1] LIMIT 1"); // 2.1ms, faster than count(*)
+        $user_input_after=\Synth\Bootstrap::db()->fetchAll("select rowid as N from core_context_event where type='user_input' and ts>$gameRequest[1] LIMIT 1"); // 2.1ms, faster than count(*)
         if (isset($user_input_after[0]))
             if (isset($user_input_after[0]["N"]))
                 if ($user_input_after[0]["N"]>0) {
@@ -699,7 +699,7 @@ function call_llm_internal() {
                             error_log("[ACTION POSTFILTER Attack] $localtarget => {$mang3[0]} => $mang4");
                         } else if ($actionParts2[0]=="GiveItemTo") {
                             // Native ownership resolves the exact captured recipient later; never guess a nearby name here.
-                            if (($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? 1) === 2) continue;
+                            if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1) === 2) continue;
                             // Check if parameter is JSON (multi-param) - skip post-filtering for JSON
                             if (isset($actionParts2[1]) && substr(trim($actionParts2[1]), 0, 1) === '{') {
                                 error_log("[ACTION POSTFILTER GiveItemTo] JSON parameter detected, skipping post-filter");
@@ -794,9 +794,9 @@ function call_llm_internal() {
 
                             error_log("[ACTION POSTFILTER TravelTo]  $localtarget => {$mang4[0]} => $destination");
 
-                            $destinationName=$GLOBALS["db"]->escape(trim($destination));
-                            $dbDestination=$GLOBALS["db"]->fetchOne("SELECT name, similarity(name, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
-                            $dbDestinationRegion=$GLOBALS["db"]->fetchOne("SELECT name, similarity(worldspace, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
+                            $destinationName=\Synth\Bootstrap::db()->escape(trim($destination));
+                            $dbDestination=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(name, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
+                            $dbDestinationRegion=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(worldspace, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
 
                             $contextDestinations=DataPosibleLocationsToGo();
 
@@ -1015,7 +1015,7 @@ function call_llm_internal() {
                     continue;
                 }
 
-                $GLOBALS["db"]->insert(
+                \Synth\Bootstrap::db()->insert(
                     'actions_issued',
                     array(
                         'action' => $actionName,
