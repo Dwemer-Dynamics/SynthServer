@@ -31,7 +31,7 @@ body. The development router answers the dashboard to a direct loopback client o
 | `health.php` | readiness probe used by the dashboard (system health, quickstart) and the launcher |
 | `api/v1/**` -> `api/index.php` | the version one API, including the dashboard's `voice/preview.php` and `voice/samples.php` |
 | `api/index.php/v1/**` | the same routes where mod_rewrite is off |
-| `ui/` and `ui/<page>.php` | dashboard pages, except the include-only `ui/profile_loader.php` |
+| `ui/` and `ui/<page>.php` | dashboard pages, except the include-only `ui/profile_loader.php` and `ui/nav.php` |
 | `ui/core/<page>.php` | dashboard core pages (profiles, connectors, NPC master, API badges) |
 | `ui/cmd/<script>.php` | dashboard actions (delete row, gallery tools, AI profile actions), except the include-only `ai_profile_generation_*` and the retired `install-db.php` |
 | `ui/api/<script>.php` | dashboard JSON endpoints |
@@ -44,6 +44,7 @@ body. The development router answers the dashboard to a direct loopback client o
 | `soundcache/**.{wav,mp3,ogg}` | cached speech the dashboard plays (control panel, cache browser, previews) |
 | `data/pictures/**` images | image gallery, Pip-Boy vision gallery and NPC portraits |
 | `data/fonts/*.{ttf,otf,woff,woff2}` | the diary font |
+| `ui/<page>` (extension-less) and `ui/assets/**` -> `ui/public/index.php` | the Slim/Twig dashboard (the rule just before the final one): only its routes answer, everything else is its 404 |
 
 ## Closed on purpose
 
@@ -71,6 +72,18 @@ limit 413, then reads are bounded through `Synth\Lib\RequestBody`.
 | `POST tts/studio` | not limited here: it accepts an empty body and reads at most 1 KiB itself |
 
 `vsx.php` (the voice sample upload, not routed through the API) applies the same check: 8 MiB plus 64 KiB.
+
+## Slim/Twig dashboard
+
+`ui/public/index.php` runs next to the legacy pages; the bare `ui/` and every `ui/*.php` URL stay legacy. Its base
+path is whatever precedes `/ui` in the request, so it also answers below the `/Synthserver` alias. It requires
+`lib/management_request_guard.php` first, and `Synth\Lib\Ui\ManagementGuardMiddleware` applies the same browser
+rules to every Slim request again, because behind the development router `SCRIPT_FILENAME` can name the router
+instead. Unsafe methods need the shared session form token (`csrf_token` field or `X-CSRF-Token` header). The
+guard runs before routing, so an unknown path or method is refused before Slim says whether a route exists.
+`/ui/assets/<path>` serves only files under `ui/assets` whose segments and extension match an allowlist and whose
+`realpath` stays inside that folder. Unknown routes and wrong methods answer a plain 404 or 405 without a log
+entry; other errors are logged and never displayed.
 
 ## Errors
 
