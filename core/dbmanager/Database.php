@@ -128,6 +128,7 @@ use Synth\Core\DbManager\Dao\TtsPronunciationDao;
 use Synth\Core\DbManager\Dao\VisualContextDao;
 use Synth\Core\DbManager\Dao\VisualDescriptionRevisionDao;
 use Synth\Core\DbManager\Dao\VisualResultDao;
+use Synth\Core\DbManager\Dao\WaitDiaryConsentDao;
 use Synth\Core\DbManager\Dao\WorkerJobDao;
 use Synth\Core\DbManager\Dao\WorldknowledgeArticleDao;
 use Synth\Core\DbManager\Dao\WorldknowledgeAuditDao;
@@ -256,6 +257,7 @@ final class Database
         WorldknowledgeCatalogDao::class,
         WorldknowledgeArticleDao::class,
         SchemaCatalogDao::class,
+        WaitDiaryConsentDao::class,
     ];
 
     /** Column types the entities use beyond Doctrine's own, by name. */

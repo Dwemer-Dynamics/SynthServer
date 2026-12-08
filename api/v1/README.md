@@ -33,6 +33,7 @@ unchanged and the client does not call these routes yet.
 | `tts/voice-samples` | POST | `voice/samples.php` | none; management guard and dashboard token |
 | `tts/voice-sample` | POST | `voice/samples.php` with `voice_id` or `npc_id` required | none; management guard and dashboard token |
 | `edit/memory-edits` | GET, HEAD, POST | `api/v1/editing/memory-edits.php` (`MemoryEditor`, `MemorySync`) | none; loopback peer, management guard, POST needs `X-Synth-Request: memory-admin` |
+| `diary/wait-consent`, `/grant`, `/revoke` | POST | `api/v1/diary/wait-consent.php` (`Synth\Managers\Diary\DiaryConsent`) | none; loopback peer, management guard, `X-Synth-Request: wait-consent`; a grant needs `consent: true` and the reviewed `consent_fingerprint` |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
 | `extensions` | GET | `ExtensionManager` | n/a (list) |
 | `extensions/{id}/enable`, `extensions/{id}/disable` | POST | `ExtensionManager` | n/a (id must be in the registry; same-origin guard) |
