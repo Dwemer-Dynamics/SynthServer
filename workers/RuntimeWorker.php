@@ -113,7 +113,9 @@ abstract class RuntimeWorker implements WorkerInterface
         $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
         \Synth\Bootstrap::set('ENGINE_ROOT', $enginePath);
         require_once $enginePath . 'lib/runtime_bootstrap.php';
-        synthRuntimeBootstrap($enginePath, $this->runtimeOptions());
+        // An unreachable database throws (exit 1) instead of the legacy connection's plaintext exit, which bin/worker.php
+        // would otherwise report as "nothing pending".
+        synthRuntimeBootstrap($enginePath, ['throw_db_connection_errors' => true] + $this->runtimeOptions());
         \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
         $this->loadNative($enginePath);
 
