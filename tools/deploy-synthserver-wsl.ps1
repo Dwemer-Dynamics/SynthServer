@@ -130,4 +130,11 @@ if ($LASTEXITCODE -ne 0) { throw "Apache rejected the Synthserver site configura
 & wsl.exe -d $Distro -- sudo apache2ctl graceful
 if ($LASTEXITCODE -ne 0) { throw "Failed to reload Apache." }
 
+# Restart the wake-up and game-RPC channel from the new code and check it answers. The plugin polls without it, so an
+# unhealthy channel is a warning, not a failed deploy.
+& wsl.exe -d $Distro -- sudo bash "$Target/tools/notify-server-wsl.sh" restart $Target
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "The notification channel (bin/notify-server.php) did not answer its health check; see $Target/log/notify-server.log. The plugin falls back to polling."
+}
+
 Write-Host "Synthserver deployed to $Target on http://127.0.0.1:8087/Synthserver/."

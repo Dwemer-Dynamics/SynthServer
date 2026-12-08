@@ -66,7 +66,7 @@ chevo has these and SYNTH has no equivalent. Nobody is working on them, and they
 | chevo area | What SYNTH has today |
 | --- | --- |
 | Generic EntityEditor (create, read, update and delete over DB entities via `/api/v1/edit`) | `api/v1/editing` covers the `config` entity only: list, read and PATCH, with no create or delete. |
-| Dialogue websocket listener | `bin/notify-server.php` sends opt-in wake-up hints and carries the GameRpc channel. It is not started by default. Dialogue stays HTTP. |
+| Dialogue websocket listener | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `service/start.sh` and the WSL deploy start and health-check it. Dialogue stays HTTP. |
 | `managers/RumorManager` | A placeholder in chevo too. No SYNTH code. |
 
 `NpcRegistration`, `ReferenceResolver` and `WorldManager` were on this list at the handoff. They now exist and are
@@ -107,7 +107,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | ConfigManager | `ConfigManager` over `ConfigSettingDao` (five scopes, `setEditable()`, `explain()`) and `ConfigFile`. | parity |
 | ContextManager | `ContextManager`, `ConditionProjector`, `ActorConditionValidator`, and `Native/` context builders (history, nearby, location, world state, reactions). SQL moved to DAOs in #211; `data_history.php` keeps one history query. | partial (procedural) |
 | ExtensionManager | API 1.1: manifest validation, enable and disable, failure state in `conf/extensions.json`, 15 hooks (10 filters, 5 events), isolation, auto-disable, deferred events, extension routes, workers, a key/value store and `ext_<id>_*` tables with checked migrations (#182). Handler time limits, uninstall with data removal and distribution are not built. | partial |
-| GameRpc | `rpc.game` over the notify-server socket (#178): bridge, loopback, method list and closed error codes. Opt-in. No server code calls `GameRpc::forSession()` yet, and the README records that the client answers `method_unavailable` for game data methods it does not have. | partial |
+| GameRpc | `rpc.game` over the notify-server socket (#178), on by default: bridge, loopback, seven methods and closed error codes. Callers check `session.info` `methods`: `GameStateGuard` (workers), `DialogueNearbyItems` (dialogue fallback) and `ActiveQuests` (`GET /api/v1/quests/active`). Untested in game. | partial |
 | ListenerManager | `ListenerRouter` plus `Native/` ingress, request and runtime code. | partial |
 | LocationManager | `LocationCatalog` over `LocationDao` / `LocationStateDao`. | partial |
 | MemoryManager | `Native/` memory recall, ranking, vectors, diary, and middle-term, reading and writing through `MemoryDao` and the memory batch, summary, diary and middle-term DAOs (#207, #208, #210, #215). | partial (procedural) |
@@ -142,7 +142,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `service/start.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
 | Memory, MiddleTerm, Relationships, ExtensionEvents workers | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's four memory workers. | partial |
 | TTS, profile and Player2 workers | `workers/{Speech,Profiles,Player2}`. | SYNTH-specific |
-| `bin/notify-server.php` | Opt-in wake-up hints and the GameRpc channel. | parity |
+| `bin/notify-server.php` | Wake-up hints and the GameRpc channel; `--check` is its health check. | parity |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
 | LLM request log tools | `bin/llm-request-log.php`: `list`, `show`, `replay` (dry run unless `--send`) and `prune` with retention settings. | parity |
 

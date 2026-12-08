@@ -385,11 +385,24 @@ function synthLatestNearbyItemsPayload()
     $latestParty = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestPartyRow('nearby_items');
     $rows = $latestParty === null ? [] : [$latestParty];
     if (!is_array($rows) || empty($rows)) {
-        return null;
+        // No stored context: one live read from the game, bound to this request's deadline; null on any failure.
+        return synthLiveNearbyItemsPayload();
     }
 
     $payload = json_decode($rows[0]['party'] ?? '', true);
     return is_array($payload) ? $payload : null;
+}
+
+function synthLiveNearbyItemsPayload(): ?array
+{
+    $event = \Synth\Bootstrap::has('SYNTH_REQUEST_EVENT') ? \Synth\Bootstrap::config('SYNTH_REQUEST_EVENT') : null;
+    $sessionId = is_array($event) ? ($event['session_id'] ?? ($event['json']['session_id'] ?? null)) : null;
+    if (!is_string($sessionId) || $sessionId === '') {
+        return null;
+    }
+
+    return \Synth\Managers\GameRpc\DialogueNearbyItems::live()->fetch(
+        $sessionId, \Synth\Managers\GameRpc\DialogueNearbyItems::requestDeadline());
 }
 
 function synthNearbyPayloadFirstString(array $item, array $keys): string

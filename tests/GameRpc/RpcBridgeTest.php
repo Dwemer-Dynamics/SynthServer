@@ -116,6 +116,7 @@ final class RpcBridgeTest extends TestCase
         $this->assertSame(400, $bridge->handleHttp('/rpc/unknown', [], $ours)[0]);
         $this->assertSame($sent, count($this->sent));
         $this->assertSame([200, ['connected' => true]], $bridge->handleHttp('/rpc/status', ['session_id' => 's1'], $ours));
+        $this->assertSame([200, ['sessions' => ['s1']]], $bridge->handleHttp('/rpc/sessions', [], $ours));
     }
 
     public function testPendingSlotsAreBoundedAndTimeoutsAnswer(): void
@@ -177,7 +178,18 @@ final class RpcBridgeTest extends TestCase
 
     public function testMethodAllowlistAndParameterBounds(): void
     {
-        $this->assertSame(['ping', 'session.info', 'inventory.player', 'world.nearby_items'], GameRpcMethods::METHODS);
+        $this->assertSame(['ping', 'session.info', 'inventory.player', 'world.nearby_items', 'game.state', 'quests.active',
+            'actor.inventory'], GameRpcMethods::METHODS);
+        $this->assertSame([], GameRpcMethods::cleanParams('game.state', []));
+        $this->assertNull(GameRpcMethods::cleanParams('game.state', ['wait' => true]));
+        $this->assertSame(['playthrough_id' => 'p1'], GameRpcMethods::cleanParams('quests.active', ['playthrough_id' => 'p1']));
+        $this->assertNull(GameRpcMethods::cleanParams('quests.active', ['playthrough_id' => '']));
+        $actor = ['form_id' => '0x0001A2B3', 'origin_plugin' => 'Fallout4.esm', 'playthrough_id' => 'p1'];
+        $this->assertSame($actor, GameRpcMethods::cleanParams('actor.inventory', $actor));
+        $this->assertNull(GameRpcMethods::cleanParams('actor.inventory', ['form_id' => '0x0001A2B3', 'origin_plugin' => 'Fallout4.esm']));
+        $this->assertNull(GameRpcMethods::cleanParams('actor.inventory', ['form_id' => '0x1a2b3'] + $actor));
+        $this->assertNull(GameRpcMethods::cleanParams('actor.inventory', ['origin_plugin' => '../Fallout4.esm'] + $actor));
+        $this->assertNull(GameRpcMethods::cleanParams('actor.inventory', $actor + ['extra' => 'x']));
         $this->assertSame(['radius' => 500, 'limit' => 10], GameRpcMethods::cleanParams('world.nearby_items', ['radius' => 500, 'limit' => 10]));
         $this->assertNull(GameRpcMethods::cleanParams('world.nearby_items', ['limit' => 51]));
         $this->assertNull(GameRpcMethods::cleanParams('world.nearby_items', ['extra' => 1]));
