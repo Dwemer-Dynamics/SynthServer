@@ -281,21 +281,20 @@ SQL;
 
     /**
      * Copies at most $limit published diaries, oldest first, into core_memory as diary rows owned by their author alone; returns how
-     * many were copied. A transaction-scoped advisory lock keeps two runs from copying the same diary twice.
+     * many were copied. The caller holds a transaction (the shared session refuses DBAL transactions): its advisory lock keeps two
+     * runs from copying the same diary twice.
      */
     public function copyToMemory(int $limit): int
     {
-        return (int) $this->connection()->transactional(static function (\Doctrine\DBAL\Connection $connection) use ($limit): int {
-            $connection->executeQuery("SELECT pg_advisory_xact_lock(hashtext('synth.memory-sources.diary'))");
+        $this->connection()->executeQuery("SELECT pg_advisory_xact_lock(hashtext('synth.memory-sources.diary'))");
 
-            return $connection->executeStatement(
-                self::BROWSER_CTE.', uncopied AS ('.self::UNCOPIED.' ORDER BY d.id LIMIT ?)
-                INSERT INTO public.core_memory (source_type,gamets,gamets_truncated,ts,topic,summary,tags,companions,location,sess,localts)
-                SELECT \'diary\',g.gamets,g.gamets,g.gamets::text,u.topic,u.content,\'Native-diary,\'||u.id::text,u.author,u.location,
-                    \'native\',extract(epoch FROM u.written_at)::bigint
-                FROM uncopied u CROSS JOIN LATERAL (SELECT CASE WHEN u.gamets ~ \'^[0-9]{1,18}$\' THEN u.gamets::bigint ELSE 0 END AS gamets) g',
-                [max(1, $limit)]
-            );
-        });
+        return $this->connection()->executeStatement(
+            self::BROWSER_CTE.', uncopied AS ('.self::UNCOPIED.' ORDER BY d.id LIMIT ?)
+            INSERT INTO public.core_memory (source_type,gamets,gamets_truncated,ts,topic,summary,tags,companions,location,sess,localts)
+            SELECT \'diary\',g.gamets,g.gamets,g.gamets::text,u.topic,u.content,\'Native-diary,\'||u.id::text,u.author,u.location,
+                \'native\',extract(epoch FROM u.written_at)::bigint
+            FROM uncopied u CROSS JOIN LATERAL (SELECT CASE WHEN u.gamets ~ \'^[0-9]{1,18}$\' THEN u.gamets::bigint ELSE 0 END AS gamets) g',
+            [max(1, $limit)]
+        );
     }
 }

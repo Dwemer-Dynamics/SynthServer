@@ -40,6 +40,7 @@ final class MemorySourcesWorker extends RuntimeWorker
 
     protected function runUnit(object $db): int
     {
-        return DiaryResult::copyToMemory(self::BATCH);
+        // One short transaction holds the copy lock; no provider is called inside it.
+        return (int) $db->withManagementTransaction(static fn (): int => DiaryResult::copyToMemory(self::BATCH));
     }
 }

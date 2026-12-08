@@ -48,7 +48,7 @@ final class DiaryResult extends AbstractDiaryResult
         return DiaryResultDao::current()->countUncopiedToMemory();
     }
 
-    /** Copies at most $limit published diaries into core_memory, each once; returns how many were copied. */
+    /** Copies at most $limit published diaries into core_memory, each once; returns how many were copied. Call inside a transaction. */
     public static function copyToMemory(int $limit): int
     {
         return DiaryResultDao::current()->copyToMemory($limit);
