@@ -11,7 +11,8 @@
  * - Workers listed after one that did work become due at once, because they
  *   may work on what it produced.
  * - A worker with a fixed cadence ignores all of the above: it runs again that
- *   many seconds after each run, whatever the run did. This keeps the interval
+ *   many seconds after each run, whatever the run did. Only a wake signal
+ *   (wake()) brings its next run forward. This keeps the interval
  *   of a job that used to run on a timer, such as the legacy manager's five-second tick.
  */
 declare(strict_types=1);
@@ -78,6 +79,18 @@ final class WorkerScheduler
     public function dueAt(string $worker): float
     {
         return $this->dueAt[$worker] ?? throw new InvalidArgumentException("Unknown worker '{$worker}'.");
+    }
+
+    /**
+     * Makes a worker due now, because something signalled new work for it (WorkerWake); its idle back-off starts over.
+     */
+    public function wake(string $worker, float $now): void
+    {
+        if (!isset($this->dueAt[$worker])) {
+            throw new InvalidArgumentException("Unknown worker '{$worker}'.");
+        }
+        $this->dueAt[$worker] = min($this->dueAt[$worker], $now);
+        $this->idleWait[$worker] = $this->idleSeconds;
     }
 
     /**

@@ -1,6 +1,6 @@
 <?php
 
-// Reads core_memory_summary. Writes stay with the statements that own them, so this DAO only reads and holds no lock.
+// Reads core_memory_summary. Its writes are the job publication and the later embedding back-fill below; it holds no lock.
 
 declare(strict_types=1);
 
@@ -94,5 +94,45 @@ final class MemorySummaryDao
     public function findAll(int $limit = 1000): array
     {
         return array_values($this->fresh()->getRepository(AbstractMemorySummary::class)->findBy([], ['id' => 'ASC'], max(1, $limit)));
+    }
+
+
+    // Embeddings added after publication by the memory-embedding worker. A summary corrected by a revision is recalled through the
+    // revision text, which has no vector, so only unrevised summaries are embedded.
+
+    private const MISSING_EMBEDDING = "FROM public.core_memory_summary s WHERE s.embedding IS NULL
+        AND NOT EXISTS (SELECT 1 FROM public.core_memory_summary_revision r WHERE r.summary_id=s.id)";
+
+    /** How many unrevised summaries have no embedding yet. */
+    public function countMissingEmbeddings(): int
+    {
+        return (int) $this->connection()->fetchOne('SELECT count(*) '.self::MISSING_EMBEDDING);
+    }
+
+    /**
+     * The oldest unrevised summaries without an embedding: id, summary and summary_sha256.
+     *
+     * @return list<array{id: int|string, summary: string, summary_sha256: string}>
+     */
+    public function missingEmbeddings(int $limit): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            "SELECT s.id,s.summary,encode(sha256(convert_to(s.summary,'UTF8')),'hex') AS summary_sha256 ".self::MISSING_EMBEDDING.' ORDER BY s.id LIMIT ?',
+            [max(1, $limit)]
+        );
+    }
+
+    /**
+     * Stores the embedding of one summary, only while it still has none, still has the text that was embedded and has no revision.
+     * Returns whether the row was written.
+     */
+    public function attachEmbedding(int $id, string $summarySha256, string $vectorJson): bool
+    {
+        return $this->connection()->executeStatement(
+            "UPDATE public.core_memory_summary s SET embedding=CAST(? AS public.vector)
+             WHERE s.id=? AND s.embedding IS NULL AND encode(sha256(convert_to(s.summary,'UTF8')),'hex')=?
+                AND NOT EXISTS (SELECT 1 FROM public.core_memory_summary_revision r WHERE r.summary_id=s.id)",
+            [$vectorJson, $id, $summarySha256]
+        ) === 1;
     }
 }

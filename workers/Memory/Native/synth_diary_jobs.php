@@ -264,8 +264,8 @@ function synth_diary_run_job($db, int $jobId, ?callable $generate=null, ?callabl
             $vector=$checkpoints->embeddingState($jobId);
             if (!$vector || $vector['valid']!=='t') throw new LogicException('Diary embedding checkpoint invalid.');
             if ($vector['embedding_attempted']!=='t') {
-                $embedding=synth_memory_optional_embedding($value['content'],
-                    $embed ?? ($generate===null ? 'synth_memory_fetch_embedding' : null));
+                // Without an explicit embedder the diary is published without a vector; the memory-embedding worker adds it.
+                $embedding=synth_memory_optional_embedding($value['content'],$embed);
                 if ($embedding!==null) $embedding=synth_memory_vector_json($embedding);
                 $embeddingTextHash=$embedding===null ? null : hash('sha256',$value['content']);
                 $db->withNativeRequestLock(static function($connection) use($db,$jobId,$embedding,$embeddingTextHash) {

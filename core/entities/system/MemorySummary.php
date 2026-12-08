@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\MemorySummaryDao;
 use Synth\Core\Entities\Base\AbstractMemorySummary;
 
 /** One row of core_memory_summary. */
@@ -17,5 +18,27 @@ final class MemorySummary extends AbstractMemorySummary
     public static function fromMapped(AbstractMemorySummary $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /** How many unrevised summaries still have no embedding (memory-embedding worker). */
+    public static function countMissingEmbeddings(): int
+    {
+        return MemorySummaryDao::current()->countMissingEmbeddings();
+    }
+
+    /**
+     * The oldest unrevised summaries without an embedding: id, summary and summary_sha256.
+     *
+     * @return list<array{id: int|string, summary: string, summary_sha256: string}>
+     */
+    public static function missingEmbeddings(int $limit): array
+    {
+        return MemorySummaryDao::current()->missingEmbeddings($limit);
+    }
+
+    /** Stores one summary's embedding while it still has none and still holds the embedded text; returns whether it was written. */
+    public static function attachEmbedding(int $id, string $summarySha256, string $vectorJson): bool
+    {
+        return MemorySummaryDao::current()->attachEmbedding($id, $summarySha256, $vectorJson);
     }
 }

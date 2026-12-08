@@ -1,10 +1,11 @@
 <?php
 
-// Runs one legacy manager task once, in a fresh process: the entry point of the middleterm,
-// dynamicprofile and player2health workers (workers/Legacy/LegacyTaskWorker.php). The task
-// body is the one service/manager.php runs; only the fork is replaced by the process boundary.
+// Runs one legacy manager task once, in a fresh process: the entry point of the dynamicprofile
+// and player2health workers (workers/Legacy/LegacyTaskWorker.php), and "middleterm-legacy", the
+// legacy-store half of the middleterm task that the native middleterm worker still launches.
+// The task body is the one service/manager.php runs; only the fork is replaced by the process boundary.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-const SYNTH_TASK_DISPATCH_TASKS = ['dynamicprofile', 'middleterm', 'player2health'];
+const SYNTH_TASK_DISPATCH_TASKS = ['dynamicprofile', 'middleterm', 'middleterm-legacy', 'player2health'];
 if ($argc !== 2 || !in_array($argv[1], SYNTH_TASK_DISPATCH_TASKS, true)) {
     fwrite(STDERR, "Usage: php service/task_dispatch.php <" . implode('|', SYNTH_TASK_DISPATCH_TASKS) . ">\n");
     exit(2);
@@ -27,9 +28,15 @@ try {
     Logger::setCustomLog(\Synth\Bootstrap::engineRoot() . 'log/manager.log');
     Logger::deleteLogIfTooLarge(\Synth\Bootstrap::engineRoot() . 'log/manager.log');
 
-    require_once __DIR__ . '/processors/' . $taskname . '/entrypoint.php';
-    Logger::info("Starting task execution: $taskname");
-    \Synth\Bootstrap::config('TASKS')[$taskname]['fn']();
+    if ($taskname === 'middleterm-legacy') {
+        require_once __DIR__ . '/processors/middleterm/entrypoint.php';
+        Logger::info("Starting task execution: $taskname");
+        synth_middleterm_legacy_pass();
+    } else {
+        require_once __DIR__ . '/processors/' . $taskname . '/entrypoint.php';
+        Logger::info("Starting task execution: $taskname");
+        \Synth\Bootstrap::config('TASKS')[$taskname]['fn']();
+    }
     Logger::info("Completed task execution: $taskname");
     echo "Legacy task completed.\n";
 } catch (Throwable $error) {
