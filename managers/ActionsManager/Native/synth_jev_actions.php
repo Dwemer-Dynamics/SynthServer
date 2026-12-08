@@ -2,8 +2,19 @@
 
 // Optional action-type selection. The ordinary dialogue model still supplies arguments;
 // all commands retain the existing native identity, capability and result validation.
+// The choice itself runs on the decision service (managers/DecisionManager, purpose action.jev) and its
+// Jev lane (drivers/llm/Drivers/JevDecisionsDriver.php); the functions below are the legacy entry points.
+use Synth\Drivers\Llm\Drivers\JevDecisionsDriver;
+use Synth\Drivers\Llm\Logging\DatabaseLlmRequestRecorder;
+use Synth\Managers\DecisionManager\ChoiceQuestion;
+use Synth\Managers\DecisionManager\ChoiceResult;
+use Synth\Managers\DecisionManager\TypedChoice;
+
+// Literal copies of JevDecisionsDriver::ENDPOINT and ::MAX_BYTES: this file is included before any class is needed.
 const SYNTH_JEV_ACTION_URL = 'https://openrouter.ai/api/alpha/decisions';
 const SYNTH_JEV_ACTION_MAX_BYTES = 16384;
+/** The decision purpose; its request-log rows are decision.action.jev. */
+const SYNTH_JEV_ACTION_PURPOSE = 'action.jev';
 
 function synth_jev_action_enabled(): bool
 {
@@ -106,16 +117,8 @@ function synth_jev_action_code_allowed(string $code): bool
 // overwrite the dialogue connector, its key, model, fallbacks or extra parameters.
 function synth_jev_action_connector(): ?array
 {
-    $id = intval(\Synth\Bootstrap::config('CORE_CONNECTOR_DECISION') ?? 0);
-    if ($id <= 0) return null;
-    require_once dirname(__DIR__, 3).'/lib'.'/core/llm_connector.class.php';
-    $row = (new LLMConnector())->getById($id);
-    if (!is_array($row) || ($row['driver'] ?? '') !== 'openrouterjson'
-        || !is_string($row['model'] ?? null)
-        || preg_match('/^(?:typesafe\/jev-[a-z0-9.-]+|~typesafe\/jev-latest)$/D', $row['model']) !== 1) return null;
-    $key = ApiBadge::keyForConnector($row, 'OpenRouter', strval($row['url'] ?? ''));
-    if (!is_string($key) || trim($key) === '' || strlen($key) > 2048 || preg_match('/[\x00-\x20\x7F]/', $key)) return null;
-    return ['model'=>$row['model'], 'key'=>$key];
+    $connector = JevDecisionsDriver::connector(intval(\Synth\Bootstrap::config('CORE_CONNECTOR_DECISION') ?? 0));
+    return $connector === null ? null : ['model'=>$connector['model'], 'key'=>$connector['key']];
 }
 
 // No history or audience expansion: this call classifies only the accepted current
@@ -155,81 +158,70 @@ function synth_jev_action_request(array $event, ?string $transcript, array $acto
     return strlen(json_encode($body, JSON_THROW_ON_ERROR)) <= SYNTH_JEV_ACTION_MAX_BYTES ? $body : null;
 }
 
-// A single bounded request, no redirects/retries or provider-body logging. Pumping
-// on the PHP worker retains durable cancellation and never blocks the game thread.
+// A single bounded request, no redirects/retries or provider-body logging (JevDecisionsDriver::post).
 function synth_jev_action_http(array $body, string $key, int $budgetMs, string $endpoint = SYNTH_JEV_ACTION_URL): array
 {
-    // A synchronous DNS resolver can ignore a sub-second timeout with NOSIGNAL.
-    // Abstain instead of introducing an unbounded name-resolution wait.
-    if (!extension_loaded('curl') || (curl_version()['features'] & CURL_VERSION_ASYNCHDNS) === 0)
-        throw new RuntimeException('unavailable');
-    // Production always uses the constant. A loopback fixture may exercise the
-    // real HTTP boundary without external provider calls or actual credentials.
-    if ($endpoint !== SYNTH_JEV_ACTION_URL
-        && preg_match('~^http://127\.0\.0\.1:[1-9][0-9]{0,4}/[a-z_-]+$~D', $endpoint) !== 1)
-        throw new InvalidArgumentException('invalid_endpoint');
-    $budgetMs = max(1, min(750, $budgetMs));
-    synth_protocol_assert_request_active();
-    $handle = curl_init($endpoint);
-    $multi = curl_multi_init();
-    $received = '';
-    $oversized = false;
-    $deadline = hrtime(true) + $budgetMs * 1000000;
-    curl_setopt_array($handle, [CURLOPT_POST=>true,
-        CURLOPT_POSTFIELDS=>json_encode($body, JSON_THROW_ON_ERROR),
-        CURLOPT_HTTPHEADER=>['Content-Type: application/json', 'Authorization: Bearer '.$key],
-        CURLOPT_NOSIGNAL=>true, CURLOPT_TIMEOUT_MS=>$budgetMs, CURLOPT_CONNECTTIMEOUT_MS=>$budgetMs,
-        CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROTOCOLS=>CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
-        CURLOPT_WRITEFUNCTION=>static function ($handle, string $chunk) use (&$received, &$oversized): int {
-            if (strlen($received) + strlen($chunk) > SYNTH_JEV_ACTION_MAX_BYTES) { $oversized = true; return 0; }
-            $received .= $chunk;
-            return strlen($chunk);
-        }]);
-    curl_multi_add_handle($multi, $handle);
-    try {
-        do {
-            synth_protocol_assert_request_active();
-            if (hrtime(true) >= $deadline) throw new RuntimeException('timeout');
-            do { $status = curl_multi_exec($multi, $running); } while ($status === CURLM_CALL_MULTI_PERFORM);
-            if ($status !== CURLM_OK) throw new RuntimeException('transport');
-            if ($running) {
-                $remaining = max(0, ($deadline - hrtime(true)) / 1000000000);
-                $ready = curl_multi_select($multi, min(0.01, $remaining));
-                if ($ready < 0) usleep(1000);
-            }
-        } while ($running);
-        $completion = curl_multi_info_read($multi);
-        if ($oversized) throw new RuntimeException('oversized');
-        if (($completion['result'] ?? CURLE_FAILED_INIT) === CURLE_OPERATION_TIMEDOUT) throw new RuntimeException('timeout');
-        if (($completion['result'] ?? CURLE_FAILED_INIT) !== CURLE_OK) throw new RuntimeException('transport');
-        if (curl_getinfo($handle, CURLINFO_RESPONSE_CODE) !== 200) throw new RuntimeException('http_error');
-        $decoded = json_decode($received, true, 16, JSON_THROW_ON_ERROR);
-        if (!is_array($decoded)) throw new RuntimeException('malformed');
-        return $decoded;
-    } finally {
-        curl_multi_remove_handle($multi, $handle);
-        curl_reset($handle);
-        curl_multi_close($multi);
-    }
+    return JevDecisionsDriver::post($body, $key, $budgetMs, $endpoint);
 }
 
 function synth_jev_action_answer_metadata(array $reply, array $criteria, float $threshold): ?array
 {
     // Provider-reported confidence is a routing signal, not a calibrated accuracy probability.
     if (!is_finite($threshold) || $threshold<0 || $threshold>1) return null;
-    $answer = $reply['answers']['action'] ?? null;
-    if (!is_array($answer) || ($answer['type'] ?? '') !== 'choice'
-        || !is_string($answer['choice'] ?? null) || !array_key_exists($answer['choice'], $criteria)
-        || !(is_float($answer['confidence'] ?? null) || is_int($answer['confidence'] ?? null))
-        || !is_finite((float)$answer['confidence']) || $answer['confidence'] > 1 || $answer['confidence'] < 0
-        || $answer['confidence'] < $threshold || $answer['choice'] === 'abstain') return null;
-    return ['code'=>$answer['choice'],'confidence'=>(float)$answer['confidence']];
+    $answer = JevDecisionsDriver::answer($reply, 'action', array_map('strval', array_keys($criteria)));
+    if ($answer === null || $answer['confidence'] < $threshold || $answer['choice'] === 'abstain') return null;
+    return ['code'=>$answer['choice'],'confidence'=>$answer['confidence']];
 }
 
 function synth_jev_action_answer(array $reply, array $criteria, float $threshold): ?string
 {
     return synth_jev_action_answer_metadata($reply,$criteria,$threshold)['code']??null;
+}
+
+// The Jev request body as a typed decision: options are the negotiated action codes plus Talk, abstain is
+// "none" (allowNone) and the fallback is no policy, so ordinary LLM actions stay in charge. The knobs keep the
+// existing behaviour: Jev's own confidence against JEV_ACTION_MIN_CONFIDENCE, a 50..750 ms budget, the Jev wire
+// names "action" and "abstain", and the model from the connector row.
+function synth_jev_action_question(array $body, int $budget, float $threshold): ChoiceQuestion
+{
+    $question = $body['questions']['action'];
+    $options = [];
+    foreach ($question['criteria'] as $code=>$description) {
+        if ($code === 'abstain') continue;
+        // An option needs a one-line description; an action without one is named by its code.
+        $description = trim(preg_replace('/\R+/u', ' ', strval($description)) ?? '');
+        $options[] = ['id'=>strval($code), 'description'=>$description === '' ? strval($code) : $description];
+    }
+    return new ChoiceQuestion(
+        purpose: SYNTH_JEV_ACTION_PURPOSE,
+        instruction: $question['instructions'],
+        context: $body['state'],
+        options: $options,
+        fallback: ChoiceQuestion::NO_POLICY,
+        allowNone: true,
+        timeoutMs: $budget,
+        confidenceFloor: $threshold,
+        maxOptions: ChoiceQuestion::EXTENDED_MAX_OPTIONS,
+        floorMode: ChoiceQuestion::FLOOR_JEV_CONFIDENCE,
+        minTimeoutMs: ChoiceQuestion::LEGACY_MIN_TIMEOUT_MS,
+        questionId: 'action',
+        noneKey: 'abstain',
+        noneDescription: $question['criteria']['abstain'],
+    );
+}
+
+// The legacy diagnostic reason of a decision result.
+function synth_jev_action_reason(ChoiceResult $result): string
+{
+    if ($result->isFromModel()) return $result->chosen === ChoiceQuestion::NONE ? 'abstained' : 'selected';
+    return match ($result->reason) {
+        ChoiceResult::REASON_INVALID_ANSWER, ChoiceResult::REASON_LOW_CONFIDENCE => 'abstained',
+        ChoiceResult::REASON_NO_CONNECTOR => 'not_configured',
+        ChoiceResult::REASON_TIMEOUT => 'timeout',
+        ChoiceResult::REASON_CALL_FAILED => in_array($result->detail, ['oversized','http_error','transport','unavailable'], true)
+            ? $result->detail : 'error',
+        default => 'error',
+    };
 }
 
 function synth_jev_prepare_actions($db, array $event, ?string $transcript = null,
@@ -270,18 +262,25 @@ function synth_jev_prepare_actions($db, array $event, ?string $transcript = null
         $body = is_array($actor) ? synth_jev_action_request($event, $transcript, $actor, $state) : null;
         if ($body !== null) {
             $connector = ($connectorLoader ?? 'synth_jev_action_connector')();
-            $reason = 'not_configured';
-            if ($connector !== null) {
+            $question = synth_jev_action_question($body, $budget, $threshold);
+            // The budget counts from the start of preparation, as before: context reads spend it too.
+            $decide = $connector === null ? null : static function (ChoiceQuestion $question) use ($connector, $transport, $start, $budget): array {
                 $remaining = $budget - (int)ceil((hrtime(true) - $start) / 1000000);
                 if ($remaining <= 0) throw new RuntimeException('timeout');
-                $body['model'] = $connector['model'];
-                $reply = ($transport ?? 'synth_jev_action_http')($body, $connector['key'], $remaining);
+                $reply = ($transport ?? 'synth_jev_action_http')(JevDecisionsDriver::requestBody($question, $connector['model']),
+                    $connector['key'], $remaining);
                 synth_protocol_assert_request_active();
                 if ((hrtime(true) - $start) / 1000000 > $budget) throw new RuntimeException('timeout');
-                $selection = synth_jev_action_answer_metadata($reply, $body['questions']['action']['criteria'], $threshold);
-                $choice = $selection['code']??null;
-                $reason = $choice === null ? 'abstained' : 'selected';
-                if ($choice !== null) \Synth\Bootstrap::set('SYNTH_JEV_ACTION_POLICY', [
+                return $reply;
+            };
+            $result = (new TypedChoice(decide: $decide, confidenceFloor: $threshold, recorder: new DatabaseLlmRequestRecorder(),
+                model: strval($connector['model'] ?? ''),
+                connectorId: intval(\Synth\Bootstrap::config('CORE_CONNECTOR_DECISION') ?? 0) ?: null))->choose($question);
+            $reason = synth_jev_action_reason($result);
+            if ($reason === 'selected') {
+                $selection = ['code'=>$result->chosen, 'confidence'=>(float)$result->confidence];
+                $choice = $selection['code'];
+                \Synth\Bootstrap::set('SYNTH_JEV_ACTION_POLICY', [
                     'owner'=>synth_jev_action_owner($event), 'code'=>$choice, 'selected_code'=>$choice,
                     'confidence'=>$selection['confidence'],'decision_tag'=>synth_jev_action_decision_tag($event),
                     'actor'=>$actor,'actor_state'=>$state,'generation'=>$event['generation'],
