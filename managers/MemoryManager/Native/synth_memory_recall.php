@@ -104,6 +104,8 @@ function synth_memory_recall($db, string $actor, array $terms, int $timeFloor = 
         ), visible_summaries AS (
             SELECT s.*,b.last_gamets AS gamets_truncated FROM native_memory_effective_summaries s
                 JOIN native_memory_batches b ON b.id=s.batch_id
+            -- A forgotten summary stays in the chain (later batches still validate against it) but is never recalled.
+            WHERE s.status='active'
         ), recall_candidates AS (
             SELECT s.id AS rowid,s.summary,s.summary_revision,s.gamets_truncated,'dialogue'::text AS classifier,'native'::text AS memory_source,
                 COALESCE(ts_rank(s.native_vec,q.any_query),0) AS rank_any,

@@ -48,6 +48,12 @@ if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'messages.php'];
 }
 
+// Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
+if ($route === 'edit/memory-edits') {
+    require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {
     require __DIR__ . '/v1/editing/index.php';
     return;
