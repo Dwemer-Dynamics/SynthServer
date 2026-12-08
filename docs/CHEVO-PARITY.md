@@ -1,16 +1,18 @@
 # Chevo parity status
 
-Where Synthserver stands against **chevo** (the CHIM 4.0 server). This revision describes the server source at
-`unstable` `2bbe8c86794484afe5c692f8347350981430f2d4` (#225 merged, 2026-11-22). It replaces the parity handoff of
-2026-11-20, whose figures are kept as the historical column in [Counts](#counts).
+Where Synthserver stands against **chevo** (the CHIM 4 server). This revision records the CHIM 4 parity review of
+2026-12-08.
 
-- Reference: chevo `origin/unstable` `e1f32e4`. The chevo figures were recorded on 2026-11-20 and were not re-measured
-  for this revision.
+- Baselines: Synthserver `unstable` `1a7878a` (#231 merged); chevo `abeiro/chevo` `unstable` `ceb8d16d`. The previous
+  revision measured Synthserver `2bbe8c8` against chevo `e1f32e4`; chevo has merged 577 pull requests since then.
+- **Live tracker:** the SYNTH Full Parity Plan (https://claude.ai/artifact/VdZkSSrR4gzo7kQtzqGNif) holds decisions D1–D6
+  and work packages P01–P51 with their status and PRs. This file is the repository record of the review; update the
+  matching row here in the same PR that closes a package.
 - Layout and layering are in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md). Code rules are in [CODING-STANDARDS.md](CODING-STANDARDS.md).
 - chevo is a reference for structure and design, not a source of code. SYNTH keeps its own protocol (`protocol/`, byte-identical with the SYNTH client), defaults and Fallout-specific features.
-- This file records source structure only. It makes no claim about an installed server, live providers or the game; open
-  runtime checks are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md), feature evidence in
-  [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md).
+- This file records source state only. It makes no claim about an installed server, live providers or the game; open
+  runtime checks are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md). The feature-by-feature CHIM 4 comparison, and the
+  older Dialectic ledger, are in [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md).
 
 **Status values**
 
@@ -18,65 +20,80 @@ Where Synthserver stands against **chevo** (the CHIM 4.0 server). This revision 
 | --- | --- |
 | `parity` | SYNTH has an equivalent in the chevo-shaped location. |
 | `partial` | The shape is in place, but some logic is still procedural or legacy. The row says what is left. |
-| `not started` | chevo has it, SYNTH has no equivalent, and nobody is working on it. |
-| `deferred` | Left out on purpose for now (see [Deferred](#deferred)). |
+| `not started` / `missing` | chevo has it and SYNTH has no equivalent yet. |
+| `skipped` | Skyrim-only, or deferred by an owner decision; the row says which. |
+| `kept` | A deliberate difference from chevo, recorded under [Decisions](#decisions-2026-12-08). |
 | `SYNTH-specific` | No chevo counterpart. It stays product-specific. |
+
+Rows that name a package (`P05`, `P28–P32`) are planned work in the live tracker; `not started` means no package
+has begun.
 
 ## Summary
 
-The structural parity pass is finished, and since the handoff the entity, DAO, globals and `require_once` passes have
-landed (#158–#225). Every `core_*` table now has an entity or a table DAO, the globals pass is down to its justified
-remainder, and the raw SQL outside `core/dbmanager` is down to a small, classified set: transaction and lock control on
-the request connection, a few intentional adapters (installers, the catalogue release, extension migrations, startup
-checks) and about 90 statements still to convert. See [Remaining work](#remaining-work).
+- **Structure is mostly at parity.** The entity, DAO, globals and `require_once` passes landed (#158–#231). Every
+  `core_*` table has an entity or a table DAO. Raw SQL outside `core/dbmanager` is a small, classified set: about 90
+  statements still to convert, plus transaction and lock control and a few intentional adapters. Four schema steps are
+  left. See [Remaining work](#remaining-work).
+- **Features and UI are not.** chevo grew a decision service, an action registry, Interact, quest engine and authoring,
+  NPC tasks and schedules, private thoughts, split memory workers, Background Life, a generic edit API and a
+  Slim/Twig UI with about 35 pages. About 8 of chevo's 40 feature areas and about 12 of its 35 pages are at parity.
+  See [Feature parity](#feature-parity) and [UI parity](#ui-parity).
 
 ### Counts
 
 Counts cover tracked non-test PHP. They exclude `vendor/`, `unittests/` (including `unittests/vendor/`) and `tests/`.
 Each figure counts occurrences of the token, not lines or behaviours; see [How the counts are measured](#how-the-counts-are-measured).
-The `2bc3752` column is a re-measurement of the handoff commit with the same commands, not the handoff's own
-figures; the Note column records where those differ.
+The `2bc3752` column is a re-measurement of the 2026-11-20 handoff commit with the same commands.
 
-| Measure | `2bc3752` (2026-11-20) | `2bbe8c8` (final) | chevo `e1f32e4` | Note |
-| --- | --- | --- | --- | --- |
-| Non-test PHP files | 889 | 1,226 | — | |
-| Base entities (`core/entities/base/*.php`) | 20 | 117 | 57 | The handoff table recorded 91, 93 and 93 for these three rows. Those figures do not reproduce at `2bc3752`; they match the #169 entity branch head before it merged. |
-| System entities (`core/entities/system/*.php`) | 22 | 119 | 66 | |
-| DAO files (`core/dbmanager/dao/*.php`) | 22 | 124 | 52 | Final: 119 `*Dao` classes plus five helpers (`ConnectorReferences`, `FailSoftQueries`, `JsonbOperatorSql`, `TextRows`, `UsesEntityManager`). 118 DAOs are listed in `Database::DAOS`; `ApiBadgeDao` is not. |
-| `$db->` uses | 1,333 | 305 | — | The handoff table recorded 1,320. Final by directory: managers 151, workers 78, lib 22, processor 20, core 13, root 8, drivers 6, tools 4, ui 3. [Raw SQL](#raw-sql) splits them by kind. |
-| `pg_*(` tokens | 870 | 330 | — | Includes 29 PostgreSQL function names inside SQL text (`pg_advisory_xact_lock(` and similar). PHP extension calls: 301. |
-| Global uses (`global $x`, `$GLOBALS[`) | 3,360 | 66 | — | 6,471 before the globals pass. Unchanged since `e2e85c3`. |
-| `require_once` | 1,838 | 1,684 | — | Unchanged since `e2e85c3`. |
-| `lib/**/*.php` | 189: 170 four-line hooks, `autoload.php`, 18 real files | 190: 170 four-line hooks, `autoload.php`, 19 real files | small final classes | See [lib/](#lib). |
+| Measure | `2bc3752` (2026-11-20) | `2bbe8c8` (2026-11-22) | `1a7878a` (2026-12-08) | chevo `ceb8d16d` | Note |
+| --- | --- | --- | --- | --- | --- |
+| Non-test PHP files | 889 | 1,226 | 1,226 | — | |
+| Base entities (`core/entities/base/*.php`) | 20 | 117 | 117 | 94 | chevo was 57 at `e1f32e4`. |
+| System entities (`core/entities/system/*.php`) | 22 | 119 | 119 | 101 | chevo was 66. |
+| DAO files (`core/dbmanager/dao/*.php`) | 22 | 124 | 124 | 99 | chevo was 52. Synthserver: 119 `*Dao` classes plus five helpers. 118 DAOs are listed in `Database::DAOS`; `ApiBadgeDao` is not. |
+| `/api/v1` route files (`*.php`) | — | — | 29 | 112 | Synthserver excludes `LegacyEntry.php`. See [API](#api-apiindexphp---apiroutesphp---apiv1). |
+| `$db->` uses | 1,333 | 305 | 302 | — | At `1a7878a` by directory: managers 148, workers 78, lib 22, processor 20, core 13, root 8, drivers 6, tools 4, ui 3. #231 converted the two original-context reads. |
+| `pg_*(` tokens | 870 | 330 | 330 | — | Includes 29 PostgreSQL function names inside SQL text. PHP extension calls: 301. |
+| Global uses (`global $x`, `$GLOBALS[`) | 3,360 | 66 | 66 | — | |
+| `require_once` | 1,838 | 1,684 | 1,686 | — | |
+| `lib/**/*.php` | 189 | 190 | 190 | small final classes | 170 four-line hooks, `autoload.php`, 19 real files. See [lib/](#lib). |
 
-## Deferred
+## Decisions (2026-12-08)
 
-These were left out on purpose (user decision, 2026-11-20). Revisit them as projects of their own.
+The owner accepted decisions D1–D6 of the parity plan on 2026-12-08. The 2026-11-20 deferral of the Slim/Twig UI and
+Background Life is **lifted**: both are now in scope.
 
-| chevo area | Why it is deferred |
+| ID | Decision | Effect here |
+| --- | --- | --- |
+| D1 | Keep SYNTH's v2 protocol; turn the notify socket and GameRpc on by default | The client does not move to chevo's REST-plus-socket transport. `bin/notify-server.php` and the client's `WakeChannel`/`GameRpc` are still opt-in at `1a7878a`; P02 changes the defaults. |
+| D2 | Port the Slim/Twig UI page by page, keeping SYNTH branding (`--synth-*` tokens, Pip-Boy accent) | The legacy `ui/*.php` pages stay until each page's port lands. P07, P08, then P33–P44. |
+| D3 | chevo-style declarative action registry and closed-choice resolver; the Action Editor becomes an override layer | P05, P06, P42. |
+| D4 | SYNTH ESP authorized, flat first; VR stays disabled for those capabilities | Unblocks follow, travel and pace packages: P15–P17. |
+| D5 | Skip the distro assistant until Wave 5 | P47. |
+| D6 | Promote `unstable` to `dev` before Wave 0 | Draft promotion PR #232. |
+
+Kept on purpose, unchanged by the review:
+
+| chevo area | Why SYNTH keeps its own shape |
 | --- | --- |
-| Slim/Twig UI over `/api/v1/edit` | A large rewrite. SYNTH keeps its `ui/*.php` pages. |
-| Background Life (`BglManager`, BglLife/BglTrack workers, `Bgl*` entities, `bgl/*` routes) | A large subsystem of its own. |
 | `playthrough_id` as a guid | It is a free-form protocol field shared byte-for-byte with the client, so it stays `text`. A switch needs a protocol and client change. New tables use uuid only for ids the server mints. |
+| Server-private API keys | SYNTH keeps the shared Dwemer `api_keys` store (#62). |
 
 ## Not started
 
-chevo has these and SYNTH has no equivalent. Nobody is working on them, and they need a decision before anyone starts.
+chevo has these and SYNTH has no equivalent. Feature-level gaps are in [Feature parity](#feature-parity).
 
-| chevo area | What SYNTH has today |
-| --- | --- |
-| Generic EntityEditor (create, read, update and delete over DB entities via `/api/v1/edit`) | `api/v1/editing` covers the `config` entity only: list, read and PATCH, with no create or delete. |
-| Dialogue websocket listener | `bin/notify-server.php` sends opt-in wake-up hints and carries the GameRpc channel. It is not started by default. Dialogue stays HTTP. |
-| `managers/RumorManager` | A placeholder in chevo too. No SYNTH code. |
-
-`NpcRegistration`, `ReferenceResolver` and `WorldManager` were on this list at the handoff. They now exist and are
-tracked as `partial` under [Managers](#managers-managersname-psr-4-synthmanagersname).
+| chevo area | What SYNTH has today | Package |
+| --- | --- | --- |
+| Generic EntityEditor (create, read, update and delete over DB entities via `/api/v1/editing`) | `api/v1/editing` covers the `config` entity only: list, read and PATCH, with no create or delete. chevo now has 26 `editing/*` routes. | P09 |
+| Dialogue websocket listener (`bin/dialogue-websocket-listener.php`) | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `service/start.sh` does not start it. Dialogue stays HTTP (D1). | P02 |
+| `managers/RumorManager` | chevo has an interface and class; rumors are part of Dynamic Oghma (chevo #719). No SYNTH code. | P25 |
 
 ## Core and persistence
 
 | chevo area | SYNTH today | Status |
 | --- | --- | --- |
-| `core/dbmanager` (Doctrine ORM, DAOs, migrations, as the only DB boundary) | Doctrine with the hash-pinned migration manifest and `SchemaCheck` (`schema-check --offline`). The DAOs follow `ConfigSettingDao` (see `core/dbmanager/dao/README.md`). Outside it there are still 292 `$db->` uses (13 more are inside) and 164 `pg_*` extension calls; [Raw SQL](#raw-sql) says which are statements still to convert. | partial |
+| `core/dbmanager` (Doctrine ORM, DAOs, migrations, as the only DB boundary) | Doctrine with the hash-pinned migration manifest and `SchemaCheck` (`schema-check --offline`). The DAOs follow `ConfigSettingDao` (see `core/dbmanager/dao/README.md`). Outside it there are still 289 `$db->` uses at `1a7878a` (13 more are inside) and 164 `pg_*` extension calls; [Raw SQL](#raw-sql) says which are statements still to convert. | partial |
 | `core/entities/base`, `core/entities/system` | 117 base and 119 system entities. Every `public.core_*` table the migrations create (120) is mapped by an entity except `core_api_badge`, `core_extension_store` and `core_extension_migration`, which have table DAOs (`ApiBadgeDao`, `ExtensionDataDao`). The handoff's missing families (actions and world, `worker_job`, the eleven key-less tables) landed in #172 (actions, world, `worker_job`) and #174 (the key-less tables). | parity (mapping); callers partial |
 | `core_*` table naming and fresh-install migration | The schema was rebuilt from scratch in chevo style, with no upgrade migrations from the old tables. Every table has a `core_*` name (for example `core_npc`, `core_action_issued`, `core_log`). | parity |
 | API keys | The shared Dwemer `api_keys` store (#62). It is kept on purpose, rather than a server-private table. | SYNTH-specific |
@@ -84,7 +101,27 @@ tracked as `partial` under [Managers](#managers-managersname-psr-4-synthmanagers
 
 ## API (`api/index.php` -> `api/routes.php` -> `api/v1/*`)
 
-Every chevo v1 route has a SYNTH adapter in `api/v1/`. Most adapters are thin and call into the existing root entry points (`main.php`, `gamedata.php`, `stt.php`, `itt.php`, `tts_status.php`). `api/v2/` is the internal native-dispatch layer behind `main.php`, not a public version.
+Of the 30 routes chevo had at `e1f32e4`, all but `bgl/*` and `config/*` have a SYNTH adapter in `api/v1/`. Most adapters are thin and call into the existing root entry points (`main.php`, `gamedata.php`, `stt.php`, `itt.php`, `tts_status.php`). `api/v2/` is the internal native-dispatch layer behind `main.php`, not a public version.
+
+chevo has since grown from about 30 to 112 route files. Under D1 SYNTH keeps its v2 protocol for the client, so these
+are added only where a package needs a server endpoint (for the web UI or a new client message), not as a full mirror.
+
+| chevo route group at `ceb8d16d` | Synthserver `1a7878a` | Package |
+| --- | --- | --- |
+| `bgl/*` (18) | — | P28–P32 |
+| `editing/*` (26: action policy and offers, cost breakdown, database backups, event and memory edits, gallery, interact compositions, locations, narrators, NPC history, schedules and tasks, Oghma audit and updates, playthrough copies, private thought, quest authoring, reply review, server logs and assist, timelines, vision looks) | `editing/index.php` (config entity) | P09 and the owning feature package |
+| `interact/*` (5) | — | P19 |
+| `quests/*` (5: active, ai-stop, progress, vanilla-decide, watch) | — | P22 |
+| `dialogue/` action-receipt, combat-bark, director, director-note, director-scene, director-scene-line, npc-greeting | request, spoken, cancel, observe | P06, P14, P18 |
+| `diary/*`, `context/history-delete`, `context/pickup-policy` | — | P10, P48, P15 |
+| `locations/place`, `locations/sync-status` | `locations/save` | P03 |
+| `vision/` background, equipment, policy, status | `vision/describe` | P26 |
+| `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
+| `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
+| `config/*`, `player-summary`, `npc-info`, `player-voice/menu`, `gallery/file` | Served by `ui/*.php` pages | P35, P40, P37 |
+| `mcp` | — | P46 |
+| `skyrim/stats` | Fallout stats in the client protocol | Skipped (Skyrim only) |
+| — | `voice/preview`, `voice/samples` | SYNTH-specific |
 
 | chevo area | SYNTH today | Status |
 | --- | --- | --- |
@@ -92,8 +129,8 @@ Every chevo v1 route has a SYNTH adapter in `api/v1/`. Most adapters are thin an
 | `books/read`, `context/event`, `context/history`, `dialogue/{request,spoken,cancel,observe}`, `locations/save`, `messages`, `narrator/{checkpoint,transcribe}`, `npc/{add,view}`, `plugins/manifest`, `save/{created,loaded}`, `speech/transcribe`, `tts/{studio,voice-preview,voice-sample,voice-samples}`, `user/input`, `vision/describe`, `health`, `extensions` | Adapters in `api/v1/`. `context/history` and `npc/view` are SYNTH-shaped reads, through `SaveState/HistoryRead` and `CharacterManager/NpcViewRead`. `messages/<id>` serves both the durable queue (integer id) and the legacy cache key. | parity |
 | `ext/<id>/...` | `api/v1/ext.php` answers routes declared by enabled extensions (#182). | parity |
 | `config` (`index`, `player-tts`) | `ui/global_settings.php` over `ConfigManager`. | partial |
-| `editing` (generic edit API) | The `config` entity only. | partial (see [Not started](#not-started)) |
-| `bgl/*` | — | deferred |
+| `editing` (generic edit API) | The `config` entity only. | partial (P09) |
+| `bgl/*` | — | not started (P28–P32) |
 
 ## Managers (`managers/<Name>/`, PSR-4 `Synth\Managers\<Name>\*`)
 
@@ -122,9 +159,21 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | TtsStudio | `VoiceSampleStore`, `VoicePreviewManager`, and `Native/` TTS jobs, pronunciation, voice catalog and cloning. | parity (class); Native procedural |
 | Relationships | `AuthoredRelationships`, `Native/` evaluator, `Legacy/` relationship system. Statements moved to DAO methods in #206; the visible-history readers still query the caller's connection. | partial (procedural) |
 | WorldManager | `WorldManager` (#171) over the `world_context` payload: Fallout date, time, location, worldspace and weather. `ContextManager/Native/data_location.php` delegates to it. No hold or region concept and no derived weekday or season; the canonical region lookup is still legacy code. | partial |
-| RumorManager | — | not started |
-| BglManager | — | deferred |
-| OghmaManager | Skyrim knowledge. SYNTH has `WorldKnowledgeManager` (with `Fallout/` content packs). | SYNTH-specific |
+| RumorManager | — | not started (P25) |
+| BglManager | — | not started (P28–P32) |
+| DecisionManager | Two-step actions and Jev make their own bounded calls. | not started (P05) |
+| InteractManager | — | not started (P19) |
+| NpcTaskManager, ScheduleManager | Social visit tasks in `ActionsManager/Native/synth_social_tasks.php`. | not started (P17) |
+| PrivateThoughts | — | not started (P11) |
+| Diary | Diary code inside `MemoryManager/Native`; no WaitDiary. | partial (P10) |
+| QuestEngine, QuestAuthoring | `QuestManager` (access, knowledge, reactions). | partial (P22); authoring not started (P23) |
+| VisionManager | `VisualContext` and PipVision capture. | partial (P26) |
+| ReplyReview | Response viewer and replay CLI. | partial (P37) |
+| DatabaseBackups, PlaythroughCopies | Automatic backup in `ServerStatus/Native`; playthrough snapshots in `SaveState`. | partial (P44) |
+| McpAdapter | — | not started (P46) |
+| DialogueManager (`ResolvedGesture`) | Flat `DialogueManager.php`; no gestures. | partial (P49) |
+| Skyrim | Skyrim stats. | skipped |
+| OghmaManager | Skyrim knowledge. SYNTH has `WorldKnowledgeManager` (with `Fallout/` content packs). Dynamic Oghma is P25. | SYNTH-specific |
 | (no chevo equivalent) | `Conversation` (rechat, autochat), `QuestManager`, `VisualContext`, and the flat `SpeechManager`, `SessionManager`, `ReceiptManager`, `DialogueManager`. | SYNTH-specific |
 
 ## Drivers
@@ -140,9 +189,17 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | chevo item | SYNTH today | Status |
 | --- | --- | --- |
 | `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `service/start.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
-| Memory, MiddleTerm, Relationships, ExtensionEvents workers | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's four memory workers. | partial |
+| Memory workers (chevo: IndividualMemory, MemoryContext, MemoryEmbedding, MemorySources, MiddleTerm), Relationships, ExtensionEvents | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's memory workers. | partial (P10) |
+| WaitDiary worker | — | not started (P10) |
+| BiographyAutofill, DynamicBiography workers | `workers/Profiles` (dynamic profile updates); no automatic first biography. | partial (P13) |
+| BglEnroll, BglLetters, BglLife, BglTrack workers | — | not started (P28–P30) |
 | TTS, profile and Player2 workers | `workers/{Speech,Profiles,Player2}`. | SYNTH-specific |
-| `bin/notify-server.php` | Opt-in wake-up hints and the GameRpc channel. | parity |
+| `bin/notify-server.php` | Wake-up hints and the GameRpc channel. Opt-in at `1a7878a`; D1 makes it default (P02). | parity (shape) |
+| `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
+| `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
+| `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; no diagnose assistant. | partial (P34) |
+| `bin/mcp-access.php` | — | not started (P46) |
+| `bin/bgl-map-import.php` | — | not started (P32) |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
 | LLM request log tools | `bin/llm-request-log.php`: `list`, `show`, `replay` (dry run unless `--send`) and `prune` with retention settings. | parity |
 
@@ -184,34 +241,38 @@ Done since the handoff: entities and DAOs for every family (#158–#172), primar
 
 Schema steps still to do:
 
+All four were re-checked at `1a7878a` and are still open.
+
 - Rename `core_npc.id` to `character_id` (the baseline still creates `core_npc.id`), then the remaining column renames.
 - Replace the remaining views. The fresh baseline still creates six `synth.*` views (`combined_bio_templates`,
   `combined_core_action`, `combined_descriptions`, `memory_v`, `synthnpcs`, `worldknowledge_effective`).
   `public.synth_key_references` is the shared-key interface and is meant to stay.
-- Add `context_metadata` to `core_context_event` so `ReferenceResolver` can persist pending references.
+- Add `context_metadata` to `core_context_event` so `ReferenceResolver` can persist pending references (P04).
 - Decide whether `core_api_badge` and the extension tables get entities, and register `ApiBadgeDao` in `Database::DAOS`
   or record why it stays outside.
 
 ### Raw SQL
 
-Counted at `2bbe8c8` with the method below. Inside `core/dbmanager` raw DBAL and `pg_*` are allowed: the DAO README
-keeps locks, leases, claims and append-only checkpoint writes as parameterized DBAL inside the DAO, and
-`lib/postgresql.class.php` (84 `pg_*` calls) is the legacy `$db` wrapper itself.
+Classified at `2bbe8c8` and re-checked at `1a7878a` with the method below. Inside `core/dbmanager` raw DBAL and
+`pg_*` are allowed: the DAO README keeps locks, leases, claims and append-only checkpoint writes as parameterized
+DBAL inside the DAO, and `lib/postgresql.class.php` (84 `pg_*` calls) is the legacy `$db` wrapper itself.
 
-**`$db->` uses (305):**
+**`$db->` uses (302 at `1a7878a`):** #231 converted the two original-context reads in `synth_protocol_state.php` and
+their `escapeLiteral`, so the adapter row drops from 24 to 22 and escaping from 32 to 31. The rows below sum to 298;
+four uses are not in any row, the same gap as in the `2bbe8c8` split. Reclassify them with the next conversion.
 
 | Kind | Uses | Disposition |
 | --- | --- | --- |
 | Lock and transaction wrappers (`withNativeRequestLock` 88, `isTransactionIdle` 36, `withManagementTransaction` 7, `withClaimedRequestLock` 3, `assertTransactionCurrent` 1) | 135 | Not SQL statements. They hold the request connection's lock or transaction around DAO calls. Stay until the wrapper moves into `core/dbmanager`. |
-| Escaping (`escapeLiteral` 26, `escape` 6) | 32 | Builds SQL text next to the statements below; goes with them. |
+| Escaping (`escapeLiteral` 25, `escape` 6) | 31 | Builds SQL text next to the statements below; goes with them. |
 | Statements inside `core/dbmanager` (`SharedApiKeyStore`, `SharedSessionDriver`, `UtteranceRepository`) | 11 | Inside the boundary. |
 | Transaction control outside it (`BEGIN`, `COMMIT`, `ROLLBACK`, `SET LOCAL`, `LOCK TABLE`) | 53 | Intentional: the caller owns the transaction its DAO calls share. |
 | Liveness and encoding probes (`SELECT 1`, `SHOW server_encoding`) | 4 | Intentional. |
 | Session advisory locks (`workers/Player2/Native/player2_health.php`, `workers/Profiles/Native/dynamic_update_util.php`) | 4 | Intentional single-runner guards; move into a DAO with their workers. |
-| Intentional data and DDL adapters | 24 | Fallout catalogue release apply on its own connection under table locks (`fallout_catalogue_sql.php`, 10, plus the catalogue connection accessor in `synth_protocol_state.php`, 1); startup and bootstrap checks (`lib/runtime_bootstrap.php` 3, `tools/bootstrap-database.php` 3); the legacy index drop in `worldknowledge_catalog.php` (1); table-parametric rollback in `save_rollback.php` (3); the `current_worldknowledge_topic` read in `processor/worldknowledge.php` (1, see below); the two original-context reads in `synth_protocol_state.php` (2, a separate follow-up, see below). |
+| Intentional data and DDL adapters | 22 | Fallout catalogue release apply on its own connection under table locks (`fallout_catalogue_sql.php`, 10, plus the catalogue connection accessor in `synth_protocol_state.php`, 1); startup and bootstrap checks (`lib/runtime_bootstrap.php` 3, `tools/bootstrap-database.php` 3); the legacy index drop in `worldknowledge_catalog.php` (1); table-parametric rollback in `save_rollback.php` (3); the `current_worldknowledge_topic` read in `processor/worldknowledge.php` (1, see below). |
 | Statements still to convert | 42 | Listed below. |
 
-Statements still to convert (42), by file:
+Statements still to convert (42 at `1a7878a`, unchanged since `2bbe8c8`), by file:
 
 - `core_context_event` writes through the legacy `$db->insert()`: `processor/comm.php` 8, `gamedata.php` 5, `main_synth_pipeline.php` 2, `lib/chat_helper_functions.php` 1, `processor/import_files.php` 1, `synth_protocol_state.php` 1.
 - `processor/comm.php` save-rewind cleanup (8): two reads (`core_context_event`, `core_memory`) with one `fetchArray` over the second, four deletes and one update across `core_context_event`, `core_speech`, `core_memory`, `core_memory_log` and `core_response_log`, with the cutoff interpolated into the SQL text.
@@ -234,11 +295,8 @@ state for those statements.
 
 Constraints recorded for the residue:
 
-1. **Original-context reads:** `synth_protocol_original_context()` in
-   `managers/MessageHandler/Native/synth_protocol_state.php` keeps its v2 snapshot read and v1 latest-context read as SQL.
-   The DAO batch (#217–#225) left them out on purpose: a combined conversion did not fit the fake connections that
-   existing suites install, and #224 kept these two reads unchanged. They are a separate follow-up with its own
-   acceptance cases (v2 exact snapshot, v1 latest-context and failed-read behaviour).
+1. **Original-context reads:** done. #231 reads the v2 snapshot and v1 latest context in
+   `synth_protocol_original_context()` through the runtime context DAO.
 2. **`processor/worldknowledge.php`:** one read of `current_worldknowledge_topic` stays as SQL, because `WorldKnowledgeVocabularyTest`'s fake `$db` scripts that query. To convert it, first change the test to stub `ConfigManager`, which needs a reset or inject hook on the singleton. The `synth_mode` readers also keep SQL (locked or on their own connection).
 3. **Failure semantics:** the #217–#225 slices were intended to keep each converted read's prior failed-query and
    no-row behaviour. Known error-path differences are tracked separately. One change is intentional: since #225 a
@@ -269,16 +327,16 @@ The method and the converter are in [GLOBALS-PASS.md](GLOBALS-PASS.md). Its per-
 
 ### Behaviour gaps against chevo
 
-These came from comparing chevo's feature set with SYNTH. They are product work rather than restructuring, so each needs an owner decision.
+Infrastructure behaviours from the 2026-11 comparison. The full feature comparison is in [Feature parity](#feature-parity).
 
 | chevo behaviour | SYNTH today |
 | --- | --- |
 | Durable message queue (`core_message_queue`): a 202 reply, then a WebSocket `message_available` push, then a fetch that succeeds exactly once (a second fetch gets 409) | Built for speech (#175): exactly-once fetch with 409 afterwards, announcement over the notify channel, polling fallback. On by default on both sides (server unset = on; client source lists `message.queue` by default) and used only when both agree; `SYNTH_MESSAGE_QUEUE=0` or `[Server] MessageQueue=false` falls back to the legacy cache-key poll. Still missing: a 202 acknowledgement for dialogue and message types other than `speech`. |
 | LLM request log with replay (`core_llm_request_log`) | Built (#165): recorder, sanitizer, replay through the same or another connector, retention. |
 | 14 extension hook points, plus extension routes (`/api/v1/ext/<id>/`), workers and `ext_<id>_*` tables | Built (#182): 15 hooks in API 1.1, routes, workers, store and tables. chevo's `game.event.recorded`, `npc.registered` and `playthrough.started` are not offered. Handler time limits and uninstall with data removal are not built. |
-| GameRpc channel (`rpc.request` / `rpc.response` over the socket) | Server channel built (#178), opt-in. No server caller and no prompt use yet. |
-| Typed runtime-actor registration and deferred load-order references | Server classes exist (#164, #167). The wire messages, plugin-manifest endpoint and persisted pending references are not built. |
-| A separate Decisions connector for two-step actions | Two-step actions (#68) make one bounded call through the `CORE_CONNECTOR_TWO_STEP` connector setting, not a separate Decisions connector. |
+| GameRpc channel (`rpc.request` / `rpc.response` over the socket) | Server channel built (#178), opt-in. No server code calls `GameRpc::forSession()` and nothing reaches a prompt. The SYNTH client answers only `ping` and `session.info`; CHIM_4 registers about 30 game calls. P02. |
+| Typed runtime-actor registration and deferred load-order references | Server classes exist (#164, #167). The wire messages and persisted pending references are not built. P04. |
+| A decision service (closed-choice typed picks with fallback) | Two-step actions (#68) make one bounded call through the `CORE_CONNECTOR_TWO_STEP` connector setting; Jev makes its own. P05. |
 | Extension distribution (phase 6) | Not built (also pending in chevo). |
 
 ### Risks
@@ -286,13 +344,109 @@ These came from comparing chevo's feature set with SYNTH. They are product work 
 - **Shared API keys:** DwemerDistro doesn't register SYNTH as a key consumer yet, so CHIM could delete a key SYNTH uses (#62). The server publishes `public.synth_key_references` for that bridge; the consumer side is outside this repository and was not checked here.
 - **Not checked in a real install:** nothing in the parity pass has been checked with real Apache, a browser or in-game. The highest-risk changes are #112 (front-controller allowlist) and #110 (supervisor as the default runtime). The DAO conversions (#168–#225) change how almost every request reads and writes the database; their coverage is disposable-database and fake-connection suites, not an installed server.
 
+## Feature parity
+
+chevo `ceb8d16d` against Synthserver `1a7878a`, from reading code. "Missing" for Background Life, Hypnosis, private
+thoughts, WaitDiary, Interact, quest authoring, NPC tasks and MCP means no manager, worker, route or keyword was
+found. Synthserver leads on audiences, the caps economy, combat awareness and Fallout content; it trails on actions,
+memory administration, quests, narrator triggers and all of Background Life. Client-side gaps are in the SYNTH
+repository's `docs/FEATURE-PARITY-MATRIX.md`.
+
+| chevo area | Synthserver today | Status | Package |
+| --- | --- | --- | --- |
+| Dialogue pipeline, Rechat, group conversation | `api/v1/dialogue/*`, `ContextManager`, `PromptManager`, `Conversation/Rechat` | parity or ahead | — |
+| Extensions, supervisor, notifications, LLM request log, cost breakdown | Present | parity | — |
+| Action system (one declaration, resolver, receipts, outcomes, policy, Cheat Mode confirm) | `ActionsManager` (two-step, trade, companion orders) and the Action Editor | partial | P06 |
+| Action set | Caps, items, follow, wait, seat, move, equip, consume, barter, attack | partial | P15, P16 |
+| Decision service | One-off two-step call and Jev | partial | P05 |
+| Chat modes: Hypnosis, Smart Wait; Director scenes | Mode names and legacy Director only | partial | P18 |
+| Event comments, combat barks, bored lines, kill detail | `rpg_comment.php` (level-up), combat end, auto greeting | partial | P14 |
+| Gestures | — | missing | P49 |
+| Private thoughts | — | missing | P11 |
+| Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
+| Diaries (requested, player, wait, book) | Requested, player, narrator and book; no WaitDiary | partial | P10 |
+| Biographies and dynamic profile | 204 Fallout templates and profile workers; no automatic first biography | partial | P13 |
+| Relationships | No authored storage editor, build preview or evaluation hook | partial | P12 |
+| Oghma, Dynamic Oghma, rumors | `WorldKnowledgeManager` and quest-aware knowledge; no NPC articles or gameplay layer | partial | P25 |
+| LocationManager | `LocationCatalog` classes; no stored catalog, prompt use or editor | partial | P03, P41 |
+| Books | Reading events (books, holotapes, terminals); no book entity or companion reading | partial | P27 |
+| Quest engine | Quest access, knowledge and reactions; no watch, decide or AI progression | partial | P22 |
+| Quest authoring | — | missing | P23 |
+| Background Life (roster, tracking, inner life, letters, drive, economy, map) | — | missing | P28–P32 |
+| NPC tasks and schedules | Social visit tasks and MoveTo only | missing | P17 |
+| Interact | — | missing | P19 |
+| NPC perception scan | — | missing | P21 |
+| Vision looks and policy | PipVision capture and gallery | partial | P26 |
+| Narrator triggers and pairing | Private narrator and talking objects | partial | P24 |
+| GameRpc, NpcRegistration, ReferenceResolver | Built; only tests call them | partial | P02, P04 |
+| Save timelines, playthrough copies, rollback prompt | Snapshot restore and delete paused | partial | P44, P50 |
+| Database backups, restore, reset | Automatic backup only | partial | P44 |
+| Message queue | Speech messages only | partial | P45 |
+| Reply review, ratings, explain | Viewer and replay CLI | partial | P37 |
+| Log assistant, request-log explain | Log and request pages, no assistant | partial | P34 |
+| MCP adapter | — | missing | P46 |
+| Distro assistant (chevo #729, draft) | — | skipped until Wave 5 (D5) | P47 |
+
+Thirteen open CHIM 4 pull requests also count toward parity (chevo #717, #719, #724, #725, #727–#732; CHIM_4 #55, #58;
+the Dwemer-Dynamics CHIM_4 sync #212). Each is ported only after it merges upstream; the tracker maps them to packages.
+
+SYNTH-only behaviour that every port must keep: the v1/v2 protocol, capability negotiation, flat and VR gating, the
+closed game-call list and wake hints; WorldKnowledge packs, the Fallout catalogue, stats, SPECIAL observations and
+biography templates; caps transfers with paired receipts, barter and trade confirmation; Whisper, Close, Shout and
+Everyone audiences, conversation holds and the Auto Chat rewrite; combat targets, enemy awareness and companion combat
+comments; private narrator definitions and talking objects; Player2, the Codex local provider, the curated voice
+catalog and the five-provider TTS policy; and the shared Dwemer `api_keys` store. Skyrim-only features (bounty,
+training, shouts, brawl, carriages, Civil War, Skyrim stats, the animations catalog) are skipped or mapped to a
+Fallout 4 equivalent in the tracker.
+
+## UI parity
+
+chevo serves one Slim/Twig shell (`ui/public/index.php`, `ui/nav.php`, `ui/templates/*.twig`) with four menus
+(Playthrough, World, Settings, Control Panel). Synthserver hubs load legacy `ui/*.php` pages in an iframe under a
+navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P07 (Slim/Twig foundation) and P08
+(shell, navigation, `page_head`) land. "Parity (port)" means the features match and only the shell port is left.
+
+| chevo page | Synthserver page | Status | Package |
+| --- | --- | --- | --- |
+| Profiles, Prompts Manager | `ui/core/core_profiles.php`, `ui/prompts_manager.php` | parity (port) | P35 |
+| NPC Biographies, Descriptions | `ui/npc_upload.php`, `ui/description_upload.php` | parity (port) | P38 |
+| Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
+| Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | WorldKnowledge audit, `relationship_logs.php`, `audit.php`, `response_queue.php`, `cache_browser.php` | parity (port) | P33 |
+| API Keys | `ui/core/api_badge.php` (shared store) | parity (port) | P36 |
+| Home | `ui/home.php`: no health row, Test LLM, Browse saves or alerts | partial | P40 |
+| Player | `ui/core/player_management.php`: no active quests or books | partial | P40 |
+| Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
+| AI Responses | `ui/ai-response.php`: no ratings, review or explain | partial | P37 |
+| Memories | `events-memories.php?tab=memory`: delete only | partial | P10, P37 |
+| Diaries | `diaries.php`, `diary_book.php`: no request consent flow | partial | P10, P37 |
+| Soulgaze gallery and Looks | `image_gallery.php`, `pipvision_gallery.php`: no Looks, portrait or describe | partial | P26, P37 |
+| NPC list and editor | `ui/core/npc_master.php`: no context selections, dynamic profile or thought overrides | partial | P39 |
+| Narrators | `ui/core/narrator_management.php`: no roster, retire or pairing | partial | P24 |
+| Oghma Infinium | WorldKnowledge pages: no source column, recovery or dynamic rules | partial | P38, P25 |
+| Action Catalog | `ui/function_editor.php`: a different model | partial | P42 (D3) |
+| Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
+| LLM, TTS, STT, ITT connectors | `ui/core/*_connectors.php`, `stt_connectors.php`, `itt_connectors.php`: no readiness or presets | partial | P36 |
+| TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
+| Server Logs | `ui/server_logs.php`: single-log tail | partial | P34 |
+| Request Logs | `ui/request_logs.php`: no purpose filter or explain | partial | P33 |
+| Playthrough management and timelines | `ui/playthrough_manager.php`: restore and delete paused | partial | P44 |
+| Database | Distro Dashboard iframe | partial | P44 |
+| AI Quest Manager | — | missing | P23 |
+| Background Life | — | missing | P32 |
+| Locations | Home modal only | missing | P41 |
+| Dynamic Oghma view | — | missing | P25 |
+| Animations | — | skipped (Skyrim only) | — |
+
+SYNTH-only pages stay through the port: Quickstart, Local LLM Quickstart, SYNTH Setup, System Health, NPC report, raw
+data viewer, PipVision gallery, diary book and diary log, and the Active Quests tab.
+
 ## How the counts are measured
 
 Run from a SynthServer checkout. `REF` is the commit being counted; `git grep` reads the commit's tree, so no checkout
 or working-tree state is involved. Each pipeline counts token occurrences.
 
 ```bash
-REF=2bbe8c86794484afe5c692f8347350981430f2d4
+REF=1a7878a  # the 2026-12-08 baseline
 x=(-- '*.php' ':!vendor/' ':!unittests/' ':!tests/')
 git ls-tree -r --name-only "$REF" | grep '\.php$' | grep -Ev '^(vendor|unittests|tests)/' | wc -l   # files
 git grep -o -F '$db->' "$REF" "${x[@]}" | wc -l                                  # $db-> uses
@@ -310,6 +464,6 @@ SQL text. The `pg_*` token count includes PostgreSQL function names written insi
 extension calls. A count is a text occurrence, not a behaviour: one statement can span several tokens, and a converted
 caller can still hold a lock wrapper.
 
-For chevo, use `git ls-tree -r --name-only origin/unstable core/entities/base` (and the same for `system` and `core/dbmanager/dao`). Read chevo only through git; don't copy code from it.
+For chevo (`ceb8d16d`), use `git ls-tree -r --name-only <ref> core/entities/base` (and the same for `system`, `core/dbmanager/dao` and `api/v1`). Read chevo only through git; don't copy code from it.
 
 Update the matching row in the same PR that changes an area. Keep this file to status; design belongs in the manager's `README.md` or `PLAN.md`.
