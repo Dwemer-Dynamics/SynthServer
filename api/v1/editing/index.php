@@ -38,6 +38,7 @@ require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
 require_once dirname(__DIR__, 3) . '/managers/ConfigManager/ConfigManager.php';
 
 use Synth\Core\DbManager\Editor\ApiBadgeEditor;
+use Synth\Core\DbManager\Editor\ConnectorKeyBinding;
 use Synth\Core\DbManager\Editor\ConnectorReadiness;
 use Synth\Core\DbManager\Editor\EditError;
 use Synth\Core\DbManager\Editor\EntityCatalog;
@@ -111,6 +112,44 @@ function synthEditServeEntity(array $parts, string $method): void
         }
         if (in_array($entityName, EntityCatalog::CONNECTORS, true) && (($key[0] ?? null) === '_setup' || ($key[1] ?? null) === 'readiness')) {
             throw EditError::notFound('Route not found');
+        }
+
+        // Key binding (/edit/{connector}/{id}/key): the one writer of the server-set key columns (ConnectorKeyBinding).
+        // It takes the same write gate as every other edit API write.
+        if (in_array($entityName, EntityCatalog::CONNECTORS, true) && count($key) === 2 && $key[1] === 'key') {
+            if (!$answerMethods(['PUT'])) {
+                return;
+            }
+            if (PHP_SAPI !== 'cli' && (
+                !\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
+                || synthManagementRequestRefusal($_SERVER, 'browser', true) !== null
+                || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api'
+            )) {
+                synthApiRefuse(403, 'Request not allowed', 'forbidden');
+                return;
+            }
+            if ($_GET !== []) {
+                throw EditError::invalid('A key binding accepts no query parameters.', 'unknown_parameter');
+            }
+            if (preg_match('/^[1-9][0-9]{0,9}$/D', $key[0]) !== 1 || (int) $key[0] > 2147483647) {
+                throw EditError::invalid('A connector is named by its numeric id.', 'invalid_key');
+            }
+            $values = synthEditReadBody();
+            if ($values === null) {
+                return;
+            }
+            if (array_keys($values) !== ['key']) {
+                throw EditError::invalid('A key binding is a JSON object holding only "key".', 'unknown_column');
+            }
+            synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+            \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+            $binding = new ConnectorKeyBinding(
+                \Synth\Core\DbManager\Database::getEntityManager()->getConnection(),
+                new \Synth\Core\DbManager\Dao\ApiBadgeDao(\Synth\Bootstrap::db())
+            );
+            $bound = $binding->bind((string) ConnectorReadiness::typeOf($entityName), (int) $key[0], $values['key']);
+            synthApiSend(200, ['ok' => true, 'id' => (int) $key[0], 'key' => $bound]);
+            return;
         }
 
         if (!$answerMethods($key === [] ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD', 'PATCH', 'DELETE'])) {

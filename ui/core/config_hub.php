@@ -2,6 +2,10 @@
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . "../../";
 
+// A tab ported to the Slim/Twig dashboard opens there (ui/public/legacy-redirects.php), before any bootstrap work.
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+synth_legacy_redirect_send();
+
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
@@ -36,6 +40,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl'
 $configSections = [];
 $tabIcons = [];
 $validTabs = [];
+$tabRoutes = [];
 $defaultTab = 'npc';
 foreach (synth_nav()['hub'] ?? [] as $group) {
     $configSections[$group['key']] = ['label' => $group['label'], 'tabs' => []];
@@ -43,6 +48,9 @@ foreach (synth_nav()['hub'] ?? [] as $group) {
         $configSections[$group['key']]['tabs'][$item['key']] = $item['label'];
         $tabIcons[$item['key']] = htmlspecialchars((string) ($item['icon'] ?? ''), ENT_QUOTES, 'UTF-8');
         $validTabs[] = $item['key'];
+        if (!empty($item['route'])) {
+            $tabRoutes[$item['key']] = $webRoot . '/ui' . $item['href'];
+        }
         if (!empty($item['default'])) {
             $defaultTab = $item['key'];
         }
@@ -99,7 +107,7 @@ main { height: calc(100vh - var(--hub-navbar-offset) - var(--synth-page-top, 10p
                         <div class="tab-group-label"><?php echo htmlspecialchars($section['label'], ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="tab-buttons" role="tablist" aria-label="<?php echo htmlspecialchars($section['label'], ENT_QUOTES, 'UTF-8'); ?> configuration pages">
                             <?php foreach ($section['tabs'] as $tabId => $tabLabel): ?>
-                                <button class="tab-button<?php echo synthConfigHubActiveClass($tabId); ?>" type="button" role="tab" id="tab-<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" aria-controls="<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" aria-selected="<?php echo $initialTab === $tabId ? 'true' : 'false'; ?>" tabindex="<?php echo $initialTab === $tabId ? '0' : '-1'; ?>" data-tab="<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" data-category="<?php echo htmlspecialchars($sectionId, ENT_QUOTES, 'UTF-8'); ?>"><span class="tab-icon" aria-hidden="true"><?php echo $tabIcons[$tabId] ?? ''; ?></span><span><?php echo htmlspecialchars($tabLabel, ENT_QUOTES, 'UTF-8'); ?></span></button>
+                                <button class="tab-button<?php echo synthConfigHubActiveClass($tabId); ?>" type="button" role="tab" id="tab-<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" aria-controls="<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" aria-selected="<?php echo $initialTab === $tabId ? 'true' : 'false'; ?>" tabindex="<?php echo $initialTab === $tabId ? '0' : '-1'; ?>" data-tab="<?php echo htmlspecialchars($tabId, ENT_QUOTES, 'UTF-8'); ?>" data-category="<?php echo htmlspecialchars($sectionId, ENT_QUOTES, 'UTF-8'); ?>"<?php if (isset($tabRoutes[$tabId])): ?> data-href="<?php echo htmlspecialchars($tabRoutes[$tabId], ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>><span class="tab-icon" aria-hidden="true"><?php echo $tabIcons[$tabId] ?? ''; ?></span><span><?php echo htmlspecialchars($tabLabel, ENT_QUOTES, 'UTF-8'); ?></span></button>
                             <?php endforeach; ?>
                         </div>
                     </section>
@@ -220,6 +228,8 @@ main { height: calc(100vh - var(--hub-navbar-offset) - var(--synth-page-top, 10p
 
     function activate(id) {
         const selected = Array.from(buttons).find(function(button){ return button.dataset.tab === id; });
+        // A tab ported to the Slim/Twig dashboard (ui/nav.php `route`) is its own page: open it instead of an iframe.
+        if (selected && selected.dataset.href) { window.location.assign(selected.dataset.href); return; }
         const category = selected ? selected.dataset.category : '';
         groups.forEach(function(group){ group.classList.toggle('active', group.dataset.category === category); });
         buttons.forEach(function(button){
