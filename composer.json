@@ -48,6 +48,10 @@
         "classmap": [
             "core/dbmanager/Legacy/"
         ],
+        "exclude-from-classmap": [
+            "lib/logger.php",
+            "lib/postgresql.class.php"
+        ],
         "files": [
             "lib/legacy_core_functions.php"
         ]

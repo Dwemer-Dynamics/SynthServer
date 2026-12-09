@@ -23,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-require_once dirname(__DIR__, 2) . '/management_request_guard.php';
+require_once dirname(__DIR__) . '/management_request_guard.php';
 
 final class ManagementGuardMiddleware implements MiddlewareInterface
 {
