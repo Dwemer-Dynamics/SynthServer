@@ -36,6 +36,7 @@ $synthApiRoutes = [
     'books/read' => [['POST'], 'books/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
+    'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
     'tts/studio' => [['POST'], 'tts/studio.php'],
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],

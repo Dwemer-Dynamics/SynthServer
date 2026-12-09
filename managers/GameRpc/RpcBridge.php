@@ -5,7 +5,7 @@
 //   - Game side: a plugin connection becomes an RPC connection only by sending `hello` with the token the server minted for its
 //     session (protocol/v2, capability rpc.game). Requests go out as `request` frames; `response` frames come back.
 //   - Server side: the server's own workers and requests call over the loopback-only publish listener
-//     (`POST /rpc/session`, `POST /rpc/status`, `POST /rpc/call`). A call keeps its HTTP socket open until the game answers or the
+//     (`POST /rpc/session`, `POST /rpc/status`, `POST /rpc/sessions`, `POST /rpc/call`). A call keeps its HTTP socket open until the game answers or the
 //     deadline passes, so it holds one of a few bounded slots.
 //
 // Everything a plugin sends is untrusted: frames are size-capped and validated, a response is accepted only for a request this
@@ -137,6 +137,10 @@ final class RpcBridge
         }
         if ($path === '/rpc/status') {
             return [200, ['connected' => $this->isConnected($session)]];
+        }
+        if ($path === '/rpc/sessions') {
+            // The sessions whose game is bound right now (at most MAX_SESSIONS), for workers that serve no one request.
+            return [200, ['sessions' => array_keys($this->bound)]];
         }
         if ($path === '/rpc/call') {
             return $this->call($session, $body, $socket);

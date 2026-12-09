@@ -8,7 +8,11 @@
         "ext-pgsql": "*",
         "doctrine/dbal": "~4.5.0",
         "doctrine/migrations": "^3.9",
-        "doctrine/orm": "^3.7"
+        "doctrine/orm": "^3.7",
+        "slim/psr7": "^1.7",
+        "slim/slim": "^4.15",
+        "slim/twig-view": "^3.4",
+        "twig/twig": "^3.22"
     },
     "config": {
         "platform": {

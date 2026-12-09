@@ -37,7 +37,9 @@ uses for the server (typically `0.0.0.0` inside WSL behind a Windows port rule, 
 port; never forward the publish port. The channel has no authentication because a frame carries nothing a listener could
 use. The plugin connects to the host of its `BaseUrl` on the acknowledged port.
 
-`service/manager.php` and `service/start.sh` do not start it. Start it yourself, or leave it off.
+`service/start.sh` keeps one running beside the workers and starts it again within 5 seconds if it stops;
+`SYNTH_NOTIFY_SERVER=0` turns that off. `tools/deploy-synthserver-wsl.ps1` restarts it from the new code through
+`tools/notify-server-wsl.sh` and warns when `php bin/notify-server.php --check` fails. Without it the plugin polls.
 
 ## Publishers
 

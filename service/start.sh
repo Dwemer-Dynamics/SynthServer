@@ -68,16 +68,17 @@ fi
 
 TTS_SUPERVISOR_PID=""
 GENERAL_LANE_PID=""
+NOTIFY_PID=""
 MANAGER_PID=""
 SLEEP_PID=""
 
 # Stop and reap the children this supervisor owns, even while a manager tick is busy.
 cleanup_service_children() {
     trap - EXIT TERM INT
-    for child_pid in "$LISTENER_PID" "$TTS_SUPERVISOR_PID" "$GENERAL_LANE_PID" "$MANAGER_PID" "$SLEEP_PID"; do
+    for child_pid in "$LISTENER_PID" "$TTS_SUPERVISOR_PID" "$GENERAL_LANE_PID" "$NOTIFY_PID" "$MANAGER_PID" "$SLEEP_PID"; do
         if [[ "$child_pid" =~ ^[1-9][0-9]*$ ]]; then kill "$child_pid" 2>/dev/null; fi
     done
-    for child_pid in "$LISTENER_PID" "$TTS_SUPERVISOR_PID" "$GENERAL_LANE_PID" "$MANAGER_PID" "$SLEEP_PID"; do
+    for child_pid in "$LISTENER_PID" "$TTS_SUPERVISOR_PID" "$GENERAL_LANE_PID" "$NOTIFY_PID" "$MANAGER_PID" "$SLEEP_PID"; do
         # The nested lane supervisors have their own one-second child shutdown bound.
         stop_service_child "$child_pid" 40
     done
@@ -104,6 +105,32 @@ run_worker_lane() {
         done
     ) &
 }
+
+# Keep the wake-up and game-RPC channel (bin/notify-server.php) running beside the workers. One that already answers (for
+# example one the deploy started) is left alone; a stopped one is started again within 5 seconds. SYNTH_NOTIFY_SERVER=0 turns
+# this off, and without the channel the plugin polls exactly as before.
+run_notify_server() {
+    (
+        exec 9>&-
+        trap 'stop_service_child "$notify_pid"; exit' TERM INT
+        while true; do
+            if ! php "$SERVER_ROOT/bin/notify-server.php" --check >/dev/null 2>&1; then
+                php "$SERVER_ROOT/bin/notify-server.php" &>> "$SERVICE_LOG" &
+                notify_pid=$!
+                wait "$notify_pid"
+                notify_pid=""
+            fi
+            sleep 5 &
+            notify_pid=$!
+            wait "$notify_pid"
+            notify_pid=""
+        done
+    ) &
+}
+if [ "${SYNTH_NOTIFY_SERVER:-1}" != "0" ]; then
+    run_notify_server
+    NOTIFY_PID=$!
+fi
 
 if [ "$LEGACY_MANAGER" = "1" ]; then
 # Speech deadlines cannot wait for slower profile/memory tasks in the manager.
