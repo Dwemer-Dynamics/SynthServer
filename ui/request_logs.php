@@ -334,13 +334,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 
 <link rel="stylesheet" href="<?php echo h($webRoot); ?>/ui/css/main.css">
 <style>
-    main {
-        padding-top: <?= $isEmbedded ? "20px" : "120px" ?>;
-        padding-bottom: 40px;
-        padding-left: 10px;
-        padding-right: 10px;
-    }
-
     footer {
         display: <?= $isEmbedded ? "none" : "block" ?>;
     }
@@ -578,10 +571,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
     }
 
     @media (max-width: 900px) {
-        main {
-            padding-top: <?= $isEmbedded ? "10px" : "100px" ?>;
-        }
-
         .table-container {
             max-height: none;
         }
@@ -598,8 +587,8 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 </style>
 
 <main class="container-fluid">
+    <?php echo synth_page_head('Request Logs', 'Requests sent to LLM services, newest first.', '', 'page-title'); ?>
     <div class="tab-content">
-        <h1 id="page-title" class="page-title">Request to LLM Services Log</h1>
 
         <div class="btn-row mt-3">
             <?php if ($page > 1): ?>

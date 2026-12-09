@@ -481,10 +481,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
         }
     </style>
 <main class="page-wrap container-fluid">
-    <div class="page-header">
-        <h1>WorldKnowledge Audit</h1>
-        <div>Review WorldKnowledge retrieval attempts, selected topics, ranks, and captured search signals.</div>
-    </div>
+    <?php echo synth_page_head('WorldKnowledge Audit', 'Review WorldKnowledge retrieval attempts, selected topics, ranks, and captured search signals.'); ?>
 
     <div class="toolbar-wrap">
         <div>

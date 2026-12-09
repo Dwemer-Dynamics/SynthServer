@@ -74,14 +74,7 @@ $isEmbed = (isset($_GET['embed']) && $_GET['embed'] == '1');
 ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."tmpl".DIRECTORY_SEPARATOR."head.html");
 ?><script src="https://cdn.jsdelivr.net/npm/chart.js"></script><link rel="stylesheet" href="<?php echo htmlspecialchars($webRoot, ENT_QUOTES); ?>/ui/css/main.css"><style>
- main {
- padding-top: 20px;
- padding-bottom: 40px;
- padding-left: 5%;
- padding-right: 5%;
- width: 100%;
- margin: 0;
- }
+ main { width: 100%; }
 
  .page-header {
  text-align: center;
@@ -186,10 +179,7 @@ include(__DIR__.DIRECTORY_SEPARATOR."tmpl".DIRECTORY_SEPARATOR."head.html");
  }
 
  @media (max-width: 768px) {
- main {
- padding-left: 3%;
- padding-right: 3%;
- }
+
 
  .page-header h1 {
  font-size: 1.6em;
@@ -203,7 +193,7 @@ include(__DIR__.DIRECTORY_SEPARATOR."tmpl".DIRECTORY_SEPARATOR."head.html");
  flex-direction: column;
  }
  }
-</style><main><div class="page-header"><h1> Cost Distribution by Request Type</h1><h3><?php echo htmlspecialchars($period_label, ENT_QUOTES); ?></h3><h3>Total Cost: $<?php echo number_format($total_sum, 2); ?></h3></div><div class="filters"><form method="GET" action="" id="filterForm"><label><input type="radio" name="filter" value="today" <?php echo $filter_type === 'today' ? 'checked' : ''; ?>>
+</style><main><?php echo synth_page_head('Cost Breakdown', 'Cost distribution by request type · ' . $period_label . ' · Total cost: $' . number_format($total_sum, 2)); ?><div class="filters"><form method="GET" action="" id="filterForm"><label><input type="radio" name="filter" value="today" <?php echo $filter_type === 'today' ? 'checked' : ''; ?>>
  Today
  </label><label>
  Filter by Date:

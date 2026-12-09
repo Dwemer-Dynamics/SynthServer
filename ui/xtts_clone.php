@@ -3325,14 +3325,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
 <style>
     /* Font Face Declaration */
     /* Override main container styles */
-    main {
-        padding-top: 80px;
-        padding-bottom: 40px;
-        padding-left: 10%;
-        padding-right: 10%;
-        width: 100%;
-        margin: 0;
-    }
+    main { width: 100%; }
 
     /* Override footer styles */
     footer {
@@ -3812,10 +3805,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
 
     /* Responsive Design */
     @media (max-width: 768px) {
-        main {
-            padding-left: 5%;
-            padding-right: 5%;
-        }
+
 
         .content-grid {
             grid-template-columns: 1fr;
@@ -3847,10 +3837,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
     }
 
     @media (max-width: 480px) {
-        main {
-            padding-left: 2%;
-            padding-right: 2%;
-        }
+
 
         .page-header h1 {
             font-size: 1.5em;
@@ -3878,7 +3865,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
 <?php if ($isEmbed): ?>
 <style>
     /* Embedded in hub: remove extra top padding since navbar is hidden */
-    main { padding-top: 20px; }
+
 </style>
 <?php endif; ?>
 
@@ -3891,10 +3878,11 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
         <span class="message"></span>
     </div>
 
-    <div class="page-header">
-        <h1>Voice Management
-        </h1>
-        <p class="page-subtitle">Manage voice samples and pronunciations across XTTS, Chatterbox, PocketTTS, OmniVoice, Cartesia, and Inworld.</p>
+    <div class="page-header chim-page-head synth-page-head">
+        <h1 class="api-title chim-page-head-title synth-page-head-title">TTS Studio</h1>
+        <p class="page-subtitle chim-page-head-note synth-page-head-note">Manage voice samples and pronunciations across XTTS, Chatterbox, PocketTTS, OmniVoice, Cartesia, and Inworld.</p>
+    </div>
+    <div class="page-header-lead">
         <p class="page-note"><strong>Note:</strong> XTTS, Chatterbox, and PocketTTS share a simple voice sample flow. OmniVoice imports voices into the selected language library.</p>
     </div>
 

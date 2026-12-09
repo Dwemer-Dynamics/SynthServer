@@ -28,6 +28,8 @@ require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 
 $TITLE = "Roleplay";
 $BODY_CLASS = 'hub-page';
+// The Roleplay tab row (tmpl/events_memories_navigation.php, from ui/nav.php) is this page's section row.
+$SYNTH_NAV_OWN_ROW = true;
 
 ob_start();
 
@@ -508,6 +510,16 @@ function getTimeColor($time) {
 ?><!-- Modal HTML --><div id="contentModal" class="modal"><div class="modal-content"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;"><h2 style="margin: 0; color: var(--synth-accent); font-family: 'Gothic821', sans-serif;"> Prompt Viewer</h2><div><button id="copyPromptBtn" class="btn-base btn-primary" style="margin-right: 10px; padding: 8px 16px;"> Copy</button><span class="close">&times;</span></div></div><div id="modalText"></div></div></div><main class="container-fluid events-memories-page"><div class="tab-container"><?php
  $eventsMemoriesActiveTab = $activeTab;
  include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'events_memories_navigation.php');
+ // One header bar for the open tab. The Adventure Log, Diaries and PipVision tabs are pages in an iframe that bring
+ // their own header bar, so this page draws none for them.
+ $eventsMemoriesHeads = [
+  'eventlog' => ['Events', 'The events of the selected playthrough, as the game sent them.'],
+  'memory' => ['Memories', 'Memory summaries the NPCs keep of what happened.'],
+  'quests' => ['Active Quests', 'The quests the game reports as active.'],
+ ];
+ if (isset($eventsMemoriesHeads[$activeTab])) {
+  echo synth_page_head($eventsMemoriesHeads[$activeTab][0], $eventsMemoriesHeads[$activeTab][1]);
+ }
 ?><!-- Event Log Tab --><div id="eventlog-tab" class="tab-content <?php echo $activeTab === 'eventlog' ? 'active' : ''; ?>"><?php
  // Add subtitle description
  echo "<div style='background: #2a2a2a; border-left: 4px solid var(--synth-accent); padding: 12px 15px; border-radius: 5px; margin: 15px 0; font-size: 0.9em;'>";

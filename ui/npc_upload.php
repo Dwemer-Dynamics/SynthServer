@@ -467,14 +467,7 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Font Face Declaration */
  /* Override main container styles */
- main {
- padding-top: 80px; /* Space for navbar */
- padding-bottom: 40px; /* Reduced space for footer */
- padding-left: 10%;
- padding-right: 10%;
- width: 100%;
- margin: 0;
- }
+ main { width: 100%; }
 
  /* Override footer styles */
  footer {
@@ -771,10 +764,7 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
 
  /* Responsive Design */
  @media (max-width: 768px) {
- main {
- padding-left: 5%;
- padding-right: 5%;
- }
+
 
  .search-container {
  min-width: 200px;
@@ -807,10 +797,7 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
  }
 
  @media (max-width: 480px) {
- main {
- padding-left: 2%;
- padding-right: 2%;
- }
+
 
  .page-header h1 {
  font-size: 1.5em;
@@ -826,9 +813,8 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
  }
 </style><?php if ($isEmbed): ?><style>
  /* Embedded in hub: remove extra top padding since navbar is hidden */
- main { padding-top: 20px; }
-</style><?php endif; ?><main><div id="toast" class="toast-notification"><span class="message"></span></div><div class="page-header"><h1>NPC Biography Management
- </h1><p class="page-subtitle">Create custom character profiles for AI NPCs during roleplay</p></div><div class="indent5"><div class="content-section"><h1>Batch Upload</h1><form action="" method="post" enctype="multipart/form-data"><h3><strong>Please use underscores instead of spaces.</strong></h3><h4>Example: Doc Mitchell becomes doc_mitchell</h4><div><label for="csv_file">Select .csv file to upload:</label><br><input type="file" name="csv_file" id="csv_file" accept=".csv" required></div><div class="button-group"><input type="submit" name="submit_csv" value="Upload CSV" class="action-button upload-csv"><a href="?action=download_example" class="action-button download-csv">Download Example CSV</a><a href="?action=export_custom_npcs" class="action-button" style="background: rgba(var(--synth-accent-rgb), 0.8);">Export Custom NPCs</a></div><p><strong>Relationships column:</strong> Use a JSON object seed such as <code>{"Player":{"aff":25,"type":"professional"}}</code>. Prose no longer seeds the relationship affinity system.</p><p>You can verify that NPC data has been uploaded successfully by going to
+
+</style><?php endif; ?><main><div id="toast" class="toast-notification"><span class="message"></span></div><?php echo synth_page_head('NPC Biographies', 'Create custom character profiles for AI NPCs during roleplay'); ?><div class="indent5"><div class="content-section"><h1>Batch Upload</h1><form action="" method="post" enctype="multipart/form-data"><h3><strong>Please use underscores instead of spaces.</strong></h3><h4>Example: Doc Mitchell becomes doc_mitchell</h4><div><label for="csv_file">Select .csv file to upload:</label><br><input type="file" name="csv_file" id="csv_file" accept=".csv" required></div><div class="button-group"><input type="submit" name="submit_csv" value="Upload CSV" class="action-button upload-csv"><a href="?action=download_example" class="action-button download-csv">Download Example CSV</a><a href="?action=export_custom_npcs" class="action-button" style="background: rgba(var(--synth-accent-rgb), 0.8);">Export Custom NPCs</a></div><p><strong>Relationships column:</strong> Use a JSON object seed such as <code>{"Player":{"aff":25,"type":"professional"}}</code>. Prose no longer seeds the relationship affinity system.</p><p>You can verify that NPC data has been uploaded successfully by going to
  <b>Server Actions -> Database Manager -> configured SYNTH database -> public -> bio_templates_custom</b>.</p><p>All uploaded biographies will be saved into the <code>bio_templates_custom</code> table. This overwrites any entries in the regular table.</p><p>Also you can check the merged view at
  <b>Server Actions -> Database Manager -> configured SYNTH database -> public -> Views (Top bar) -> combined_bio_templates</b>.</p><p><strong>Export Custom NPCs:</strong> Download all your custom NPC entries as a CSV file for backup or sharing purposes. The exported file will include all custom entries with their extended profiles and voice overrides.</p></form><form action="" method="post"><input
  type="submit"

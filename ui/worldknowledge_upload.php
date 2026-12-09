@@ -553,14 +553,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 <link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css">
 <style>
     /* Override main container styles */
-    main {
-        padding-top: 20px; /* Top padding */
-        padding-bottom: 40px; /* Reduced space for footer */
-        padding-left: 10%;
-        padding-right: 10%;
-        width: 100%;
-        margin: 0;
-    }
+    main { width: 100%; }
 
     /* Override footer styles */
     footer {
@@ -1199,10 +1192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     /* Responsive Design */
     @media (max-width: 768px) {
-        main {
-            padding-left: 5%;
-            padding-right: 5%;
-        }
+
 
         .content-grid {
             grid-template-columns: 1fr;
@@ -1237,10 +1227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 
     @media (max-width: 480px) {
-        main {
-            padding-left: 2%;
-            padding-right: 2%;
-        }
+
 
         .page-header h1 {
             font-size: 1.5em;
@@ -1273,7 +1260,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 <?php if ($isEmbed): ?>
 <style>
     /* Embedded in hub: remove extra top padding since navbar is hidden */
-    main { padding-top: 20px; }
+
 </style>
 <?php endif; ?>
 
@@ -1282,11 +1269,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         <span class="message"></span>
     </div>
 
-    <div class="page-header">
-        <h1 id="page-title">
-            <img src="<?php echo $webRoot; ?>/ui/images/worldknowledge.svg" alt="" style="vertical-align:bottom;" width="32" height="32">
-            <span id="title-text">World Knowledge</span>
-        </h1>
+    <div class="page-header chim-page-head synth-page-head">
+        <h1 id="page-title" class="api-title chim-page-head-title synth-page-head-title"><span id="title-text">World Knowledge</span></h1>
+    </div>
+    <div class="page-header-lead">
 
         <div id="header-content">
             <!-- Regular WorldKnowledge Content -->

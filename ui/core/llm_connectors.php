@@ -185,7 +185,7 @@ ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css?v=<?php echo (int) @filemtime(dirname(__DIR__) . '/css/main.css'); ?>"><style>
 /* Match WorldKnowledge page spacing and title styling */
-main { padding: 10px 5px 5px; }
+
 
 /* Page header is the shared compact inline row (.synth-page-head in synth-theme.css). */
 .llm-left .llm-title { font-family: 'Gothic821', serif; word-spacing: 6px; }
