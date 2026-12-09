@@ -86,6 +86,14 @@ default NPC profile's Standard LLM, and only when pressed. Player is `/ui/config
 `ui/core/player_management.php` keeps voice, stats and inventory until R13. Data: `GET /api/v1/home/summary`,
 `GET /api/v1/player/summary`, `PATCH /api/v1/player/background` and the read-only edit API.
 
+The library pages followed (P38): `/ui/configuration?tab=npcbio|items|worldknowledge` (NPC Biographies, Descriptions,
+World Knowledge) share `layouts/library.twig`, `assets/library.css` and `SynthUi.library` (`assets/lib/library.js`,
+loaded by that layout only): one list of stock and your rows with a Source column, letter and source filters, search,
+a pager and an edit dialog. Biographies and Descriptions read and write the edit API entities directly (stock rows are
+the read-only `npc-biography-template` and `item-description`); World Knowledge reads `worldknowledge-article` and writes
+through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
+delete-all and the catalog sync stay on the legacy pages until the cutover.
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for
