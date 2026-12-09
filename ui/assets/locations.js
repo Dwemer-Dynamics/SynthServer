@@ -180,7 +180,9 @@ SynthUi.page('locations', ctx => {
             pager.querySelector('[data-range]').textContent = total
                 ? (state.offset + 1) + '–' + (state.offset + items.length) + ' of ' + total.toLocaleString() : '';
         } catch (error) {
-            if (error?.name !== 'AbortError') status(line, error.message || 'The locations could not be read.', 'error');
+            if (error?.name === 'AbortError') return;
+            status(line, error.message || 'The locations could not be read.', 'error');
+            root.querySelector('[data-sync-summary]').textContent = 'The sync state could not be read.';
         }
     };
     // The empty-list line: past the end of the list, or a catalog the game has not filled yet.
