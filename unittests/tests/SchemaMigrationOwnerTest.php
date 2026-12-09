@@ -26,7 +26,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     // The location catalog sync state (core_location_catalog_state).
     private const EIGHTH = 'Synth\\Migrations\\Version20261208150000';
     // Runtime actors: core_context_event.context_metadata and the manifest revision's last_seen_at.
-    private const NINTH = 'Synth\\Migrations\\Version20261208160000';
+    private const NINTH = 'Synth\\Migrations\\Version20261208180000';
     private const LATER = 'Synth\\Migrations\\Version29990101000001';
     private const LOCK = "SELECT pg_advisory_lock(hashtextextended('synth-schema-migrations', 0))";
 

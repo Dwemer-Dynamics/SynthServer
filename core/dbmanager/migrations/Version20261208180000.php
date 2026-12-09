@@ -17,7 +17,7 @@ use Doctrine\Migrations\AbstractMigration;
 //   this column, not the revision id.
 // Uses addSql() only, like every migration here, and every statement is idempotent: a fresh install and an upgrade end
 // in the same structure, and existing rows get '{}' and now().
-final class Version20261208160000 extends AbstractMigration
+final class Version20261208180000 extends AbstractMigration
 {
     public function getDescription(): string
     {
