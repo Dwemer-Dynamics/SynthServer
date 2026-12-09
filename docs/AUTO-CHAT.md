@@ -9,7 +9,7 @@ Open checks are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#auto-chat).
 
 ## Contract
 
-- `AUTOCHAT` is in the closed control vocabulary (`lib/synth_control.php`) and the v2 mode enum
+- `AUTOCHAT` is in the closed control vocabulary (`managers/ContextManager/Native/synth_control.php`) and the v2 mode enum
   (`protocol/v2/schemas/control.schema.json`). It arrives as a `control` mode write or as
   `payload.control.mode` on `input_text`/`input_audio`. No setting, table or capability is added.
 - Native `/talk` (`intent: "conversation"`) refuses it as `conversation_mode_unsupported`.
@@ -19,7 +19,7 @@ Open checks are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#auto-chat).
   `SYNTH_AUTOCHAT_FAILURES` (for example `provider_unsupported` or `rewrite_output_unsafe`). It
   makes no NPC call and writes no echo, generated history or player line.
 
-## Turn (`main_synth_pipeline.php`, `lib/synth_autochat.php`)
+## Turn (`main_synth_pipeline.php`, `managers/Conversation/Rechat/synth_autochat.php`)
 
 1. The claimed input binds its context. The social-task directive check, gift-menu handoff and
    raw-intent shortcuts (action classifier, wait, combat identification, quest report) skip the
@@ -28,7 +28,7 @@ Open checks are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#auto-chat).
    typed text and `dialogue_origin_policies.input_text` holds that same text. For `input_audio`
    the canonical event keeps only its original audio media reference (it gains no text), and the
    trusted server transcript is frozen in `dialogue_origin_policies.input_text`.
-3. One rewrite call (`lib/synth_player_rewrite.php`, `drivers/llm/PlayerRewriteDriver.php`)
+3. One rewrite call (`managers/Conversation/Rechat/synth_player_rewrite.php`, `drivers/llm/PlayerRewriteDriver.php`)
    replaces only the derived input text; the raw transcript echo is suppressed.
 4. The generated line is stored once as the turn's player history row and published once as player
    speech. The NPC then answers with the existing response policy, actions and continuations.

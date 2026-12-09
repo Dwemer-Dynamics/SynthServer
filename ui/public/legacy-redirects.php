@@ -32,4 +32,13 @@ return [
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
     ],
+    // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
+    // the cutover (R13); only their Configuration hub tabs move.
+    'core/config_hub.php' => [
+        ['tab' => 'llm', 'to' => '/configuration?tab=llm'],
+        ['tab' => 'ttscfg', 'to' => '/configuration?tab=ttscfg'],
+        ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
+        ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
+        ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
+    ],
 ];

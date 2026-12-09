@@ -5,7 +5,7 @@ namespace Synth\Api\V2;
 use Synth\Core\NarratorOutput;
 
 require_once dirname(__DIR__, 2).'/core/contracts/narrator.php';
-require_once dirname(__DIR__, 2).'/lib/response.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/response.php';
 
 // Request-local NDJSON output and liveness for one v2 request. Lines use the shared wire encoders and route
 // recorder; the body kept here is the replayable response stored with the request's first terminal outcome.

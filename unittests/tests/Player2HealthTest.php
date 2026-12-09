@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/player2_health.php';
+require_once __DIR__ . '/../../workers/Player2/Native/player2_health.php';
 
 final class Player2HealthTest extends TestCase
 {

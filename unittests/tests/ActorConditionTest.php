@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/request.php';
-require_once dirname(__DIR__, 2) . '/lib/response.php';
+require_once dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2) . '/managers/ContextManager/ActorConditionValidator.php';
 require_once dirname(__DIR__, 2) . '/managers/ContextManager/ConditionProjector.php';
 
@@ -36,7 +36,7 @@ final class ActorConditionTest extends TestCase
     {
         foreach (glob(self::ROOT . '/protocol/v2/fixtures/valid/context-actor-condition*.json') as $file) {
             // A rejection prints an error and exits, so admission runs in its own process and must say ACCEPTED.
-            $script = 'require ' . var_export(self::ROOT . '/lib/request.php', true) . ';synth_protocol_validate_event(json_decode('
+            $script = 'require_once ' . var_export(self::ROOT . '/managers/ListenerManager/Native/request.php', true) . ';synth_protocol_validate_event(json_decode('
                 . var_export(file_get_contents($file), true) . ',true));echo "ACCEPTED";';
             $output = strval(shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script)));
             $this->assertStringContainsString('ACCEPTED', $output, basename($file) . ': ' . $output);
@@ -44,7 +44,7 @@ final class ActorConditionTest extends TestCase
         $invalid = glob(self::ROOT . '/protocol/v2/fixtures/invalid/context-actor-condition-*.json');
         $this->assertGreaterThanOrEqual(10, count($invalid));
         foreach ($invalid as $file) {
-            $script = 'require ' . var_export(self::ROOT . '/lib/request.php', true) . ';synth_protocol_validate_event(json_decode('
+            $script = 'require_once ' . var_export(self::ROOT . '/managers/ListenerManager/Native/request.php', true) . ';synth_protocol_validate_event(json_decode('
                 . var_export(file_get_contents($file), true) . ',true));echo "ACCEPTED";';
             $output = strval(shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED', $output, basename($file));

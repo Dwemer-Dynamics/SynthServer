@@ -2,7 +2,7 @@
 
 namespace Synth\Core;
 
-require_once dirname(__DIR__, 3).'/lib/synth_profile_state.php';
+require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
 
 // Character registry reads. Registered = an existing actor_identity-bound NPC row with a profile and its
 // primary LLM connector; never resolved by display name.

@@ -13,7 +13,7 @@ function synthBuildSavedSocialTaskContextBlock(string $npcName,array $profileDat
 {
     $event=\Synth\Bootstrap::requestEvent()['json']??[];$db=\Synth\Bootstrap::db()??null;
     if (empty(\Synth\Bootstrap::claimedRequest())||!is_object($db)||($event['protocol_version']??1)!==2)return '';
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_social_tasks.php';
+    require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_tasks.php';
     if (!synth_social_supported($event)||synth_protocol_response_is_narrator(trim($npcName)))return '';
     try {
         $context=synth_protocol_current_context($db,$event);
@@ -50,7 +50,7 @@ function synthBuildLatestDiaryReflectionBlock(string $npcName, array $profileDat
 
     try {
         if ($native) {
-            require_once dirname(__DIR__, 3).'/lib'.'/synth_diary_state.php';
+            require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_diary_state.php';
             $event=\Synth\Bootstrap::requestEvent()['json'];
             $actorId=intval($profileData['actor_identity_id'] ?? 0);
             if ($narrator) {

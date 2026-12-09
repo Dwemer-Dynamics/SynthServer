@@ -17,7 +17,7 @@ if (!is_array($job)) {
 
 $root = dirname(__DIR__);
 $path = $root . DIRECTORY_SEPARATOR;
-require_once $path . 'lib/synth_protocol_state.php';
+require_once $path . 'managers/MessageHandler/Native/synth_protocol_state.php';
 // Native five-provider jobs must be admitted and leased in PostgreSQL. Never
 // resurrect an old file envelope after cutover or delete its recovery evidence.
 $owner = $job['protocol_event'] ?? [];
@@ -60,14 +60,14 @@ if ($speaker === "" || $text === "" || $cacheSeed === "") {
 ]);
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "response.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_protocol_state.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "npc_tts_status.php");
+require_once($path . "managers/MessageHandler/Native/response.php");
+require_once($path . "managers/MessageHandler/Native/synth_protocol_state.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
+require_once($path . "lib/legacy_logger.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts.php");
+require_once($path . "managers/TtsStudio/Native/npc_tts_status.php");
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts_plan.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts_plan.php");
 
 if (synth_npc_tts_status_key($cacheKey) === "") {
     $cacheKey = md5($cacheSeed);

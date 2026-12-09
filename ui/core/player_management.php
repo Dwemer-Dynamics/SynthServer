@@ -9,7 +9,7 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 // Determine web root
 $scriptPath = $_SERVER['SCRIPT_NAME'];

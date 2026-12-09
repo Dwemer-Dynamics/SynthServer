@@ -116,7 +116,7 @@ $failure = 'SYNTH could not load its runtime files; redeploy the server.';
 try {
     require_once $root . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php';
     Logger::suspendFileWrites();
-    require_once $root . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'background_processor.php';
+    require_once $root . DIRECTORY_SEPARATOR . 'workers/Supervisor/Native/background_processor.php';
 
     $response['background_port'] = synthBackgroundProcessorPort();
     $response['background_processor'] = synthBackgroundProcessorIsRunning(0.2);

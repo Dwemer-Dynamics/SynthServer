@@ -3,12 +3,12 @@
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__.'/DaoTestDoubles.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'request.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_protocol_state.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'provider_stream.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'drivers/llm/Native/provider_stream.php';
 require_once dirname(__DIR__, 2).'/managers/MemoryManager/Native/synth_memory.php';
 require_once dirname(__DIR__, 2).'/workers/Memory/Native/synth_memory_worker.php';
-require_once dirname(__DIR__, 2).'/lib/synth_memory_dispatch.php';
+require_once dirname(__DIR__, 2).'/workers/Memory/Native/synth_memory_dispatch.php';
 
 final class RequestStreamingTest extends TestCase
 {
@@ -27,7 +27,7 @@ final class RequestStreamingTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('transferActionCodes')]
     public function testTransferReceiptAndAncestryOwnBothInventories(string $transferName): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_action_inventory.php';
+        require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_action_inventory.php';
         $event=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/transfer-inventory.json'),true);
         $giftMenu=$transferName==='OpenInventory';
         $playerItem=$transferName==='TakeItemFromPlayer';
@@ -192,7 +192,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testActionInventoryViewUsesAcceptedAncestryWithoutRewritingSnapshots(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_action_inventory.php';
+        require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_action_inventory.php';
         $equip=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/action-inventory.json'),true);
         $equip['capabilities']=array_merge($equip['capabilities'],['action.unequip_item','action.check_inventory']);
         $actor=$equip['payload']['result']['inventory']['actor'];
@@ -337,7 +337,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeMiddletermPolicyAndWholeSourceThresholds(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_middleterm.php';
+        require_once dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_middleterm.php';
         $profile=['metadata'=>['MIDDLE_TERM_MEMORY_ENABLED'=>true]];
         $this->assertTrue(synth_middleterm_enabled([],$profile));
         foreach ([false,0,'off',null] as $disabled) {
@@ -402,7 +402,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDurableSpeechRetriesStayPendingAndNeverExposeTheirInternalJobId(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_worker.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $db=new class {
             public ?array $row=null;
             public ?array $other=null;
@@ -441,7 +441,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDurableSpeechStatusReadFailuresKeepTheFailedStatusResponse(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_worker.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $dao=new class extends \Synth\Core\DbManager\Dao\WorkerJobDao {
             public ?\Throwable $primary=null;
             public ?\Throwable $active=null;
@@ -493,7 +493,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDurableSpeechInputsRequirePrivateStorageOutsideTheDocumentRoot(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_jobs.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_jobs.php';
         $root=sys_get_temp_dir().'/synth-private-input-test-'.bin2hex(random_bytes(8));
         mkdir($root,0700);$path=null;
         try {
@@ -518,7 +518,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDurableSpeechExecutionRejectsAnInheritedTransaction(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_jobs.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_jobs.php';
         $db=new class { public function isTransactionIdle(): bool { return false; } };
         try { synth_tts_run_job($db,1,dirname(__DIR__,2),static fn()=>true);$this->fail('Open transaction reached speech worker'); }
         catch (LogicException $error) { $this->assertSame('Speech worker requires an idle database connection',$error->getMessage()); }
@@ -550,7 +550,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testExplicitListenerReferencesDisambiguateReservedNpcNames(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $speaker=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save','display_name'=>'Settler'];
         $player=array_replace($speaker,['form_id'=>'0x00000014','display_name'=>'Player']);
         $named=array_replace($speaker,['form_id'=>'0x00000002','display_name'=>'The Narrator']);
@@ -561,13 +561,13 @@ final class RequestStreamingTest extends TestCase
         $named['display_name']='Player'; $context['audience']=[$named];
         $this->assertSame($named,synth_rechat_resolve_listener($speaker,['listener'=>'Player','listener_formid'=>$named['form_id']],$context)['listener']);
         $this->assertSame($player,synth_rechat_resolve_listener($speaker,['listener'=>'Sole Survivor','listener_formid'=>$player['form_id']],$context)['listener']);
-        require_once dirname(__DIR__,2).'/lib/synth_history_speech.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_history_speech.php';
         $this->assertSame([],synth_history_speech_routes(null,[],'Settler',[['type'=>'chat','history_event_id'=>1,'utterance_id'=>null]]));
     }
 
     public function testDialogueRouteUtteranceUsesExactSpeechOrMetadataId(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $line=['payload'=>['speech'=>['utterance_id'=>'utt:one']]];
         $this->assertNull(synth_rechat_route_utterance([],[]));
         $this->assertSame('utt:one',synth_rechat_route_utterance($line,[]));
@@ -589,7 +589,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testOwnedRechatEmissionRequiresClaimAndExactWireOwnerBeforeWriting(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $event=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/rechat-owned-parent.json'),true,flags:JSON_THROW_ON_ERROR);
         $keys=['SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED','SYNTH_PROTOCOL_RESPONSE_BODY'];
         $saved=[];
@@ -624,7 +624,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testRechatPolicyComesFromChosenProfileAndPreservesExplicitZeroAndFalse(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_prepare.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         $defaults=['rounds'=>9,'probability'=>90,'allow_actions'=>true,'mode'=>'group','private'=>false];
         $candidate=['profile_id'=>'42','actor_identity_id'=>'71','profile_metadata'=>[
             'RECHAT_H'=>'0','RECHAT_P'=>'100','RECHAT_ALLOW_ACTIONS'=>false,'RECHAT_MODE'=>'tight']];
@@ -647,7 +647,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testRechatCannotSelectAcrossSettlementFromSharedPlayerAudience(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_selection.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_selection.php';
         $identity=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save','display_name'=>'Settler'];
         $source=['identity'=>$identity,'npc'=>['race'=>'HumanRace'],'state'=>[
             'alive'=>true,'disabled'=>false,'life_state'=>'alive','posture'=>'normal',
@@ -675,7 +675,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testRechatRanksCanonicalParticipantsWithoutNameCollapseOrGlobalFallback(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_selection.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_selection.php';
         $a=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save','display_name'=>'Settler'];
         $b=array_replace($a,['form_id'=>'0x00000002']);
         $c=array_replace($a,['form_id'=>'0x00000003','display_name'=>'Witness']);
@@ -706,8 +706,8 @@ final class RequestStreamingTest extends TestCase
 
     public function testRechatCompletedFramingRejectsPartialForeignAndDuplicateLines(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $previous=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         $event=['request_id'=>'framing','turn_id'=>'turn','generation'=>1,'context_sequence'=>1,
             'protocol_version'=>2,'runtime_variant'=>'flat'];
@@ -738,7 +738,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeRechatBudgetPreservesConsecutiveSuccessBounds(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_admission.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_admission.php';
         $this->assertSame(0,synth_rechat_roll_budget(10,0));
         $this->assertSame(0,synth_rechat_roll_budget(0,100));
         $this->assertSame(0,synth_rechat_roll_budget(-1,100));
@@ -755,7 +755,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeRechatListenerUsesCapturedIdentityAndPreservesAmbiguity(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $a=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'Save:A','display_name'=>'Settler'];
         $b=array_replace($a,['form_id'=>'0x00000002']);
         $p=array_replace($a,['form_id'=>'0x00000014','display_name'=>'Nora']);
@@ -791,7 +791,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDialogueListenerWireIsCanonicalAndCapabilityGated(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $a=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'Save:A','display_name'=>'Settler'];
         $b=array_replace($a,['form_id'=>'0x00000002']);
         $player=array_replace($a,['form_id'=>'0x00000014','display_name'=>'Nora']);
@@ -821,7 +821,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testFreshSceneAcknowledgementRequiresCompleteOptInAndPreservesFeatureCode(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $previous=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         try {
             $caps=['dialogue.turn_ownership','dialogue.rechat.ownership','dialogue.rechat.scene'];
@@ -847,7 +847,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testAmbientNpcAcknowledgementRequiresFullOwnedListenerAndSceneOptIn(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $previous=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         $caps=['dialogue.ambient_npc','dialogue.turn_ownership','dialogue.rechat.ownership','dialogue.rechat.scene','dialogue.listener_identity'];
         try {
@@ -873,7 +873,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testQuestSupportIsAcknowledgedOnlyForAnOptedInNativeFlatInit(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $previous=$GLOBALS['SYNTH_REQUEST_EVENT']??null;
         try {
             foreach (['supported','tracking','both','player','reaction','reaction-no-history','actor','actor-only','inventory','inventory-only',
@@ -974,7 +974,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testLegacyRowTargetsRejectSqlFragmentsAndNativeNamespaces(): void
     {
-        require_once dirname(__DIR__,2).'/lib/legacy_row_management.php';
+        require_once dirname(__DIR__,2).'/core/dbmanager/Legacy/legacy_row_management.php';
         foreach (['responselog'=>'public.core_response_log','eventlog'=>'public.core_context_event','log'=>'public.core_log','diarylog'=>'public.core_memory','memory'=>'public.core_memory_log','memory_summary'=>'public.core_memory'] as $table=>$target) {
             $this->assertSame([$target,'12'],synthLegacyRowTarget(['table'=>$table,'rowid'=>12]));
         }
@@ -1003,8 +1003,8 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeMemoryHelpersCannotReachLegacyMutationsOrCounts(): void
     {
-        require_once dirname(__DIR__,2).'/lib/legacy_row_management.php';
-        require_once dirname(__DIR__,2).'/lib/memory_helper_vectordb.php';
+        require_once dirname(__DIR__,2).'/core/dbmanager/Legacy/legacy_row_management.php';
+        require_once dirname(__DIR__,2).'/managers/MemoryManager/Native/memory_helper_vectordb.php';
         $base=['rowid'=>'7','summary'=>' Saved text ','gamets_truncated'=>'100',
             'rank_any'=>0.2,'rank_all'=>0.4,'summary_revision'=>'9007199254740993'];
         $mapped=synthMemoryQueryContent([
@@ -1434,7 +1434,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeTimestampsCannotAuthorizeLegacyGlobalPruning(): void
     {
-        require_once dirname(__DIR__,2).'/lib/save_rollback.php';
+        require_once dirname(__DIR__,2).'/managers/SaveState/Native/save_rollback.php';
         $previous = $GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         $previousDb = $GLOBALS['db'] ?? null;
         $GLOBALS['db'] = new class {
@@ -1555,11 +1555,11 @@ final class RequestStreamingTest extends TestCase
                 catch (SYNTHProtocolCancelled $e) { $this->assertSame('request_cancelled', $e->getMessage()); }
                 try { synth_speech_fetch('invalid://no-network'); $this->fail('Stale speech opened'); }
                 catch (SYNTHProtocolCancelled $e) { $this->assertSame('request_cancelled', $e->getMessage()); }
-                require_once dirname(__DIR__,2).'/lib/speech_cache.php';
+                require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/speech_cache.php';
                 try { synth_speech_cache_valid('invalid://no-cache'); $this->fail('Stale speech cache read'); }
                 catch (SYNTHProtocolCancelled $e) { $this->assertSame('request_cancelled', $e->getMessage()); }
                 if (function_exists('curl_init')) {
-                    require_once dirname(__DIR__,2).'/lib/voice_clone_sync.php';
+                    require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/voice_clone_sync.php';
                     try { synth_voice_clone_sync_http_json('invalid://no-network'); $this->fail('Stale clone probe opened'); }
                     catch (SYNTHProtocolCancelled $e) { $this->assertSame('request_cancelled', $e->getMessage()); }
                     try { synth_voice_clone_sync_upload('invalid://no-network', 'unit', __FILE__); $this->fail('Stale clone upload opened'); }
@@ -1604,10 +1604,10 @@ final class RequestStreamingTest extends TestCase
         foreach (['XttsFastApi','Chatterbox','PocketTts','Cartesia','Inworld'] as $driver) {
             $this->assertStringContainsString('synth_speech_cache_valid(',file_get_contents($root.'/drivers/tts/Drivers/'.$driver.'Driver.php'));
         }
-        foreach (array_merge(glob($root.'/stt/*.php'),glob($root.'/tts/*.php'),glob($root.'/drivers/tts/Drivers/*.php')) as $path) {
+        foreach (array_merge(glob($root.'/drivers/stt/Native/stt-*.php'),glob($root.'/drivers/tts/Drivers/*.php')) as $path) {
             $source = file_get_contents($path);
             if (!str_contains($source,'synth_speech_')) continue;
-            $this->assertStringContainsString("'/lib/provider_stream.php'",$source,$path);
+            $this->assertStringContainsString("'/drivers/llm/Native/provider_stream.php'",$source,$path);
             $this->assertDoesNotMatchRegularExpression('/(?<![a-z_])curl_exec\\(/',$source,$path);
             $this->assertDoesNotMatchRegularExpression('/file_get_contents\\([^\\n]+, false,/',$source,$path);
         }
@@ -1625,7 +1625,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDurableSpeechCorruptCacheReachesGenerationWithoutRemovingEvidence(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_worker.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $root=sys_get_temp_dir().'/synth-cache-retry-'.bin2hex(random_bytes(8));
         mkdir($root.'/soundcache',0700,true);
         $key=md5('synthetic corrupt speech');
@@ -1675,7 +1675,7 @@ final class RequestStreamingTest extends TestCase
         foreach (glob($root.'/protocol/v2/fixtures/valid/*.json') as $file) {
             $event = synth_protocol_decode_json(file_get_contents($file));
             if (($event['schema'] ?? '') === 'synth.visual_context.capture.v2') {
-                require_once $root.'/lib/visual_context_request.php';
+                require_once $root.'/managers/VisualContext/Native/visual_context_request.php';
                 $this->assertSame($event, synth_visual_validate_request($event), $file);
                 continue;
             }
@@ -1686,7 +1686,7 @@ final class RequestStreamingTest extends TestCase
         foreach ([...glob($root.'/protocol/v2/fixtures/invalid/*.json'),
             $root.'/protocol/v1/fixtures/invalid/init-player-caps.json'] as $file) {
             // Ingress exits after returning its error envelope, so exercise it in a child PHP process.
-            $script = 'require '.var_export($root.'/lib/request.php', true).'; '
+            $script = 'require_once '.var_export($root.'/managers/ListenerManager/Native/request.php', true).'; '
                 .'synth_protocol_validate_event(synth_protocol_decode_json(file_get_contents('
                 .var_export($file, true).'))); echo "unexpected acceptance";';
             $output = shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
@@ -2033,7 +2033,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testActionIdsAreScopedToRuntimeSessionAndEmptyArgumentsStayObjects(): void
     {
-        require_once dirname(__DIR__, 2).'/lib/response.php';
+        require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/response.php';
         $keys = ['db', 'SYNTH_REQUEST_EVENT', 'SYNTH_CLIENT_CAPABILITIES'];
         $previous = [];
         foreach ($keys as $key) $previous[$key] = $GLOBALS[$key] ?? null;
@@ -2237,7 +2237,7 @@ final class RequestStreamingTest extends TestCase
         }
         foreach ([null,[],true,'invented','unavailable'] as $quality) {
             $invalid=array_replace($state,['inventory_observation'=>$quality]);
-            $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+            $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                 .'synth_protocol_validate_actor_state('.var_export($invalid,true).',"state");echo "ACCEPTED";';
             $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
             $this->assertStringNotContainsString('ACCEPTED',strval($output));
@@ -2269,7 +2269,7 @@ final class RequestStreamingTest extends TestCase
             }
             foreach ([null,0,1,'true','false',[]] as $invalid) {
                 $observed=array_replace($state,[$field.'_available'=>$invalid]);
-                $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+                $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                     .'synth_protocol_validate_actor_state('.var_export($observed,true).',"state");echo "ACCEPTED";';
                 $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code)));
                 $this->assertStringContainsString('invalid_actor_state',$output);
@@ -2315,7 +2315,7 @@ final class RequestStreamingTest extends TestCase
         foreach (['complete','partial'] as $quality) $invalidStates[]=array_replace($unavailable,['faction_completeness'=>$quality]);
         $invalidStates[]=array_replace($unavailable,['factions'=>$state['factions']]);
         foreach ($invalidStates as $invalid) {
-            $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+            $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                 .'synth_protocol_validate_actor_state('.var_export($invalid,true).',"state");echo "ACCEPTED";';
             $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code)));
             $this->assertStringContainsString('invalid_actor_state',$output);
@@ -2459,7 +2459,7 @@ final class RequestStreamingTest extends TestCase
             }
             foreach ([null,true,[],'invented','cached','unavailable'] as $quality) {
                 $invalid=array_replace($payload,['audience_observation'=>$quality]);
-                $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+                $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                     .'synth_protocol_validate_payload("context",'.var_export($invalid,true).','.$version.');echo "ACCEPTED";';
                 $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
                 $this->assertStringNotContainsString('ACCEPTED',strval($output));
@@ -2492,7 +2492,7 @@ final class RequestStreamingTest extends TestCase
         }
         foreach ([null,true,[],'invented','unavailable'] as $quality) {
             $invalid=array_replace($quest,['objectives_observation'=>$quality]);
-            $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+            $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                 .'synth_protocol_validate_quest_state('.var_export($invalid,true).',"quest");echo "ACCEPTED";';
             $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
             $this->assertStringNotContainsString('ACCEPTED',strval($output));
@@ -2507,7 +2507,7 @@ final class RequestStreamingTest extends TestCase
             }
             foreach ([null,[],'invented','unavailable'] as $quality) {
                 $invalid=array_replace($payload,['active_quests_observation'=>$quality]);
-                $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+                $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                     .'synth_protocol_validate_payload("context",'.var_export($invalid,true).','.$version.');echo "ACCEPTED";';
                 $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
                 $this->assertStringNotContainsString('ACCEPTED',strval($output));
@@ -2645,7 +2645,7 @@ final class RequestStreamingTest extends TestCase
             foreach ([null,[],true,'invented','unavailable'] as $quality) {
                 $invalid=array_replace($payload,[$field.'_observation'=>$quality]);
                 foreach ([1,2] as $version) {
-                    $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+                    $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                         .'synth_protocol_validate_payload("context",'.var_export($invalid,true).','.$version.');echo "ACCEPTED";';
                     $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
                     $this->assertStringNotContainsString('ACCEPTED',strval($output));
@@ -3087,7 +3087,7 @@ final class RequestStreamingTest extends TestCase
         $GLOBALS['SYNTH_NAME'] = 'Preston';
         $GLOBALS['BASE_FUNCTIONS'] = [];
         $GLOBALS['db'] = null;
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         restore_error_handler(); // Keep PHPUnit's handler instead of the application's handler.
         require_once dirname(__DIR__, 2).'/functions/functions.php';
         require_once dirname(__DIR__, 2).'/lib/core/narrator.class.php';
@@ -3255,7 +3255,7 @@ final class RequestStreamingTest extends TestCase
             $invalidBatches[]=['batch_id'=>'quest:invalid','events'=>[array_replace($record,$change)]];
         }
         foreach ($invalidBatches as $invalid) {
-            $code='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';'
+            $code='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';'
                 .'synth_protocol_validate_quest_events('.var_export($invalid,true).'); echo "ACCEPTED";';
             $output=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code));
             $error=json_decode(strval($output),true,flags:JSON_THROW_ON_ERROR);
@@ -3427,7 +3427,7 @@ final class RequestStreamingTest extends TestCase
         $payload = json_decode($request[3], true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('Preston Garvey', $payload['actor_states'][0]['actor']['display_name']);
     }
-    /** Source of a stateful provider, which lives in drivers/llm/Drivers/ behind its connector/ hook. */
+    /** Source of a stateful provider, which lives in drivers/llm/Drivers/. */
     private static function providerDriverSource(string $driver): string
     {
         require_once dirname(__DIR__, 2).'/drivers/llm/LlmWrapper.php';

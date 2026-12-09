@@ -1,8 +1,8 @@
 <?php
 if (PHP_SAPI!=='cli') { http_response_code(404);exit; }
 $root=dirname(__DIR__);
-require_once $root.'/lib/fallout_content_pack.php';
-require_once $root.'/lib/worldknowledge_catalog.php';
+require_once $root.'/managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php';
+require_once $root.'/managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
 $pack=synthLoadFalloutContentPack($root);
 $world=synthWorldKnowledgeLoadFactoryCatalog($root);
 synthWorldKnowledgeLoadNpcAccessTags($root);

@@ -19,7 +19,7 @@ try {
     require $root . '/conf/conf.php';
     require_once $root . '/lib/postgresql.class.php';
     \Synth\Bootstrap::set('db', new sql());
-    require_once $root . '/tts/tts-inworld.php';
+    \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
     $row = \Synth\Bootstrap::db()->fetchOne("SELECT t.metadata,t.api_key_id,t.local_api_key_id FROM core_tts_connector t WHERE t.id={$connector} AND t.driver='inworld'");
     if (!$row) throw new RuntimeException('Inworld connector not found');
     $row['api_key'] = ApiBadge::keyForConnector($row, 'Inworld');

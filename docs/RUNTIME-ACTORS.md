@@ -426,7 +426,7 @@ separately as acceptance evidence** (`docs/ALPHA-ACCEPTANCE.md`).
 
 ## 8.1 Code placement (target structure)
 
-New code goes in the chevo-shaped homes; legacy directories (`lib/`, `processor/`, `connector/`, `tts/`, `stt/`, `itt/`, `service/`, `main.php`)
+New code goes in the chevo-shaped homes; legacy directories (`lib/`, `processor/`, `service/`, `main.php`)
 are frozen and get only thin call-through hooks. Nothing is moved.
 
 | Concern | Home | Namespace |

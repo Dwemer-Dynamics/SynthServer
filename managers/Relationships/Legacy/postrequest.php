@@ -33,10 +33,10 @@
  * NOTE: This needs to be called from processor/postrequest.php
  * Add this line at the end of processor/postrequest.php:
  *
- *   require_once(__DIR__."/../ext/relationship_system/postrequest.php");
+ *   require_once(__DIR__."/../managers/Relationships/Legacy/postrequest.php");
  */
 
-require_once \Synth\Bootstrap::enginePath() . "lib/relationship_runtime.php";
+require_once \Synth\Bootstrap::enginePath() . "managers/Relationships/Native/relationship_runtime.php";
 
 // Native evidence is accepted only by final protocol completion. Its dedicated lanes run in the service manager.
 if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)===2) return;
@@ -47,7 +47,7 @@ if (!synthRelationshipSettingEnabled()) {
 }
 
 // Ensure Logger is available
-require_once \Synth\Bootstrap::enginePath() . "lib/logger.php";
+require_once \Synth\Bootstrap::enginePath() . "lib/legacy_logger.php";
 
 // Entry-level logging - track when this file is loaded and for which NPC
 $_relEntryNpcName = \Synth\Bootstrap::config("SYNTH_NAME") ?? 'NULL';

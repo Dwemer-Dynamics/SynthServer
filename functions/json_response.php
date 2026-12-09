@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../lib/autoload.php';
-    require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."emote_moods.php");
+    require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."managers/CharacterManager/Native/emote_moods.php");
 
     $FUNC_LIST = &\Synth\Bootstrap::ref('FUNC_LIST');
     $responseTemplate = &\Synth\Bootstrap::ref('responseTemplate');
@@ -257,7 +257,7 @@ require_once __DIR__ . '/../lib/autoload.php';
                     $attackTargets=\Synth\Bootstrap::config("FUNCTION_PARM_INSPECT");
                     $attackEvent=\Synth\Bootstrap::requestEvent()['json'] ?? [];
                     if (($attackEvent['protocol_version'] ?? 1)===2) {
-                        require_once dirname(__DIR__).'/lib/synth_attack_actions.php';
+                        require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_attack_actions.php';
                         $attackContext=synth_protocol_current_context(\Synth\Bootstrap::db(),$attackEvent);
                         $attackActor=$attackContext ? synth_protocol_response_actor_identity(\Synth\Bootstrap::db(),$attackEvent,$attackContext) : null;
                         $attackTargets=$attackActor ? array_column(synth_attack_targets($attackContext,$attackActor),'display_name') : [];

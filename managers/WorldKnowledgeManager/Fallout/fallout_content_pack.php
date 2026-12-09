@@ -1,7 +1,7 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_runtime.php';
-require_once dirname(__DIR__, 3).'/lib/synth_biography.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/synth_runtime.php';
+require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
 
 require_once __DIR__.'/fallout_content_catalog.php';
 
@@ -71,7 +71,7 @@ function synthInstallFalloutContentPack(object $db,string $root,bool $fillExisti
 // recording together without committing any transaction supplied by its caller.
 function synthInstallFalloutContentBundle(object $db,string $root,bool $fillExistingProfiles=false): array
 {
-    require_once dirname(__DIR__, 3).'/lib/worldknowledge_catalog.php';
+    require_once dirname(__DIR__, 3).'/managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
     synthLoadFalloutContentPack($root);
     synthWorldKnowledgeLoadFactoryCatalog($root);
     synthWorldKnowledgeLoadNpcAccessTags($root);

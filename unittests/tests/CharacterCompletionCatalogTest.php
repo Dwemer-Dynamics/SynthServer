@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/fallout_content_pack.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php';
 
 final class CharacterCompletionCatalogTest extends TestCase
 {

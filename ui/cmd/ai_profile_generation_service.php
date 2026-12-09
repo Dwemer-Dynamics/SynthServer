@@ -8,13 +8,13 @@ if (!defined("MINIMUM_SENTENCE_SIZE")) {
 }
 
 $aiProfileEnginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
-require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php";
+require_once $aiProfileEnginePath . "drivers/llm/Native/model_dynmodel.php";
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php";
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
-require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
-require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php";
-require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "dynamic_update_util.php";
-require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "lazy_xml.php";
+require_once $aiProfileEnginePath . "lib/legacy_logger.php";
+require_once $aiProfileEnginePath . "managers/ContextManager/Native/utils_game_timestamp.php";
+require_once $aiProfileEnginePath . "workers/Profiles/Native/dynamic_update_util.php";
+require_once $aiProfileEnginePath . "drivers/llm/Native/lazy_xml.php";
 require_once __DIR__ . DIRECTORY_SEPARATOR . "ai_profile_generation_helper.php";
 
 function aiProfileTargetFields(): array

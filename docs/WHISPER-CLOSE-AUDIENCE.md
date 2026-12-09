@@ -19,7 +19,7 @@ A separate receipt-gating change would need to cover:
 - Client terminal receipts in src/client/speech_receipts.hpp, including ordinary replies and follow-ups.
 - Ordinary utterance creation in lib/chat_helper_functions.php and proven response routing.
 - Receipt ownership and history insertion in core/dbmanager/repositories/UtteranceRepository.php.
-- Ordinary history and memory readers in lib/data_functions.php, lib/chat_helper_functions.php, and lib/synth_memory.php.
+- Ordinary history and memory readers in lib/data_functions.php, lib/chat_helper_functions.php, and managers/MemoryManager/Native/synth_memory.php.
 - Text, transcribed audio, rechat, and action-result replies; duplicate/conflicting receipts; interruption, cancellation, replacement, and older-save cutoffs.
 
 Globally hiding emitted rows without adding their receipt path would remove ordinary reply memory. That is not part of this audience change.

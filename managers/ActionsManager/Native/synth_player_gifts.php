@@ -210,7 +210,7 @@ function synth_player_gift_for_event($db, array $event): ?array
 // Capture the recipient's actual save-scoped personality once; providers never read a mutable global NPC.
 function synth_player_gift_perspective($db, array $event, int $actorId): ?array
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_profile_state.php';
+    require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
     $rows=\Synth\Core\DbManager\Dao\NpcDao::current($db)->profileRowsByActor($actorId);
     if (count($rows ?: [])!==1) return null;
     $profile=$rows[0];$saved=synth_profile_visible($db,$event,$actorId);

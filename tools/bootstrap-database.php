@@ -3,7 +3,7 @@
 $root = dirname(__DIR__);
 
 require_once $root . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php";
-require_once $root . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "synth_runtime.php";
+require_once $root . DIRECTORY_SEPARATOR . "managers/ListenerManager/Native/synth_runtime.php";
 
 try {
     // One bootstrap reads conf.php once and connects through the exception path: the legacy constructor's plaintext

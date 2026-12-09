@@ -17,7 +17,7 @@ synthRuntimeBootstrap(\Synth\Bootstrap::engineRoot(), [
     'load_player_name' => true,
     'load_narrator' => true,
 ]);
-require_once((\Synth\Bootstrap::engineRoot() . "/lib/logger.php"));
+require_once((\Synth\Bootstrap::engineRoot() . "/lib/legacy_logger.php"));
 
 if (isset($argv) && is_array($argv)) {
     \Synth\Bootstrap::set('argv', $argv);

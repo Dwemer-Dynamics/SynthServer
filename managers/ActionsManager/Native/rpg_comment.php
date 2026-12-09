@@ -7,7 +7,7 @@ function synthRpgCommentCooldownKey($db, array $event): string
     if (($event['protocol_version'] ?? null) !== 2) {
         throw new DomainException('rpg_cooldown_protocol_invalid');
     }
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+    require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
     $context = synth_protocol_current_context($db, $event);
     $player = $context['player'] ?? [];
     $playthrough = $context['payload']['playthrough_id'] ?? '';

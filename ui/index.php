@@ -45,7 +45,7 @@ define('LOG_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'log');
 
 // Load profiles through the centralized profile loader
 require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
-require_once(LIB_PATH . DIRECTORY_SEPARATOR . "synth_command_payload.php");
+require_once(BASE_PATH . "/managers/ActionsManager/Native/synth_command_payload.php");
 
 $TITLE = "SYNTH";
 
@@ -135,11 +135,11 @@ include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
 $hide_navbar = ((isset($_GET["navbar"])) && ($_GET["navbar"] == "hidden"));
 if (isset($_GET['embed']) && $_GET['embed']) { $hide_navbar = true; }
 // Remove redundant profile loading code here and go straight to lib loading
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."logger.php");
+require_once(LIB_PATH .DIRECTORY_SEPARATOR."legacy_logger.php");
 require_once(LIB_PATH .DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
 require_once(LIB_PATH .DIRECTORY_SEPARATOR."misc_ui_functions.php");
 require_once(LIB_PATH .DIRECTORY_SEPARATOR."chat_helper_functions.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."background_processor.php");
+require_once(BASE_PATH . "/workers/Supervisor/Native/background_processor.php");
 
 $db = new sql();
 
@@ -255,7 +255,7 @@ if (isset($_POST["animation"])) {
  if (isset($_GET["table"]) && ($_GET["table"] == "eventlog")) {
 
  // Include game timestamp utilities if not already included
- require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."utils_game_timestamp.php");
+ require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
 
 
  // 1) "Delete Last X" and "Delete ALL" are handled as POST actions near the top of this page.
@@ -652,7 +652,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "diarylog")) {
  // Include game timestamp utilities if not already included
- require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."utils_game_timestamp.php");
+ require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
 
  $results = \Synth\Core\DbManager\Dao\MemoryDao::current($db)->recentDiary(150);
 
@@ -724,7 +724,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "memory")) {
  // Include game timestamp utilities if not already included
- require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."utils_game_timestamp.php");
+ require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
 
  echo "<style>
  .table-container table td:nth-child(2), /* Fallout Time */
@@ -782,7 +782,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "memory_summary")) {
  // Include game timestamp utilities if not already included
- require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."utils_game_timestamp.php");
+ require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
 
  // 1. Handle save edits via POST
  if (isset($_POST['save_memory_edit'])) {

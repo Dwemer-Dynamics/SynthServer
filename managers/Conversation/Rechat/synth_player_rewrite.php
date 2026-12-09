@@ -18,7 +18,7 @@ final class SynthPlayerRewrite
     // Intent input bounds.
     public const MAX_INPUT_CHARS = 4096;
     public const MAX_INPUT_BYTES = 16384;
-    // Accepted output bound: lib/response.php publishes payload.text as substr($text, 0, 4096) bytes, so a longer
+    // Accepted output bound: managers/MessageHandler/Native/response.php publishes payload.text as substr($text, 0, 4096) bytes, so a longer
     // line would be silently cut there while the caller kept the full text. Longer output is rejected, never shortened.
     public const MAX_OUTPUT_BYTES = 4096;
     public const MAX_HISTORY = 64;

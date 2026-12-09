@@ -1,8 +1,8 @@
 <?php
 require_once __DIR__.'/synth_social_tasks.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_dialogue_policy.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_tts.php';
-require_once dirname(__DIR__, 3).'/lib'.'/response.php';
+require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_dialogue_policy.php';
+require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/response.php';
 
 // Only the independently verified task topic becomes speech; saved labels and private briefing do not.
 function synth_social_arrival_line(array $context,array $verified,array $task): array {

@@ -255,7 +255,7 @@ function DataLastInfoFor($actorBeingCalled, $lastNelements = -2,$includeActorDes
 
                     // Power Awareness: Add relative power assessment for player
                     if ($nearbyActorsIncludePower && \Synth\Bootstrap::has('POWER_AWARENESS_ENABLED') && \Synth\Bootstrap::config("POWER_AWARENESS_ENABLED")) {
-                        require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "power_awareness.php");
+                        require_once(dirname(__DIR__, 3).'/managers/ActionsManager/Native/power_awareness.php');
 
                         // Get player's level
                         $playerLevel = getPlayerLevel();
@@ -327,7 +327,7 @@ function DataLastInfoFor($actorBeingCalled, $lastNelements = -2,$includeActorDes
 
                     // Power Awareness: Add relative power assessment
                     if ($nearbyActorsIncludePower && \Synth\Bootstrap::has('POWER_AWARENESS_ENABLED') && \Synth\Bootstrap::config("POWER_AWARENESS_ENABLED")) {
-                        require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "power_awareness.php");
+                        require_once(dirname(__DIR__, 3).'/managers/ActionsManager/Native/power_awareness.php');
 
                         // Get current NPC's level
                         $npcLevel = isset($metaData["stats"]["level"]) ? intval($metaData["stats"]["level"]) : null;
@@ -1334,7 +1334,7 @@ function DataQuestJournal($quest)
     $db = \Synth\Bootstrap::db();
     $event=\Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (($event['protocol_version'] ?? 1)===2) {
-        require_once dirname(__DIR__, 3).'/lib'.'/quest_knowledge.php';
+        require_once dirname(__DIR__, 3).'/managers/QuestManager/Native/quest_knowledge.php';
         $context=synth_protocol_current_context($db,$event);
         $view=synthQuestKnowledgeView($db,$event,$context ?? [],null,
             synth_protocol_quest_response_is_narrator($db,$event));

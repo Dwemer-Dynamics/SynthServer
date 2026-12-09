@@ -4,7 +4,7 @@
 // - legacy class files (NOT llm_connector, narrator and npc_master: those files also define functions that callers
 //   use without touching the class, so their requires stay until the functions move)
 // - legacy class files (core/dbmanager/Legacy/*.class.php and their lib/core/*.class.php hooks): the statement is deleted.
-// - lib/classes/Logger.php: replaced by lib/autoload.php (Logger is autoloaded once the autoloader is loaded), or deleted
+// - lib/Logger.php: replaced by lib/autoload.php (Logger is autoloaded once the autoloader is loaded), or deleted
 //   when the file already loads the autoloader.
 // A statement is only touched when it is a whole statement (previous token is ; { } or an open tag); anything else
 // (`if (...) require_once ...;`, `$x = require_once ...`) is listed on stderr for hand conversion.
@@ -39,7 +39,7 @@ foreach ($paths as $p) {
             if ($end < 0) continue;
             $stmt = ''; for ($q = $i; $q <= $end; $q++) $stmt .= $t[$q]->text;
             $isClass = preg_match(CLASS_FILES, $stmt) === 1;
-            $isLogger = preg_match('#classes/Logger\.php#', $stmt) === 1;
+            $isLogger = preg_match('#lib/Logger\.php#', $stmt) === 1;
             if (!$isClass && !$isLogger) continue;
             $pv = sigp($t, $i, -1); $pt = $pv >= 0 ? $t[$pv] : null;
             $whole = $pt === null || $pt->is(T_OPEN_TAG) || ($pt->id < 256 && in_array($pt->text, [';', '{', '}'], true));
@@ -50,7 +50,7 @@ foreach ($paths as $p) {
                 $to = $end; if ($to + 1 < $n && $t[$to + 1]->is(T_WHITESPACE)) { $to++; $lines = substr_count($t[$to]->text, "\n"); }
                 $edits[$from] = [$to, ($to > $end && isset($lines) && $lines > 1) ? "\n" : '', $isLogger ? 'logger_deleted' : 'deleted'];
             } else {
-                $new = preg_replace('#classes/Logger\.php#', 'autoload.php', $stmt, 1);
+                $new = preg_replace('#Logger\.php#', 'autoload.php', $stmt, 1);
                 $edits[$i] = [$end, $new, 'logger_replaced']; $hasAutoload = true;
             }
         }

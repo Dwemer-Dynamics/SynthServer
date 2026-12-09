@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
 
 // Enrich only already-visible frozen rows; this evidence never grants hearing or expands history scope.
 function synth_history_speech_routes($db, array $event, string $actor, array $rows): array

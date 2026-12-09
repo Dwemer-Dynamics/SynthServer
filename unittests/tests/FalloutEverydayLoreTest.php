@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/worldknowledge_catalog.php';
-require_once dirname(__DIR__,2).'/lib/worldknowledge_vocabulary.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Native/worldknowledge_vocabulary.php';
 
 final class FalloutEverydayLoreTest extends TestCase
 {

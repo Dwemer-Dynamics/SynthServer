@@ -1,7 +1,7 @@
 # QuestManager
 
 Namespace home for the quest-aware knowledge logic that lived in `lib/` (see [docs/QUEST-AWARE-KNOWLEDGE.md](../../docs/QUEST-AWARE-KNOWLEDGE.md)).
-The old `lib/` paths are thin `require_once` hooks over these files, so every entry point, test and stored row is unchanged.
+The old `lib/` hooks were removed in R03; callers require these files directly.
 
 | File | What it holds | Old home |
 | --- | --- | --- |

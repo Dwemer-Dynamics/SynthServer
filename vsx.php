@@ -7,10 +7,10 @@ ini_set('display_errors', '0');
 $path = __DIR__ . DIRECTORY_SEPARATOR;
 \Synth\Bootstrap::set('ENGINE_PATH', $path);
 require_once $path . 'lib/RequestBody.php';
-require_once $path . 'lib/voice_sample.php';
+require_once $path . 'managers/TtsStudio/Native/voice_sample.php';
 require_once $path . 'lib/runtime_bootstrap.php';
-require_once $path . 'lib/fuz_convert.php';
-require_once $path . 'lib/voice_clone_sync.php';
+require_once $path . 'drivers/tts/Native/fuz_convert.php';
+require_once $path . 'managers/TtsStudio/Native/voice_clone_sync.php';
 
 function synthVsxRespond(int $status, array $payload): void
 {

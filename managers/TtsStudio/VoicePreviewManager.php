@@ -157,7 +157,7 @@ final class VoicePreviewManager
         }
         $connectors->setOldGlobals($connector);
         $function = (string) (\Synth\Bootstrap::config('TTSFUNCTION') ?? '');
-        if (preg_match('/^[a-z0-9_-]+$/Di', $function) !== 1 || !is_file($this->enginePath . 'tts' . DIRECTORY_SEPARATOR . 'tts-' . $function . '.php')) {
+        if (preg_match('/^[a-z0-9_-]+$/Di', $function) !== 1 || !\Synth\Drivers\Tts\TtsProviderRegistry::has($function)) {
             throw new VoicePreviewException(422, 'tts_not_configured', 'The TTS connector for this NPC is not available.');
         }
         return $connector;

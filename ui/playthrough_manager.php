@@ -1,6 +1,6 @@
 <?php
 
-// Snapshot create, restore and delete are paused (lib/playthrough_schema.php). This page only lists and
+// Snapshot create, restore and delete are paused (managers/SaveState/Native/playthrough_schema.php). This page only lists and
 // inspects existing profiles. Any other request is refused before configuration or the database is loaded.
 if (!in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true)) {
  http_response_code(405);
@@ -15,9 +15,9 @@ $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . (\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "playthrough_schema.php");
+require_once($enginePath . "lib/legacy_logger.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/SaveState/Native/playthrough_schema.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
 
 // Determine web root (match other core pages)

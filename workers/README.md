@@ -100,7 +100,7 @@ php bin/worker-supervisor.php [--workers=a,b] [--idle-seconds=30] [--max-idle-se
 
 ## Runtime
 
-`service/start.sh` is the one launcher (the launcher and `lib/background_processor.php` start it and probe
+`service/start.sh` is the one launcher (the launcher and `workers/Supervisor/Native/background_processor.php` start it and probe
 the heartbeat port 12348 that it keeps bound, unchanged). It starts the `speech` and `general` supervisors, each
 restarted if it exits. `SYNTH_LEGACY_MANAGER=1` (or `start.sh --legacy-manager`) starts the previous runtime instead,
 the shell speech loop plus `service/manager.php`; it stays for one release and is also used when

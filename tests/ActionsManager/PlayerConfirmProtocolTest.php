@@ -20,9 +20,9 @@ final class PlayerConfirmProtocolTest extends TestCase
         $this->root = dirname(__DIR__, 2);
         $GLOBALS['PLAYER_NAME'] = 'Nora';
         $GLOBALS['db'] = null;
-        require_once $this->root.'/lib/logger.php';
-        require_once $this->root.'/lib/synth_protocol_state.php';
-        require_once $this->root.'/lib/request.php';
+        require_once $this->root.'/lib/legacy_logger.php';
+        require_once $this->root.'/managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once $this->root.'/managers/ListenerManager/Native/request.php';
         restore_error_handler();
     }
 
@@ -127,7 +127,7 @@ final class PlayerConfirmProtocolTest extends TestCase
     {
         // The code travels base64-encoded: the shell quoting of PHP_BINARY -r differs between Windows and Linux.
         $script = 'eval(base64_decode('.var_export(base64_encode('require '.var_export($this->root.'/vendor/autoload.php', true)
-            .';require '.var_export($this->root.'/lib/request.php', true).';'.$code.'echo "ACCEPTED";'), true).'));';
+            .';require_once '.var_export($this->root.'/managers/ListenerManager/Native/request.php', true).';'.$code.'echo "ACCEPTED";'), true).'));';
         $output = strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
         self::assertStringNotContainsString('ACCEPTED', $output, $case);
         self::assertFalse(json_decode($output, true)['ok'] ?? true, $case.': '.$output);

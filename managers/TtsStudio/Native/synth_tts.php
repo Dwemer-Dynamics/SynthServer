@@ -3,7 +3,7 @@
 require_once dirname(__DIR__, 3).'/lib' . '/../lib/autoload.php';
 require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "runtime_bootstrap.php";
 require_once __DIR__ . DIRECTORY_SEPARATOR . "voice_clone_resolver.php";
-require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "logger.php";
+require_once dirname(__DIR__, 3).'/lib/legacy_logger.php';
 
 function synth_tts_cache_seed(string $root, string $speaker, string $text, ?array $canonicalActor = null): string
 {

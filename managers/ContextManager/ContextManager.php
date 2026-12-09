@@ -7,11 +7,11 @@ use Synth\Core\TurnRequest;
 use Synth\Managers\SaveState\SaveState;
 
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/lib/synth_biography.php';
-require_once dirname(__DIR__, 2).'/lib/synth_location.php';
-require_once dirname(__DIR__, 2).'/lib/synth_condition_prompt.php';
-require_once dirname(__DIR__, 2).'/lib/synth_control.php';
-require_once dirname(__DIR__, 2).'/lib/quest_knowledge.php';
+require_once dirname(__DIR__, 2).'/managers/CharacterManager/Native/synth_biography.php';
+require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/synth_location.php';
+require_once dirname(__DIR__, 2).'/managers/PromptManager/Native/synth_condition_prompt.php';
+require_once dirname(__DIR__, 2).'/managers/ContextManager/Native/synth_control.php';
+require_once dirname(__DIR__, 2).'/managers/QuestManager/Native/quest_knowledge.php';
 
 // Bounded turn context: the snapshot's situation and recent heard conversation with this NPC.
 final class ContextManager
@@ -110,7 +110,7 @@ final class ContextManager
         if ($this->db === null || $this->owner === null || $this->owner->event !== $request->event || !is_array($metadata)
             || !filter_var($metadata['LATEST_DIARY_CONTEXT_ENABLED'] ?? false, FILTER_VALIDATE_BOOLEAN)) return '';
         try {
-            require_once dirname(__DIR__, 2).'/lib/synth_diary_state.php';
+            require_once dirname(__DIR__, 2).'/managers/MemoryManager/Native/synth_diary_state.php';
             $entry = $this->db->withClaimedRequestLock($this->owner,
                 fn($connection, array $event): ?array => \synth_diary_visible($this->db, $event, $character->identityId), 2000);
         } catch (\SYNTHProtocolCancelled $error) { throw $error; }

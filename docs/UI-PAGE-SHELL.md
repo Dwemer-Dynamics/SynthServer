@@ -73,6 +73,11 @@ styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
 API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
 still answer, because they hold clean-up actions not ported yet.
 
+Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
+workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
+(`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
+old connector and key pages themselves stay reachable until the cutover (R13).
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

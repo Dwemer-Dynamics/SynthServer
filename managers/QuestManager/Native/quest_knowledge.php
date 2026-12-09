@@ -1,7 +1,7 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
-require_once dirname(__DIR__, 3).'/lib/synth_ingress.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/synth_ingress.php';
 
 // A derived view, never a mutable journal or a new source of game facts.
 function synthQuestKnowledgeUnavailable(bool $narrator = false): array
@@ -170,7 +170,7 @@ function synthQuestKnowledgePlayerReportFromEvidence(array $source): array
     $prefix=synthQuestKnowledgeDisplayFragment($player['display_name']).': '.synthQuestKnowledgeDisplayFragment($text);
     $verb=match($mode) {'WHISPER'=>'Whispering','CLOSE'=>'Speaking privately','SHOUT'=>'Shouting',default=>'Talking'};
     // An Everyone report was stored as addressed to everyone; its reader remains the identity-bound target.
-    require_once dirname(__DIR__, 3).'/lib/synth_control.php';
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
     $addressee=synth_control_everyone_input($event) ? 'everyone' : synthQuestKnowledgeDisplayFragment($target['display_name'],true);
     $suffix=' ('.$verb.' to '.$addressee.')';
     if (!is_string($history['data'] ?? null) || !in_array($history['data'],[$prefix,$prefix.$suffix],true)) return [];

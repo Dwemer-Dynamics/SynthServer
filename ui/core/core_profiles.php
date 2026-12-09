@@ -13,10 +13,10 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."chat_helper_functions.php");
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."data_functions.php");
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 
 //function renderSelect($obj, $fieldName, $labelText, $selectedValue = "")
@@ -792,7 +792,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["inline_update_connect
                 $data[$k] = \Synth\Core\Contracts\ApiKeyRef::normalize($v);
             } else if ($k === 'extra_parameters_yaml') {
                 // Parse YAML and store as metadata.extra_parameters
-                require_once __DIR__ . '/../../connector/parse_simple_yaml.php';
+                require_once __DIR__ . '/../../drivers/llm/Native/parse_simple_yaml.php';
                 $extra_parameters = parse_simple_yaml($v);
                 $metadata = $readConnectorMetadata();
                 if (is_array($extra_parameters)) {

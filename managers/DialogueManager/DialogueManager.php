@@ -19,7 +19,7 @@ use Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager;
 require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/UtteranceRepository.php';
-require_once dirname(__DIR__, 2).'/lib/logger.php';
+require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
 require_once dirname(__DIR__).'/ExtensionManager/ExtensionManager.php';
 
 // One explicit conversation turn: sequential admission, context, prompt, provider stream, utterance

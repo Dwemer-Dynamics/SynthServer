@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/request.php';
-require_once dirname(__DIR__, 2) . '/lib/response.php';
+require_once dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php';
 require_once __DIR__ . '/DaoTestDoubles.php';
 
 final class CombatTargetTest extends TestCase
@@ -55,7 +55,7 @@ final class CombatTargetTest extends TestCase
             $invalid[$case] = $event;
         }
         foreach ($invalid as $name => $event) {
-            $script = 'require ' . var_export(dirname(__DIR__, 2) . '/lib/request.php', true) . ';synth_protocol_validate_event(json_decode('
+            $script = 'require_once ' . var_export(dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php', true) . ';synth_protocol_validate_event(json_decode('
                 . var_export(json_encode($event), true) . ',true));echo "ACCEPTED";';
             $output = strval(shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED', $output, $name);
@@ -191,8 +191,8 @@ final class CombatTargetTest extends TestCase
 
     public function testFreshCombatEvidenceSurvivesHistoryCompositionAndKeepsInputLast(): void
     {
-        require_once dirname(__DIR__, 2) . '/lib/compact_context_history.php';
-        require_once dirname(__DIR__, 2) . '/lib/synth_equipment_prompt.php';
+        require_once dirname(__DIR__, 2) . '/managers/ContextManager/Native/compact_context_history.php';
+        require_once dirname(__DIR__, 2) . '/managers/PromptManager/Native/synth_equipment_prompt.php';
         $state = $this->fixture()['payload']['actor_states'][0];
         $state['combat_target']['actor']['display_name'] = 'Mole Rat';
         $state['combat_target']['race'] = 'Molerat';

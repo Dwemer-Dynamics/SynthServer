@@ -72,7 +72,7 @@ if ($method === 'POST' && (!is_string($sessionId) || preg_match('/^[A-Za-z0-9][A
 
 $enginePath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
 require_once $enginePath . 'bootstrap.php';
-require_once $enginePath . 'lib/synth_audience_control.php';
+require_once $enginePath . 'managers/ContextManager/Native/synth_audience_control.php';
 try {
     // Explicit configuration, so a connection failure throws into the JSON handler below instead of exiting with
     // plaintext. No schema updates or settings loads; a missing migration is reported below.

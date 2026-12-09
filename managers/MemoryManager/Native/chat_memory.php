@@ -353,7 +353,7 @@ function returnLines($lines,$writeOutput=true,$modelResponse=false)
                 $pendingNpcTtsMood = $mood;
                 $ttsCacheText = $pendingNpcTtsText !== $responseForTTS ? $pendingNpcTtsText : $responseForSubtitles;
                 ensureNpcTtsVoiceResolvedForCurrentSpeaker();
-                require_once dirname(__DIR__, 3).'/lib' . '/synth_tts_plan.php';
+                require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_plan.php';
                 $pendingNpcTtsPlan = synth_capture_tts_plan(dirname(__DIR__, 3), (string)\Synth\Bootstrap::config('SYNTH_NAME'), $ttsCacheText, (string)$pendingNpcTtsMood, $pendingNpcTtsText);
                 $pendingNpcTtsCacheKey = $pendingNpcTtsPlan['cache_seed'];
 

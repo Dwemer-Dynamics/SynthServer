@@ -4,8 +4,8 @@ require_once dirname(__DIR__, 3).'/lib/autoload.php';
 if (!function_exists('synthParseStableFormReference')) {
     require_once(dirname(__DIR__, 3).'/lib/core/game_plugins.php');
 }
-require_once(dirname(__DIR__, 3).'/lib/voice_clone_resolver.php');
-require_once(dirname(__DIR__, 3).'/lib/synth_npc_identity.php');
+require_once(dirname(__DIR__, 3).'/managers/TtsStudio/Native/voice_clone_resolver.php');
+require_once(dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_npc_identity.php');
 
 class NpcMaster
 {
@@ -29,12 +29,12 @@ class NpcMaster
     {
         // All new/imported NPC rows preserve legacy expertise in Background rather than a Skills field.
         if (is_array($data) && is_string($data['skills'] ?? null) && trim($data['skills'])!=='') {
-            require_once dirname(__DIR__, 3).'/lib/synth_biography.php';
+            require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
             $data['npc_static_bio']=synth_biography_background(strval($data['npc_static_bio'] ?? ''),$data['skills']);
             $data['skills']='';
         }
         if (synth_npc_native_request()) {
-            require_once dirname(__DIR__, 3).'/lib/synth_runtime.php';
+            require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/synth_runtime.php';
             synth_ensure_npc($this->db,(string)($data['npc_name'] ?? ''));
             $owned=$this->getByName($data['npc_name']);
             if (!$owned) throw new RuntimeException('Native profile creation did not return its owner.');
@@ -721,7 +721,7 @@ class NpcMaster
             'npc_name'     => $npcname,
             'npc_codename' => $codename,
         ]);
-        require_once dirname(__DIR__, 3).'/lib/synth_biography.php';
+        require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
         $rowData['npc_static_bio']=synth_biography_background(strval($rowData['npc_static_bio'] ?? ''),strval($rowData['skills'] ?? ''));
         $rowData['skills']='';
 
@@ -787,7 +787,7 @@ class NpcMaster
 
     public function setOldGlobalsFromCurrentNpcData($currentNpcData, bool $resolveVoice = true)
     {
-        require_once dirname(__DIR__, 3).'/lib/synth_profile_state.php';
+        require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
         $currentNpcData=synth_profile_effective_data($this->db,$currentNpcData);
         if (isset($currentNpcData['npc_name'])) {
             \Synth\Bootstrap::set('SYNTH_NAME', $currentNpcData['npc_name']);
@@ -1525,7 +1525,7 @@ FROM restore
 
     private function resolveNpcTtsVoice(array $currentNpcData, ?array $explicitProfile = null): array
     {
-        require_once dirname(__DIR__, 3).'/lib/synth_character_voice.php';
+        require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_character_voice.php';
         $currentNpcData=synth_character_request_voice_profile($this->db,$currentNpcData);
         if (!class_exists('TTSConnector')) {
             }

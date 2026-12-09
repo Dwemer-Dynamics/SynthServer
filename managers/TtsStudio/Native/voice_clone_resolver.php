@@ -1,7 +1,7 @@
 <?php
 require_once dirname(__DIR__, 3).'/lib' . '/../lib/autoload.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'voice_clone_sync.php';
-require_once dirname(__DIR__, 3).'/lib' . '/media_store.php';
+require_once dirname(__DIR__, 3).'/drivers/tts/Native/media_store.php';
 
 // Keep an immutable private WAV for upload; never read a URL or publish voice samples as downloadable media.
 function synth_voice_clone_snapshot(string $sample, string $root): ?array

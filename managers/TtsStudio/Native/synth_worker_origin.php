@@ -1,7 +1,7 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/request.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Provider workers bind a verified immutable ingress owner and restore every swapped request/connector global.
 function synth_worker_with_origin($db, array $job, callable $work, string $kind): ?int

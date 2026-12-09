@@ -6,7 +6,7 @@ namespace Synth\Drivers\Stt\Drivers;
 
 use Synth\Drivers\Stt\Exception\SttException;
 
-require_once dirname(__DIR__, 3) . '/lib/provider_stream.php';
+require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 /** Transport shared by the STT drivers; goes through the request-guarded speech helpers. */
 final class SttHttp

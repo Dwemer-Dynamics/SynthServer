@@ -151,7 +151,7 @@ function synth_relationship_evaluation_input($connection, $db, array $event, int
         $gift=synth_player_gift_for_event($db,$event);
         if ($gift===null || synth_protocol_canonical_json($gift)!==synth_protocol_canonical_json($input['received_gift']['fact'] ?? [])
             || intval($input['received_gift']['recipient_perspective']['actor_identity_id'] ?? 0)!==intval($row['actor_identity_id'])) return null;
-        require_once dirname(__DIR__, 3).'/lib/synth_profile_state.php';
+        require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
         if (($input['received_gift']['recipient_perspective']['profile_revision'] ?? null)!==(synth_profile_visible($db,$event,intval($row['actor_identity_id']))['revision'] ?? null)) return null;
     }
     // Player-only evaluations have exactly one source, the response already verified above.

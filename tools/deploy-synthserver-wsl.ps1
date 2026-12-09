@@ -65,7 +65,6 @@ try {
     --exclude='.env.*' `
     --exclude=.phpunit.result.cache `
     --exclude=/vendor/ `
-    --exclude=connector/vendor/ `
     --exclude=unittests/vendor/ `
     --exclude=conf/conf.php `
     --include=/conf/conf_loader.php `

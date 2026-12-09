@@ -610,7 +610,7 @@ function buildHistoricContext($actor, $lastNelements = -10,$sqlfilter="") {
     $results = $db->fetchAll($query);
     $speechRoutes=[];
     if ($nativeHistory) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_history_speech.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_history_speech.php';
         $speechRoutes=synth_history_speech_routes($db,$nativeEvent,$actor,$results);
     }
 
@@ -671,7 +671,7 @@ function buildHistoricContext($actor, $lastNelements = -10,$sqlfilter="") {
     $focusOnChat=(\Synth\Bootstrap::config("CLEAN_CONTEXT_FOCUS_CHAT") ?? false);
 
 
-    require_once dirname(__DIR__, 3).'/lib' . '/synth_history_trigger_prompt.php';
+    require_once dirname(__DIR__, 3).'/managers/PromptManager/Native/synth_history_trigger_prompt.php';
     foreach ($orderedData as $n=>$row) {
         $rowData = synth_history_trigger_prompt_data($row, $nativeHistory);
 

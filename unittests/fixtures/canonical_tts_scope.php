@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 // Isolated fake provider: no connector file, network, application DB or production state is used.
 function synthRuntimeBootstrapIfNeeded(string $root,array $options=[]): void {}
-require_once $argv[1].'/lib/synth_tts.php';
+require_once $argv[1].'/managers/TtsStudio/Native/synth_tts.php';
 $root=sys_get_temp_dir().'/synth-canonical-tts-'.bin2hex(random_bytes(8));
 mkdir($root.'/lib',0700,true);mkdir($root.'/soundcache',0700,true);
 file_put_contents($root.'/lib/chat_helper_functions.php', <<<'PHP'

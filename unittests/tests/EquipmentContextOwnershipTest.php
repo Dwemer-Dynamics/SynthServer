@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/DatabaseTestCase.php';
 require_once dirname(__DIR__, 2) . '/lib/data_functions.php';
-require_once dirname(__DIR__, 2) . '/lib/synth_equipment_prompt.php';
+require_once dirname(__DIR__, 2) . '/managers/PromptManager/Native/synth_equipment_prompt.php';
 
 final class EquipmentContextOwnershipTest extends DatabaseTestCase
 {

@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/synth_history_trigger_prompt.php';
-require_once __DIR__ . '/../../lib/compact_context_history.php';
+require_once __DIR__ . '/../../managers/PromptManager/Native/synth_history_trigger_prompt.php';
+require_once __DIR__ . '/../../managers/ContextManager/Native/compact_context_history.php';
 
 final class NativeTriggerHistoryPromptTest extends TestCase
 {

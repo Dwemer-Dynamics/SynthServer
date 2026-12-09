@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'auto_greeting.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/Conversation/Rechat/auto_greeting.php';
 
 final class AutoGreetingRuntimeTest extends TestCase
 {

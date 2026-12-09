@@ -10,7 +10,7 @@ if ($argc===3) $maxSeconds=intval($window[1]);
 $startedAt=microtime(true);
 $root=dirname(__DIR__);
 require_once $root.'/lib/runtime_bootstrap.php';
-require_once $root.'/lib/synth_tts_worker.php';
+require_once $root.'/managers/TtsStudio/Native/synth_tts_worker.php';
 $running=true;
 if (function_exists('pcntl_async_signals')) {
     pcntl_async_signals(true);

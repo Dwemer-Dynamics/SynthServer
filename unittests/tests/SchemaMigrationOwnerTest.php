@@ -757,7 +757,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     // schema and its unversioned profile row stay exactly as they were, and the owner keeps bootstrapping.
     public function testLegacyPlaythroughSnapshotHelpersCannotMutateAndExistingSnapshotsAreKept(): void
     {
-        require_once dirname(__DIR__, 2).'/lib/playthrough_snapshot.php';
+        require_once dirname(__DIR__, 2).'/managers/SaveState/Native/playthrough_snapshot.php';
         $this->populateLegacyInstall();
         $this->assertBootstrapSucceeds();
         $this->rows('CREATE SCHEMA synth_profile_kept');
@@ -844,7 +844,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     // work; the owner commits or rolls back. No snapshot is written or restored, and the legacy pause stays.
     public function testSnapshotGuardMatchesTheExactLedgerInsideOneLockedTransaction(): void
     {
-        require_once dirname(__DIR__, 2).'/lib/playthrough_snapshot.php';
+        require_once dirname(__DIR__, 2).'/managers/SaveState/Native/playthrough_snapshot.php';
         $this->rows('CREATE SCHEMA synth_profile_kept');
         $this->rows('CREATE TABLE synth_profile_kept.eventlog (gamets bigint)');
         $this->rows('INSERT INTO synth_profile_kept.eventlog VALUES (7)');

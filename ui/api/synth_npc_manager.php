@@ -14,10 +14,10 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'utils_game_timestamp.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'eventlog_helper.php';
+require_once $enginePath . 'lib/legacy_logger.php';
+require_once $enginePath . 'managers/ActionsManager/Native/synth_command_payload.php';
+require_once $enginePath . 'managers/ContextManager/Native/utils_game_timestamp.php';
+require_once $enginePath . 'managers/MessageHandler/Native/eventlog_helper.php';
 
 function synthNpcManagerRespond(array $payload, int $status = 200): void
 {

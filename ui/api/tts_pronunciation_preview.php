@@ -48,11 +48,11 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'model_dynmodel.php');
+require_once($enginePath . 'lib/legacy_logger.php');
+require_once($enginePath . 'drivers/llm/Native/model_dynmodel.php');
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'data_functions.php');
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'chat_helper_functions.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'tts_pronunciation_preview.php');
+require_once($enginePath . 'managers/TtsStudio/Native/tts_pronunciation_preview.php');
 require_once($enginePath . 'prompt.includes.php');
 
 $connectorId = intval($_POST['connector_id'] ?? 0);

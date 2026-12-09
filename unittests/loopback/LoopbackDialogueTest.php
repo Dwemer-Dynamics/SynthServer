@@ -16,8 +16,8 @@
 // testCompiledClientCompanionLifecycle is an independent run of the same driver in its "companion" scenario (see the
 // companion section below): Piper with SYNTHETIC captured state and a SIMULATED "unavailable" executor outcome.
 require_once dirname(__DIR__).'/tests/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/synth_profile_state.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/workers/Profiles/Native/synth_profile_state.php';
 require_once dirname(__DIR__,2).'/core/dbmanager/repositories/CharacterRepository.php';
 
 final class LoopbackDialogueTest extends DatabaseTestCase
@@ -1074,7 +1074,7 @@ final class LoopbackDialogueTest extends DatabaseTestCase
     // A voice root's intent is the server's own transcript: the canonical event keeps only the media reference, and
     // the frozen origin policy keeps the exact transcript.
     private function autochatAccepted(array $value,string $line,?string $transcript=null): array {
-        require_once dirname(__DIR__,2).'/lib/synth_autochat.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_autochat.php';
         ['session'=>$session,'request_id'=>$request]=$value;
         $intent=$transcript ?? $value['intent'];
         $this->assertSame($this->autochat['session'],$session);

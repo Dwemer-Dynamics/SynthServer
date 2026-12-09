@@ -3,10 +3,10 @@
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/DaoTestDoubles.php';
-require_once dirname(__DIR__, 2) . '/lib/request.php';
-require_once dirname(__DIR__, 2) . '/lib/response.php';
+require_once dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2) . '/api/v2/dispatch.php';
-require_once dirname(__DIR__, 2) . '/lib/synth_rechat_routes.php';
+require_once dirname(__DIR__, 2) . '/managers/Conversation/Rechat/synth_rechat_routes.php';
 
 use Synth\Core\CharacterKey;
 use Synth\Core\CharacterRepository;
@@ -72,7 +72,7 @@ final class NativeDialogueTurnTest extends TestCase
         $invalid['native-without-ownership']=$nativeWithoutOwnership;
         $this->assertGreaterThanOrEqual(8,count($invalid));
         foreach ($invalid as $name=>$event) {
-            $script='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';synth_protocol_validate_event(json_decode('
+            $script='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_event(json_decode('
                 .var_export(json_encode($event),true).',true));echo "ACCEPTED";';
             $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED',$output,$name);
@@ -99,7 +99,7 @@ final class NativeDialogueTurnTest extends TestCase
             'narrator-turn-typed-media','narrator-turn-voice-no-media','narrator-turn-unbound',
             'narrator-receipt-npc-character','narrator-receipt-presented'] as $name) {
             $event=$this->fixture('invalid/'.$name.'.json');
-            $script='require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';synth_protocol_validate_event(json_decode('
+            $script='require_once '.var_export(dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_event(json_decode('
                 .var_export(json_encode($event),true).',true));echo "ACCEPTED";';
             $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED',$output,$name);
@@ -484,7 +484,7 @@ final class NativeDialogueTurnTest extends TestCase
         $invalid=glob($root.'/protocol/v2/fixtures/invalid/context-actor-stats-*.json');
         $this->assertCount(4,$invalid);
         foreach ($invalid as $file) {
-            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(file_get_contents($file),true).',true));echo "ACCEPTED";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(file_get_contents($file),true).',true));echo "ACCEPTED";';
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
             $this->assertStringNotContainsString('ACCEPTED',$output,basename($file));
         }
@@ -549,7 +549,7 @@ final class NativeDialogueTurnTest extends TestCase
             catch (Throwable $thrown) { $this->assertSame($error,$thrown); }
             $this->assertSame([[],[],[]],[$output->events,$utterances->rows,$llm->messages],get_class($error));
         }
-        require_once dirname(__DIR__,2).'/lib/synth_profile_state.php';
+        require_once dirname(__DIR__,2).'/workers/Profiles/Native/synth_profile_state.php';
         // A failing database: execQuery reports false, fetchOne reports [] (as sql::fetchOne does after logging).
         $db=new class {
             public array $queries=[];

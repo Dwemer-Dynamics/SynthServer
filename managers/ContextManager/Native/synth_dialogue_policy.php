@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Called before profile loading with bootstrap settings, never with client/model controls.
 function synth_dialogue_origin_policy(array $settings, string $executionMode): array

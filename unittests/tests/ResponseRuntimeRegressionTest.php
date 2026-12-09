@@ -3,13 +3,13 @@
 use PHPUnit\Framework\TestCase;
 
 require_once(__DIR__ . "/DaoTestDoubles.php");
-require_once(__DIR__ . "/../../lib/logger.php");
+require_once(__DIR__ . "/../../lib/legacy_logger.php");
 
 @define("MAXIMUM_SENTENCE_SIZE", 125);
 @define("MINIMUM_SENTENCE_SIZE", 75);
 
 require_once(__DIR__ . "/../../lib/chat_helper_functions.php");
-require_once(__DIR__ . "/../../lib/power_awareness.php");
+require_once(__DIR__ . "/../../managers/ActionsManager/Native/power_awareness.php");
 require_once(__DIR__ . "/../../lib/core/activity_status.php");
 
 final class ResponseRuntimeRegressionTest extends TestCase
@@ -48,7 +48,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
             $before=file_get_contents($status);
             $read=synth_read_npc_tts_status($key,$root);
             $this->assertSame('pending',$read['status']);
-            require_once dirname(__DIR__,2).'/lib/synth_tts_worker.php';
+            require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_worker.php';
             $db=new class {
                 public ?array $media=null;
                 public function escapeLiteral($value): string { return "'".$value."'"; }
@@ -153,7 +153,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testInworldChunksKeepOneFormatAndRejectCorruptAudio(): void
     {
-        require_once dirname(__DIR__,2).'/tts/tts-inworld.php';
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
         $wav=static fn(int $rate): string=>'RIFF'.pack('V',38).'WAVEfmt '.pack('VvvVVvv',16,1,1,$rate,$rate*2,2,16).'data'.pack('V',2)."\0\0";
         $chunk=static fn(string $audio): string=>'data: '.json_encode(['result'=>['audioContent'=>base64_encode($audio)]])."\n";
         $decoded=synth_inworld_decode_audio_chunks($chunk($wav(24000)).$chunk($wav(24000)));
@@ -168,7 +168,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testRawSpeechConversionRejectsUntrustedFormatsBeforeStartingProcess(): void
     {
-        require_once dirname(__DIR__,2).'/lib/speech_cache.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/speech_cache.php';
         $valid=['format'=>'s16le','sample_rate'=>22050,'channels'=>1];
         foreach ([['format'=>'concat'],['sample_rate'=>'22050'],['sample_rate'=>0],
             ['sample_rate'=>192001],['channels'=>0],['channels'=>3],['extra'=>'-i file']] as $override) {
@@ -189,7 +189,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testDirectSpeechPublicationPreservesBytesAndRejectsCancelledOwner(): void
     {
-        require_once dirname(__DIR__,2).'/lib/speech_cache.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/speech_cache.php';
         $root=sys_get_temp_dir().'/synth-direct-wav-'.bin2hex(random_bytes(8));
         mkdir($root.'/soundcache',0700,true);
         $target=$root.'/soundcache/'.md5('direct-wav').'.wav';
@@ -241,7 +241,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testFailedSpeechConversionPreservesPublishedCacheAndRemovesPrivateFiles(): void
     {
-        require_once dirname(__DIR__,2).'/lib/speech_cache.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/speech_cache.php';
         $root=sys_get_temp_dir().'/synth-transcode-'.bin2hex(random_bytes(8));
         mkdir($root.'/soundcache',0700,true);
         $target=$root.'/soundcache/'.md5('failed-conversion').'.wav';
@@ -276,7 +276,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testNativeReservedNpcNamesKeepTheirIdentityAndBufferedSpeechRole(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         require_once dirname(__DIR__,2).'/lib/core/narrator.class.php';
         $keys=['SYNTH_REQUEST_EVENT','SYNTH_SPEECH_ROLE','db','SYNTH_NAME','TTSFUNCTION',
             'SYNTH_JSON_RESPONSE_LINES','SYNTH_RESPONSE_STREAMING','SYNTH_PROTOCOL_REQUEST_CLAIMED',
@@ -358,7 +358,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testQueuedSpeechRoleControlsNpcFallbackAndRestoresCallerOnFailure(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_tts_plan.php';
+        require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_plan.php';
         $keys=array_merge(SYNTH_TTS_PLAN_GLOBALS,['SYNTH_REQUEST_EVENT']);
         $saved=array_intersect_key($GLOBALS,array_flip($keys));
         foreach ($keys as $key) unset($GLOBALS[$key]);
@@ -397,8 +397,8 @@ final class ResponseRuntimeRegressionTest extends TestCase
     public function testOwnedRoleNeedsPreparationButCandidateLabelsRemainUnchanged(): void
     {
         require_once dirname(__DIR__,2).'/lib/core/narrator.class.php';
-        require_once dirname(__DIR__,2).'/lib/compact_context_history.php';
-        require_once dirname(__DIR__,2).'/lib/narrator_actions.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/compact_context_history.php';
+        require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/narrator_actions.php';
         require_once dirname(__DIR__,2).'/lib/core/action_catalog.php';
         $keys=['SYNTH_REQUEST_EVENT','db','SYNTH_NAME','NARRATOR_ROLEPLAY_NAME','COMPACT_NPC_CONTEXT_HISTORY'];
         $saved=array_intersect_key($GLOBALS,array_flip($keys));
@@ -428,7 +428,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testRechatHistoryRequiresTheNativeOwnershipLock(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_history.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_history.php';
         $db=new class {
             public function withNativeRequestLock(callable $operation, int $timeout): never
             {
@@ -445,15 +445,15 @@ final class ResponseRuntimeRegressionTest extends TestCase
     public function testAutoChatStageFailsClosedAndRootUsesOnlyItsProvenGeneratedLine(): void
     {
         $root=dirname(__DIR__,2);
-        require_once $root.'/lib/response.php';
-        require_once $root.'/lib/synth_autochat.php';
-        require_once $root.'/lib/synth_rechat_routes.php';
-        require_once $root.'/lib/synth_combat_target.php';
-        require_once $root.'/lib/synth_social_tasks.php';
-        require_once $root.'/lib/synth_jev_actions.php';
-        require_once $root.'/lib/synth_runtime.php';
-        require_once $root.'/lib/request.php';
-        require_once $root.'/lib/synth_player_rewrite.php';
+        require_once $root.'/managers/MessageHandler/Native/response.php';
+        require_once $root.'/managers/Conversation/Rechat/synth_autochat.php';
+        require_once $root.'/managers/Conversation/Rechat/synth_rechat_routes.php';
+        require_once $root.'/managers/ActionsManager/Native/synth_combat_target.php';
+        require_once $root.'/managers/ActionsManager/Native/synth_social_tasks.php';
+        require_once $root.'/managers/ActionsManager/Native/synth_jev_actions.php';
+        require_once $root.'/managers/ListenerManager/Native/synth_runtime.php';
+        require_once $root.'/managers/ListenerManager/Native/request.php';
+        require_once $root.'/managers/Conversation/Rechat/synth_player_rewrite.php';
         $keys=['db','SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED','SYNTH_INPUT_TARGET_IDENTITY','CORE_CONNECTOR_PLAYER',
             'HTTP_TIMEOUT','SYNTH_AUTOCHAT','JEV_ACTIONS_ENABLED','FUNCTIONS_ARE_ENABLED','SYNTH_JEV_ACTION_POLICY','SYNTH_JEV_ACTION_DIAGNOSTIC',
             'SYNTH_STRUCTURED_INPUT_FIELDS','SYNTH_PLAYER_INPUT_TEXT','SYNTH_INPUT_TARGET','SYNTH_SKIP_PLAYER_TTS'];
@@ -630,7 +630,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testOriginInputSeparatesCanonicalTextFromServerTranscription(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_dialogue_policy.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_dialogue_policy.php';
         $typed=['type'=>'input_text','payload'=>['text'=>"  Hello 世界\n"]];
         $audio=['type'=>'input_audio','payload'=>['text'=>'untrusted payload text']];
         $this->assertSame("  Hello 世界\n",synth_dialogue_origin_input($typed,'ignored transcript'));
@@ -658,7 +658,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testRechatProfileLoadingRequiresTheNativeOwnershipLock(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_profile.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_profile.php';
         $db=new class {
             public function withNativeRequestLock(callable $operation, int $timeout): never
             {
@@ -672,7 +672,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testOriginPolicyCapturesPrivateModeAndOnlyServerControls(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_dialogue_policy.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_dialogue_policy.php';
         $settings=['RECHAT_H'=>0,'RECHAT_P'=>100,'RECHAT_MODE'=>'group','RECHAT_ALLOW_ACTIONS'=>'false',
             'RANDOM_NARATION'=>true,'RANDOM_NARATION_CHANCE'=>15,'RANDOM_NARRATION_COOLDOWN'=>2,
             'source_profile_id'=>123,'PROVIDER_KEY'=>'not-a-real-key'];
@@ -693,8 +693,8 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testOwnedRechatCannotResolveReservedLabelsWithoutPreparation(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $savedEvent=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         $savedDb=$GLOBALS['db'] ?? null;
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>2,'type'=>'trigger',
@@ -722,7 +722,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testQuestReactionRequiresObservedTrackedObjectiveChange(): void
     {
-        require_once dirname(__DIR__,2).'/lib/quest_reaction.php';
+        require_once dirname(__DIR__,2).'/managers/QuestManager/Native/quest_reaction.php';
         $before=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/quest-tracking.json'),true)['payload'];
         $after=$before;
         $this->assertSame([],synthQuestReactionChanges($before,$after));
@@ -754,7 +754,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testRpgCooldownUsesExactNativePlayerOwnerNotNpcOrTurn(): void
     {
-        require_once dirname(__DIR__,2).'/lib/rpg_comment.php';
+        require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/rpg_comment.php';
         $db = new class {
             public ?array $payload;
             public string $query = '';
@@ -802,7 +802,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
 
     public function testRpgCooldownDatabaseFailureNeverAllowsAReaction(): void
     {
-        require_once dirname(__DIR__,2).'/lib/rpg_comment.php';
+        require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/rpg_comment.php';
         $db=new class {
             public array $calls=[];
             public function execQuery(string $sql,array $params): bool { $this->calls[]=[$sql,$params]; return false; }
@@ -946,7 +946,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
             $event['payload']=['kind'=>'quest_updated','actor'=>$db->payload['target'],'previous_context_sequence'=>6];
             $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];
             $original=$db->payload;
-            require_once dirname(__DIR__,2).'/lib/quest_reaction.php';
+            require_once dirname(__DIR__,2).'/managers/QuestManager/Native/quest_reaction.php';
             $previous=$db->payload;
             $previous['active_quests'][0]['objectives']=['An earlier displayed objective'];
             // Use the same raw journal comparator as synthBindQuestReaction, so
@@ -1023,7 +1023,7 @@ final class ResponseRuntimeRegressionTest extends TestCase
     public function testNativeNpcCannotBypassPrivateJournalThroughToolEmissionOrIntent(): void
     {
         $this->withQuestPromptContext(function($db,array $event): void {
-            require_once dirname(__DIR__,2).'/lib/response.php';
+            require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
             require_once dirname(__DIR__,2).'/lib/core/action_catalog.php';
             $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];
             $GLOBALS['SYNTH_CLIENT_CAPABILITIES']=['action.read_quests'];

@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/logger.php';
+require_once dirname(__DIR__, 2) . '/lib/legacy_logger.php';
 
 final class LoggerFailureSafetyTest extends TestCase
 {

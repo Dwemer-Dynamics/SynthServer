@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../lib/autoload.php';
-require_once dirname(__DIR__).'/lib/synth_jev_actions.php';
+require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_jev_actions.php';
 
 // Functions to be provided to OpenAI
 $startTime=\Synth\Bootstrap::config("startTime") ?? microtime(true);
@@ -443,11 +443,11 @@ function synthActionCodeIsNegotiated(string $codeName): bool
 {
     $event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
     if ($codeName==='ReleaseWait' || ($codeName==='WaitHere' && ($event['protocol_version'] ?? 1)===2)) {
-        require_once dirname(__DIR__).'/lib/synth_wait_actions.php';
+        require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_wait_actions.php';
         if (!synth_wait_action_supported($event,$codeName)) return false;
     }
     if ($codeName==='Attack' && ($event['protocol_version'] ?? 1)===2) {
-        require_once dirname(__DIR__).'/lib/synth_attack_actions.php';
+        require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_attack_actions.php';
         if (!synth_attack_supported($event)) return false;
     }
     if (($event['protocol_version'] ?? 1)===2 && in_array($codeName,['FollowPlayer','StopFollowing','TakeASeat'],true)) {
@@ -1081,7 +1081,7 @@ function buildFunctionExecutionContextFromResponse($parsedResponse)
 
 function queueFunctionExecutionCommand(&$commandBuffer, &$alreadySent, $executionContext, $connectorName, $actorName = null)
 {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php');
+    require_once(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/ActionsManager/Native/synth_command_payload.php');
     $actionName = trim(strval($executionContext["action_name"] ?? ""));
     if (!synth_jev_action_code_allowed(strval($executionContext['function_code_name'] ?? ''))) return false;
     if ($actionName === "") {
@@ -1141,7 +1141,7 @@ function buildFunctionExecutionParameter($functionCodeName, $parameter)
     $functionCodeName = trim(strval($functionCodeName));
     if (in_array($functionCodeName,['WaitHere','ReleaseWait','OpenInventory','FollowPlayer','StopFollowing','TakeASeat'],true)
         && (\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)===2) {
-        require_once dirname(__DIR__).'/lib/synth_wait_actions.php';
+        require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_wait_actions.php';
         return synth_wait_action_parameters_empty($parameter) ? '{}'
             : json_encode($parameter,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
     }
@@ -1330,7 +1330,7 @@ if (synthActionCatalogDbReady()) {
     // built-in functions and get rewritten as source=function.php rows.
     synthTraceFunctionsIncludePhase(__LINE__, 'runtime_function_merge_start', $startTime);
     synthActionCatalogApplyRowsToRuntimeFunctions();
-    require_once dirname(__DIR__).'/lib/synth_wait_actions.php';
+    require_once dirname(__DIR__).'/managers/ActionsManager/Native/synth_wait_actions.php';
     synth_wait_action_missing_release_fallback(synthGetActionCatalogRowsByCode(),[
         'name'=>'ReleaseWait','description'=>$F_DESCRIPTIONS_LOCAL['ReleaseWait'],
         'parameters'=>['type'=>'object','additionalProperties'=>false,'properties'=>(object)[],'required'=>[]]]);
@@ -1476,9 +1476,9 @@ synthTraceFunctionsIncludePhase(__LINE__, 'functions_reindexed', $startTime);
 // We are putting this here because we want this actions to be executed serverside via ScriptProxy
 // They will NOT be sent to DLL for execution using the standard method
 
-require_once __DIR__ . "/../lib/scriptproxy_fallout.php";
+require_once __DIR__ . "/../managers/ActionsManager/Native/scriptproxy_fallout.php";
 require_once __DIR__ . "/../lib/core/activity_status.php";
-require_once __DIR__ . "/../lib/narrator_actions.php";
+require_once __DIR__ . "/../managers/ActionsManager/Native/narrator_actions.php";
 
 synthTraceFunctionsIncludePhase(__LINE__, 'post_filter_dependencies_loaded', $startTime);
 
@@ -1488,7 +1488,7 @@ synthTraceFunctionsIncludePhase(__LINE__, 'post_filter_dependencies_loaded', $st
     
     $gameRequest = &\Synth\Bootstrap::ref('gameRequest');
 
-    require_once __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "synth_command_payload.php";
+    require_once __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php";
 
     $actionsCopy=$actions;
     foreach ($actions as $n=>$action) {

@@ -2,11 +2,11 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "player_tts_helpers.php");
-require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "synth_runtime.php");
-require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "request.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/TtsStudio/Native/player_tts_helpers.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/ListenerManager/Native/synth_runtime.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/ListenerManager/Native/request.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "response.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/MessageHandler/Native/response.php");
 
 final class PlayerTtsHelpersTest extends TestCase
 {
@@ -15,10 +15,10 @@ final class PlayerTtsHelpersTest extends TestCase
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
-require $root.'/lib/response.php';
-require $root.'/lib/player_tts_helpers.php';
+require_once $root.'/managers/MessageHandler/Native/response.php';
+require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
 function audit_log($file=''): void {}
 $GLOBALS['db']=new class {
     public string $case='';
@@ -114,10 +114,10 @@ PHP;
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
-require $root.'/lib/response.php';
-require $root.'/lib/player_tts_helpers.php';
+require_once $root.'/managers/MessageHandler/Native/response.php';
+require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
 function audit_log($file=''): void {}
 $GLOBALS['db']=new class {
     public bool $cancel=false;
@@ -223,10 +223,10 @@ PHP;
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
-require $root.'/lib/response.php';
-require $root.'/lib/player_tts_helpers.php';
+require_once $root.'/managers/MessageHandler/Native/response.php';
+require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
 function audit_log($file=''): void {}
 $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>2,'type'=>'input_text']];
 $GLOBALS['db']=new class {

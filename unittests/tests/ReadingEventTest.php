@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2).'/lib/request.php';
+require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
 require_once dirname(__DIR__, 2).'/lib/synth_private_narrator.php';
 require_once dirname(__DIR__, 2).'/managers/BookManager/ReadingEvent.php';
 
@@ -32,7 +32,7 @@ final class ReadingEventTest extends TestCase
         $files=glob($root.'/protocol/v2/fixtures/invalid/context-reading-event-*.json');
         $this->assertGreaterThanOrEqual(6,count($files));
         foreach ($files as $file) {
-            $script='require '.var_export($root.'/lib/request.php',true).'; require_once '.var_export($root.'/lib/synth_private_narrator.php',true).'; synth_protocol_validate_event(synth_protocol_decode_json(file_get_contents('.var_export($file,true).'))); echo "ACCEPTED";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).'; require_once '.var_export($root.'/lib/synth_private_narrator.php',true).'; synth_protocol_validate_event(synth_protocol_decode_json(file_get_contents('.var_export($file,true).'))); echo "ACCEPTED";';
             $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED',$output,basename($file));
             $this->assertFalse(json_decode($output,true)['ok']??true,basename($file));
@@ -77,7 +77,7 @@ final class ReadingEventTest extends TestCase
 
     public function testStatusAcknowledgementIsFlatOnlyAndCapabilityGated(): void
     {
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $init=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/init-flat.json'),true,flags:JSON_THROW_ON_ERROR);
         $statusOf=function(array $event): array {
             $lines=array_map(fn($line)=>json_decode($line,true),array_filter(explode("\n",synth_protocol_encode_ack('init_accepted',[],$event))));

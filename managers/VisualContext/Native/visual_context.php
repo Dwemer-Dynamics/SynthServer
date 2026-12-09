@@ -209,7 +209,7 @@ function synthVisualContextRecordResult($db, array $request, array $fields): voi
 // Shared prompt/management reader: accepted observations and corrections must both be in the saved frontier.
 function synthVisualContextVisibleCte($db, array $event): string
 {
-    require_once dirname(__DIR__, 3).'/lib' . '/synth_protocol_state.php';
+    require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
     return synth_protocol_history_cte($db,$event).", native_visual_results AS (SELECT
             v.*,v.result_payload->>'subject_name' AS subject_name,
             v.result_payload->>'description' AS original_description,
@@ -329,7 +329,7 @@ if (!function_exists('synthBuildVisualContextPrompt')) {
         $event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
         if (($event['protocol_version'] ?? 1) === 2) {
             require_once __DIR__ . '/visual_context_request.php';
-            require_once dirname(__DIR__, 3).'/lib' . '/synth_protocol_state.php';
+            require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
             if (!synth_protocol_current_context($db, $event)) return '';
             if (isset($event['payload']['capture_id'])) {
                 try {

@@ -8,7 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 $rootPath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 require_once $rootPath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php';
-require_once $rootPath . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_catalog.php';
+require_once $rootPath . 'managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
 
 synthRuntimeBootstrap($rootPath, [
     'load_general_settings' => false,

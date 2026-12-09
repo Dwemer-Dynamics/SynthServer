@@ -137,7 +137,7 @@ validation, local installation and manual flat/VR acceptance remain separate ste
 - `RelationshipManager::getRelationships` selects `core_npc_master` by display name.
   `parseChanges` rewrites the profile's `extended_data.relationships` by that row's ID.
   Neither operation uses canonical actor identity or the saved history frontier.
-- The dedicated path in `ext/relationship_system/postrequest.php` selects the latest
+- The dedicated path in `managers/Relationships/Legacy/postrequest.php` selects the latest
   speech listener and NPC IDs by names before queueing. Its worker needs a coordinated
   migration; replacing only the inline parser would leave the dedicated path unsafe.
 - Connection-local PostgreSQL probe `relationship-isolation-audit.php` in
@@ -154,7 +154,7 @@ validation, local installation and manual flat/VR acceptance remain separate ste
 
 ## Required implementation boundaries
 
-Storage groundwork is now implemented in `lib/synth_relationship.php` at
+Storage groundwork is now implemented in `managers/Relationships/Native/synth_relationship.php` at
 `53da8cb89999557bf2a92bc62857959fbe5dca68` (schema 20260905006). This is not a native
 prompt/worker cutover: legacy relationship hooks still have the documented isolation gap.
 The internal reader/publisher uses canonical directed pairs, a distinct insertion-history
@@ -209,7 +209,7 @@ ownership/control paths are validated.
 
 Dedicated input/lease groundwork is deployed at
 `e31c5a570f22bd140f08c50e71d6174a04c5d347` (schema 20260905009).
-`lib/synth_relationship_jobs.php` freezes the supplied selected system prompt, connector
+`workers/Relationships/Native/synth_relationship_jobs.php` freezes the supplied selected system prompt, connector
 ID, verified owner, exact context, subject prior states, accepted response and up to ten
 visible recent events. The payload is fingerprinted and raw-source edges are explicit.
 Claims recheck source membership/content, response integrity, context and every prior

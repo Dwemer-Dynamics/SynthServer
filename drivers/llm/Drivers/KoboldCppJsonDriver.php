@@ -7,9 +7,9 @@ use LengthException;
 use Logger;
 use RuntimeException;
 
-// Provider logic moved from connector/koboldcppjson.php. The stateful open/process/close/fast_request API and behaviour are
-// unchanged; connector/koboldcppjson.php remains as a thin hook so call sites and config keep working.
-require_once dirname(__DIR__, 3) . '/lib/provider_stream.php';
+// Stateful provider for connector rows whose driver is "koboldcppjson"; LlmWrapper::legacyConnector() loads it by that name.
+// Its open/process/close/fast_request API is what the rest of the server calls.
+require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 /* kolboldcpp connector */
 
@@ -34,7 +34,7 @@ class KoboldCppJsonDriver
         $this->_ignoreRest=false;
         $this->_jsonMode=true; 
         $this->_extractedbuffer="";
-        require_once(dirname(__DIR__, 3) . "/connector/__jpd.php");
+        require_once(dirname(__DIR__) . "/Native/jpd.php");
          
     }
 
@@ -162,65 +162,65 @@ class KoboldCppJsonDriver
         
         if (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="alpaca") {
            
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="vicuna-1") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
            
 
         }  elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="vicuna-1.1") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="chatml") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="chatml-c") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="synthia") {
 
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="extended-alpaca") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="superHOT") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="zephyr") {
 
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="openchat") {
 
            
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
         } elseif (\Synth\Bootstrap::config("CONNECTOR")[$this->name]["template"]=="dreamgen") {
 
            
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
-        } elseif (file_exists(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"))) {
+        } elseif (file_exists(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"))) {
 
-            Logger::info("Using template ".dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
-            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR . "templates".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            Logger::info("Using template ".dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
+            include(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "llm-templates" . DIRECTORY_SEPARATOR .(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["template"] . ".php"));
 
         }
 

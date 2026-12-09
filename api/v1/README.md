@@ -37,6 +37,7 @@ unchanged and the client does not call these routes yet.
 | `edit/context-event/{rowid}/private-thought?playthrough_id=` | GET | `api/v1/editing/private-thought.php` (`Synth\Managers\PrivateThoughts\PrivateThoughts`) | none; loopback peer and management guard (403 first), then 404 unknown row, 405 other methods, 400 unless exactly one `playthrough_id`; no-store |
 | `control/request-log-purposes`, `control/cost-breakdown?period=day\|week&date=`, `control/response-queue?limit=`, `control/relationship-logs?kind=&limit=&offset=`, `control/worldknowledge-audit?status=&matched=&limit=&offset=`, `control/cache` | GET, HEAD | `api/v1/control/reads.php` (`LlmRequestLog`, `ResponseLog`, `RelationshipRevision`, `WorldknowledgeAudit`; the cache folders) | none; management guard, read-only, no-store; unknown query names answer 400 |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
+| `edit/{llm,tts,stt,itt}-connector/{id}/key` | PUT | `ConnectorKeyBinding` | `{"key": "shared:<uuid>" \| "local:<id>" \| null}`; local access, management guard, `X-Synth-Request: edit-api`; a global key is share-locked while the reference is written |
 | `extensions` | GET | `ExtensionManager` | n/a (list) |
 | `extensions/{id}/enable`, `extensions/{id}/disable` | POST | `ExtensionManager` | n/a (id must be in the registry; same-origin guard) |
 
