@@ -1,5 +1,4 @@
 /vendor/
-/connector/vendor/
 /unittests/vendor/
 
 # Runtime logs

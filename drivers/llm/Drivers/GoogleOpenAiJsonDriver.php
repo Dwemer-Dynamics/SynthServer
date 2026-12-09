@@ -4,8 +4,8 @@ namespace Synth\Drivers\Llm\Drivers;
 
 use Logger;
 
-// Provider logic moved from connector/google_openaijson.php. The stateful open/process/close/fast_request API and behaviour are
-// unchanged; connector/google_openaijson.php remains as a thin hook so call sites and config keep working.
+// Stateful provider for connector rows whose driver is "google_openaijson"; LlmWrapper::legacyConnector() loads it by that name.
+// Its open/process/close/fast_request API is what the rest of the server calls.
 require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 $enginePath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
@@ -48,7 +48,7 @@ class GoogleOpenAiJsonDriver
         $this->_commandBuffer=[];
         $this->_stopProc=false;
         $this->_extractedbuffer="";
-        require_once(dirname(__DIR__, 3) . "/connector/__jpd.php");
+        require_once(dirname(__DIR__) . "/Native/jpd.php");
     }
 
 

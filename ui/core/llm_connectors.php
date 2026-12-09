@@ -80,7 +80,7 @@ function synth_llm_apply_connector_metadata_post_overrides(array $metadata, arra
  }
 
  if (isset($post['extra_parameters_yaml'])) {
- require_once __DIR__ . '/../../connector/parse_simple_yaml.php';
+ require_once __DIR__ . '/../../drivers/llm/Native/parse_simple_yaml.php';
  $extra_parameters = parse_simple_yaml($post['extra_parameters_yaml']);
  if (is_array($extra_parameters)) {
  $metadata['extra_parameters'] = $extra_parameters;

@@ -39,7 +39,6 @@ try {
     $forbiddenTrackedPatterns = @(
         '^vendor/',
         '^unittests/vendor/',
-        '^connector/vendor/',
         '^uploads/',
         '^data/tmp/',
         '^ui/tmp/(?!\.placeholder$)',

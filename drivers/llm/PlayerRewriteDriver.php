@@ -8,7 +8,7 @@ namespace Synth\Drivers\Llm;
 // OpenAiCompatibleDriver it accepts the Quickstart-managed openaijson row with that row's own transport: timeout,
 // no redirects and streaming or non-streaming. lmstudio_compat only rewrites a json_object response_format,
 // which this plain-text request never sends. It also accepts a nonreasoning openrouterjson row (the fresh-install
-// default #2) as connector/openrouterjson.php fast_request sends it: non-streaming, the row's provider order,
+// default #2) as OpenRouterJsonDriver::fast_request sends it: non-streaming, the row's provider order,
 // sampling and stop. Reasoning (flagged or implied by the model name), other drivers, model fallbacks, other routing,
 // enabled extra parameters and unknown or malformed metadata fail closed before config or network; there is no legacy
 // fast_request or other fallback.
@@ -33,7 +33,7 @@ final class PlayerRewriteDriver implements LlmDriverInterface
     // reasoning, token or stop semantics, so they are refused rather than approximated.
     private const OPENROUTER_REFUSED_MODEL = '/deepseek-r|qwq-|[-:]thinking|-reasoning|grok|sonar-deep-research|r1-1776|'
         .'dolphin3\.0-r1|aion-1\.0|reka-flash-3|olympiccoder-|mai-ds-r1|qwen3-|openai\/(o\d|gpt-5|gpt-oss)|gpt-5-mini|azure-o\d|^o\d(-|$)/i';
-    // connector/openaijson.php isReasoningModel (its constructor sets _is_reasoning from the model even when the row's
+    // OpenAiJsonDriver::isReasoningModel (its constructor sets _is_reasoning from the model even when the row's
     // reasoning_model is false; isOpenAIModel only matters once that is set): refused rather than approximated.
     // The whole gpt-5 family, gpt-5-chat included: fast_request sends it max_completion_tokens, not max_tokens.
     private const OPENAIJSON_REFUSED_MODEL = '/deepseek-r|qwq-32b|qwq-max|aion-1|grok-3-mini|[-:]thinking|-reasoning|mai-ds-r1|'

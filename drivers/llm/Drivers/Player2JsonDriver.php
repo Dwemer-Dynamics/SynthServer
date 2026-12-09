@@ -6,8 +6,8 @@ use Exception;
 use Logger;
 use SYNTHProtocolCancelled;
 
-// Provider logic moved from connector/player2json.php. The stateful open/process/close/fast_request API and behaviour are
-// unchanged; connector/player2json.php remains as a thin hook so call sites and config keep working.
+// Stateful provider for connector rows whose driver is "player2json"; LlmWrapper::legacyConnector() loads it by that name.
+// Its open/process/close/fast_request API is what the rest of the server calls.
 require_once __DIR__ . '/../../../lib/autoload.php';
 require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
@@ -63,7 +63,7 @@ class Player2JsonDriver
         $this->_cot_tag_base="think";
         $this->_output_buffer="";
         $this->_timeout=30;
-        require_once(dirname(__DIR__, 3) . "/connector/__jpd.php");
+        require_once(dirname(__DIR__) . "/Native/jpd.php");
     }
 
     protected function isReasoningModel($s_model) {

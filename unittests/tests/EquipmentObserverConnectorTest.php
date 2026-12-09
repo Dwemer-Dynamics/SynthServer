@@ -47,7 +47,7 @@ final class EquipmentObserverConnectorTest extends TestCase
         require_once dirname(__DIR__, 2) . '/managers/PromptManager/Native/synth_equipment_prompt.php';
         require_once dirname(__DIR__, 2) . '/functions/functions.php';
         require_once dirname(__DIR__, 2) . '/functions/json_response.php';
-        require_once dirname(__DIR__, 2) . '/connector/openrouterjson.php';
+        require_once dirname(__DIR__, 2) . '/drivers/llm/Drivers/OpenRouterJsonDriver.php';
 
         $player = ['form_id' => '0x00000014', 'origin_plugin' => 'Fallout4.esm',
             'playthrough_id' => 'connector-observer-save', 'display_name' => 'Fixture Player'];
@@ -77,7 +77,7 @@ final class EquipmentObserverConnectorTest extends TestCase
             ]], $player, []);
             $messages = synth_append_equipment_observer_context($history, $event, $projection,
                 [['role' => 'user', 'content' => $utterance]]);
-            $connector = new openrouterjson();
+            $connector = new \Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver();
             self::assertTrue($connector->open($messages, []));
             $connector->close();
             $payload = end($outgoing);

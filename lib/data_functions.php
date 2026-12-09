@@ -107,7 +107,7 @@ if (!function_exists('synthExtractDiaryConnectorCandidates')) {
 if (!function_exists('synthResolveDiaryConnectorName')) {
     function synthResolveDiaryConnectorName($rawValue = null, bool $persistGlobal = true): ?string
     {
-        $connectorDir = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "connector" . DIRECTORY_SEPARATOR;
+        require_once dirname(__DIR__) . '/drivers/llm/LlmWrapper.php';
         $sourceValue = func_num_args() > 0 ? $rawValue : (\Synth\Bootstrap::config("CONNECTORS_DIARY") ?? null);
 
         $candidates = synthExtractDiaryConnectorCandidates($sourceValue);
@@ -124,9 +124,9 @@ if (!function_exists('synthResolveDiaryConnectorName')) {
         }
 
         foreach ($candidates as $candidate) {
-            // Resolve supported providers, never connector-directory helpers or paths supplied as configuration.
+            // Resolve supported providers, never helper names or paths supplied as configuration.
             if (in_array($candidate, ['openrouterjson','openaijson','google_openaijson','koboldcppjson','groqjson','player2json'], true)
-                && is_file($connectorDir . $candidate . ".php")) {
+                && \Synth\Drivers\Llm\LlmWrapper::hasLegacyConnector($candidate)) {
                 if ($persistGlobal) {
                     $originalValue = is_scalar($sourceValue) ? trim((string)$sourceValue) : json_encode($sourceValue);
                     if ($originalValue !== $candidate) {

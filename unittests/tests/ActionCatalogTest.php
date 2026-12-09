@@ -137,9 +137,9 @@ final class ActionCatalogTest extends TestCase
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];$GLOBALS['SYNTH_CLIENT_CAPABILITIES']=$event['capabilities'];
         require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/functions/functions.php';
-        require_once dirname(__DIR__,2).'/connector/__jpd.php';require_once dirname(__DIR__,2).'/connector/openrouterjson.php';
+        require_once dirname(__DIR__,2).'/drivers/llm/Native/jpd.php';require_once dirname(__DIR__,2).'/drivers/llm/Drivers/OpenRouterJsonDriver.php';
         self::assertNotNull(findFunctionByName('OpenInventory'));self::assertNull(findFunctionByName('TakeItemFromPlayer'));
-        $connector=new openrouterjson();$buffer=new ReflectionProperty(openrouterjson::class,'_buffer');
+        $connector=new \Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver();$buffer=new ReflectionProperty(\Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver::class,'_buffer');
         $buffer->setValue($connector,json_encode(['character'=>'Marcy Long','listener'=>'Player','mood'=>'neutral',
             'action'=>'OpenInventory','target'=>'','item'=>'','amount'=>'','message'=>'What did you bring?']));
         $GLOBALS['alreadysent']=[];$commands=$connector->processActions();self::assertCount(1,$commands);
@@ -339,13 +339,13 @@ final class ActionCatalogTest extends TestCase
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];$GLOBALS['SYNTH_CLIENT_CAPABILITIES']=$event['capabilities'];
         require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/functions/functions.php';
-        require_once dirname(__DIR__,2).'/connector/__jpd.php';
-        require_once dirname(__DIR__,2).'/connector/openrouterjson.php';
-        $buffer=new ReflectionProperty(openrouterjson::class,'_buffer');
+        require_once dirname(__DIR__,2).'/drivers/llm/Native/jpd.php';
+        require_once dirname(__DIR__,2).'/drivers/llm/Drivers/OpenRouterJsonDriver.php';
+        $buffer=new ReflectionProperty(\Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver::class,'_buffer');
         foreach (['GiveItemTo','GiveCapsTo','TakeCapsFromPlayer','TakeItemFromPlayer'] as $code) {
             foreach (['1'=>1,'1000000'=>1000000] as $text=>$quantity) {
                 $GLOBALS['alreadysent']=[];
-                $connector=new openrouterjson();
+                $connector=new \Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver();
                 // Same shared speech envelope and quoted quantity as the observed helmet request.
                 $buffer->setValue($connector,json_encode(['character'=>'Sturges','listener'=>'Fixture Player',
                     'mood'=>'neutral','action'=>$code,'target'=>'Fixture Player',

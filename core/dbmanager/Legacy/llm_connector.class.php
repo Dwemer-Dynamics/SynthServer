@@ -434,7 +434,7 @@ class LLMConnector
         }
 
         require_once(dirname(__DIR__, 3) . '/drivers/llm/LlmWrapper.php');
-        $connector = \Synth\Drivers\Llm\LlmWrapper::legacyConnector(strval($currentConnectorData["driver"]), \Synth\Bootstrap::enginePath() ?? null, $currentConnectorData);
+        $connector = \Synth\Drivers\Llm\LlmWrapper::legacyConnector(strval($currentConnectorData["driver"]), $currentConnectorData);
 
         \Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
         \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");

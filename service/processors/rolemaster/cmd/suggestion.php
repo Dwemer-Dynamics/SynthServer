@@ -1,5 +1,6 @@
 <?php
 require_once(__DIR__ . '/../../../../lib/legacy_logger.php');
+require_once(__DIR__ . '/../../../../drivers/llm/LlmWrapper.php');
 require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 
@@ -9,12 +10,11 @@ require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_comman
 
 
 
-if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!file_exists($enginePath."connector".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CURRENT_CONNECTOR') . ".php")))) {
+if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!\Synth\Drivers\Llm\LlmWrapper::hasLegacyConnector(strval(\Synth\Bootstrap::config('CURRENT_CONNECTOR'))))) {
         logMsg(("Choose a LLM model and connector. Used '" . \Synth\Bootstrap::config('CURRENT_CONNECTOR') . "'"),S_LOG_CRITICAL);
 
     } else {
         logMsg(("Using " . \Synth\Bootstrap::config('CURRENT_CONNECTOR')));
-        require($enginePath."connector".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CURRENT_CONNECTOR') . ".php"));
 
         $contextDataHistoric = DataLastDataExpandedFor("", -50);    // Full context
 
@@ -149,7 +149,7 @@ if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!file_exists($enginePath."co
 
         });
 
-        $connectionHandler = new (\Synth\Bootstrap::config('CURRENT_CONNECTOR'));
+        $connectionHandler = \Synth\Drivers\Llm\LlmWrapper::legacyConnector(strval(\Synth\Bootstrap::config('CURRENT_CONNECTOR')), null, false);
         // Force unset json schema
         \Synth\Bootstrap::setPath('CONNECTOR', [\Synth\Bootstrap::config("CURRENT_CONNECTOR"), "json_schema"], false);
 

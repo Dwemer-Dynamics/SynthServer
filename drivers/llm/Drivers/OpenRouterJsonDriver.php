@@ -7,8 +7,8 @@ use Logger;
 use SYNTHProtocolCancelled;
 use SynthProviderStream;
 
-// Provider logic moved from connector/openrouterjson.php. The stateful open/process/close/fast_request API and behaviour are
-// unchanged; connector/openrouterjson.php remains as a thin hook so call sites and config keep working.
+// Stateful provider for connector rows whose driver is "openrouterjson"; LlmWrapper::legacyConnector() loads it by that name.
+// Its open/process/close/fast_request API is what the rest of the server calls.
 require_once __DIR__ . '/../../../lib/autoload.php';
 require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
@@ -94,7 +94,7 @@ class OpenRouterJsonDriver
         $this->_lastStreamErrorCode=null;
         $this->_lastStreamErrorType="";
         $this->_lastStreamErrorMessage="";
-        require_once(dirname(__DIR__, 3) . "/connector/__jpd.php");
+        require_once(dirname(__DIR__) . "/Native/jpd.php");
     }
 
     protected function captureStreamError($line) {

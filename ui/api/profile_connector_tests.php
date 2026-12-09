@@ -459,7 +459,8 @@ function profileConnectorTestsTestLlm(int $connectorId): array
     if (!preg_match('/^[A-Za-z0-9_]+$/', $driver)) {
         return profileConnectorTestsProblemResult('llm', $connectorId, 'fail', 'LLM connector driver has an invalid name', $details);
     }
-    if (!file_exists(\Synth\Bootstrap::enginePath() . "connector" . DIRECTORY_SEPARATOR . $driver . ".php")) {
+    require_once(\Synth\Bootstrap::enginePath() . "drivers" . DIRECTORY_SEPARATOR . "llm" . DIRECTORY_SEPARATOR . "LlmWrapper.php");
+    if (!\Synth\Drivers\Llm\LlmWrapper::hasLegacyConnector($driver)) {
         return profileConnectorTestsProblemResult('llm', $connectorId, 'fail', "LLM driver file '{$driver}.php' was not found", $details);
     }
 
@@ -490,8 +491,7 @@ function profileConnectorTestsTestLlm(int $connectorId): array
         \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', '');
 
         $llm->setOldGlobals($connector);
-        require_once(\Synth\Bootstrap::enginePath() . "connector" . DIRECTORY_SEPARATOR . $driver . ".php");
-        $handler = new $driver();
+        $handler = \Synth\Drivers\Llm\LlmWrapper::legacyConnector($driver, null, false);
         $contextData = [
             ['role' => 'system', 'content' => 'You are a connection health check. Reply with OK.'],
             ['role' => 'user', 'content' => 'Reply with exactly OK.'],

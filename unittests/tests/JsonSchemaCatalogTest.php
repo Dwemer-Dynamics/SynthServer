@@ -792,7 +792,7 @@ final class JsonSchemaCatalogTest extends TestCase
     public function testKoboldDiaryCoreSettingsAndFastInputAreBounded(): void
     {
         require_once dirname(__DIR__,2).'/lib/core/llm_connector.class.php';
-        require_once dirname(__DIR__,2).'/connector/koboldcppjson.php';
+        require_once dirname(__DIR__,2).'/drivers/llm/Drivers/KoboldCppJsonDriver.php';
         $keys=['db','CONNECTOR','FORCE_MAX_TOKENS'];$previous=array_intersect_key($GLOBALS,array_flip($keys));
         try {
             $GLOBALS['db']=new class { public function fetchOne($query) { throw new RuntimeException('Unexpected badge read.'); } };
@@ -803,7 +803,7 @@ final class JsonSchemaCatalogTest extends TestCase
             $this->assertSame('http://127.0.0.1:18104',$settings['url']);$this->assertSame(321,$settings['max_tokens']);
             $this->assertSame(1.2,$settings['rep_pen']);$this->assertSame(17,$settings['top_k']);
             $this->assertSame('chatml',$settings['template']);$this->assertSame('',$settings['API_KEY']);
-            $driver=new koboldcppjson();unset($GLOBALS['FORCE_MAX_TOKENS']);
+            $driver=new \Synth\Drivers\Llm\Drivers\KoboldCppJsonDriver();unset($GLOBALS['FORCE_MAX_TOKENS']);
             foreach ([[],[['role'=>'tool','content'=>'tool']], [['role'=>'user','content'=>"bad\0"]],
                 [['role'=>'user','content'=>'text','tool_calls'=>[]]], [['role'=>'user','content'=>str_repeat('x',1048577)]]] as $messages) {
                 try {$driver->fast_request($messages,['MAX_TOKENS'=>321],'diary');$this->fail('Invalid KoboldCpp input reached HTTP.');}

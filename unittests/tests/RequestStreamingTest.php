@@ -3427,7 +3427,7 @@ final class RequestStreamingTest extends TestCase
         $payload = json_decode($request[3], true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('Preston Garvey', $payload['actor_states'][0]['actor']['display_name']);
     }
-    /** Source of a stateful provider, which lives in drivers/llm/Drivers/ behind its connector/ hook. */
+    /** Source of a stateful provider, which lives in drivers/llm/Drivers/. */
     private static function providerDriverSource(string $driver): string
     {
         require_once dirname(__DIR__, 2).'/drivers/llm/LlmWrapper.php';

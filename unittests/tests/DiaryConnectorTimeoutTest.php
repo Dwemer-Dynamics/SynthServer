@@ -58,7 +58,7 @@ final class DiaryConnectorTimeoutTest extends TestCase
         require_once dirname(__DIR__, 2).'/lib/data_functions.php';
         require_once dirname(__DIR__, 2).'/lib/core/llm_connector.class.php';
         require_once dirname(__DIR__, 2).'/functions/functions.php';
-        require_once dirname(__DIR__, 2).'/connector/openrouterjson.php';
+        require_once dirname(__DIR__, 2).'/drivers/llm/Drivers/OpenRouterJsonDriver.php';
         $messages = [['role' => 'system', 'content' => 'Write a fixture diary.'],
             ['role' => 'user', 'content' => 'Only fixture facts.']];
         $calls = [];
@@ -66,7 +66,7 @@ final class DiaryConnectorTimeoutTest extends TestCase
             $calls[] = [$url, stream_context_get_options($context)['http']];
             return '{"choices":[{"message":{"content":"Fixture diary."}}],"usage":{}}';
         };
-        $connector = new openrouterjson();
+        $connector = new \Synth\Drivers\Llm\Drivers\OpenRouterJsonDriver();
         self::assertSame('Fixture diary.', $connector->fast_request($messages, ['MAX_TOKENS' => 750], 'diary'));
         self::assertCount(1, $calls);
         [$url, $http] = $calls[0];
