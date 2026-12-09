@@ -40,6 +40,7 @@ unchanged and the client does not call these routes yet.
 | `player/background` | PATCH | `api/v1/player/background.php` (`ConfigManager::setMany('player', …)`) | JSON of appearance, bio, speech_style (text, 20000 characters at most) and bio_known_by_all, diary_enabled, auto_diary_enabled, auto_diary_wait_enabled (booleans); local access, management guard, `X-Synth-Request: edit-api` |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
 | `edit/{llm,tts,stt,itt}-connector/{id}/key` | PUT | `ConnectorKeyBinding` | `{"key": "shared:<uuid>" \| "local:<id>" \| null}`; local access, management guard, `X-Synth-Request: edit-api`; a global key is share-locked while the reference is written |
+| `edit/worldknowledge-library`, `edit/worldknowledge-library/{entry_id}/remove`, `/recover` | POST | `api/v1/editing/worldknowledge-library.php` (`WorldKnowledgeManager\WorldKnowledgeLibrary`) | save `{origin?, topic, aliases, topic_desc, knowledge_class, topic_desc_basic, knowledge_class_basic, tags, category}`, `{}` for remove/recover; local access, management guard, `X-Synth-Request: edit-api`, 256 KiB body; stock articles never change |
 | `extensions` | GET | `ExtensionManager` | n/a (list) |
 | `extensions/{id}/enable`, `extensions/{id}/disable` | POST | `ExtensionManager` | n/a (id must be in the registry; same-origin guard) |
 

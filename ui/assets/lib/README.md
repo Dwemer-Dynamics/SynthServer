@@ -53,6 +53,14 @@ Rules:
 - Don't read another script's globals while the file is being parsed. Read them inside `init`.
 - Keep each page's own wording for errors. `SynthUi.api.send` lets a page map statuses to its own messages.
 
+## `SynthUi.library` (library pages only)
+
+`lib/library.js` is not in the shell's list: `layouts/library.twig` loads it for the library pages (NPC Biographies,
+Descriptions, World Knowledge). `SynthUi.library.mount(ctx, config)` fills that layout's filters, table, pager and edit
+dialog from the page's rows, columns and actions, and returns `{reload, edit, write, offerUndo, listAll, dispose}`; the
+file's header comment is the reference. It is the SYNTH form of chevo's `library-source.js` and `library-list.js`.
+
 Pages on this library so far: `system-health.js`, `connectors.js` (the LLM, TTS, STT and ITT workbench), `keys.js`
 (API Keys), and the read-only Control Panel views `request-logs.js`, `response-queue.js`, `cost-breakdown.js`,
-`cache.js`, `relationship-logs.js` and `worldknowledge-audit.js`, then Home (`home.js`) and Player (`player.js`).
+`cache.js`, `relationship-logs.js` and `worldknowledge-audit.js`, then Home (`home.js`) and Player (`player.js`), and the
+library pages `biographies.js`, `descriptions.js` and `worldknowledge.js`.

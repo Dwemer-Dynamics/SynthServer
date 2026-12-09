@@ -85,6 +85,12 @@ if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1)
     return;
 }
 
+// The World Knowledge library page's article writes (save, recoverable remove, recover); they answer their own gates.
+if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/worldknowledge-library/')) {
+    require __DIR__ . '/v1/editing/worldknowledge-library.php';
+    return;
+}
+
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {
     require __DIR__ . '/v1/editing/index.php';
     return;
