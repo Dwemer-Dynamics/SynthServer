@@ -7,7 +7,9 @@ nothing more.
   `bin/notify-server.php`); the best-effort publisher the server's own workers call (`NotifyPublisher`); the closed hint
   frames (`NotifyHint`); where it listens (`NotifyConfig`).
 - **Carries:** `{"schema":"synth.notify.hint.v1","type":"welcome"}` once per connection,
-  `{"type":"wake","topic":"speech"}` when stored speech state changed, and
+  `{"type":"wake","topic":"speech"}` when stored speech state changed,
+  `{"type":"wake","topic":"location_catalog.sync_requested"}` when the location catalog wants a fresh export
+  (`managers/LocationManager/LocationStore.php`, at most once every ten minutes), and
   `{"type":"message_available","message_id":N}` when a queued message was completed (the client then fetches
   `GET /api/v1/messages/N`; see `managers/MessageHandler`). Schema: `protocol/v2/schemas/notify-hint.schema.json`.
   No message text, no secrets: a message is named by its id only.

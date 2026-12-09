@@ -16,6 +16,9 @@ declare(strict_types=1);
  * - GET    /edit/{entity}/{key...}       reads one record; a composite key uses one segment per key column.
  * - PATCH  /edit/{entity}/{key...}       changes the columns given in a JSON object.
  * - DELETE /edit/{entity}/{key...}       deletes the record.
+ * - GET    /edit/{kind}-connector/_setup describes what an llm, tts, stt or itt connector needs (ConnectorReadiness).
+ * - GET    /edit/{kind}-connector/{id}/readiness
+ *                                        says whether one saved connector is configured, incomplete or disabled.
  *
  * Entity, column, order, filter, method and key are all checked against server-side allowlists (EntityCatalog and the
  * entity's mapping) before anything is read or written, and keys are converted to their column types. Every request
@@ -35,6 +38,7 @@ require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
 require_once dirname(__DIR__, 3) . '/managers/ConfigManager/ConfigManager.php';
 
 use Synth\Core\DbManager\Editor\ApiBadgeEditor;
+use Synth\Core\DbManager\Editor\ConnectorReadiness;
 use Synth\Core\DbManager\Editor\EditError;
 use Synth\Core\DbManager\Editor\EntityCatalog;
 use Synth\Core\DbManager\Editor\EntityEditor;
@@ -73,10 +77,39 @@ function synthEditServeEntity(array $parts, string $method): void
             return;
         }
 
-        // P09b attaches connector setup (/edit/{connector}/_setup) and readiness (/edit/{connector}/{id}/readiness)
-        // here, for EntityCatalog::CONNECTORS only. Until then both paths are unknown.
+        // Connector setup (/edit/{connector}/_setup) and readiness (/edit/{connector}/{id}/readiness), for
+        // EntityCatalog::CONNECTORS only. Both answer from stored data: no provider request, no secret in the answer.
         if (in_array($entityName, EntityCatalog::CONNECTORS, true)
-            && (($key[0] ?? null) === '_setup' || ($key[1] ?? null) === 'readiness')) {
+            && ($key === ['_setup'] || (count($key) === 2 && $key[1] === 'readiness'))) {
+            if (!$answerMethods(['GET', 'HEAD'])) {
+                return;
+            }
+            if ($_GET !== []) {
+                throw EditError::invalid('Connector setup and readiness accept no query parameters.', 'unknown_parameter');
+            }
+            $id = null;
+            if ($key !== ['_setup']) {
+                if (preg_match('/^[1-9][0-9]{0,9}$/D', $key[0]) !== 1 || (int) $key[0] > 2147483647) {
+                    throw EditError::invalid('A connector is named by its numeric id.', 'invalid_key');
+                }
+                $id = (int) $key[0];
+            }
+            synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+            \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+            $type = (string) ConnectorReadiness::typeOf($entityName);
+            $readiness = ConnectorReadiness::createDefault(
+                \Synth\Core\DbManager\Database::getEntityManager()->getConnection(),
+                new \Synth\Core\DbManager\Dao\ApiBadgeDao(\Synth\Bootstrap::db())
+            );
+            $answer = ['ok' => true, 'entity' => $entityName];
+            if ($id !== null) {
+                $answer['connector'] = $readiness->inspect($type, $id);
+            }
+            header('Cache-Control: no-store');
+            synthApiSend(200, $answer + $readiness->setup($type));
+            return;
+        }
+        if (in_array($entityName, EntityCatalog::CONNECTORS, true) && (($key[0] ?? null) === '_setup' || ($key[1] ?? null) === 'readiness')) {
             throw EditError::notFound('Route not found');
         }
 

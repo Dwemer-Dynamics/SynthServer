@@ -2,7 +2,7 @@
 
 An NPC reply can carry one validated sale offer: one unit of one item the NPC carries, for caps. The
 client shows a Yes/Cancel box and only Yes moves the item and the caps. The client half is in the
-SYNTH repository (`docs/CONFIRMED-TRADE.md`); the wire contract is in
+SYNTH repository (`docs/design/CONFIRMED-TRADE.md`); the wire contract is in
 [protocol/v2/README.md](../protocol/v2/README.md) ("Confirmed NPC trade"). Flat only. Neither half has
 been exercised in the game; see [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#confirmed-npc-trade).
 

@@ -12,6 +12,7 @@ require_once __DIR__.'/routes.php';
 use Synth\Api\V2\ProtocolOutput;
 use Synth\Bootstrap;
 use Synth\Managers\LocationManager\LocationCatalog;
+use Synth\Managers\LocationManager\LocationStore;
 
 // Claim, replay and pending semantics are the shared canonical ones. A conversation turn owns its own
 // terminal output; a receipt is acknowledged with its stored state or refused with a specific code.
@@ -24,8 +25,8 @@ function synth_api_v2_dispatch(string $root, array $event, string $route): void
     // Request-wide only the start-line server version used by the shared frame encoders.
     if (array_key_exists('SYNTH_SERVER_VERSION', $app->config)) \Synth\Bootstrap::set('SYNTH_SERVER_VERSION', $app->config['SYNTH_SERVER_VERSION']);
     try {
-        // Validated and logged only until the catalog has storage: no row is written, so there is nothing to claim.
-        if ($route === 'location_catalog') { synth_api_v2_location_catalog($output, $event); return; }
+        // Keyed upserts only: a replay changes nothing, so the catalog takes no request claim (docs/LOCATION-CATALOG.md).
+        if ($route === 'location_catalog') { synth_api_v2_location_catalog($app, $output, $event); return; }
         // A save signal carries no turn: it is validated and recorded through the session manager, takes no request claim
         // and replays freely (the record is idempotent per save).
         if ($route === 'save_created') { synth_api_v2_save_created($app, $output, $event); return; }
@@ -59,13 +60,20 @@ function synth_api_v2_dispatch(string $root, array $event, string $route): void
     }
 }
 
-// Location catalog export: the event is already shape-validated by ingress. Per-record refusals are reported in the
-// acknowledgement; nothing is stored yet (docs/LOCATION-CATALOG.md).
-function synth_api_v2_location_catalog(ProtocolOutput $output, array $event): void
+// Location catalog export: the event is already shape-validated by ingress. LocationStore writes the valid records in one
+// transaction and reports per-record refusals in the acknowledgement. A request from a session that is not the active
+// generation writes nothing and fails, so the client counts that batch as failed (docs/LOCATION-CATALOG.md).
+function synth_api_v2_location_catalog(Bootstrap $app, ProtocolOutput $output, array $event): void
 {
-    $review = LocationCatalog::review($event['payload']);
-    LocationCatalog::logRequest($event, $review);
-    $output->ack('location_catalog_accepted', ['detail' => LocationCatalog::detail($review)]);
+    $store = new LocationStore($app->db);
+    $stored = $store->store($event);
+    if ($stored === null) { $output->terminal('location_catalog_session_inactive'); return; }
+    LocationCatalog::logRequest($event, $stored);
+    $output->ack('location_catalog_accepted', ['detail' => LocationCatalog::detail($stored)]);
+    // A first entry while the catalog still needs a sync wakes the game to export (throttled; best effort, after the answer).
+    if ($event['payload']['mode'] === 'upsert') {
+        try { $store->requestSyncIfNeeded(); } catch (Throwable) { Logger::warn('[location_catalog] sync_hint_failed'); }
+    }
 }
 
 // The player made a save. SessionManager owns the meaning (SaveState holds the save policy); nothing is stored yet, so
