@@ -77,7 +77,7 @@ final class LlmCallLog
     }
 
     /** The turn or request id of the game request being served, to find every LLM call of one turn. */
-    private static function correlationId(): ?string
+    public static function correlationId(): ?string
     {
         $json = \Synth\Bootstrap::requestEvent()['json'] ?? null;
         if (!is_array($json)) {

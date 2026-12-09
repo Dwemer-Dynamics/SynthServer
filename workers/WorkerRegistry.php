@@ -11,34 +11,47 @@ use InvalidArgumentException;
 use Synth\Workers\ExtensionEvents\ExtensionEventsWorker;
 use Synth\Workers\Memory\MemoryWorker;
 use Synth\Workers\Memory\MiddleTermWorker;
+use Synth\Workers\MemoryContext\MemoryContextWorker;
+use Synth\Workers\MemoryEmbedding\MemoryEmbeddingWorker;
+use Synth\Workers\MemorySources\MemorySourcesWorker;
 use Synth\Workers\Player2\Player2HealthWorker;
 use Synth\Workers\Profiles\DynamicProfileWorker;
 use Synth\Workers\Profiles\ProfileAutofillWorker;
 use Synth\Workers\Relationships\RelationshipWorker;
 use Synth\Workers\Speech\SpeechWorker;
+use Synth\Workers\WaitDiary\WaitDiaryWorker;
 
 final class WorkerRegistry
 {
     // Every worker, by name. A new worker is added here and nowhere else.
     private const WORKERS = [
-        MemoryWorker::NAME => MemoryWorker::class,
-        RelationshipWorker::NAME => RelationshipWorker::class,
+        WaitDiaryWorker::NAME => WaitDiaryWorker::class,
+        MemoryContextWorker::NAME => MemoryContextWorker::class,
+        MemorySourcesWorker::NAME => MemorySourcesWorker::class,
+        MemoryEmbeddingWorker::NAME => MemoryEmbeddingWorker::class,
         MiddleTermWorker::NAME => MiddleTermWorker::class,
+        RelationshipWorker::NAME => RelationshipWorker::class,
         DynamicProfileWorker::NAME => DynamicProfileWorker::class,
         Player2HealthWorker::NAME => Player2HealthWorker::class,
         SpeechWorker::NAME => SpeechWorker::class,
         ProfileAutofillWorker::NAME => ProfileAutofillWorker::class,
         ExtensionEventsWorker::NAME => ExtensionEventsWorker::class,
+        // The former name of memory-context, in no lane; kept so older launch scripts still work.
+        MemoryWorker::NAME => MemoryWorker::class,
     ];
 
     // The workers each supervisor runs, in the order they feed each other. A lane is its own supervisor
     // process, so slow work in one lane never delays another. Speech has a lane of its own because its
     // deadlines are short. A worker in no lane runs only on demand (`bin/worker.php <name>`), like "profile".
+    // The memory chain comes first: diaries and summaries, their copies and embeddings, then the digests that read them.
     public const LANES = [
         'general' => [
-            MemoryWorker::NAME,
-            RelationshipWorker::NAME,
+            WaitDiaryWorker::NAME,
+            MemoryContextWorker::NAME,
+            MemorySourcesWorker::NAME,
+            MemoryEmbeddingWorker::NAME,
             MiddleTermWorker::NAME,
+            RelationshipWorker::NAME,
             DynamicProfileWorker::NAME,
             Player2HealthWorker::NAME,
             ExtensionEventsWorker::NAME,
@@ -48,9 +61,12 @@ final class WorkerRegistry
 
     // Seconds between the end of one run and the start of the next, for workers that always ran on a timer:
     // the legacy manager ticked 5 seconds after each pass and the speech loop restarted after 1 second.
-    // The extension-events queue is polled on the same 5-second tick.
+    // The extension-events queue is polled on the same 5-second tick, and so are the diary and summary jobs that tick ran.
+    // memory-sources and memory-embedding have no fixed cadence: they back off when idle or failing and become due as soon as
+    // an earlier worker of the lane did work, or a wake signal (WorkerWake) names them.
     public const FIXED_SECONDS = [
-        MemoryWorker::NAME => 5,
+        WaitDiaryWorker::NAME => 5,
+        MemoryContextWorker::NAME => 5,
         RelationshipWorker::NAME => 5,
         MiddleTermWorker::NAME => 5,
         DynamicProfileWorker::NAME => 5,

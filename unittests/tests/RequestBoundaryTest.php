@@ -15,13 +15,24 @@ require_once dirname(__DIR__, 2) . '/lib/RequestBody.php';
 // Deny by default: .htaccess lists what the web may reach and router.php applies the same list.
 final class RequestBoundaryTest extends TestCase
 {
-    /** @return array{0: string, 1: int} what router.php decides for a path: 'serve', 'api', 'front' and the status */
-    private function route(string $path): array
+    /**
+     * @param array<string, string> $server extra request variables (REQUEST_METHOD, HTTP_ORIGIN, ...)
+     * @return array{0: string, 1: int} what router.php decides for a path: 'serve' or 'handled', and the status
+     */
+    private function route(string $path, array $server = []): array
     {
-        $script = '$_SERVER["REQUEST_URI"]=' . var_export($path, true) . ';'
+        $server = ['REQUEST_URI' => $path] + $server + ['HTTP_HOST' => '127.0.0.1:8087', 'REQUEST_METHOD' => 'GET'];
+        $script = '$_SERVER=' . var_export($server, true) . '+$_SERVER;'
             . 'ob_start();$r=(static function(){return require ' . var_export(dirname(__DIR__, 2) . '/router.php', true) . ';})();ob_end_clean();'
             . 'echo ($r===false?"serve":"handled"),"|",http_response_code();';
-        $out = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script)));
+        // An argument list, not a shell line: Windows escapeshellarg() would blank the script's double quotes.
+        $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+        $child = proc_open([PHP_BINARY, '-r', $script], [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes);
+        $out = is_resource($child) ? trim((string) stream_get_contents($pipes[1])) : '';
+        if (is_resource($child)) {
+            fclose($pipes[1]);
+            proc_close($child);
+        }
         [$verdict, $status] = explode('|', $out . '|0');
 
         return [$verdict, (int) $status];
@@ -48,10 +59,23 @@ final class RequestBoundaryTest extends TestCase
             '/processor/npc_tts_worker.php', '/processor/runtime_status.php', '/service/manager.php', '/bin/install-db.php',
             '/tools/bootstrap-database.php', '/conf/conf.php', '/conf/conf.sample.php', '/composer.json', '/.htaccess',
             '/.git/config', '/log/synth.log', '/data/database_default.sql', '/data/voices/abc.wav', '/lib/runtime_bootstrap.php',
-            '/ui/tmpl/head.html', '/ui/lib/ui/x.php', '/ui/tmp/x.php', '/ui/data/manualbackup/x.php', '/ui/profile_loader.php',
+            '/ui/tmpl/head.html', '/ui/nav.php', '/ui/lib/ui/x.php', '/ui/tmp/x.php', '/ui/data/manualbackup/x.php', '/ui/profile_loader.php',
             '/ui/cmd/ai_profile_generation_helper.php', '/ui/tests/other.php', '/ui/core/tests/other.php', '/ui/cmd/install-db.php',
             '/ui/home.php/extra', '/media.php/media/not-hex', '/api/routes.php', '/api/v2/dispatch.php', '/ui/css/../../conf/conf.php',
-            '/soundcache/a.php', '/data/pictures/a.php', '/Synthserver/debug/db_updates.php'] as $path) {
+            '/soundcache/a.php', '/data/pictures/a.php', '/Synthserver/debug/db_updates.php',
+            // Paths the Slim/Twig rule hands to ui/public/index.php that name no route or no servable asset.
+            '/ui/assets/../conf/conf.php', '/ui/assets/../../conf/conf.php', '/ui/assets/x.php', '/ui/assets/.hidden.css',
+            '/ui/assets/about-style.css/', '/ui/assets/', '/ui/public/index.php', '/ui/no-such-page', '/ui/About-Style',
+            '/Synthserver/ui/assets/../../conf/conf.php'] as $path) {
+            yield $path => [$path];
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function slimPaths(): iterable
+    {
+        foreach (['/ui/about-style', '/Synthserver/ui/about-style', '/ui/assets/about-style.css',
+            '/Synthserver/ui/assets/about-style.css', '/ui/about-style?x=1'] as $path) {
             yield $path => [$path];
         }
     }
@@ -67,6 +91,27 @@ final class RequestBoundaryTest extends TestCase
     public function testUnlistedPathIsNotFound(string $path): void
     {
         $this->assertSame(['handled', 404], $this->route($path), $path);
+    }
+
+    #[DataProvider('slimPaths')]
+    public function testSlimDashboardPathIsAnswered(string $path): void
+    {
+        $this->assertSame(['handled', 200], $this->route($path), $path);
+    }
+
+    public function testSlimDashboardKeepsTheManagementGuard(): void
+    {
+        $evil = ['HTTP_ORIGIN' => 'http://evil.example'];
+        $self = ['HTTP_ORIGIN' => 'http://127.0.0.1:8087'];
+        $this->assertSame(['handled', 403], $this->route('/ui/about-style', $evil));
+        $this->assertSame(['handled', 403], $this->route('/ui/about-style', ['REQUEST_METHOD' => 'POST'] + $evil));
+        $this->assertSame(['handled', 403], $this->route('/ui/no-such-page', ['REQUEST_METHOD' => 'POST'] + $evil));
+        $this->assertSame(['handled', 403], $this->route('/ui/about-style', ['HTTP_HOST' => 'evil.example']));
+        // Same origin but without the session form token.
+        $this->assertSame(['handled', 403], $this->route('/ui/about-style', ['REQUEST_METHOD' => 'POST'] + $self));
+        $this->assertSame(['handled', 403], $this->route('/ui/about-style',
+            ['REQUEST_METHOD' => 'POST', 'HTTP_X_CSRF_TOKEN' => str_repeat('0', 64)] + $self));
+        $this->assertSame(['handled', 200], $this->route('/ui/about-style', $self));
     }
 
     public function testRootRedirectsToTheDashboardLikeApache(): void
@@ -86,9 +131,10 @@ final class RequestBoundaryTest extends TestCase
                 usleep(100000);
             }
             $location = '';
-            $call = static function (string $path) use ($port, &$location): int {
+            $call = static function (string $path, array $options = []) use ($port, &$location): int {
+                $location = '';
                 $ch = curl_init("http://127.0.0.1:$port$path");
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+                curl_setopt_array($ch, $options + [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
                     CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$location): int {
                         if (stripos($line, 'Location:') === 0) {
                             $location = trim(substr($line, 9));
@@ -104,6 +150,14 @@ final class RequestBoundaryTest extends TestCase
             $this->assertSame('/ui/', $location);
             $this->assertSame(404, $call('/debug/db_updates.php'));
             $this->assertSame(404, $call('/api/v2/dispatch.php'));
+            // The legacy landing redirect and the Slim/Twig dashboard share the server.
+            $this->assertSame(302, $call('/ui/'));
+            $this->assertSame('home.php', $location);
+            $this->assertSame(200, $call('/ui/about-style'));
+            $this->assertSame(200, $call('/ui/assets/about-style.css'));
+            $this->assertSame(404, $call('/ui/assets/../conf/conf.php', [CURLOPT_PATH_AS_IS => true]));
+            $this->assertSame(403, $call('/ui/about-style', [CURLOPT_POST => true, CURLOPT_POSTFIELDS => 'x=1',
+                CURLOPT_HTTPHEADER => ['Origin: http://evil.example']]));
         } finally {
             proc_terminate($server);
             proc_close($server);
@@ -115,6 +169,9 @@ final class RequestBoundaryTest extends TestCase
         $lines = array_values(array_filter(array_map('trim', file(dirname(__DIR__, 2) . '/.htaccess') ?: []),
             static fn(string $line): bool => str_starts_with($line, 'RewriteRule')));
         $this->assertSame('RewriteRule ^ index.php [QSA,L]', end($lines));
+        // The Slim/Twig rule comes just before it, after every legacy allow rule.
+        $this->assertSame('RewriteRule ^ui/(?:assets/.+|[a-z][a-z0-9-]*(?:/[A-Za-z0-9_.-]+)*)$ ui/public/index.php [L,QSA]',
+            $lines[count($lines) - 2]);
     }
 
     public function testNoWebScriptTurnsErrorDisplayOn(): void

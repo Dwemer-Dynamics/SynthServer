@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_memory_re
 require_once dirname(__DIR__, 3).'/lib/synth_worker_origin.php';
 
 // Rehydrate only the stored ingress event that owns this job, never a caller-supplied/latest snapshot.
+// The summary is published without an embedding; the memory-embedding worker adds it outside the job.
 function synth_memory_run_persisted_job($db, int $jobId, ?callable $generate = null): ?int
 {
     if (!$db->isTransactionIdle()) throw new LogicException('Memory providers require an idle database connection');
@@ -20,7 +21,7 @@ function synth_memory_run_persisted_job($db, int $jobId, ?callable $generate = n
         if (!$owned) return null;
         return synth_memory_process_job($db,$jobId,static function(array $input) use ($db,$context,$generate) {
             return $generate !== null ? $generate($input,$context) : synth_memory_generate_summary($db,$input,$context);
-        },$generate === null ? 'synth_memory_fetch_embedding' : null);
+        });
     });
 }
 

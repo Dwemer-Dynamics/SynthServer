@@ -32,6 +32,12 @@ class AbstractMemorySummary
     #[ORM\Column(type: 'text')]
     protected string $summary;
 
+    #[ORM\Column(type: 'text')]
+    protected string $status = 'active';
+
+    #[ORM\Column(type: 'bigint')]
+    protected int|string $revision = 0;
+
     /** The row as an array keyed by column name, for pages and tests. @return array<string, mixed> */
     public function toArray(): array
     {
@@ -41,6 +47,8 @@ class AbstractMemorySummary
             'id' => $this->id,
             'job_id' => $this->jobId,
             'summary' => $this->summary,
+            'status' => $this->status,
+            'revision' => $this->revision,
         ];
     }
 }

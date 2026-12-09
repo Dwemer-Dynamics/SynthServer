@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\NpcDao;
 use Synth\Core\Entities\Base\AbstractNpc;
 
 /** One row of core_npc. */
@@ -17,5 +18,16 @@ final class Npc extends AbstractNpc
     public static function fromMapped(AbstractNpc $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /**
+     * Removes a legacy NPC's middle-term digest so the legacy middleterm pass rebuilds it; returns the row id and the removed digest
+     * (JSON text or null), or null when no legacy row has this name (MemorySync).
+     *
+     * @return array{id: int|string, digest: ?string}|null
+     */
+    public static function takeLegacyMiddletermDigest(string $npcName): ?array
+    {
+        return NpcDao::current()->takeLegacyMiddletermDigest($npcName);
     }
 }

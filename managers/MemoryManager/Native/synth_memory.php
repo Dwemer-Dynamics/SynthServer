@@ -256,7 +256,7 @@ function synth_memory_visible_batch_cte($db, array $event, string $actor = '', ?
     ), native_memory_latest_batches AS MATERIALIZED (
         SELECT root_id,max(id) AS id FROM native_memory_batch_families GROUP BY root_id
     ), native_memory_effective_summaries AS (
-        SELECT s.id,s.batch_id,s.job_id,s.created_at,s.summary AS original_summary,
+        SELECT s.id,s.batch_id,s.job_id,s.created_at,s.status,s.summary AS original_summary,
             COALESCE(edit.revision,0) AS summary_revision,COALESCE(edit.summary,s.summary) AS summary,
             CASE WHEN edit.revision IS NULL THEN s.embedding ELSE NULL::public.vector END AS embedding,
             COALESCE(edit.native_vec,s.native_vec) AS native_vec

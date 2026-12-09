@@ -1,15 +1,17 @@
 <?php
 
 /**
- * Registers the native memory dispatch (`service/memory_dispatch.php`) as the "memory" worker.
+ * Keeps the former "memory" worker name working: it is memory-context under its old name.
+ *
+ * It is in no lane, so the supervisor never runs both; `bin/worker.php memory` and older launch scripts still work.
  */
 declare(strict_types=1);
 
 namespace Synth\Workers\Memory;
 
-use Synth\Workers\Legacy\LegacyDispatchWorker;
+use Synth\Workers\MemoryContext\MemoryContextWorker;
 
-final class MemoryWorker extends LegacyDispatchWorker
+final class MemoryWorker extends MemoryContextWorker
 {
     public const NAME = 'memory';
 
@@ -20,16 +22,6 @@ final class MemoryWorker extends LegacyDispatchWorker
 
     public function description(): string
     {
-        return 'Creates NPC memory summaries from completed dialogue turns.';
-    }
-
-    protected function script(): string
-    {
-        return 'service/memory_dispatch.php';
-    }
-
-    protected function doneMarker(): string
-    {
-        return 'Native memory dispatch completed.';
+        return 'Former name of memory-context; creates NPC memory summaries from completed dialogue turns.';
     }
 }

@@ -29,9 +29,11 @@ MIT terms. Do not remove or alter that notice. See [docs/HANDOFF.md](docs/HANDOF
 
 | Source | Component | License |
 |---|---|---|
-| `composer.json`, `composer.lock` | Doctrine ORM and DBAL with their locked Doctrine, PSR and Symfony dependencies (23 packages) | MIT, each package's `LICENSE` under `vendor/` |
+| `composer.json`, `composer.lock` | Doctrine ORM and DBAL with their locked Doctrine, PSR and Symfony dependencies | MIT, each package's `LICENSE` under `vendor/` |
+| `composer.json`, `composer.lock` | Slim 4 (`slim/slim`, `slim/psr7`, `slim/twig-view`) with `fig/http-message-util`, `ralouphie/getallheaders` and the PSR-7/15/17 interfaces, for the `/ui` front controller | MIT, each package's `LICENSE` under `vendor/` |
+| `composer.json`, `composer.lock` | Twig 3 (`twig/twig`) and FastRoute (`nikic/fast-route`, Slim's router) | BSD-3-Clause, each package's `LICENSE` under `vendor/` |
 
-`vendor/` is installed from the lock at deploy time and is not tracked. Review the license list in
+`vendor/` is installed from the lock at deploy time and is not tracked; the lock holds 37 production packages. Review the license list in
 `composer.lock` whenever the lock changes.
 
 ## Loaded from CDNs at runtime (not redistributed)

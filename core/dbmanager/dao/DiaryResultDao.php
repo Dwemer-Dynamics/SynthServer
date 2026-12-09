@@ -1,6 +1,6 @@
 <?php
 
-// Reads core_diary_result. Writes stay with the statements that own them, so this DAO only reads and holds no lock.
+// Reads core_diary_result. Its writes are publication, the embedding back-fill and the copy into core_memory below.
 
 declare(strict_types=1);
 
@@ -219,6 +219,82 @@ SQL;
     {
         return $this->connection()->fetchAllAssociative(
             self::BROWSER_CTE.' SELECT save_key,max(player_name) AS player_name,max(written_at) AS written_at FROM written_diaries GROUP BY save_key ORDER BY written_at DESC LIMIT 1000'
+        );
+    }
+
+
+    // Embeddings added after publication by the memory-embedding worker, for verified diaries whose job wrote none.
+
+    private const MISSING_EMBEDDING = "FROM public.core_diary_result r WHERE r.embedding IS NULL
+        AND r.result_sha256=encode(sha256(convert_to(r.result_payload::text,'UTF8')),'hex')
+        AND octet_length(r.result_payload->>'content') BETWEEN 1 AND 65536";
+
+    /** How many verified diaries have no embedding yet. */
+    public function countMissingEmbeddings(): int
+    {
+        return (int) $this->connection()->fetchOne('SELECT count(*) '.self::MISSING_EMBEDDING);
+    }
+
+    /**
+     * The oldest verified diaries without an embedding: id, content and content_sha256.
+     *
+     * @return list<array{id: int|string, content: string, content_sha256: string}>
+     */
+    public function missingEmbeddings(int $limit): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            "SELECT r.history_event_id AS id,r.result_payload->>'content' AS content,
+                encode(sha256(convert_to(r.result_payload->>'content','UTF8')),'hex') AS content_sha256 "
+                .self::MISSING_EMBEDDING.' ORDER BY r.history_event_id LIMIT ?',
+            [max(1, $limit)]
+        );
+    }
+
+    /**
+     * Stores the embedding of one diary with the hashes recall checks, only while it still has none and still has the embedded text.
+     * Returns whether the row was written.
+     */
+    public function attachEmbedding(int $historyEventId, string $contentSha256, string $vectorJson): bool
+    {
+        return $this->connection()->executeStatement(
+            "UPDATE public.core_diary_result r SET embedding=CAST(? AS public.vector),
+                embedding_sha256=encode(sha256(convert_to(CAST(? AS public.vector)::text,'UTF8')),'hex'),embedding_text_sha256=?
+             WHERE r.history_event_id=? AND r.embedding IS NULL
+                AND encode(sha256(convert_to(r.result_payload->>'content','UTF8')),'hex')=?",
+            [$vectorJson, $vectorJson, $contentSha256, $historyEventId, $contentSha256]
+        ) === 1;
+    }
+
+    // The memory-sources worker copies each published diary into core_memory once (source_type='diary'), marked by its tags.
+
+    /** The tags value that marks the core_memory copy of a published diary; the id follows it. */
+    public const MEMORY_COPY_TAG = 'Native-diary,';
+
+    private const UNCOPIED = " SELECT d.* FROM written_diaries d WHERE NOT EXISTS (SELECT 1 FROM public.core_memory m
+        WHERE m.source_type='diary' AND m.tags='Native-diary,'||d.id::text)";
+
+    /** How many published diaries have no core_memory copy yet. */
+    public function countUncopiedToMemory(): int
+    {
+        return (int) $this->connection()->fetchOne(self::BROWSER_CTE.', uncopied AS ('.self::UNCOPIED.') SELECT count(*) FROM uncopied');
+    }
+
+    /**
+     * Copies at most $limit published diaries, oldest first, into core_memory as diary rows owned by their author alone; returns how
+     * many were copied. The caller holds a transaction (the shared session refuses DBAL transactions): its advisory lock keeps two
+     * runs from copying the same diary twice.
+     */
+    public function copyToMemory(int $limit): int
+    {
+        $this->connection()->executeQuery("SELECT pg_advisory_xact_lock(hashtext('synth.memory-sources.diary'))");
+
+        return $this->connection()->executeStatement(
+            self::BROWSER_CTE.', uncopied AS ('.self::UNCOPIED.' ORDER BY d.id LIMIT ?)
+            INSERT INTO public.core_memory (source_type,gamets,gamets_truncated,ts,topic,summary,tags,companions,location,sess,localts)
+            SELECT \'diary\',g.gamets,g.gamets,g.gamets::text,u.topic,u.content,\'Native-diary,\'||u.id::text,u.author,u.location,
+                \'native\',extract(epoch FROM u.written_at)::bigint
+            FROM uncopied u CROSS JOIN LATERAL (SELECT CASE WHEN u.gamets ~ \'^[0-9]{1,18}$\' THEN u.gamets::bigint ELSE 0 END AS gamets) g',
+            [max(1, $limit)]
         );
     }
 }

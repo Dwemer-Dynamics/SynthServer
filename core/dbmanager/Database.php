@@ -62,6 +62,7 @@ use Synth\Core\DbManager\Dao\MemoryBatchSourceDao;
 use Synth\Core\DbManager\Dao\MemoryBatchSummarySourceDao;
 use Synth\Core\DbManager\Dao\MemoryDao;
 use Synth\Core\DbManager\Dao\MemoryLogDao;
+use Synth\Core\DbManager\Dao\MemoryEditAuditDao;
 use Synth\Core\DbManager\Dao\MemorySummaryDao;
 use Synth\Core\DbManager\Dao\MemorySummaryRevisionDao;
 use Synth\Core\DbManager\Dao\MiddletermControlRevisionDao;
@@ -128,6 +129,7 @@ use Synth\Core\DbManager\Dao\TtsPronunciationDao;
 use Synth\Core\DbManager\Dao\VisualContextDao;
 use Synth\Core\DbManager\Dao\VisualDescriptionRevisionDao;
 use Synth\Core\DbManager\Dao\VisualResultDao;
+use Synth\Core\DbManager\Dao\WaitDiaryConsentDao;
 use Synth\Core\DbManager\Dao\WorkerJobDao;
 use Synth\Core\DbManager\Dao\WorldknowledgeArticleDao;
 use Synth\Core\DbManager\Dao\WorldknowledgeAuditDao;
@@ -184,6 +186,7 @@ final class Database
         MemoryBatchSourceDao::class,
         MemoryBatchSummarySourceDao::class,
         MemoryBatchDao::class,
+        MemoryEditAuditDao::class,
         MemorySummaryDao::class,
         MemorySummaryRevisionDao::class,
         MiddletermControlRevisionDao::class,
@@ -255,6 +258,7 @@ final class Database
         WorldknowledgeCatalogDao::class,
         WorldknowledgeArticleDao::class,
         SchemaCatalogDao::class,
+        WaitDiaryConsentDao::class,
     ];
 
     /** Column types the entities use beyond Doctrine's own, by name. */

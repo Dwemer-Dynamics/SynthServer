@@ -42,9 +42,15 @@ final class LlmWrapper implements LlmDriver
         'google_openaijson' => 'GoogleOpenAiJsonDriver',
     ];
 
-    /** @param list<LlmDriver> $drivers asked in order; the first one that supports a connector streams it */
-    public function __construct(private readonly array $drivers, private readonly ?LlmRequestRecorder $recorder = null)
-    {
+    /**
+     * @param list<LlmDriver> $drivers asked in order; the first one that supports a connector streams it
+     * @param string $purpose the request-log purpose of every call (a decision's provider call names its own)
+     */
+    public function __construct(
+        private readonly array $drivers,
+        private readonly ?LlmRequestRecorder $recorder = null,
+        private readonly string $purpose = 'dialogue',
+    ) {
         if ($drivers === []) {
             throw new \InvalidArgumentException('LlmWrapper needs at least one driver.');
         }
@@ -65,7 +71,7 @@ final class LlmWrapper implements LlmDriver
         $reply = '';
         $name = method_exists($driver, 'getName') ? (string) $driver->getName() : $driver::class;
         $log->begin('stream', $name, (string) ($connector['model'] ?? ''), isset($connector['id']) ? (int) $connector['id'] : null,
-            'dialogue', ['call' => 'stream', 'connector' => self::connectorSummary($connector), 'messages' => $messages]);
+            $this->purpose, ['call' => 'stream', 'connector' => self::connectorSummary($connector), 'messages' => $messages]);
         try {
             $driver->stream($connector, $messages, static function ($text) use ($onText, &$reply): void {
                 $reply .= (string) $text;

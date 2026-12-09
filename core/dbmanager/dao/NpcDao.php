@@ -59,6 +59,28 @@ class NpcDao
     }
 
     /**
+     * Removes the legacy middle-term digest (extended_data.middle_term_memory) of the legacy NPC row with this name, so the next
+     * legacy middleterm pass writes it again from the active summaries. Returns the row id and the removed digest as JSON text
+     * (null when it had none), or null when no legacy row (one without a native actor) has this name. Runs inside the caller's
+     * transaction and locks the row.
+     *
+     * @return array{id: int|string, digest: ?string}|null
+     */
+    public function takeLegacyMiddletermDigest(string $npcName): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            "WITH target AS (
+                SELECT id,extended_data->'middle_term_memory' AS digest FROM public.core_npc
+                WHERE npc_name=? AND actor_identity_id IS NULL ORDER BY id LIMIT 1 FOR UPDATE
+             ) UPDATE public.core_npc n SET extended_data=n.extended_data-'middle_term_memory'
+               FROM target WHERE n.id=target.id RETURNING n.id,target.digest",
+            [$npcName]
+        );
+
+        return $row === false ? null : ['id' => $row['id'], 'digest' => $row['digest']];
+    }
+
+    /**
      * The legacy NPC rows (without a native actor) that have middle-term memory enabled: by their own extended_data key, else by their
      * profile's MIDDLE_TERM_MEMORY_ENABLED. @return list<array<string, mixed>>
      */

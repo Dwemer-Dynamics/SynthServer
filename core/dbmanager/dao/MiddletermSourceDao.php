@@ -26,7 +26,7 @@ final class MiddletermSourceDao
     }
 
     /**
-     * Effective summaries of one actor not yet covered by the narrative chain, oldest first, at most 100, read through the caller's
+     * Active (not forgotten) effective summaries of one actor not yet covered by the narrative chain, oldest first, at most 100, read through the caller's
      * middleterm history CTE ($cte ends with a space). Throws when the statement fails.
      *
      * @return list<array<string, mixed>>
@@ -37,7 +37,8 @@ final class MiddletermSourceDao
         return $this->connection()->fetchAllAssociative(
             $cte." SELECT s.id,s.summary_revision,s.summary,b.last_gamets
                 FROM native_memory_effective_summaries s JOIN native_memory_batches b ON b.id=s.batch_id
-                WHERE b.actor_identity_id = ? AND NOT EXISTS(SELECT 1 FROM middleterm_covered used WHERE used.summary_id=s.id)
+                WHERE b.actor_identity_id = ? AND s.status='active'
+                    AND NOT EXISTS(SELECT 1 FROM middleterm_covered used WHERE used.summary_id=s.id)
                 ORDER BY b.last_gamets,s.id LIMIT 100",
             [$actorId]
         );

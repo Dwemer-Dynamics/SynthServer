@@ -467,11 +467,18 @@ if (isset($_POST['save_memory_edit'])) {
  $tags = isset($_POST['tags']) ? $_POST['tags'] : '';
  $companions = isset($_POST['companions']) ? $_POST['companions'] : '';
 
+ $editStatus = 'updated=1';
  if ($rowid > 0) {
- \Synth\Core\DbManager\Dao\MemoryDao::current($db)->updateEditable($rowid, strval($summary), strval($tags), strval($companions));
+ // Through MemoryEditor: the row must still be at the revision the form showed, and the change is recorded for undo.
+ try {
+ (new \Synth\Managers\MemoryManager\MemoryEditor($db, 'web', is_string($_SERVER['REMOTE_ADDR'] ?? null) ? substr($_SERVER['REMOTE_ADDR'], 0, 64) : null))
+ ->edit($rowid, intval($_POST['revision'] ?? -1), ['summary' => strval($summary), 'tags' => strval($tags), 'companions' => strval($companions)]);
+ } catch (\Synth\Managers\MemoryManager\MemoryEditRefused $refused) {
+ $editStatus = 'edit_refused=' . rawurlencode($refused->reason);
+ }
  }
 
- header("Location: events-memories.php?tab=memory&updated=1");
+ header("Location: events-memories.php?tab=memory&" . $editStatus);
  exit;
 }
 
@@ -959,6 +966,12 @@ function getTimeColor($time) {
  if (isset($_GET['deleted'])) {
  echo "<div style='background: #dc3545; color: white; padding: 10px; border-radius: 5px; margin: 10px 0;'>Memory summary deleted successfully!</div>";
  }
+ if (isset($_GET['edit_refused'])) {
+ $editRefusedText = $_GET['edit_refused'] === 'conflict'
+ ? 'This memory changed since the page was loaded. Reload and edit again.'
+ : 'The memory edit was refused.';
+ echo "<div style='background: #2a2a2a; border-left: 4px solid #dc3545; color: #f8f9fa; padding: 10px; border-radius: 5px; margin: 10px 0;'>" . htmlspecialchars($editRefusedText) . "</div>";
+ }
 
  // Display Memory Configuration Status
  // Get memory settings
@@ -973,7 +986,21 @@ function getTimeColor($time) {
  };
 
  $results = \Synth\Core\DbManager\Dao\MemoryDao::current($db)->recentSummariesWithScope(150);
- ?><div style="background: #2a2a2a; border-left: 4px solid var(--synth-accent); padding: 12px 15px; border-radius: 5px; margin: 15px 0; font-size: 0.9em;"><span style="color: var(--synth-accent); font-weight: bold;"> Memories:</span><span style="color: #f8f9fa;">Complete log of memory summaries with scope, participants, and period coverage. Use this to verify memory continuity and long-term context quality.</span></div><div style="background: #1a1a1a; border: 1px solid #3a3a3a; border-radius: 8px; padding: 20px; margin: 15px 0;"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px; flex-wrap: wrap;"><h3 style="margin: 0; color: var(--synth-accent); word-spacing: 5px;">Memory System Configuration</h3><a href="<?php echo $webRoot; ?>/ui/core/config_hub.php?tab=globals" target="_blank" class="btn-base btn-primary" style="font-size: 13px; padding: 6px 12px;">Configure Settings</a></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px;"><div style="background: #2a2a2a; padding: 15px; border-radius: 5px; border: 1px solid #3a3a3a;"><div style="font-weight: bold; margin-bottom: 8px; color: var(--synth-accent); font-size: 14px;">Memory System</div><div style="font-size: 14px;"><?php echo $statusIcon($memoryEnabled); ?></div></div><div style="background: #2a2a2a; padding: 15px; border-radius: 5px; border: 1px solid #3a3a3a;"><div style="font-weight: bold; margin-bottom: 8px; color: var(--synth-accent); font-size: 14px;">TXT2VEC (Embeddings)</div><div style="font-size: 14px;"><?php echo $statusIcon($useText2Vec); ?></div><div style="font-size: 12px; color: #aaa; margin-top: 4px;">URL: <?php echo htmlspecialchars($txtaiUrl); ?></div></div></div><?php if (!$useText2Vec): ?><div style="background: #2a2a2a; border-left: 4px solid var(--synth-accent); padding: 12px; margin-top: 15px; border-radius: 4px;"><strong style="color: var(--synth-accent);">Warning:</strong><span style="color: #f8f9fa;">TXT2VEC is disabled. Memory embeddings and vector search features are unavailable.</span></div><?php endif; ?></div><div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 15px 0; flex-wrap: wrap;"><div style="display: flex; gap: 8px; flex-wrap: wrap;"><button type="button" onclick="syncMemoriesConfirm()" class="btn-base action-button add-new" style="font-weight: bold;">Sync Memory Summaries Now</button></div><button type="button" onclick="deleteAllMemoriesConfirm()" class="btn-base btn-danger" style="background-color: #dc2626; font-weight: bold;">Delete All Memory Summaries</button></div><style>
+ ?><div style="background: #2a2a2a; border-left: 4px solid var(--synth-accent); padding: 12px 15px; border-radius: 5px; margin: 15px 0; font-size: 0.9em;"><span style="color: var(--synth-accent); font-weight: bold;"> Memories:</span><span style="color: #f8f9fa;">Complete log of memory summaries with scope, participants, and period coverage. Use this to verify memory continuity and long-term context quality.</span></div><div style="background: #1a1a1a; border: 1px solid #3a3a3a; border-radius: 8px; padding: 20px; margin: 15px 0;"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px; flex-wrap: wrap;"><h3 style="margin: 0; color: var(--synth-accent); word-spacing: 5px;">Memory System Configuration</h3><a href="<?php echo $webRoot; ?>/ui/core/config_hub.php?tab=globals" target="_blank" class="btn-base btn-primary" style="font-size: 13px; padding: 6px 12px;">Configure Settings</a></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px;"><div style="background: #2a2a2a; padding: 15px; border-radius: 5px; border: 1px solid #3a3a3a;"><div style="font-weight: bold; margin-bottom: 8px; color: var(--synth-accent); font-size: 14px;">Memory System</div><div style="font-size: 14px;"><?php echo $statusIcon($memoryEnabled); ?></div></div><div style="background: #2a2a2a; padding: 15px; border-radius: 5px; border: 1px solid #3a3a3a;"><div style="font-weight: bold; margin-bottom: 8px; color: var(--synth-accent); font-size: 14px;">TXT2VEC (Embeddings)</div><div style="font-size: 14px;"><?php echo $statusIcon($useText2Vec); ?></div><div style="font-size: 12px; color: #aaa; margin-top: 4px;">URL: <?php echo htmlspecialchars($txtaiUrl); ?></div></div></div><?php if (!$useText2Vec): ?><div style="background: #2a2a2a; border-left: 4px solid var(--synth-accent); padding: 12px; margin-top: 15px; border-radius: 4px;"><strong style="color: var(--synth-accent);">Warning:</strong><span style="color: #f8f9fa;">TXT2VEC is disabled. Memory embeddings and vector search features are unavailable.</span></div><?php endif; ?></div><div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 15px 0; flex-wrap: wrap;"><div style="display: flex; gap: 8px; flex-wrap: wrap;"><button type="button" onclick="syncMemoriesConfirm()" class="btn-base action-button add-new" style="font-weight: bold;">Sync Memory Summaries Now</button><button type="button" onclick="memoryAdminAction({action: 'sync'}, 'Memory workers woken. New summaries, diary copies and embeddings follow within a minute.')" class="btn-base action-button" title="Wakes the memory workers; no AI tokens are spent here">Sync now</button><span class="memory-digest-control"><input type="text" id="memory-digest-npc" list="memory-digest-npcs" class="form-control" placeholder="NPC name" aria-label="NPC whose digest to rebuild"><datalist id="memory-digest-npcs"><?php
+ $digestNames = [];
+ foreach (($results ?? []) as $digestRow) {
+ foreach (explode('|', (string) ($digestRow['companions'] ?? '')) as $digestName) {
+ $digestName = trim($digestName);
+ if ($digestName !== '') {
+ $digestNames[$digestName] = true;
+ }
+ }
+ }
+ ksort($digestNames);
+ foreach (array_keys($digestNames) as $digestName) {
+ echo '<option value="' . htmlspecialchars($digestName, ENT_QUOTES) . '"></option>';
+ }
+ ?></datalist><button type="button" onclick="rebuildDigestConfirm()" class="btn-base action-button" title="Rebuilds this NPC's middle-term digest from its active memories">Rebuild digest</button></span></div><button type="button" onclick="deleteAllMemoriesConfirm()" class="btn-base btn-danger" style="background-color: #dc2626; font-weight: bold;">Delete All Memory Summaries</button></div><style>
  .edit-form {
  display: none;
  padding: 15px;
@@ -1046,12 +1073,17 @@ function getTimeColor($time) {
  .memory-details {
  margin-top: 8px;
  }
+ .memory-forgotten { opacity: 0.5; }
+ .memory-forgotten-badge { display: inline-block; font-size: 0.8em; color: #aaa; border: 1px solid #555; border-radius: 3px; padding: 1px 6px; margin-bottom: 4px; }
+ .memory-digest-control { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+ .memory-digest-control input { width: 180px; max-width: 100%; padding: 5px 8px; }
+ #memory-admin-notice { display: none; margin: 10px 0; padding: 8px 12px; border-radius: 4px; background: #2a2a2a; border-left: 4px solid var(--synth-accent); color: #f8f9fa; }
  .memory-details summary {
  cursor: pointer;
  color: #aaa;
  user-select: none;
  }
- </style><div class="table-container"><table><thead><tr><th style="width:6%">ID</th><th style="width:12%">Scope</th><th style="width:12%">People</th><th style="width:16%"><a href="https://fallout.fandom.com/wiki/Timeline" target="_blank" style="color: yellow;">Fallout Time</a></th><th style="width:54%">Summary</th></tr></thead><tbody><?php if (!empty($results)): ?><?php foreach ($results as $row): ?><?php
+ </style><div id="memory-admin-notice" role="status"></div><div class="table-container"><table><thead><tr><th style="width:6%">ID</th><th style="width:12%">Scope</th><th style="width:12%">People</th><th style="width:16%"><a href="https://fallout.fandom.com/wiki/Timeline" target="_blank" style="color: yellow;">Fallout Time</a></th><th style="width:54%">Summary</th></tr></thead><tbody><?php if (!empty($results)): ?><?php foreach ($results as $row): ?><?php
  $rowId = intval($row['rowid'] ?? 0);
  $scope = trim((string)($row['scope'] ?? ''));
  $scope = $scope !== '' ? $scope : 'global';
@@ -1061,7 +1093,7 @@ function getTimeColor($time) {
  $displaySummary = function_exists('synthRenderNarratorRoleplayText') ? synthRenderNarratorRoleplayText($row['summary'] ?? '') : ($row['summary'] ?? '');
  $displayPackedMessage = function_exists('synthRenderNarratorRoleplayText') ? synthRenderNarratorRoleplayText($row['packed_message'] ?? '') : ($row['packed_message'] ?? '');
  $falloutTime = !empty($row['gamets_truncated']) ? convert_gamets2fallout_long_date2($row['gamets_truncated']) : '-';
- ?><tr><td><?php echo $rowId; ?></td><td><?php echo htmlspecialchars($scope); ?></td><td><?php echo htmlspecialchars($displayPeople); ?></td><td><?php echo htmlspecialchars($falloutTime); ?></td><td><div id="display-<?php echo $rowId; ?>"><div class="summary-section"><span class="summary-content"><?php echo nl2br(htmlspecialchars($displaySummary)); ?></span></div><details class="memory-details"><summary>Details</summary><div class="subcategory-section"><span class="summary-label subcategory-label">Tags:</span><span class="summary-content subcategory-content"><?php echo htmlspecialchars($row['tags'] ?? ''); ?></span></div><div class="subcategory-section"><span class="summary-label subcategory-label">Embedding:</span><span class="summary-content subcategory-content"><?php echo htmlspecialchars($row['native_vec'] ?? ''); ?></span></div><div class="subcategory-section"><span class="summary-label subcategory-label">Packed Memory Content:</span><textarea readonly class="memory-content"><?php echo htmlspecialchars($displayPackedMessage); ?></textarea></div></details><div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;"><button type="button" class="btn-base action-button edit" onclick="toggleEdit(<?php echo $rowId; ?>)">Edit</button><button type="button" class="btn-base btn-danger" onclick="deleteMemoryRow(<?php echo $rowId; ?>)">Delete</button></div></div><form id="edit-form-<?php echo $rowId; ?>" class="edit-form" method="post" action="events-memories.php?tab=memory"><input type="hidden" name="rowid" value="<?php echo $rowId; ?>"><input type="hidden" name="save_memory_edit" value="1"><label>Summary:</label><textarea name="summary" class="edit-textarea form-control"><?php echo htmlspecialchars($row['summary'] ?? ''); ?></textarea><label>Tags:</label><input type="text" name="tags" class="edit-input form-control" value="<?php echo htmlspecialchars($row['tags'] ?? ''); ?>"><label>People:</label><input type="text" name="companions" class="edit-input form-control" value="<?php echo htmlspecialchars($row['companions'] ?? ''); ?>"><div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;"><button type="submit" class="btn-base action-button add-new">Save</button><button type="button" class="btn-base btn-cancel" onclick="cancelEdit(<?php echo $rowId; ?>)">Cancel</button></div></form></td></tr><?php endforeach; ?><?php else: ?><tr><td colspan="5" style="text-align: center; color: #6c757d; padding: 20px;">No memory summaries found.</td></tr><?php endif; ?></tbody></table></div><script>
+ ?><tr><td><?php echo $rowId; ?></td><td><?php echo htmlspecialchars($scope); ?></td><td><?php echo htmlspecialchars($displayPeople); ?></td><td><?php echo htmlspecialchars($falloutTime); ?></td><td><div id="display-<?php echo $rowId; ?>"><?php if (($row['status'] ?? 'active') === 'forgotten'): ?><span class="memory-forgotten-badge">Forgotten: not recalled</span><?php endif; ?><div class="summary-section<?php echo ($row['status'] ?? 'active') === 'forgotten' ? ' memory-forgotten' : ''; ?>"><span class="summary-content"><?php echo nl2br(htmlspecialchars($displaySummary)); ?></span></div><details class="memory-details"><summary>Details</summary><div class="subcategory-section"><span class="summary-label subcategory-label">Tags:</span><span class="summary-content subcategory-content"><?php echo htmlspecialchars($row['tags'] ?? ''); ?></span></div><div class="subcategory-section"><span class="summary-label subcategory-label">Embedding:</span><span class="summary-content subcategory-content"><?php echo htmlspecialchars($row['native_vec'] ?? ''); ?></span></div><div class="subcategory-section"><span class="summary-label subcategory-label">Packed Memory Content:</span><textarea readonly class="memory-content"><?php echo htmlspecialchars($displayPackedMessage); ?></textarea></div></details><div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;"><button type="button" class="btn-base action-button edit" onclick="toggleEdit(<?php echo $rowId; ?>)">Edit</button><?php if (($row['status'] ?? 'active') === 'forgotten'): ?><button type="button" class="btn-base action-button add-new" onclick="memoryAdminAction({action: 'restore', store: 'legacy', ids: [<?php echo $rowId; ?>]}, 'Restored.')">Restore</button><?php else: ?><button type="button" class="btn-base btn-danger" onclick="memoryAdminAction({action: 'forget', store: 'legacy', ids: [<?php echo $rowId; ?>]}, 'Forgotten. NPCs will no longer recall it.')">Forget</button><?php endif; ?></div></div><form id="edit-form-<?php echo $rowId; ?>" class="edit-form" method="post" action="events-memories.php?tab=memory"><input type="hidden" name="rowid" value="<?php echo $rowId; ?>"><input type="hidden" name="save_memory_edit" value="1"><input type="hidden" name="revision" value="<?php echo intval($row['revision'] ?? 0); ?>"><label>Summary:</label><textarea name="summary" class="edit-textarea form-control"><?php echo htmlspecialchars($row['summary'] ?? ''); ?></textarea><label>Tags:</label><input type="text" name="tags" class="edit-input form-control" value="<?php echo htmlspecialchars($row['tags'] ?? ''); ?>"><label>People:</label><input type="text" name="companions" class="edit-input form-control" value="<?php echo htmlspecialchars($row['companions'] ?? ''); ?>"><div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;"><button type="submit" class="btn-base action-button add-new">Save</button><button type="button" class="btn-base btn-cancel" onclick="cancelEdit(<?php echo $rowId; ?>)">Cancel</button></div></form></td></tr><?php endforeach; ?><?php else: ?><tr><td colspan="5" style="text-align: center; color: #6c757d; padding: 20px;">No memory summaries found.</td></tr><?php endif; ?></tbody></table></div><script>
  function syncMemoriesConfirm() {
  if (confirm('Will use tokens from your current AI connector. This now syncs global memories and per-NPC individual memory banks for enabled NPCs. May take a few minutes to process. DO NOT REFRESH THE WEBPAGE!')) {
  synthManagementPost(<?php echo json_encode($webRoot . '/ui/tests/vector-compact-chromadb.php', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>, {});
@@ -1097,6 +1129,68 @@ function getTimeColor($time) {
  editForm.style.display = 'none';
  }
 
+ // Memory admin through /api/v1/edit/memory-edits (MemoryEditor, MemorySync): every change is recorded and can be undone.
+ const memoryAdminUrl = <?php echo json_encode($webRoot . '/api/index.php/v1/edit/memory-edits', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+ function memoryAdminNotice(text, undoId) {
+ const box = document.getElementById('memory-admin-notice');
+ if (!box) {
+ return;
+ }
+ box.textContent = text;
+ if (undoId) {
+ const undo = document.createElement('button');
+ undo.type = 'button';
+ undo.className = 'btn-base action-button';
+ undo.style.marginLeft = '10px';
+ undo.textContent = 'Undo';
+ undo.onclick = function () { memoryAdminAction({action: 'undo', audit_id: undoId}, 'Undone.'); };
+ box.appendChild(undo);
+ }
+ box.style.display = 'block';
+ }
+ async function memoryAdminAction(body, doneText) {
+ let answer = null;
+ try {
+ const response = await fetch(memoryAdminUrl, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
+ headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Synth-Request': 'memory-admin'},
+ body: JSON.stringify(body)});
+ answer = await response.json();
+ } catch (error) {
+ answer = null;
+ }
+ if (!answer || !answer.ok) {
+ memoryAdminNotice((answer && answer.error) ? answer.error : 'The memory change failed.');
+ return;
+ }
+ if (body.action === 'sync' || body.action === 'digest.legacy') {
+ memoryAdminNotice(doneText);
+ return;
+ }
+ sessionStorage.setItem('synthMemoryAdminNotice', JSON.stringify({text: doneText, undo: body.action === 'undo' ? null : answer.audit_id}));
+ window.location.href = 'events-memories.php?tab=memory';
+ }
+ function rebuildDigestConfirm() {
+ const input = document.getElementById('memory-digest-npc');
+ const name = input ? input.value.trim() : '';
+ if (name === '') {
+ memoryAdminNotice('Choose an NPC first.');
+ return;
+ }
+ if (confirm('Rebuild the middle-term digest of ' + name + '? The current digest is replaced by one written from the active memories (this uses AI tokens when the worker runs).')) {
+ memoryAdminAction({action: 'digest.legacy', npc_name: name}, 'Digest rebuild queued for ' + name + '.');
+ }
+ }
+ (function () {
+ const saved = sessionStorage.getItem('synthMemoryAdminNotice');
+ if (saved) {
+ sessionStorage.removeItem('synthMemoryAdminNotice');
+ try {
+ const notice = JSON.parse(saved);
+ document.addEventListener('DOMContentLoaded', function () { memoryAdminNotice(notice.text, notice.undo); });
+ } catch (error) {
+ }
+ }
+ })();
  function deleteMemoryRow(rowid) {
  if (confirm('Are you sure you want to delete this memory summary?')) {
  synthManagementPost('events-memories.php?tab=memory', {events_action: 'delete_memory', value: String(rowid)});
