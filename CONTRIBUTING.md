@@ -43,17 +43,21 @@ client/server changes. A build or HTTP check does not prove in-game behavior.
 
 ## Layering and placement
 
-Read the [target file layout](docs/SERVER-FILE-LAYOUT.md); the placement table is in
-[AGENTS.md](AGENTS.md#layering-and-placement). The rules, in short:
+Read the [target file layout](docs/SERVER-FILE-LAYOUT.md) and the R-series order in
+[PLAN.md](PLAN.md); the placement table is in [AGENTS.md](AGENTS.md#layering-and-placement). The
+rules, in short:
 
-- New features go in the chevo-style directories: `managers/<Name>/` (with a `README.md`),
-  `drivers/<kind>/`, `workers/<Name>/` with `bin/`, `api/`, and `core/{entities,dbmanager,contracts}`.
-- Legacy directories (`lib/`, `processor/`, `connector/`, `tts/`, `stt/`, `itt/`, `service/`, `main.php`)
-  are frozen for new features: bug fixes and thin call-through hooks only.
+- New features go in the chevo directories: `managers/<Name>/` (with a `README.md`; Fallout 4
+  specifics in `managers/Fallout4/`), `drivers/<kind>/`, `workers/<Name>/` with `bin/`, `api/`, `lib/`
+  (classes only), `resources/`, `examples/services/` and `core/{entities,dbmanager}`.
+- Legacy paths (global-function files in `lib/`, `processor/`, `functions/`, `prompts/`, `connector/`,
+  `tts/`, `stt/`, `itt/`, `ext/`, `service/`, `conf/`, `Native/` and `Legacy/` folders, and the logic in
+  the root game files) are frozen for new features: bug fixes and thin call-through hooks only. An
+  R-series package moves them and deletes what it replaced.
 - Only `core/dbmanager` touches the database; other code uses `core/entities/system` classes.
 - Calls go downward only (entry points, then managers and workers, then drivers and entities, then
   `core/dbmanager`).
-- Do not move or rename existing files in an ordinary PR.
+- Do not move or rename existing files in an ordinary PR; only an R-series package does that.
 - Follow [docs/CODING-STANDARDS.md](docs/CODING-STANDARDS.md) for new PHP. Existing `snake_case`
   legacy code is exempt and is not reformatted.
 
@@ -70,8 +74,9 @@ These apply to new and changed code. Do not reformat or re-comment untouched cod
 - Use descriptive names and straightforward flow. Keep one owner per responsibility, as in
   [SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md). Do not add a helper that is used once and
   makes the flow harder to follow.
-- Match the file's existing formatting and naming: `snake_case` functions in `lib/`, namespaced
-  classes in `managers/`, `core/` and `drivers/`. There is no repository-wide formatter.
+- Match the file's existing formatting and naming when you fix legacy code (`snake_case` functions
+  in the legacy `lib/` files). New and moved code is namespaced classes in every target directory,
+  `lib/` included. There is no repository-wide formatter.
 - At the PHP boundary, validate client and model data before use, use prepared queries, keep
   writes inside the existing owner's transaction, and fail explicitly instead of returning a
   success-shaped default. Never log secrets.

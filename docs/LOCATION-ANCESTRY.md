@@ -11,7 +11,7 @@ may carry `payload.world.location_ancestry` beside `world.location_ref`: the pla
 explicit `end` (`root`, `unresolved`, `cycle` or `depth_limit`). The client decodes every
 `local_form_id` through the loaded plugin that defines it. The contract is in
 [protocol/v2/README.md](../protocol/v2/README.md#plugin-local-location-ancestry) and the capture in
-the SYNTH client's `docs/LOCATION-ANCESTRY.md`.
+the SYNTH client's `docs/design/LOCATION-ANCESTRY.md`.
 
 ## Validation
 
