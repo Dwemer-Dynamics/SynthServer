@@ -83,7 +83,7 @@ final class SttOutcomeTest extends TestCase
     public function testAdapterEarlyFailureClearsPreviousSuccessfulEmptyDiagnostic(): void
     {
         $root=dirname(__DIR__,2);
-        $script='function synthRuntimeBootstrapIfNeeded(...$args): void {} require '.var_export($root.'/stt/stt-localwhisper.php',true).';'. <<<'PHP'
+        $script='function synthRuntimeBootstrapIfNeeded(...$args): void {} require '.var_export($root.'/drivers/stt/Native/stt-localwhisper.php',true).';'. <<<'PHP'
 $result=[];
 foreach(['config','input'] as $stage) {
     $GLOBALS['STT_LAST_DIAGNOSTIC']=['driver'=>'localwhisper','stage'=>'recognized_empty','http_status_code'=>200,'response_key'=>'text','response_value_type'=>'string'];
@@ -119,12 +119,13 @@ PHP;
     {
         $root=dirname(__DIR__,2);
         $fixture=sys_get_temp_dir().'/synth-stt-outcome-'.bin2hex(random_bytes(8));
-        mkdir($fixture.'/lib',0700,true);mkdir($fixture.'/stt');mkdir($fixture.'/soundcache');
-        foreach (['drivers/stt/Native/synth_stt_pipeline.php','stt/stt-localwhisper.php'] as $file) copy($root.'/'.$file,$fixture.'/'.$file);
+        mkdir($fixture.'/lib',0700,true);mkdir($fixture.'/soundcache');
+        mkdir($fixture.'/drivers/tts/Native',0700,true);mkdir($fixture.'/drivers/llm/Native',0700,true);
+        foreach (['drivers/stt/Native/synth_stt_pipeline.php'] as $file) copy($root.'/'.$file,$fixture.'/'.$file);
         $this->copyTree($root.'/drivers/stt',$fixture.'/drivers/stt');
-        foreach (['media_store.php','provider_stream.php'] as $file) file_put_contents($fixture.'/lib/'.$file,'<?php require_once '.var_export($root.'/lib/'.$file,true).';');
+        foreach (['drivers/tts/Native/media_store.php','drivers/llm/Native/provider_stream.php'] as $file) file_put_contents($fixture.'/'.$file,'<?php require_once '.var_export($root.'/'.$file,true).';');
         file_put_contents($fixture.'/lib/runtime_bootstrap.php','<?php function synthRuntimeBootstrapIfNeeded(...$args): void {}');
-        if ($other) file_put_contents($fixture.'/stt/stt-fixture.php','<?php function stt($file) { return ""; }');
+        if ($other) file_put_contents($fixture.'/drivers/stt/Native/stt-fixture.php','<?php function stt($file) { return ""; }');
         $pipeline=file_get_contents($root.'/main_synth_pipeline.php');
         $start=strpos($pipeline,'    $transcript = null;');
         $end=strpos($pipeline,"    if (in_array(\$wireEvent['type'] ?? '', ['input_text', 'input_audio'], true))",$start);

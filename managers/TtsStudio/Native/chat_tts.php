@@ -14,10 +14,8 @@ function callConfiguredTts($textString, $mood, $stringforhash)
         return false;
     }
 
-    $ttsFile = dirname(__DIR__, 3).'/lib' . "/../tts/tts-" . $ttsFunction . ".php";
-    if (file_exists($ttsFile)) {
-        require_once($ttsFile);
-    }
+    require_once dirname(__DIR__, 3) . '/drivers/tts/TtsProviderRegistry.php';
+    \Synth\Drivers\Tts\TtsProviderRegistry::load($ttsFunction);
     // A provider can also be registered before this call (the test fixture driver); otherwise nothing loaded it.
     // require_once does not reassign TTS_IN_USE when switching A -> B -> A in one process.
     $driver = \Synth\Bootstrap::config('SYNTH_TTS_DRIVERS')[$ttsFunction] ?? null;

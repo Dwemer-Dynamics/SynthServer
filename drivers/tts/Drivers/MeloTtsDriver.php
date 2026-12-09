@@ -1,11 +1,12 @@
 <?php
 
-// MeloTts speech provider (TTS key "melotts"). Moved from tts/tts-melotts.php, which now only registers this driver.
+// MeloTts speech provider (TTS key "melotts"). TtsProviderRegistry::load('melotts') includes and registers it.
 // The provider logic is unchanged: it reads the connector's own TTS settings from the legacy globals and writes
 // the speech cache exactly as before.
 
 namespace {
-    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/tts');
+    // Any directory directly under the server root: providers build paths as SYNTH_TTS_SCRIPT_DIR/../<path>.
+    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/drivers');
 }
 
 namespace {
@@ -27,7 +28,7 @@ curl -X 'POST' \
 }'
 */
 
-$melotts_pronunciation_file = SYNTH_TTS_SCRIPT_DIR . DIRECTORY_SEPARATOR ."tts-melotts_pronunciation.php";
+$melotts_pronunciation_file = dirname(__DIR__) . DIRECTORY_SEPARATOR . "Native" . DIRECTORY_SEPARATOR . "melotts_pronunciation.php";
 if (file_exists($melotts_pronunciation_file)) {
     include_once($melotts_pronunciation_file);
     //error_log("melotts pronunciation adjustment file found: " . $melotts_pronunciation_file);

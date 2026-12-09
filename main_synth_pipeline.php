@@ -2757,8 +2757,8 @@ if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) 
         exit;
     }
 }
-require_once __DIR__ . DIRECTORY_SEPARATOR . "ext" . DIRECTORY_SEPARATOR
-    . "relationship_system" . DIRECTORY_SEPARATOR . "context_pre.php";
+require_once __DIR__ . DIRECTORY_SEPARATOR . "managers" . DIRECTORY_SEPARATOR . "Relationships"
+    . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "context_pre.php";
 
 // audit_log(__FILE__." [WORLDKNOWLEDGE]  ".__LINE__);
 
@@ -3235,8 +3235,8 @@ if (!$outputWasValid) {
 // Relationship evaluation must see the complete turn. Run it only after the
 // stream and any retry have finished, but before the JSON response closes.
 synth_protocol_assert_request_active();
-require_once __DIR__ . DIRECTORY_SEPARATOR . "ext" . DIRECTORY_SEPARATOR
-    . "relationship_system" . DIRECTORY_SEPARATOR . "postrequest.php";
+require_once __DIR__ . DIRECTORY_SEPARATOR . "managers" . DIRECTORY_SEPARATOR . "Relationships"
+    . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "postrequest.php";
 
 
 if (sizeof($talkedSoFar) == 0) {

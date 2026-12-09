@@ -1,9 +1,9 @@
 <?php
 
 // Thin hook: resolves model, language and key, then the SttWrapper "inworld" driver does the call.
-require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
+require_once dirname(__DIR__) . '/SttWrapper.php';
 
-$localPath = dirname(__FILE__) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
+$localPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrapIfNeeded($localPath, [
     'load_general_settings' => true,
@@ -22,7 +22,7 @@ function stt($filePath)
     $apiKey = trim((string)($cfg["API_KEY"] ?? ''));
     if ($apiKey === '') {
         try {
-            require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+            require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
             $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('inworld');
             if (is_array($row) && !empty($row['api_key'])) {
                 $apiKey = trim((string)$row['api_key']);

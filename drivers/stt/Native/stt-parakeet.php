@@ -1,9 +1,9 @@
 <?php
 
 // Thin hook: resolves the key and hint, then the SttWrapper "parakeet" driver does the call.
-require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
+require_once dirname(__DIR__) . '/SttWrapper.php';
 
-$localPath = dirname((__FILE__)) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
+$localPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib" .DIRECTORY_SEPARATOR."runtime_bootstrap.php");
 synthRuntimeBootstrapIfNeeded($localPath, [
     'load_general_settings' => true,
@@ -22,7 +22,7 @@ function stt($file)
     $apiKey = '';
     try {
         if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) \Synth\Bootstrap::set('db', new sql());
-        require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+        require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
         $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('openai');
         if (is_array($row) && !empty($row['api_key'])) $apiKey = trim($row['api_key']);
     } catch (Throwable $_e) {}

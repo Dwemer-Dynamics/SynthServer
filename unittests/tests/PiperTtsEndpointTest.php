@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../tts/tts-piper-tts.php';
+\Synth\Drivers\Tts\TtsProviderRegistry::load('piper-tts');
 
 final class PiperTtsEndpointTest extends TestCase
 {

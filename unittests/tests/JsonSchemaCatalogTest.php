@@ -1473,7 +1473,7 @@ final class JsonSchemaCatalogTest extends TestCase
     public function testPocketClonePreparationUsesSelectedEndpointAndKeepsBuiltinBackendPaths(): void
     {
         $script = 'function synth_sync_voice_clone_sample($voice,$sample,$options=[]) { $GLOBALS["sync_args"]=[$voice,$sample,$options]; return $GLOBALS["sync_ok"]; } '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-pockettts.php',true).'; '
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'pockettts\'); '
             .'$root=sys_get_temp_dir()."/synth-clone-unit-".bin2hex(random_bytes(8)); mkdir($root); $file=$root."/sample.wav"; '
             .'$wav="RIFF".pack("V",38)."WAVEfmt ".pack("VvvVVvv",16,1,1,24000,48000,2,16)."data".pack("V",2)."\0\0"; '
             .'try { file_put_contents($file,$wav); $GLOBALS["sync_ok"]=true; '
@@ -1524,7 +1524,7 @@ final class JsonSchemaCatalogTest extends TestCase
     {
         $script = 'function synth_sync_voice_clone_sample($voice,$sample,$options=[]) { $GLOBALS["sync_args"]=[$voice,$sample,$options]; return true; } '
             .'require_once '.var_export(dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_plan.php',true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-pockettts.php',true).'; '. <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'pockettts\'); '. <<<'PHP'
 $root=sys_get_temp_dir().'/synth-plan-unit-'.bin2hex(random_bytes(8)); mkdir($root);
 $wav='RIFF'.pack('V',38).'WAVEfmt '.pack('VvvVVvv',16,1,1,24000,48000,2,16).'data'.pack('V',2)."\0\0";
 $sample=$root.'/voice.wav'; $fallback=$root.'/fallback.wav';
@@ -1598,7 +1598,7 @@ PHP;
         $root=dirname(__DIR__,2);
         $script='require '.var_export($root.'/lib/chat_helper_functions.php',true).'; '
             .'require '.var_export($root.'/tests/Fixtures/tts-phpunit.php',true).'; '
-            .'require '.var_export($root.'/tts/tts-pockettts.php',true).'; '
+            .'require_once '.var_export($root.'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'pockettts\'); '
             .'$GLOBALS["SYNTH_TTS_DRIVERS"]["pockettts"]=static fn()=>"pocket-fixture"; '
             .'$out=[]; foreach (["phpunit","pockettts","phpunit"] as $driver) { '
             .'$GLOBALS["TTSFUNCTION"]=$driver; $out[]=callConfiguredTts("Hello","default","switch-fixture"); } echo json_encode($out);';
@@ -1650,7 +1650,7 @@ PHP;
                 .'$GLOBALS["TTSFUNCTION"]="selected-fixture"; $GLOBALS["TTS"]=["selected"=>"unchanged"]; '
                 .'$drivers=array_values(array_filter($schema["TTSFUNCTION"]["values"],static fn($name)=>$name!=="none")); sort($drivers); '
                 .($reverse ? '$drivers=array_reverse($drivers); ' : '')
-                .'foreach ($drivers as $driver) { require_once $root."/tts/tts-".$driver.".php"; } '
+                .'foreach ($drivers as $driver) { require_once $root."/drivers/tts/TtsProviderRegistry.php"; \Synth\Drivers\Tts\TtsProviderRegistry::load($driver); } '
                 .'$valid=[]; foreach($drivers as $driver) $valid[$driver]=is_callable($GLOBALS["SYNTH_TTS_DRIVERS"][$driver]??null); '
                 .'echo json_encode([$valid,$GLOBALS["TTSFUNCTION"],$GLOBALS["TTS"],isset($GLOBALS["db"])]);';
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
@@ -1665,7 +1665,7 @@ PHP;
 
     public function testAzureUsesOnlyTheSelectedPlannedCredentialWithoutTokenCache(): void
     {
-        $script='require '.var_export(dirname(__DIR__,2).'/tts/tts-azure.php',true).'; '. <<<'PHP'
+        $script='require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'azure\'); '. <<<'PHP'
 class AzureFixtureTransport {
     public $context;
     public function stream_open($path,$mode,$options,&$opened_path) {
@@ -1749,7 +1749,7 @@ PHP;
 
     public function testOmniVoiceQueuedTextHooksDoNotFollowLaterCallerChanges(): void
     {
-        $script='$root='.var_export(dirname(__DIR__,2),true).'; require_once $root."/managers/TtsStudio/Native/synth_tts_plan.php"; require $root."/tts/tts-omnivoice.php"; '. <<<'PHP'
+        $script='$root='.var_export(dirname(__DIR__,2),true).'; require_once $root."/managers/TtsStudio/Native/synth_tts_plan.php"; require_once $root."/drivers/tts/TtsProviderRegistry.php"; \Synth\Drivers\Tts\TtsProviderRegistry::load("omnivoice"); '. <<<'PHP'
 $results=[];
 $GLOBALS['TTSFUNCTION']='omnivoice'; $GLOBALS['SYNTH_NAME']='Hook Fixture'; $GLOBALS['PATCH_OVERRIDE_VOICE']='fixture-voice';
 $GLOBALS['TTS']=['OMNIVOICE'=>['voiceid'=>'fixture-voice','fallback_male'=>'male','fallback_female'=>'female']];
@@ -1781,7 +1781,7 @@ PHP;
 
     public function testPlannedAudioCppRejectsUncapturedVoice(): void
     {
-        $script='require '.var_export(dirname(__DIR__,2).'/tts/tts-pockettts.php',true).'; '
+        $script='require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'pockettts\'); '
             .'$GLOBALS["SYNTH_ACTIVE_TTS_PLAN"]=["samples"=>["captured-preset"=>null]]; '
             .'$allowed=pockettts_prepare_voice("http://127.0.0.1:8086","captured-preset"); '
             .'$rejected=pockettts_prepare_voice("http://127.0.0.1:8086","unplanned"); '
@@ -1794,8 +1794,8 @@ PHP;
     public function testQueuedXttsAndChatterboxUploadCapturedSamplesBeforeSynthesis(): void
     {
         $script='require_once '.var_export(dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_plan.php',true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-chatterbox.php',true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-xtts-fastapi.php',true).'; '. <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'chatterbox\'); '
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'xtts-fastapi\'); '. <<<'PHP'
 function synth_sync_voice_clone_sample($voice,$path,$options=[]) {
     $GLOBALS['uploads'][]=[$voice,hash_file('sha256',$path),$options];
     return $GLOBALS['upload_ok'];
@@ -1872,8 +1872,8 @@ PHP;
     public function testCloudPlansPinLocalSampleAndCloneLanguageIdentity(): void
     {
         $script='require_once '.var_export(dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_plan.php',true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-cartesia.php',true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/tts/tts-inworld.php',true).'; '. <<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'cartesia\'); '
+            .'require_once '.var_export(dirname(__DIR__,2).'/drivers/tts/TtsProviderRegistry.php',true).'; \Synth\Drivers\Tts\TtsProviderRegistry::load(\'inworld\'); '. <<<'PHP'
 $root=sys_get_temp_dir().'/synth-cloud-plan-'.bin2hex(random_bytes(8)); mkdir($root);
 stream_wrapper_unregister('https'); // This sample-identity test never calls a real voice service.
 $wav='RIFF'.pack('V',38).'WAVEfmt '.pack('VvvVVvv',16,1,1,24000,48000,2,16).'data'.pack('V',2)."\0\0";
@@ -1933,7 +1933,7 @@ PHP;
     public function testCloudRemoteIdentityIsCapturedAndPaginationIsBounded(): void
     {
         $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/autoload.php"; require_once $root."/managers/TtsStudio/Native/synth_tts_plan.php"; '
-            .'require $root."/tts/tts-cartesia.php"; require $root."/tts/tts-inworld.php"; '. <<<'PHP'
+            .'require_once $root."/drivers/tts/TtsProviderRegistry.php"; \Synth\Drivers\Tts\TtsProviderRegistry::load("cartesia"); \Synth\Drivers\Tts\TtsProviderRegistry::load("inworld"); '. <<<'PHP'
 class RemoteIdentityFixture {
     public $context; private string $body=''; private int $position=0;
     public function stream_open($url,$mode,$options,&$opened): bool {
@@ -2018,7 +2018,7 @@ PHP;
     public function testCloudSpeechConfigAndVoiceCachesStayBoundToCapturedCredentials(): void
     {
         $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/autoload.php"; require_once $root."/managers/TtsStudio/Native/synth_tts_plan.php"; '
-            .'require $root."/tts/tts-cartesia.php"; require $root."/tts/tts-inworld.php"; '. <<<'PHP'
+            .'require_once $root."/drivers/tts/TtsProviderRegistry.php"; \Synth\Drivers\Tts\TtsProviderRegistry::load("cartesia"); \Synth\Drivers\Tts\TtsProviderRegistry::load("inworld"); '. <<<'PHP'
 $GLOBALS['db']=new class { public int $reads=0; public function escape($value) { return $value; } };
 \Synth\Managers\ConfigManager\ConfigManager::inject(new class extends \Synth\Managers\ConfigManager\ConfigManager { public function __construct() {}
     public function get(string $scope,string $key,?string $default=null): ?string { return 'fixture-captured-remote'; }

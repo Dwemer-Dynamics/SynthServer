@@ -605,9 +605,9 @@ final class RelationshipRuntimeTest extends TestCase
     public function testMainPipelineRunsHooksAroundTheCompleteLlmTurn(): void
     {
         $source = file_get_contents(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'main_synth_pipeline.php');
-        $contextHook = strpos($source, 'relationship_system" . DIRECTORY_SEPARATOR . "context_pre.php"');
+        $contextHook = strpos($source, '"Legacy" . DIRECTORY_SEPARATOR . "context_pre.php"');
         $llmCall = strpos($source, '$outputWasValid = call_llm();');
-        $postHook = strpos($source, 'relationship_system" . DIRECTORY_SEPARATOR . "postrequest.php"');
+        $postHook = strpos($source, '"Legacy" . DIRECTORY_SEPARATOR . "postrequest.php"');
 
         $this->assertIsInt($contextHook);
         $this->assertIsInt($llmCall);
@@ -624,7 +624,7 @@ final class RelationshipRuntimeTest extends TestCase
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>2]];
         $GLOBALS['RELATIONSHIP_SYSTEM_ENABLED']=true;$GLOBALS['RELLLM_CONNECTOR']=5;
         try {
-            require dirname(__DIR__,2).'/ext/relationship_system/postrequest.php';
+            require_once dirname(__DIR__,2).'/managers/Relationships/Legacy/postrequest.php';
             $this->assertFalse(function_exists('_relQueueEvaluation'));
             $GLOBALS['TASKS']=[];
             require dirname(__DIR__,2).'/service/processors/native_relationship/entrypoint.php';
@@ -638,7 +638,7 @@ final class RelationshipRuntimeTest extends TestCase
 
     public function testDedicatedRelationshipWorkerWasRestored(): void
     {
-        $root = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'ext'.DIRECTORY_SEPARATOR.'relationship_system';
+        $root = dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers'.DIRECTORY_SEPARATOR.'Relationships'.DIRECTORY_SEPARATOR.'Legacy';
         $this->assertFileExists($root.DIRECTORY_SEPARATOR.'async_queue.php');
         $this->assertFileExists($root.DIRECTORY_SEPARATOR.'relationship_llm.php');
         $this->assertFileExists($root.DIRECTORY_SEPARATOR.'worker.php');

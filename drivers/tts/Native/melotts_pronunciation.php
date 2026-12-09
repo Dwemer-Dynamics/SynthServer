@@ -3,7 +3,7 @@
 /*
 Alleviate meloTTS English mispronunciation of contractions and compound words.
 This could be removed if meloTTS is retrained.
-If this file is missing from tts folder, meloTTS will revert to original behavior.
+If this file is missing from drivers/tts/Native, meloTTS will revert to original behavior.
 */
 
 \Synth\Bootstrap::set('MELOTTS_PRONUNCIATION_ADJUST', true); // set false to hear original pronunciation

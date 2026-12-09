@@ -2,9 +2,9 @@
 
 // Thin hook: reads the LocalWhisper settings, then the SttWrapper "localwhisper" driver does the call and
 // reports its diagnostic, which the speech pipeline reads from \Synth\Bootstrap::config('STT_LAST_DIAGNOSTIC').
-require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
+require_once dirname(__DIR__) . '/SttWrapper.php';
 
-$localPath = dirname((__FILE__)) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
+$localPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib".DIRECTORY_SEPARATOR."runtime_bootstrap.php");
 synthRuntimeBootstrapIfNeeded($localPath, [
     'load_general_settings' => true,

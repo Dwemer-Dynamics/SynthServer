@@ -1,11 +1,12 @@
 <?php
 
-// OpenAi speech provider (TTS key "openai"). Moved from tts/tts-openai.php, which now only registers this driver.
+// OpenAi speech provider (TTS key "openai"). TtsProviderRegistry::load('openai') includes and registers it.
 // The provider logic is unchanged: it reads the connector's own TTS settings from the legacy globals and writes
 // the speech cache exactly as before.
 
 namespace {
-    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/tts');
+    // Any directory directly under the server root: providers build paths as SYNTH_TTS_SCRIPT_DIR/../<path>.
+    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/drivers');
 }
 
 namespace {

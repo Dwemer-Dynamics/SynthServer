@@ -86,7 +86,7 @@ if (!function_exists('synthIttDescribe')) {
             throw new RuntimeException('PipVision ITT connector driver is unsupported');
         }
         $connector->setOldGlobals($connectorRow);
-        $providerFile = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'itt' . DIRECTORY_SEPARATOR . 'itt-' . $driver . '.php';
+        $providerFile = __DIR__ . DIRECTORY_SEPARATOR . 'itt-' . $driver . '.php';
         if (!is_file($providerFile)) {
             throw new RuntimeException('PipVision ITT provider is unavailable');
         }

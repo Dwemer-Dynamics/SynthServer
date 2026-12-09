@@ -33,7 +33,7 @@
  * NOTE: This needs to be called from processor/postrequest.php
  * Add this line at the end of processor/postrequest.php:
  *
- *   require_once(__DIR__."/../ext/relationship_system/postrequest.php");
+ *   require_once(__DIR__."/../managers/Relationships/Legacy/postrequest.php");
  */
 
 require_once \Synth\Bootstrap::enginePath() . "managers/Relationships/Native/relationship_runtime.php";

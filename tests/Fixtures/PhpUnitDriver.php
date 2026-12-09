@@ -5,7 +5,8 @@
 // the speech cache exactly as before.
 
 namespace {
-    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 2) . '/tts');
+    // Any directory directly under the server root: providers build paths as SYNTH_TTS_SCRIPT_DIR/../<path>.
+    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 2) . '/drivers');
 }
 
 namespace Synth\Drivers\Tts\Drivers {

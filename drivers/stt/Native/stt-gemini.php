@@ -2,10 +2,10 @@
 
 // Thin hook: resolves the Gemini key and keyword hints, then the SttWrapper "gemini" driver does the call.
 // The vocal tone it reports is cached here for the context builders (getPlayerTone) and put in front of the transcript.
-require_once __DIR__ . '/../lib/autoload.php';
-require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
+require_once dirname(__DIR__, 3) . '/lib/autoload.php';
+require_once dirname(__DIR__) . '/SttWrapper.php';
 
-$localPath = dirname(__FILE__) . '/../';
+$localPath = dirname(__DIR__, 3) . '/';
 require_once($localPath . "lib/runtime_bootstrap.php");
 synthRuntimeBootstrapIfNeeded($localPath, [
     'load_general_settings' => true,
@@ -14,7 +14,7 @@ synthRuntimeBootstrapIfNeeded($localPath, [
 require_once($localPath . "lib/chat_helper_functions.php");
 
 // Cache file for player tone - read by context builders
-define('PLAYER_TONE_CACHE', dirname(__FILE__) . '/../soundcache/_player_tone.json');
+define('PLAYER_TONE_CACHE', dirname(__DIR__, 3) . '/soundcache/_player_tone.json');
 
 function stt($filePath)
 {
@@ -26,7 +26,7 @@ function stt($filePath)
     foreach (['gemini', 'google'] as $label) {
         if ($apiKey !== '') break;
         try {
-            require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+            require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
             $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel($label);
             if (is_array($row) && !empty($row['api_key'])) $apiKey = trim($row['api_key']);
         } catch (Throwable $_e) {

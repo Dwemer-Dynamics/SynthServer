@@ -2,9 +2,9 @@
 
 // Thin hook: resolves region, language and key, then the SttWrapper "azure" driver does the call.
 // API-DOC https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short
-require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
+require_once dirname(__DIR__) . '/SttWrapper.php';
 
-$localPath = dirname((__FILE__)) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
+$localPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib".DIRECTORY_SEPARATOR."runtime_bootstrap.php");
 synthRuntimeBootstrapIfNeeded($localPath, [
     'load_general_settings' => true,
@@ -23,7 +23,7 @@ function stt($file)
         try {
             if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) require_once($localPath . ("lib/" . \Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
             if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) \Synth\Bootstrap::set('db', new sql());
-            require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+            require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
             $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('azure');
             if (is_array($row) && !empty($row['api_key'])) $apiKey = $row['api_key'];
         } catch (Throwable $_e) {}

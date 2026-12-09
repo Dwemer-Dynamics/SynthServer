@@ -1604,7 +1604,7 @@ final class RequestStreamingTest extends TestCase
         foreach (['XttsFastApi','Chatterbox','PocketTts','Cartesia','Inworld'] as $driver) {
             $this->assertStringContainsString('synth_speech_cache_valid(',file_get_contents($root.'/drivers/tts/Drivers/'.$driver.'Driver.php'));
         }
-        foreach (array_merge(glob($root.'/stt/*.php'),glob($root.'/tts/*.php'),glob($root.'/drivers/tts/Drivers/*.php')) as $path) {
+        foreach (array_merge(glob($root.'/drivers/stt/Native/stt-*.php'),glob($root.'/drivers/tts/Drivers/*.php')) as $path) {
             $source = file_get_contents($path);
             if (!str_contains($source,'synth_speech_')) continue;
             $this->assertStringContainsString("'/drivers/llm/Native/provider_stream.php'",$source,$path);

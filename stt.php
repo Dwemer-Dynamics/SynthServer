@@ -91,31 +91,31 @@ $finalName=__DIR__.DIRECTORY_SEPARATOR."soundcache/_stt_".md5($_FILES["file"]["t
 
 if ($STTFUNCTION=="azure") {
     
-    require_once($path."stt/stt-azure.php");
+    require_once($path."drivers/stt/Native/stt-azure.php");
     $text= stt($finalName);
     
 } else if ($STTFUNCTION=="whisper") { 
 
-    require_once($path."stt/stt-whisper.php");
+    require_once($path."drivers/stt/Native/stt-whisper.php");
     $text= stt($finalName);
     
 } else if ($STTFUNCTION=="localwhisper") { 
-    require_once($path."stt/stt-localwhisper.php");
+    require_once($path."drivers/stt/Native/stt-localwhisper.php");
     $text= stt($finalName);
     
 } else if ($STTFUNCTION=="deepgram") {
-    require_once($path."stt/stt-deepgram.php");
+    require_once($path."drivers/stt/Native/stt-deepgram.php");
     $text= stt($finalName);
 
 } else if ($STTFUNCTION=="gemini") {
-    require_once($path."stt/stt-gemini.php");
+    require_once($path."drivers/stt/Native/stt-gemini.php");
     $text= stt($finalName);
 
-} else if (file_exists($path . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php")){
-    require_once($path . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php");
+} else if (file_exists($path . "drivers/stt/Native/stt-{$STTFUNCTION}.php")){
+    require_once($path . "drivers/stt/Native/stt-{$STTFUNCTION}.php");
     $text= stt($finalName);
 } else {
-    require_once($path."stt/stt-none.php");
+    require_once($path."drivers/stt/Native/stt-none.php");
     $text= stt($finalName);
 } 
 

@@ -69,18 +69,18 @@ $missingSampleMessage = 'No local STT test sample is installed. Place a short En
 
 // Include the appropriate STT function based on configuration
 if ($STTFUNCTION == "azure") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-azure.php");
+ require_once($enginePath . "drivers/stt/Native/stt-azure.php");
 } else if ($STTFUNCTION == "whisper") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-whisper.php");
+ require_once($enginePath . "drivers/stt/Native/stt-whisper.php");
 } else if ($STTFUNCTION == "localwhisper") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-localwhisper.php");
+ require_once($enginePath . "drivers/stt/Native/stt-localwhisper.php");
 } else if ($STTFUNCTION == "deepgram") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-deepgram.php");
-} else if (file_exists($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php")){
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php");
+ require_once($enginePath . "drivers/stt/Native/stt-deepgram.php");
+} else if (file_exists($enginePath . "drivers/stt/Native/stt-{$STTFUNCTION}.php")){
+ require_once($enginePath . "drivers/stt/Native/stt-{$STTFUNCTION}.php");
 
 } else {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-none.php");
+ require_once($enginePath . "drivers/stt/Native/stt-none.php");
  //$error_message = "Unknown STT function: $STTFUNCTION";
 }
 

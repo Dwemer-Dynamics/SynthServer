@@ -67,7 +67,7 @@ final class CartesiaProsodyTest extends TestCase
         // Run driver tests in their own process: registrations and tts() cannot be unloaded.
         $this->loggerHandlerInstalled = !class_exists('Logger', false);
         require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_plan.php';
-        require_once dirname(__DIR__, 2).'/tts/tts-cartesia.php';
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
     }
 
     public static function modernModels(): array
