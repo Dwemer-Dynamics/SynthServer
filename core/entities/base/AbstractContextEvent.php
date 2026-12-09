@@ -62,6 +62,16 @@ class AbstractContextEvent
     #[ORM\Column(name: 'utterance_id', type: 'text', nullable: true)]
     protected ?string $utteranceId = null;
 
+    /** @var array<string, mixed> deferred references and other per-event metadata (docs/RUNTIME-ACTORS.md, section 4.2) */
+    #[ORM\Column(name: 'context_metadata', type: 'json', options: ['jsonb' => true])]
+    protected array $contextMetadata = [];
+
+    /** The event's context metadata (an object; empty when nothing is pending). @return array<string, mixed> */
+    public function getContextMetadata(): array
+    {
+        return $this->contextMetadata;
+    }
+
     /** The row as an array keyed by column name, for pages and tests. @return array<string, mixed> */
     public function toArray(): array
     {

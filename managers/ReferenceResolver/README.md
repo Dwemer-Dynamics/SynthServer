@@ -24,12 +24,15 @@ removing or reordering a plugin changes no stored key.
 
 An unresolved reference never rejects the request that carried it, except where the request type needs a resolved actor.
 
-## Not wired yet
+## Wiring (capability `identity.runtime_actors`)
 
-- No endpoint calls it: `session.plugin_manifest` and the typed identity are protocol work (RUNTIME-ACTORS phases B and C).
-- `DeferredReferences` is not attached to context events: `core_context_event` has no `context_metadata` column yet (the
-  context-event entity step adds it). Until then nothing persists pending references.
-- Nothing yet re-resolves pending references when an actor registers or a manifest adds a plugin.
+- The init's `plugins` list is recorded as a manifest revision (`recordInitManifest`, hash computed here) and carried to the
+  playthrough the session binds (`carryManifest`). There is no separate `session.plugin_manifest` message.
+- `PendingReferences` stores unresolved runtime-actor target and audience references in
+  `core_context_event.context_metadata` (at most 64 per event, 4096 per playthrough) and re-resolves them when the actor
+  registers or the manifest adds a plugin. Placed references are not deferred yet: placed identity stays on the legacy path.
+- `CharacterManager` refuses a runtime-actor talk target with the resolver's reason; runtime actors are not admitted to turns.
+- Pending references do not expire by the retention window yet; each pass rewrites at most the 256 newest events.
 - The legacy `core_plugins` table and `ExtensionManager/Native/game_plugins.php` helpers still serve the current code; they are
   not replaced here.
 - A form id that disagrees with a runtime actor's stored hint is not relinked by the resolver (it is a read path).

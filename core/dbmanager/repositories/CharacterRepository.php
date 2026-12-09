@@ -19,6 +19,17 @@ class CharacterRepository
                 AND a.playthrough_id=$3 LIMIT 1", [$fullFormId, $originPlugin, $playthroughId]);
     }
 
+    /**
+     * Why a typed runtime-actor reference cannot be admitted (the resolver's reason), or null when it resolves. The wire's
+     * origin_plugin is ignored for runtime actors (they have no origin plugin).
+     */
+    public function runtimeTargetReason(string $playthroughId, array $target): ?string
+    {
+        unset($target['origin_plugin']);
+        $resolution = \Synth\Managers\ReferenceResolver\ReferenceResolver::over($this->db)->resolve($playthroughId, $target, null);
+        return $resolution->status === \Synth\Managers\ReferenceResolver\Resolution::RESOLVED ? null : $resolution->reason;
+    }
+
     /** Runtime full form IDs of the other identities registered for the same plugin and playthrough. */
     public function otherFormIds(string $originPlugin, string $playthroughId, int $identityId): array
     {

@@ -1,7 +1,8 @@
 <?php
 
-// Reads and appends core_plugin_manifest_revision: the load-order manifests a playthrough was played under. Revisions are
-// never changed; recording the same manifest twice returns the existing revision.
+// Reads and appends core_plugin_manifest_revision: the load-order manifests a playthrough was played under. A revision's
+// plugin list never changes; recording the same manifest again returns the existing revision and only refreshes its
+// last_seen_at, so a playthrough that goes back to an earlier load order makes that revision the latest again.
 
 declare(strict_types=1);
 
@@ -31,7 +32,7 @@ final class PluginManifestRevisionDao
         $connection->executeStatement(
             'INSERT INTO public.core_plugin_manifest_revision (playthrough_id, manifest_sha256, plugins, runtime_variant, game_version)
              VALUES (:playthrough_id, :sha, CAST(:plugins AS jsonb), :variant, :version)
-             ON CONFLICT (playthrough_id, manifest_sha256) DO NOTHING',
+             ON CONFLICT (playthrough_id, manifest_sha256) DO UPDATE SET last_seen_at = now()',
             ['playthrough_id' => $playthroughId, 'sha' => $sha, 'plugins' => json_encode(array_values($plugins), JSON_THROW_ON_ERROR),
                 'variant' => $runtimeVariant, 'version' => $gameVersion]
         );
@@ -48,10 +49,14 @@ final class PluginManifestRevisionDao
         return $this->fresh()->find(AbstractPluginManifestRevision::class, $id);
     }
 
-    /** The newest revision recorded for a playthrough, or null. */
+    /** The revision most recently sent for a playthrough (by last_seen_at, then id), or null. */
     public function latest(string $playthroughId): ?AbstractPluginManifestRevision
     {
-        return $this->fresh()->getRepository(AbstractPluginManifestRevision::class)
-            ->findOneBy(['playthroughId' => $playthroughId], ['id' => 'DESC']);
+        $id = $this->connection()->fetchOne(
+            'SELECT id FROM public.core_plugin_manifest_revision WHERE playthrough_id = ? ORDER BY last_seen_at DESC, id DESC LIMIT 1',
+            [$playthroughId]
+        );
+
+        return $id === false || $id === null ? null : $this->find((int) $id);
     }
 }

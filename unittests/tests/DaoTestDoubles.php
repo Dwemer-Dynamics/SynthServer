@@ -459,7 +459,7 @@ final class DaoTestDoubles
         };
         ContextEventDao::inject(new class($log) extends ContextEventDao {
             public function __construct(private object $log) {}
-            public function publishObservation(string $sessionId, int $generation, int $snapshotSequence, string $playthroughId, string $requestId, string $type, string $data, int $gamets, int $now, string $people, string $location, string $partyJson): bool { return ($this->log)(__FUNCTION__, func_get_args()); }
+            public function publishObservation(string $sessionId, int $generation, int $snapshotSequence, string $playthroughId, string $requestId, string $type, string $data, int $gamets, int $now, string $people, string $location, string $partyJson, string $metadataJson = '{}'): bool { return ($this->log)(__FUNCTION__, func_get_args()); }
             public function insertLegacySnapshot(string $type, string $data, string $playthroughId, int $gamets, int $now, string $people, string $location, string $partyJson): bool { return ($this->log)(__FUNCTION__, func_get_args()); }
             public function latestWorldContextParty(string $playthroughId): ?string { return $this->log->latestParty; }
         });
