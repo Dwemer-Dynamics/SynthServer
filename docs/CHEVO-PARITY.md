@@ -413,8 +413,8 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
-| Home | `ui/home.php`: no health row, Test LLM, Browse saves or alerts | partial | P40 |
-| Player | `ui/core/player_management.php`: no active quests or books | partial | P40 |
+| Home | `?section=home` (P40): playthrough hero with Browse saves and Event Log, service status row, alerts, Test LLM (button only), Recent Dialogue, Active Quests, At a Glance. Fallout stats, the audience control and the word cloud stay on the classic `ui/home.php` until R13 | partial | P40 |
+| Player | `/configuration?tab=player` (P40): background and diary switches (saved through `PATCH /api/v1/player/background`), player diary, Active Quests, Books & Terminals. Player voice, stats and inventory stay on the classic `ui/core/player_management.php` until R13 | partial | P40 |
 | Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
 | AI Responses | `ui/ai-response.php`: no ratings, review or explain | partial | P37 |
 | Memories | `events-memories.php?tab=memory`: delete only | partial | P10, P37 |

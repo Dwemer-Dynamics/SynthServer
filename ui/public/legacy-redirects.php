@@ -44,5 +44,7 @@ return [
         ['tab' => 'npcbio', 'to' => '/configuration?tab=npcbio'],
         ['tab' => 'worldknowledge', 'to' => '/configuration?tab=worldknowledge'],
         ['tab' => 'items', 'to' => '/configuration?tab=items'],
+        // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
+        ['tab' => 'player', 'to' => '/configuration?tab=player'],
     ],
 ];

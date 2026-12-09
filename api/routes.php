@@ -49,6 +49,10 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Home and the Player page (P40): their reads, and the player background save.
+    'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/background' => [['PATCH'], 'player/background.php'],
 ];
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {

@@ -160,9 +160,12 @@ $configurationPages = [
     'npcbio' => ['template' => 'biographies.twig', 'menu' => 'world', 'tab' => 'npcbio', 'no_store' => true],
     'worldknowledge' => ['template' => 'worldknowledge.twig', 'menu' => 'world', 'tab' => 'worldknowledge', 'no_store' => true],
     'items' => ['template' => 'descriptions.twig', 'menu' => 'world', 'tab' => 'items', 'no_store' => true],
+    // P40: the Player page (background, diary, quests and reads). Its Settings tab is also the Playthrough menu's first.
+    'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
 ];
 $sectionPages = [
-    'home' => [],
+    // Home is the section's page with no tab (/?section=home, P40).
+    'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
     'roleplay' => [],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
@@ -252,8 +255,8 @@ $renderSection = static function (ServerRequestInterface $request, ResponseInter
         $where = is_string($section) && isset($sectionPages[$section]) ? $section : 'home';
         $pages = $sectionPages[$where];
     }
-    if ($tab !== null && isset($pages[$tab])) {
-        return $renderPage($request, $response, $pages[$tab]);
+    if (isset($pages[$tab ?? ''])) {
+        return $renderPage($request, $response, $pages[$tab ?? '']);
     }
 
     return $redirect($response, $legacyLocation($where, $tab));
