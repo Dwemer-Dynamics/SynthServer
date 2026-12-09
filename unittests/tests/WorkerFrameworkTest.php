@@ -27,7 +27,7 @@ final class WorkerFrameworkTest extends TestCase
     public function testRegistryListsAndCreatesWorkersAndRejectsUnknownNames(): void
     {
         $this->assertSame(['wait-diary', 'memory-context', 'memory-sources', 'memory-embedding', 'middleterm', 'relationship', 'dynamicprofile',
-            'player2health', 'tts', 'profile', 'extension-events', 'memory'], WorkerRegistry::names());
+            'biography-autofill', 'player2health', 'tts', 'profile', 'extension-events', 'memory'], WorkerRegistry::names());
         $this->assertInstanceOf(MemoryContextWorker::class, WorkerRegistry::create('memory'));
         $this->assertSame('memory', WorkerRegistry::create('memory')->name());
         $this->assertSame('memory-context', WorkerRegistry::create('memory-context')->name());
@@ -40,8 +40,9 @@ final class WorkerFrameworkTest extends TestCase
     {
         $this->assertSame(['general', 'speech'], array_keys(WorkerRegistry::LANES));
         $this->assertNull(WorkerRegistry::lane('nope'));
-        // The copy and embedding steps back off when idle and are woken by the chain or a wake signal instead.
-        $backOff = ['memory-sources', 'memory-embedding'];
+        // The copy and embedding steps back off when idle and are woken by the chain or a wake signal instead, and so does the
+        // first-biography writer, which calls a model.
+        $backOff = ['memory-sources', 'memory-embedding', 'biography-autofill'];
         foreach (WorkerRegistry::LANES as $workers) {
             foreach ($workers as $name) {
                 $this->assertContains($name, WorkerRegistry::names());

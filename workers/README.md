@@ -43,6 +43,7 @@ later), so the contracts survive that change unchanged.
 | `middleterm` | `Memory/MiddleTermWorker` | native: `synth_middleterm_dispatch()`, then `service/task_dispatch.php middleterm-legacy` once |
 | `relationship` | `Relationships/RelationshipWorker` | `service/relationship_dispatch.php` (thin hook over `Relationships/RelationshipRunner`) |
 | `dynamicprofile` | `Profiles/DynamicProfileWorker` | manager task `dynamicprofile`, via `service/task_dispatch.php` |
+| `biography-autofill` | `BiographyAutofill/BiographyAutofillWorker` | native: a first biography for blank, unlocked NPCs that answered `BIOGRAPHY_AUTOFILL_MIN_LINES` lines (`CharacterManager/BiographyGenerator`, one LLM call per NPC); off unless `BIOGRAPHY_AUTOFILL_ENABLED` |
 | `player2health` | `Player2/Player2HealthWorker` | manager task `player2health`, via `service/task_dispatch.php` |
 | `extension-events` | `ExtensionEvents/ExtensionEventsWorker` | native: drains `ExtensionManager`'s `FileEventQueue` (no database) |
 | `tts` | `Speech/SpeechWorker` | `service/tts_dispatch.php --loop --max-seconds=N` (one dispatch window per run) |
@@ -81,7 +82,7 @@ The supervisor runs one **lane** per process (`WorkerRegistry::LANES`), so slow 
 
 | Lane | Workers | Cadence (`WorkerRegistry::FIXED_SECONDS`) |
 | --- | --- | --- |
-| `general` | `wait-diary`, `memory-context`, `memory-sources`, `memory-embedding`, `middleterm`, `relationship`, `dynamicprofile`, `player2health`, `extension-events` | 5 seconds after each run, what the manager's tick was; `memory-sources` and `memory-embedding` have no fixed cadence (idle back-off, woken by earlier workers' progress or a wake signal) |
+| `general` | `wait-diary`, `memory-context`, `memory-sources`, `memory-embedding`, `middleterm`, `relationship`, `dynamicprofile`, `biography-autofill`, `player2health`, `extension-events` | 5 seconds after each run, what the manager's tick was; `memory-sources`, `memory-embedding` and `biography-autofill` have no fixed cadence (idle back-off, woken by earlier workers' progress or a wake signal) |
 | `speech` | `tts` | 1 second after each run (10-second dispatch window, the dispatcher polls every 0.5 s inside it) |
 
 `profile` is in no lane: `synthSpawnProfileAutofillWorker` starts `php bin/worker.php profile --job=<file>` detached for each

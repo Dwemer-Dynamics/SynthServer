@@ -46,5 +46,7 @@ return [
         ['tab' => 'items', 'to' => '/configuration?tab=items'],
         // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
+        // P41: Locations has no legacy page; its hub tab opens the Slim page.
+        ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
     ],
 ];

@@ -37,4 +37,20 @@ final class ActionIssuedDao
             return false;
         }
     }
+
+    /**
+     * The newest game timestamp at which each action was issued to this actor, matched as the v1 cooldown check matches
+     * it (the actor's own name, a comma-separated group naming it, or "*"). At most one row per action.
+     *
+     * @return list<array{action: string, gamets: mixed}>
+     */
+    public function lastGametsByAction(string $actor): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            'SELECT action, MAX(gamets) AS gamets FROM public.core_action_issued
+             WHERE action IS NOT NULL AND (actorname = :actor OR actorname = :all OR position(:group IN actorname) > 0)
+             GROUP BY action ORDER BY action LIMIT 200',
+            ['actor' => $actor, 'all' => '*', 'group' => $actor . ',']
+        );
+    }
 }
