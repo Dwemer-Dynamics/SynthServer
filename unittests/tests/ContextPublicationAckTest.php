@@ -1,6 +1,8 @@
 <?php declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
 require_once dirname(__DIR__,2).'/lib/request.php';
+// The test decodes protocol bytea itself; load the helper instead of relying on an earlier test to have loaded it.
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 final class ContextPublicationAckTest extends DatabaseTestCase
 {
@@ -27,9 +29,7 @@ final class ContextPublicationAckTest extends DatabaseTestCase
         $listener=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
         $this->assertIsResource($listener);$this->address=stream_socket_get_name($listener,false);fclose($listener);
         $this->log=tempnam(sys_get_temp_dir(),'synth-context-http-');
-        $environment=getenv();unset($environment['PHPUNIT_TEST']);
-        $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $pipes=[];

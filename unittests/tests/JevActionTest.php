@@ -166,7 +166,7 @@ echo json_encode(['answers'=>['action'=>['type'=>'choice','choice'=>'WaitHere','
 PHP);
         $pipes = [];
         $process = proc_open([PHP_BINARY, '-S', $address, $router],
-            [0=>['pipe','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']], $pipes);
+            [0=>['pipe','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']], $pipes, null, synthTestDatabaseEnvironment());
         $this->assertIsResource($process);
         try {
             fclose($pipes[0]);

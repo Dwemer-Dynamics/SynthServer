@@ -161,7 +161,7 @@ final class NotifyServerTest extends TestCase
         $this->process = proc_open(
             [PHP_BINARY, dirname(__DIR__, 2) . '/bin/notify-server.php', '--port=' . $webSocketPort, '--internal-port=' . $internalPort],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes
+            $pipes, null, synthTestDatabaseEnvironment()
         );
         $this->assertIsResource($this->process);
         $deadline = microtime(true) + 5.0;

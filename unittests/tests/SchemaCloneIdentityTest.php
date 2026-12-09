@@ -50,7 +50,7 @@ final class SchemaCloneIdentityTest extends TestCase
                 . '$_POST=["action"=>' . var_export($action, true) . ',"profile_id"=>"1","name"=>"forged","notes"=>""];'
                 . 'require ' . var_export($page, true) . '; echo "not refused";';
             // An unreachable database: a request that got past the refusal could not reach any server.
-            $env = array_merge(getenv(), ['SYNTH_DB_HOST' => '127.0.0.1', 'SYNTH_DB_PORT' => '1', 'SYNTH_DB_NAME' => 'refused']);
+            $env = synthTestDatabaseEnvironment(['SYNTH_DB_HOST' => '127.0.0.1', 'SYNTH_DB_PORT' => '1', 'SYNTH_DB_NAME' => 'refused']);
             $process = proc_open([PHP_BINARY, '-r', $code],
                 [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, $env);
             $this->assertIsResource($process);
