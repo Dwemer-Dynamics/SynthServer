@@ -21,11 +21,13 @@ Stores the actors a client names and handles the `actor_profile` game-data recor
 Every input is untrusted: UUID format, `FF` prefix, plugin names, name length and control characters, the `spawn.kind`
 allowlist and the fingerprint format are checked here; the playthrough comes from the caller (the session), never the body.
 
-## Not wired yet
+## Wiring
 
-There is no wire message for `runtime_actor.register`, `.retire` or `.sync` (they need the paired protocol and client PRs of
-RUNTIME-ACTORS phases B and C), and `actor_profile` does not register placed actors yet because it has no manifest to decode a
-form id into plugin and local id (see `ReferenceResolver`). Until then the manager is called only by tests.
+`RuntimeActorWire` is the ingress contract of `runtime_actor_register`, `_retire` and `_sync` (capability
+`identity.runtime_actors`), and `RuntimeActorService` answers them (`api/v2/dispatch.php`, route `runtime_actor`): it checks the
+session is active in the event's playthrough at its generation with the capability, runs each write in its own database
+transaction and resolves the pending references that waited for the actor. `actor_profile` still does not register placed
+actors; placed identity stays on the legacy path.
 
 ## Known limits
 

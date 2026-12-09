@@ -1044,10 +1044,19 @@ function synth_protocol_persist_observation_history(
         || intval($event['payload']['snapshot_sequence'] ?? 0) < 1) {
         throw new InvalidArgumentException('Native observation requires an owned context sequence.');
     }
-    $published = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->publishObservation(strval($event['session_id']), intval($event['generation']),
+    // identity.runtime_actors: the world context event keeps the runtime actors it named but the server cannot resolve yet
+    // (PendingReferences); they resolve when the actor registers. An unresolved reference never rejects the context.
+    $metadata = [];
+    if ($type === 'world_context' && \Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($event)) {
+        $metadata = (new \Synth\Managers\ReferenceResolver\PendingReferences(\Synth\Core\DbManager\Dao\ContextEventDao::current($db),
+            \Synth\Managers\ReferenceResolver\ReferenceResolver::over($db)))->forContext(strval($event['payload']['playthrough_id']), $event['payload']);
+    }
+    $arguments = [strval($event['session_id']), intval($event['generation']),
         intval($event['payload']['snapshot_sequence']), strval($event['payload']['playthrough_id']), strval($event['request_id']),
         $type, $data, $gamets, time(), $people, $location,
-        json_encode($party, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        json_encode($party, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)];
+    if ($metadata !== []) $arguments[] = json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    $published = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->publishObservation(...$arguments);
     if (!$published) {
         throw new RuntimeException('Unable to persist owned native observation history.');
     }
@@ -1401,6 +1410,9 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
                 if ($persistedPlugins !== count($event['payload']['plugins'])) {
                     throw new RuntimeException('Unable to persist the complete loaded plugin manifest.');
                 }
+                // identity.runtime_actors: the same list becomes the playthrough's manifest revision (never fails the init).
+                if (\Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($event))
+                    \Synth\Managers\ReferenceResolver\ReferenceResolver::recordInitManifest($db, $playthrough, $event);
             }
             $executions->cancelOlderGenerations($session, $generation);
             $workerJobs->cancelOlderGenerations($session, $generation);
@@ -1483,6 +1495,11 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
             synth_control_apply($db, $event, $audienceConnection);
         } elseif ($event['type'] === 'context') {
             synth_protocol_persist_context($db, $event, $sessionId);
+            // identity.runtime_actors: a session that binds another playthrough brings its init manifest along.
+            if (\Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($event)
+                && strval($sessionRow['playthrough_id'] ?? '') !== strval($event['payload']['playthrough_id']))
+                \Synth\Managers\ReferenceResolver\ReferenceResolver::carryManifest($db, strval($sessionRow['playthrough_id'] ?? ''),
+                    strval($event['payload']['playthrough_id']));
         } elseif ($event['type'] === 'activate') {
             synth_protocol_persist_activation($db, $event, $sessionId);
         } elseif ($event['type'] === 'action_result') {

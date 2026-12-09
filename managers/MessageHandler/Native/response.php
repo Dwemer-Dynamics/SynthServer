@@ -501,6 +501,8 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
         && synth_social_supported($event) && in_array('context.location_identity',$event['capabilities'] ?? [],true);
     $locationAncestry=$status==='init_accepted' && ($event['type'] ?? '')==='init' && synth_location_ancestry_supported($event);
     $locationCatalog=$status==='init_accepted' && ($event['type'] ?? '')==='init' && \Synth\Managers\LocationManager\LocationCatalog::isAcknowledged($event);
+    // Runtime (0xFF) actor registration and typed references: only an init that asked with turn ownership is granted it.
+    $runtimeActors=$status==='init_accepted' && \Synth\Managers\NpcRegistration\RuntimeActorWire::isAcknowledged($event);
     // First-observed vanilla dialogue is flat-only; VR and older clients never receive the acknowledgement.
     $observedDialogue=$status==='init_accepted' && ($event['type'] ?? '')==='init' && ($event['protocol_version'] ?? 1)===2
         && ($event['runtime_variant'] ?? '')==='flat' && in_array('context.observed_dialogue',$event['capabilities'] ?? [],true);
@@ -548,6 +550,7 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($socialTasks) $statusPayload['social_tasks'] = true;
     if ($locationAncestry) $statusPayload['location_ancestry'] = true;
     if ($locationCatalog) $statusPayload['location_catalog'] = true;
+    if ($runtimeActors) $statusPayload['runtime_actors'] = true;
     // The wake-up channel is acknowledged only to a v2 init that asked for it and only while it is running, so a
     // client never tries to connect to a channel that is not there.
     if (($event['type'] ?? '') === 'init' && ($event['protocol_version'] ?? 1) === 2

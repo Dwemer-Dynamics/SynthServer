@@ -1,10 +1,12 @@
 # Runtime (`0xFF`) actors, load-order continuity and deferred references
 
-**Status: Phase A, design only. Nothing here is implemented.** No schema, migration, entity, protocol file or
-caller changes with this document. The build waits for (a) the owner's answer to
-[SCHEMA-REDESIGN.md](SCHEMA-REDESIGN.md) open question 3 (identity) and (b) the matching storage step of
-PR #63 landing on `codex/schema-redesign`. Client, protocol and non-storage work may start earlier, on `unstable`,
-behind a capability (see [Rollout](#8-rollout)).
+**Status: implemented behind the capability `identity.runtime_actors` (P04, 2026-12-08).** The register, retire and
+sync messages, typed context references, the init load-order manifest, deferred references on
+`core_context_event.context_metadata` (migration `Version20261208150000`) and the client co-save record `RACT` are built;
+the wire contract is summarised in `protocol/v2/README.md` ("Runtime actors"). Still open: runtime actors are not admitted
+to native turns (phase E), pending references do not expire by the retention window yet, `previous_name` history is not
+kept, and sync is one message of at most 2048 entries rather than pages. The design text below is kept as written; every
+Fallout 4 engine behaviour in it is still **an assumption to verify** in game.
 
 Inputs, all read-only: SYNTH `origin/unstable` `15a326c` (server) and `63fdaac` (client);
 `codex/schema-redesign` (`docs/SCHEMA-REDESIGN.md`); chevo `8ebe86e` (`managers/NpcRegistration/README.md`,

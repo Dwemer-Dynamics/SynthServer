@@ -38,6 +38,10 @@ class AbstractPluginManifestRevision
     #[ORM\Column(name: 'first_seen_at', type: PreciseDateTimeType::NAME)]
     protected DateTimeImmutable $firstSeenAt;
 
+    /** When this manifest was last sent for its playthrough; "latest" follows it, not the id. */
+    #[ORM\Column(name: 'last_seen_at', type: PreciseDateTimeType::NAME)]
+    protected DateTimeImmutable $lastSeenAt;
+
     public function getId(): int
     {
         return (int) $this->id;

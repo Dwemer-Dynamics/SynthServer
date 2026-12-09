@@ -1,6 +1,7 @@
 <?php
 
-// Reads core_context_event. Writes stay with the statements that own them, so this DAO only reads and holds no lock.
+// Reads core_context_event. Writes stay with the statements that own them, so this DAO holds no lock; the only update it owns
+// is an event's context_metadata (deferred references, docs/RUNTIME-ACTORS.md section 4.2).
 
 declare(strict_types=1);
 
@@ -885,7 +886,7 @@ class ContextEventDao
      * snapshot is the session's active one. True when a history row was written; false when the snapshot is not active or the
      * statement failed.
      */
-    public function publishObservation(string $sessionId, int $generation, int $snapshotSequence, string $playthroughId, string $requestId, string $type, string $data, int $gamets, int $now, string $people, string $location, string $partyJson): bool
+    public function publishObservation(string $sessionId, int $generation, int $snapshotSequence, string $playthroughId, string $requestId, string $type, string $data, int $gamets, int $now, string $people, string $location, string $partyJson, string $metadataJson = '{}'): bool
     {
         try {
             $row = $this->connection()->fetchAssociative(
@@ -896,14 +897,14 @@ class ContextEventDao
                        AND s.active_generation=c.generation AND s.state='active'
                 ), publication AS (
                     INSERT INTO public.core_context_event(type,data,sess,gamets,localts,ts,people,location,party,delivery_state,
-                        synth_session_id,synth_generation,synth_context_sequence,synth_request_id)
+                        synth_session_id,synth_generation,synth_context_sequence,synth_request_id,context_metadata)
                     SELECT ?,?,playthrough_id,?,?,?,?,?,?,'received',
-                        session_id,generation,snapshot_sequence,? FROM captured RETURNING *
+                        session_id,generation,snapshot_sequence,?,CAST(? AS jsonb) FROM captured RETURNING *
                 ) INSERT INTO public.core_history_event
                     (session_id,generation,context_sequence,request_id,playthrough_id,eventlog_rowid,event_payload)
                     SELECT synth_session_id,synth_generation,synth_context_sequence,synth_request_id,sess,rowid,to_jsonb(publication)
                       FROM publication RETURNING id",
-                [$sessionId, $generation, $snapshotSequence, $playthroughId, $type, $data, $gamets, $now, $now, $people, $location, $partyJson, $requestId]
+                [$sessionId, $generation, $snapshotSequence, $playthroughId, $type, $data, $gamets, $now, $now, $people, $location, $partyJson, $requestId, $metadataJson]
             );
         } catch (DbalException $error) {
             return false;
@@ -938,5 +939,65 @@ class ContextEventDao
         }
 
         return $value === false || $value === null ? null : (string) $value;
+    }
+
+    /** The context metadata of one event (an object), or null when the row does not exist. @return array<string, mixed>|null */
+    public function contextMetadata(int $rowid): ?array
+    {
+        $value = $this->connection()->fetchOne('SELECT context_metadata FROM public.core_context_event WHERE rowid = ?', [$rowid]);
+        if ($value === false || $value === null) {
+            return null;
+        }
+        $decoded = json_decode((string) $value, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /** Replaces one event's context metadata; false when the row does not exist. @param array<string, mixed> $metadata */
+    public function setContextMetadata(int $rowid, array $metadata): bool
+    {
+        $json = $metadata === [] ? '{}' : json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return $this->connection()->executeStatement(
+            'UPDATE public.core_context_event SET context_metadata = CAST(? AS jsonb) WHERE rowid = ?',
+            [$json, $rowid]
+        ) > 0;
+    }
+
+    /**
+     * Events of a playthrough whose pending references contain this partial entry (for example a runtime_actor_id, or a
+     * plugin), newest first and at most $limit, locked FOR UPDATE until the caller's transaction ends. Served by the partial
+     * GIN index on unresolved_references; never a full scan.
+     *
+     * @param array<string, string> $match one pending-entry fragment
+     * @return array<int, array<string, mixed>> rowid => context metadata
+     */
+    public function pendingReferencesMatching(string $playthroughId, array $match, int $limit = 256): array
+    {
+        $rows = $this->connection()->fetchAllAssociative(
+            "SELECT rowid, context_metadata FROM public.core_context_event
+              WHERE sess = ? AND (context_metadata -> 'unresolved_references') IS NOT NULL
+                AND (context_metadata -> 'unresolved_references') @> CAST(? AS jsonb)
+              ORDER BY rowid DESC LIMIT ? FOR UPDATE",
+            [$playthroughId, json_encode([$match], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), max(1, min($limit, 4096))]
+        );
+        $result = [];
+        foreach ($rows as $row) {
+            $decoded = json_decode((string) $row['context_metadata'], true);
+            $result[(int) $row['rowid']] = is_array($decoded) ? $decoded : [];
+        }
+
+        return $result;
+    }
+
+    /** How many references are pending on the events of a playthrough (the per-playthrough cap). */
+    public function pendingReferenceCount(string $playthroughId): int
+    {
+        return (int) $this->connection()->fetchOne(
+            "SELECT COALESCE(SUM(jsonb_array_length(context_metadata -> 'unresolved_references')), 0) FROM public.core_context_event
+              WHERE sess = ? AND (context_metadata -> 'unresolved_references') IS NOT NULL
+                AND jsonb_typeof(context_metadata -> 'unresolved_references') = 'array'",
+            [$playthroughId]
+        );
     }
 }

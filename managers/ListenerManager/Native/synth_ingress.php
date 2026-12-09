@@ -756,12 +756,13 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         }
         $playerKey = strtoupper($payload['player']['form_id']) . '|' .
             strtolower($payload['player']['origin_plugin']) . '|' . $payload['player']['playthrough_id'];
+        // A typed runtime-actor reference is accepted here only under identity.runtime_actors (RuntimeActorWire).
         if (array_key_exists('target', $payload)) {
-            $payload['target'] = synth_protocol_validate_identity($payload['target'], 'payload.target');
+            $payload['target'] = \Synth\Managers\NpcRegistration\RuntimeActorWire::validateReference($payload['target'], 'payload.target', 'synth_protocol_validate_identity');
         }
         $seen = [];
         foreach ($payload['audience'] as $index => $actor) {
-            $actor = synth_protocol_validate_identity($actor, 'payload.audience.' . $index);
+            $actor = \Synth\Managers\NpcRegistration\RuntimeActorWire::validateReference($actor, 'payload.audience.' . $index, 'synth_protocol_validate_identity');
             $key = strtoupper($actor['form_id']) . '|' . strtolower($actor['origin_plugin']) . '|' . $actor['playthrough_id'];
             if (isset($seen[$key])) {
                 synth_protocol_fail('invalid_payload', 422, [['field' => 'payload.audience', 'issue' => 'duplicate_identity']]);
@@ -970,6 +971,9 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         $payload=synth_private_narrator_validate_payload($type,$payload);
     } elseif ($type === 'location_catalog') {
         $payload = \Synth\Managers\LocationManager\LocationCatalog::validatePayload($payload);
+    } elseif (in_array($type, \Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES, true)) {
+        if ($version !== 2) synth_protocol_fail('invalid_payload', 422, [['field' => 'payload', 'issue' => 'v2_required']]);
+        $payload = \Synth\Managers\NpcRegistration\RuntimeActorWire::validatePayload($type, $payload);
     } elseif ($type === 'save_created') {
         synth_protocol_expect_exact_keys($payload, ['playthrough_id'], [], 'payload');
         if ($version !== 2 || !synth_protocol_valid_id($payload['playthrough_id'] ?? null)) {
@@ -1000,7 +1004,8 @@ function synth_protocol_validate_event(array $event): array
 
     $types = ['init', 'input_text', 'input_audio', 'context', 'activate', 'trigger', 'profile_refresh', 'diary_request', 'action_result', 'cancel', 'halt'];
     if ($version === 2) array_push($types,'control','social_task_request','social_task_progress','speech_receipt',
-        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created');
+        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created',
+        ...\Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES);
     $valid = in_array($version, [1, 2], true)
         && $event['schema'] === 'synth.event.v' . $version
         && in_array($event['type'], $types, true)
@@ -1069,6 +1074,10 @@ function synth_protocol_validate_event(array $event): array
         synth_protocol_fail('invalid_social_capability',422);
     if ($event['type'] === 'location_catalog' && !\Synth\Managers\LocationManager\LocationCatalog::isSupported($event))
         synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'location_catalog_capability_required']]);
+    if (in_array($event['type'], \Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES, true)
+        && (!\Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($event) || intval($event['context_sequence'] ?? -1) !== 0))
+        synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'runtime_actors_capability_required']]);
+    \Synth\Managers\NpcRegistration\RuntimeActorWire::beginEvent($event);
     $event['payload'] = synth_protocol_validate_payload($event['type'], $event['payload'], $event['protocol_version']);
     if ($event['type'] === 'save_created' && (!isset($seen['session.save_created']) || intval($event['context_sequence'] ?? -1) !== 0))
         synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'save_created_capability_required']]);

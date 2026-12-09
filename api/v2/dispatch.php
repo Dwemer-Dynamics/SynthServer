@@ -12,6 +12,7 @@ require_once __DIR__.'/routes.php';
 use Synth\Api\V2\ProtocolOutput;
 use Synth\Bootstrap;
 use Synth\Managers\LocationManager\LocationCatalog;
+use Synth\Managers\NpcRegistration\RuntimeActorService;
 
 // Claim, replay and pending semantics are the shared canonical ones. A conversation turn owns its own
 // terminal output; a receipt is acknowledged with its stored state or refused with a specific code.
@@ -29,6 +30,9 @@ function synth_api_v2_dispatch(string $root, array $event, string $route): void
         // A save signal carries no turn: it is validated and recorded through the session manager, takes no request claim
         // and replays freely (the record is idempotent per save).
         if ($route === 'save_created') { synth_api_v2_save_created($app, $output, $event); return; }
+        // Runtime actor registration, retirement and post-load sync: validated by ingress, checked against the session and
+        // written in their own transactions; idempotent, so no request claim (RuntimeActorService).
+        if ($route === 'runtime_actor') { synth_api_v2_runtime_actor($app, $output, $event); return; }
         $legacy(synthPlayer2HealthMarkGameActivity(...));
         $claim = synth_protocol_claim_request($app->db, $event, true);
         if (($claim['status'] ?? '') === 'replay') { synth_protocol_emit_replay($claim); return; }
@@ -74,6 +78,18 @@ function synth_api_v2_save_created(Bootstrap $app, ProtocolOutput $output, array
 {
     $app->sessions()->saveCreated($event);
     $output->ack('save_created_accepted');
+}
+
+// identity.runtime_actors: one runtime_actor_result status line per registered actor (one for a retire or a sync), each
+// carrying its runtime-actor-result.schema.json detail as JSON, then the end of the stream.
+function synth_api_v2_runtime_actor(Bootstrap $app, ProtocolOutput $output, array $event): void
+{
+    $results = RuntimeActorService::over($app->db)->handle($event);
+    foreach ($results as $index => $result) {
+        $output->emit('status', 'status:'.($index + 1), ['code' => RuntimeActorService::STATUS_CODE,
+            'detail' => json_encode($result, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+    }
+    $output->complete();
 }
 
 // Legacy compatibility for one adapter call: the game-activity marker (player2 health options), the TTS
