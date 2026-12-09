@@ -8,11 +8,7 @@ $link=static function(array $values) use($base,$isEmbed): string {
 $roleNames=['npc'=>'NPC','player'=>'Player','narrator'=>'Narrator'];
 ?>
 <main class="diary-browser <?php echo !empty($isEmbed) ? 'diary-browser-embedded' : ''; ?>">
-    <header class="diary-heading">
-        <div><p class="diary-eyebrow">SYNTH · JOURNALS</p><h1>Diaries</h1>
-        <p>Read what your characters have written, by author and playthrough.</p></div>
-        <a class="diary-button" href="<?php echo $h($link($view['filters'] ?? [])); ?>">Refresh diaries</a>
-    </header>
+    <?php echo synth_page_head('SYNTH Diaries', 'Read what your characters have written, by author and playthrough.', '<a class="diary-button" href="' . $h($link($view['filters'] ?? [])) . '">Refresh diaries</a>'); ?>
     <?php if ($error!==''): ?>
         <p class="diary-empty" role="alert"><?php echo $h($error); ?></p>
     <?php else: $filters=$view['filters']; ?>

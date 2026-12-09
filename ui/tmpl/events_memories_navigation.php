@@ -3,36 +3,27 @@ $eventsMemoriesActiveTab = $eventsMemoriesActiveTab ?? ($activeTab ?? 'eventlog'
 $eventsMemoriesWebRoot = rtrim((string)($webRoot ?? ''), '/');
 $eventsMemoriesUiRoot = $eventsMemoriesWebRoot . '/ui';
 
-$eventsMemoriesGroups = [
-    [
-        'key' => 'activity-logs',
-        'label' => 'Activity & Logs',
-        'aria' => 'Activity and log pages',
-        'tabs' => [
-            ['key' => 'eventlog', 'label' => 'Events', 'icon' => '&#x1F4DD;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=eventlog'],
-            ['key' => 'responselog', 'label' => 'AI Responses', 'icon' => '&#x1F4AC;', 'href' => $eventsMemoriesUiRoot . '/ai-response.php', 'external' => true],
-            ['key' => 'adventure', 'label' => 'Adventure Log', 'icon' => '&#x1F4C6;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=adventure'],
-        ],
-    ],
-    [
-        'key' => 'memories-records',
-        'label' => 'Memories & Records',
-        'aria' => 'Memory and record pages',
-        'tabs' => [
-            ['key' => 'memory', 'label' => 'Memories', 'icon' => '&#x1F9E0;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=memory'],
-            ['key' => 'diaries', 'label' => 'SYNTH Diaries', 'icon' => '&#x1F4D4;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=diaries'],
-            ['key' => 'pipvision', 'label' => 'PipVision Gallery', 'icon' => '&#x1F441;&#xFE0F;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=pipvision'],
-        ],
-    ],
-    [
-        'key' => 'world-quests',
-        'label' => 'World & Quests',
-        'aria' => 'World and quest pages',
-        'tabs' => [
-            ['key' => 'quests', 'label' => 'Active Quests', 'icon' => '&#x1F3AF;', 'href' => $eventsMemoriesUiRoot . '/events-memories.php?tab=quests'],
-        ],
-    ],
-];
+// The Roleplay groups, tabs, labels and icons are ui/nav.php's `roleplay` list (also the Roleplay menu).
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+$eventsMemoriesGroups = [];
+foreach (synth_nav()['roleplay'] ?? [] as $eventsMemoriesGroup) {
+    $eventsMemoriesTabs = [];
+    foreach ($eventsMemoriesGroup['items'] as $eventsMemoriesItem) {
+        $eventsMemoriesTabs[] = [
+            'key' => $eventsMemoriesItem['key'],
+            'label' => $eventsMemoriesItem['label'],
+            'icon' => htmlspecialchars((string) ($eventsMemoriesItem['icon'] ?? ''), ENT_QUOTES, 'UTF-8'),
+            'href' => $eventsMemoriesUiRoot . $eventsMemoriesItem['href'],
+            'external' => !empty($eventsMemoriesItem['external']),
+        ];
+    }
+    $eventsMemoriesGroups[] = [
+        'key' => $eventsMemoriesGroup['key'],
+        'label' => $eventsMemoriesGroup['label'],
+        'aria' => $eventsMemoriesGroup['aria'] ?? $eventsMemoriesGroup['label'],
+        'tabs' => $eventsMemoriesTabs,
+    ];
+}
 ?>
 <div class="config-navigation events-memories-navigation" aria-label="Roleplay sections">
     <div class="tab-groups">

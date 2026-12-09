@@ -26,27 +26,31 @@ $webRoot = rtrim($webRoot, '/');
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "../profile_loader.php");
 $TITLE = "Configuration";
 $BODY_CLASS = 'hub-page synth-hub-flow';
+// The tab row below is this page's section row, drawn from ui/nav.php; the shared navbar does not draw another.
+$SYNTH_NAV_OWN_ROW = true;
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . "../tmpl/head.html");
 
-$validTabs = [
-    'npc', 'globals', 'profiles', 'llm', 'ttscfg', 'sttcfg', 'pipvision', 'keys',
-    'player', 'narrator', 'worldknowledge', 'npcbio', 'items', 'actions',
-    'prompts', 'serverplugins', 'extensions', 'xtts'
-];
-$configSections = [
-    'settings' => ['label' => 'Settings', 'tabs' => ['globals' => 'Global Settings', 'profiles' => 'Profiles', 'npc' => 'SYNTH NPCs', 'player' => 'Player', 'narrator' => 'Narration']],
-    'ai-voice' => ['label' => 'AI & Voice', 'tabs' => ['llm' => 'LLM', 'ttscfg' => 'TTS', 'xtts' => 'TTS Studio', 'sttcfg' => 'STT', 'pipvision' => 'ITT', 'keys' => 'API Keys']],
-    'world-behavior' => ['label' => 'World & Behavior', 'tabs' => ['npcbio' => 'NPC Biographies', 'worldknowledge' => 'World Knowledge', 'items' => 'Descriptions', 'actions' => 'Action Editor', 'prompts' => 'Prompts Manager', 'serverplugins' => 'Server Plugins', 'extensions' => 'Extensions']],
-];
-$tabIcons = [
-    'npc' => '&#x1F31F;', 'profiles' => '&#x1F5C3;&#xFE0F;', 'player' => '&#x1F464;', 'narrator' => '&#x1F5E3;&#xFE0F;', 'npcbio' => '&#x1FAAA;',
-    'llm' => '&#x1F9E0;', 'ttscfg' => '&#x1F50A;', 'xtts' => '&#x1F4E2;', 'sttcfg' => '&#x1F3A4;', 'pipvision' => '&#x1F5BC;&#xFE0F;', 'keys' => '&#x1F511;',
-    'globals' => '&#x1F310;', 'worldknowledge' => '&#x1F4DC;', 'items' => '&#x1F4D6;', 'actions' => '&#x2694;&#xFE0F;', 'prompts' => '&#x1F4AC;', 'serverplugins' => '&#x1F9E9;', 'extensions' => '&#x1F50C;',
-];
-$initialTab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : 'npc';
+// The hub's groups, tabs, labels and icons are ui/nav.php's `hub` list (also the Configuration menu).
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+$configSections = [];
+$tabIcons = [];
+$validTabs = [];
+$defaultTab = 'npc';
+foreach (synth_nav()['hub'] ?? [] as $group) {
+    $configSections[$group['key']] = ['label' => $group['label'], 'tabs' => []];
+    foreach ($group['items'] as $item) {
+        $configSections[$group['key']]['tabs'][$item['key']] = $item['label'];
+        $tabIcons[$item['key']] = htmlspecialchars((string) ($item['icon'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $validTabs[] = $item['key'];
+        if (!empty($item['default'])) {
+            $defaultTab = $item['key'];
+        }
+    }
+}
+$initialTab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : $defaultTab;
 if (!in_array($initialTab, $validTabs, true)) {
-    $initialTab = 'npc';
+    $initialTab = $defaultTab;
 }
 
 function synthConfigHubActiveClass($tabId)
@@ -69,7 +73,7 @@ function synthConfigHubIframeAttrs($tabId, $src, $loading = 'lazy')
 
 <link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css">
 <style>
-main { padding: 0 10px 8px; height: calc(100vh - var(--hub-navbar-offset)); }
+main { height: calc(100vh - var(--hub-navbar-offset) - var(--synth-page-top, 10px) - var(--synth-page-bottom, 24px)); }
 .tab-buttons { display: flex; flex-wrap: wrap; margin: 20px 0; border-bottom: 2px solid var(--synth-accent-line); gap: 5px; word-spacing: 5px; }
 .tab-button { background: linear-gradient(180deg, rgba(42, 42, 42, 0.8), rgba(34, 34, 34, 0.9)); border: 2px solid #3a3a3a; border-bottom: none; padding: 12px 18px; color: #f8f9fa; cursor: pointer; border-top-left-radius: 8px; border-top-right-radius: 8px; transition: all 0.3s ease; font-size: 1em; white-space: nowrap; font-family: 'Gothic821', sans-serif; word-spacing: 5px; letter-spacing: 1.5px; margin-bottom: -2px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
 .tab-button:hover { background: linear-gradient(180deg, rgba(58, 58, 58, 0.9), rgba(48, 48, 48, 1)); color: var(--synth-accent); border-color: rgba(var(--synth-accent-rgb), 0.3); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); }

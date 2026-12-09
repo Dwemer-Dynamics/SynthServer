@@ -133,8 +133,8 @@ function synthQuickstartRenderUnavailable(string $webRoot): void {
 </head>
 <body>
 <main class="container py-4"><div>
+<div class="page-header chim-page-head synth-page-head"><h1 class="api-title chim-page-head-title synth-page-head-title">Quickstart</h1></div>
 <section class="qs-section">
-<h1>Quickstart Menu</h1>
 <div class="alert alert-danger" role="alert">
 <p>Quickstart cannot open because the SYNTH database is not reachable or not ready. Nothing was changed.</p>
 <p>Open <a href="../health.php">health.php</a>, follow its <code>error</code>, then reload this page.</p>
@@ -617,9 +617,7 @@ echo '<div class="qs-shell">
         <form action="" method="post" name="mainC" class="confwizard" id="top">';
 
 // Main Heading
-echo '<section class="qs-section qs-header-card">
-        <h1 class="qs-title">Quickstart Menu</h1>
-      </section>';
+echo synth_page_head('Quickstart', 'Guided setup of the connectors SYNTH needs.');
 
 // API Keys section (OpenRouter only here; Deepgram rendered under STT)
 // Only whether a key is saved reaches the page; the field is always blank and blank keeps the saved key.
@@ -992,19 +990,6 @@ $buffer = preg_replace('/(<title>)(.*?)(<\/title>)/i', '$1' . $title . '$3', $bu
 echo $buffer;
 
 echo '<style>
-    /* Page shell */
-    .qs-page {
-        padding-top: 80px;
-        padding-bottom: 40px;
-        padding-left: 10px;
-        padding-right: 10px;
-    }
-
-    .qs-shell {
-        max-width: 980px;
-        margin: 0 auto;
-    }
-
     /* Override footer styles */
     footer {
         position: fixed;

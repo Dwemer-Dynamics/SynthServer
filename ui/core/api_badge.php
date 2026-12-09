@@ -52,12 +52,7 @@ ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Match worldknowledge_upload page layout and colors */
- main {
- /* Compact responsive gutter instead of a fixed 10% on every viewport. */
- padding: 10px clamp(10px, 2.5vw, 34px) 24px;
- width: 100%;
- margin: 0;
- }
+ main { width: 100%; }
 
  footer {
  position: fixed;
