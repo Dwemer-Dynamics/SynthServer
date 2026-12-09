@@ -8,9 +8,9 @@ use Synth\Core\NarratorOutput;
 use Synth\Core\PrivateNarratorRepository;
 use Synth\Drivers\Tts\NarratorSpeechDriver;
 use Synth\Drivers\Tts\TtsWrapper;
-use Synth\Managers\PrivateNarratorManager;
+use Synth\Managers\Narrator\PrivateNarratorManager;
 
-require_once dirname(__DIR__, 2) . '/managers/PrivateNarratorManager.php';
+require_once dirname(__DIR__, 2) . '/managers/Narrator/PrivateNarratorManager.php';
 
 // Talking objects have no storage yet: every object request is refused before any lane, state or provider is touched.
 final class NarratorObjectRefusalTest extends TestCase

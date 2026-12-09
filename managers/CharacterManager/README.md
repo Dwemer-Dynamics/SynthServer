@@ -10,5 +10,5 @@ its model and voice, and the save-visible dynamic profile.
   `load_order_identity_ambiguous`); it never guesses by name.
 - The admitted save's latest revision replaces only the five dynamic profile fields of this turn's copy.
 
-`managers/CharacterManager.php` is a legacy alias hook. See the CharacterManager row in
+See the CharacterManager row in
 [docs/CHEVO-PARITY.md](../../docs/CHEVO-PARITY.md).

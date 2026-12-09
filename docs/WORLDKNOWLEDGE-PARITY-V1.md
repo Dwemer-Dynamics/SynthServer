@@ -13,7 +13,7 @@ factory topic with the same canonical identifier through the
 ## Native conversation turns
 
 Native `/talk` conversation turns (`intent=conversation`) select World Knowledge in
-`managers/WorldKnowledgeManager.php` before prompt assembly. It reuses the effective
+`managers/WorldKnowledgeManager/WorldKnowledgeManager.php` before prompt assembly. It reuses the effective
 catalogue loader, deterministic retriever, access/tier decision, vocabulary article and
 article renderer, and adds the same `<fallout_context><knowledge>` framing to the system
 prompt. The shared helpers accept an explicit context; ordinary calls without one keep

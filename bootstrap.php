@@ -14,16 +14,16 @@ use Synth\Drivers\Llm\OpenAiCompatibleDriver;
 use Synth\Drivers\Tts\NarratorSpeechDriver;
 use Synth\Drivers\Tts\ProfileSpeechDriver;
 use Synth\Drivers\Tts\TtsWrapper;
-use Synth\Managers\CharacterManager;
-use Synth\Managers\ContextManager;
-use Synth\Managers\DialogueManager;
-use Synth\Managers\PrivateNarratorManager;
-use Synth\Managers\PromptManager;
-use Synth\Managers\ReceiptManager;
-use Synth\Managers\SaveState;
-use Synth\Managers\SessionManager;
-use Synth\Managers\SpeechManager;
-use Synth\Managers\WorldKnowledgeManager;
+use Synth\Managers\CharacterManager\CharacterManager;
+use Synth\Managers\ContextManager\ContextManager;
+use Synth\Managers\DialogueManager\DialogueManager;
+use Synth\Managers\Narrator\PrivateNarratorManager;
+use Synth\Managers\PromptManager\PromptManager;
+use Synth\Managers\ReceiptManager\ReceiptManager;
+use Synth\Managers\SaveState\SaveState;
+use Synth\Managers\SessionManager\SessionManager;
+use Synth\Managers\SpeechManager\SpeechManager;
+use Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager;
 
 require_once __DIR__.'/lib/autoload.php';
 
@@ -288,7 +288,7 @@ final class Bootstrap
         synthRuntimeApplyBootstrapOptions($enginePath, $options);
     }
 
-    /** @param \Closure $legacy scoped legacy adapter call (see synth_api_v2_legacy_scope) */
+    /** @param \Closure $legacy scoped legacy adapter call (see \Synth\Api\V2\Dispatcher::legacyScope) */
     public function dialogue(TurnOutput $output, \SYNTHClaimedRequest $owner, \Closure $legacy): DialogueManager
     {
         self::load();

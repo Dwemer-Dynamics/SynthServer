@@ -43,10 +43,14 @@
             "Synth\\Drivers\\Stt\\": "drivers/stt/",
             "Synth\\Drivers\\Itt\\": "drivers/itt/",
             "Synth\\Workers\\": "workers/",
-            "Synth\\Lib\\": "lib/classes/"
+            "Synth\\Lib\\": ["lib/", "lib/classes/"]
         },
         "classmap": [
             "core/dbmanager/Legacy/"
+        ],
+        "exclude-from-classmap": [
+            "lib/logger.php",
+            "lib/postgresql.class.php"
         ],
         "files": [
             "lib/legacy_core_functions.php"

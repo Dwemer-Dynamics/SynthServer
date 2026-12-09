@@ -1,17 +1,17 @@
 <?php
 
-namespace Synth\Managers;
+namespace Synth\Managers\WorldKnowledgeManager;
 
 use Synth\Core\PlacedCharacter;
 use Synth\Core\SettingsRepository;
 use Synth\Core\TurnRequest;
 
-require_once dirname(__DIR__).'/core/entities/dialogue.php';
-require_once dirname(__DIR__).'/core/dbmanager/repositories/SettingsRepository.php';
-require_once dirname(__DIR__).'/lib/settings.php';
-require_once dirname(__DIR__).'/lib/worldknowledge_runtime.php';
-require_once dirname(__DIR__).'/lib/worldknowledge_forced_context.php';
-require_once dirname(__DIR__).'/lib/worldknowledge_vocabulary.php';
+require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/SettingsRepository.php';
+require_once dirname(__DIR__, 2).'/lib/settings.php';
+require_once dirname(__DIR__, 2).'/lib/worldknowledge_runtime.php';
+require_once dirname(__DIR__, 2).'/lib/worldknowledge_forced_context.php';
+require_once dirname(__DIR__, 2).'/lib/worldknowledge_vocabulary.php';
 
 // World Knowledge for one native conversation turn: the shared effective catalogue, deterministic retriever,
 // access tiers and article renderer, driven only by explicit inputs (server configuration, stored general settings,

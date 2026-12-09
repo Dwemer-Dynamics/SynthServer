@@ -5,7 +5,8 @@
 `api/v2/` is the internal dispatch layer behind `main.php`. `main.php` decodes and validates the wire event once,
 asks `synth_api_v2_route($event)` (`routes.php`) which events have an explicit native route, and for those calls
 `synth_api_v2_dispatch()` (`dispatch.php`, output through `ProtocolOutput`). Every other event keeps the legacy
-pipeline (`main_synth_pipeline.php`).
+pipeline (`main_synth_pipeline.php`). Both functions are one-line wrappers: the routing table is
+`Synth\Api\V2\WireRouter` (`WireRouter.php`) and the dispatch is `Synth\Api\V2\Dispatcher` (`Dispatcher.php`).
 
 | `routes.php` route | Wire events | Handled by |
 | --- | --- | --- |

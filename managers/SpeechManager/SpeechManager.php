@@ -1,12 +1,12 @@
 <?php
 
-namespace Synth\Managers;
+namespace Synth\Managers\SpeechManager;
 
 use Synth\Core\PlacedCharacter;
 use Synth\Core\SpeechDriver;
 
-require_once dirname(__DIR__).'/core/contracts/dialogue.php';
-require_once dirname(__DIR__).'/core/entities/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
 
 // Speech comes only from the NPC profile's own TTS connector and resolved voice; there is no server-wide
 // fallback. Voice is optional: a profile without a portable connector, or a line that cannot be queued, is
@@ -37,7 +37,7 @@ final class SpeechManager
         $this->failure = null;
         if ($settings === null) return null;
         // Extension filter (API 1.1 tts.text): changes what is voiced, not the line that is shown; never throws.
-        require_once __DIR__.'/ExtensionManager/ExtensionManager.php';
+        require_once dirname(__DIR__).'/ExtensionManager/ExtensionManager.php';
         $spoken = \Synth\Managers\ExtensionManager\ExtensionManager::filterHook(\Synth\Managers\ExtensionManager\Hooks::TTS_TEXT,
             ['character_key' => $character->key, 'line_id' => $lineId, 'text' => $text])['text'];
         try { $cacheKey = $this->driver->queue($character->identity, $lineId, $spoken, $settings); }

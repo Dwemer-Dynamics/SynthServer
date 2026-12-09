@@ -9,4 +9,4 @@ Private narrator domain (`Synth\Managers\Narrator\*`).
 | `NarratorObjectIdentity` | Validates talking-object identities and the `narrator.object.v1` grant; see [docs/TALKING-OBJECTS.md](../../docs/TALKING-OBJECTS.md). |
 
 The contract (`NarratorOutput`, `NarratorRejected`) stays in `core/contracts/narrator.php`; contracts do not move into a
-manager. `managers/PrivateNarratorManager.php` is a legacy alias hook.
+manager.
