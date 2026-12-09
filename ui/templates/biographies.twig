@@ -1,0 +1,17 @@
+{#
+  World > Characters > NPC Biographies (/ui/configuration?tab=npcbio), chevo's biographies.twig on the SYNTH library
+  skeleton (layouts/library.twig). Stock templates (core_npc_biography_template, read-only entity npc-biography-template)
+  and yours (core_npc_biography_template_custom, entity npc-biography-template-custom) in one list with a Source column.
+  Editing a stock template saves your copy under the same name, which replaces it; deleting yours shows the stock one
+  again and offers Undo. ui/assets/biographies.js (SynthUi.page('biographies')) fills it through /api/v1/edit.
+#}
+{% extends 'layouts/library.twig' %}
+{% set page = {key: 'biographies', class: 'library-page biographies-page', title: 'NPC Biographies', note: 'Character templates applied when a new NPC registers. Yours replace stock templates with the same name.'} %}
+{% set library = {noun: 'biographies', search_label: 'Search NPC names and text'} %}
+{% block library_batch %}
+    <p>Templates apply only when a new NPC registers. Edit NPCs that are already active in SYNTH NPCs.</p>
+    <p>Stock templates stay read-only: <strong>Edit copy</strong> saves your own template under the same name, and deleting it brings the stock one back.</p>
+    <p>CSV upload, the example CSV, exporting your templates and deleting all of them stay on the classic page until the cutover:
+        <a href="{{ ui_base_path }}/npc_upload.php">open the classic NPC Biographies page</a>.</p>
+{% endblock %}
+{% block scripts %}{{ parent() }}<script src="{{ ui_base_path }}/assets/biographies.js" defer></script>{% endblock %}

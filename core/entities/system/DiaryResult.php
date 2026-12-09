@@ -53,4 +53,20 @@ final class DiaryResult extends AbstractDiaryResult
     {
         return DiaryResultDao::current()->copyToMemory($limit);
     }
+
+    /**
+     * The player's newest published diary entries (the diary archive filtered to the player role), newest first.
+     *
+     * @return list<array{author: string, topic: string, content: string, written_at: string, location: string}>
+     */
+    public static function playerEntries(int $limit): array
+    {
+        return array_map(static fn (array $row): array => [
+            'author' => (string) $row['author'],
+            'topic' => (string) $row['topic'],
+            'content' => (string) $row['content'],
+            'written_at' => (string) $row['written_at'],
+            'location' => (string) $row['location'],
+        ], DiaryResultDao::current()->browserEntries(['role' => 'player'], $limit, 0));
+    }
 }

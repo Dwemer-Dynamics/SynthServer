@@ -78,6 +78,22 @@ workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
 old connector and key pages themselves stay reachable until the cutover (R13).
 
+Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
+no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
+footer) until R13. It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
+default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
+`assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there, and
+`ui/core/player_management.php` keeps voice, stats and inventory until R13. Data: `GET /api/v1/home/summary`,
+`GET /api/v1/player/summary`, `PATCH /api/v1/player/background` and the read-only edit API.
+
+The library pages followed (P38): `/ui/configuration?tab=npcbio|items|worldknowledge` (NPC Biographies, Descriptions,
+World Knowledge) share `layouts/library.twig`, `assets/library.css` and `SynthUi.library` (`assets/lib/library.js`,
+loaded by that layout only): one list of stock and your rows with a Source column, letter and source filters, search,
+a pager and an edit dialog. Biographies and Descriptions read and write the edit API entities directly (stock rows are
+the read-only `npc-biography-template` and `item-description`); World Knowledge reads `worldknowledge-article` and writes
+through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
+delete-all and the catalog sync stay on the legacy pages until the cutover.
+
 World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
 `assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
 Editor, which stays the place that changes an action's text and activation, so nothing redirects.
