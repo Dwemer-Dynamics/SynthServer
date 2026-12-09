@@ -94,6 +94,10 @@ the read-only `npc-biography-template` and `item-description`); World Knowledge 
 through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
 delete-all and the catalog sync stay on the legacy pages until the cutover.
 
+World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`locations.twig`, `assets/locations.js`,
+`assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
+Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
+
 World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
 `assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
 Editor, which stays the place that changes an action's text and activation, so nothing redirects.

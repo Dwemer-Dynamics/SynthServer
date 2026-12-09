@@ -162,6 +162,8 @@ $configurationPages = [
     'items' => ['template' => 'descriptions.twig', 'menu' => 'world', 'tab' => 'items', 'no_store' => true],
     // P40: the Player page (background, diary, quests and reads). Its Settings tab is also the Playthrough menu's first.
     'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
+    // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
+    'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
     // P42: the read-only Action Catalog over the action registry (managers/ActionsManager/ActionCatalog).
     'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
 ];

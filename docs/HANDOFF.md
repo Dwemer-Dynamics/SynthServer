@@ -920,8 +920,9 @@ the value Clear would inherit; for NPCs that includes NPC metadata and the Emote
 Head fields, which the runtime applies before `extended_data`. Explicit Off and 0 apply; `null` and
 `''` (and `[]` for NPCs) are skipped. Global-only settings are marked on the global page and cannot
 be overridden. The unmarked ordinary dialogue pipeline applies profile and NPC overrides from its
-next request. Native marked `/talk` uses only the profile's primary LLM and TTS connector; it ignores
-metadata overrides and the other model slots. This is now visible: Home shows a "Native /talk Model" row
+next request. Native marked `/talk` uses the profile's primary LLM and TTS connector; it ignores
+metadata overrides and the other model slots, except the backup dialogue connectors the profile opted in to
+(`LLM_FALLBACK_ENABLED`), which it tries in order only while no line of the turn has been sent. This is now visible: Home shows a "Native /talk Model" row
 (Standard, fixed), `processor/runtime_status.php` adds `native_talk_model_slot` (1) and
 `native_talk_ignores_model_slot` (true), and the server logs one `[talk]` info line when the slot a `/talk`
 request carries changes to a non-Standard value (last seen slot kept in `conf_opts.synth_talk_slot_seen`; no
