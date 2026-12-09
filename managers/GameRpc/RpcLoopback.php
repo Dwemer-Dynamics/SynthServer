@@ -57,6 +57,29 @@ final class RpcLoopback
         return $reply !== null && $reply['status'] === 200 && ($reply['body']['connected'] ?? false) === true;
     }
 
+    /**
+     * The sessions whose game is bound to the channel right now; [] when the channel is not running.
+     *
+     * @return list<string>
+     */
+    public static function boundSessions(): array
+    {
+        $reply = self::post('/rpc/sessions', []);
+        if ($reply === null || $reply['status'] !== 200 || !is_array($reply['body']['sessions'] ?? null)) {
+            return [];
+        }
+
+        return array_values(array_filter($reply['body']['sessions'], static fn ($id): bool => is_string($id) && $id !== ''));
+    }
+
+    /** Whether the channel answers on its loopback listener: the health check of `bin/notify-server.php --check`. */
+    public static function isRunning(): bool
+    {
+        $reply = self::post('/rpc/status', ['session_id' => 'health'], 1.0);
+
+        return $reply !== null && $reply['status'] === 200;
+    }
+
     /** Mints a token for a session, registers it with the channel and returns it; null when the channel is not running or refused. */
     public static function mintSessionToken(string $sessionId): ?string
     {

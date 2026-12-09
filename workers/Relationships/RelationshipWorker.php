@@ -7,7 +7,10 @@ declare(strict_types=1);
 
 namespace Synth\Workers\Relationships;
 
+use Synth\Managers\GameRpc\GameStateGuard;
 use Synth\Workers\Legacy\LegacyDispatchWorker;
+use Synth\Workers\WorkerLimits;
+use Synth\Workers\WorkerReport;
 
 final class RelationshipWorker extends LegacyDispatchWorker
 {
@@ -26,6 +29,16 @@ final class RelationshipWorker extends LegacyDispatchWorker
     protected function script(): string
     {
         return 'service/relationship_dispatch.php';
+    }
+
+    /** Relationship evaluation waits while the player's game is paused (game.state); without a game channel it runs as before. */
+    public function run(WorkerLimits $limits): WorkerReport
+    {
+        if (GameStateGuard::live()->shouldWait()) {
+            return WorkerReport::idle(self::NAME, 'The game is paused.');
+        }
+
+        return parent::run($limits);
     }
 
     protected function doneMarker(): string

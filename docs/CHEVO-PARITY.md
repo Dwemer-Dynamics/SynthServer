@@ -86,7 +86,7 @@ chevo has these and SYNTH has no equivalent. Feature-level gaps are in [Feature 
 | chevo area | What SYNTH has today | Package |
 | --- | --- | --- |
 | Generic EntityEditor (create, read, update and delete over DB entities via `/api/v1/editing`) | `api/v1/editing` covers the `config` entity only: list, read and PATCH, with no create or delete. chevo now has 26 `editing/*` routes. | P09 |
-| Dialogue websocket listener (`bin/dialogue-websocket-listener.php`) | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `service/start.sh` does not start it. Dialogue stays HTTP (D1). | P02 |
+| Dialogue websocket listener (`bin/dialogue-websocket-listener.php`) | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `service/start.sh` and the WSL deploy start and health-check it. Dialogue stays HTTP (D1). | P02 |
 | `managers/RumorManager` | chevo has an interface and class; rumors are part of Dynamic Oghma (chevo #719). No SYNTH code. | P25 |
 
 ## Core and persistence
@@ -144,7 +144,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | ConfigManager | `ConfigManager` over `ConfigSettingDao` (five scopes, `setEditable()`, `explain()`) and `ConfigFile`. | parity |
 | ContextManager | `ContextManager`, `ConditionProjector`, `ActorConditionValidator`, and `Native/` context builders (history, nearby, location, world state, reactions). SQL moved to DAOs in #211; `data_history.php` keeps one history query. | partial (procedural) |
 | ExtensionManager | API 1.1: manifest validation, enable and disable, failure state in `conf/extensions.json`, 15 hooks (10 filters, 5 events), isolation, auto-disable, deferred events, extension routes, workers, a key/value store and `ext_<id>_*` tables with checked migrations (#182). Handler time limits, uninstall with data removal and distribution are not built. | partial |
-| GameRpc | `rpc.game` over the notify-server socket (#178): bridge, loopback, method list and closed error codes. Opt-in. No server code calls `GameRpc::forSession()` yet, and the README records that the client answers `method_unavailable` for game data methods it does not have. | partial |
+| GameRpc | `rpc.game` over the notify-server socket (#178), on by default: bridge, loopback, seven methods and closed error codes. Callers check `session.info` `methods`: `GameStateGuard` (workers), `DialogueNearbyItems` (dialogue fallback) and `ActiveQuests` (`GET /api/v1/quests/active`). Untested in game. | partial |
 | ListenerManager | `ListenerRouter` plus `Native/` ingress, request and runtime code. | partial |
 | LocationManager | `LocationCatalog` over `LocationDao` / `LocationStateDao`. | partial |
 | MemoryManager | `Native/` memory recall, ranking, vectors, diary, and middle-term, reading and writing through `MemoryDao` and the memory batch, summary, diary and middle-term DAOs (#207, #208, #210, #215). | partial (procedural) |
@@ -194,7 +194,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | BiographyAutofill, DynamicBiography workers | `workers/Profiles` (dynamic profile updates); no automatic first biography. | partial (P13) |
 | BglEnroll, BglLetters, BglLife, BglTrack workers | — | not started (P28–P30) |
 | TTS, profile and Player2 workers | `workers/{Speech,Profiles,Player2}`. | SYNTH-specific |
-| `bin/notify-server.php` | Wake-up hints and the GameRpc channel. Opt-in at `1a7878a`; D1 makes it default (P02). | parity (shape) |
+| `bin/notify-server.php` | Wake-up hints and the GameRpc channel, on by default (D1, P02); `--check` is its health check. | parity |
 | `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
 | `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
 | `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; no diagnose assistant. | partial (P34) |

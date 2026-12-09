@@ -7,15 +7,17 @@ Synchronous, bounded calls from the server to the running game (chevo: `GameRpcC
 
 - `GameRpcClient::call($method, $params, $timeoutMs)` returns the game's result array or throws `GameNotConnectedException`,
   `GameTimeoutException`, `GameCallFailedException` (`errorCode`) or `GameRpcException`.
-- `GameRpcMethods`: the closed method list (`ping`, `session.info`, `inventory.player`, `world.nearby_items`), parameter bounds and
-  the closed error codes. A method on the list is only a request the game may answer; the client answers `method_unavailable` for
-  a feature it does not have.
+- `GameRpcMethods`: the closed method list (`ping`, `session.info`, `inventory.player`, `world.nearby_items`, `game.state`,
+  `quests.active`, `actor.inventory`), parameter bounds and the closed error codes. Unknown parameter keys are refused. A method on
+  the list is only a request the game may answer; the client answers `method_unavailable` for a feature it does not have.
+- `AdvertisedMethods`: the methods the connected game lists in `session.info` `methods`. Every server caller checks it first; a
+  client that does not list methods is treated as answering `ping` and `session.info` only.
 - `GameRpc::forSession($sessionId)`: the default client. It is `NotifyGameRpcClient` only while that session's game is connected on
   the channel, otherwise `UnwiredGameRpcClient` (every call throws `GameNotConnectedException`).
 
 ## How a call travels
 
-1. The client lists `notify.wake` and `rpc.game` in a v2 `init` (INI opt-in, off by default). The init status carries
+1. The client lists `notify.wake` and `rpc.game` in a v2 `init` (INI `WakeChannel` and `GameRpc`, on by default). The init status carries
    `rpc_game: {"token"}` only when the notification channel runs: `RpcLoopback::mintSessionToken()` makes a random 256-bit token and
    registers it with the channel over the loopback listener (`POST /rpc/session`).
 2. The client's wake-up WebSocket sends `hello` with its session id and the token. `RpcBridge` binds the connection to the session
@@ -30,11 +32,18 @@ At most 8 calls wait at once (`busy` beyond that), 16 registered sessions, token
 timeouts are 100 to 10000 ms, parameters are checked against the method before anything is sent, and a response is accepted only
 for a request this bridge sent on that same connection. A malformed response closes the connection.
 
-## Not done
+## Server callers
 
-- The client answers `ping` and `session.info` only. `inventory.player` and `world.nearby_items` need a game-thread provider and are
-  answered `method_unavailable` until one exists; nothing on the server calls them yet.
-- No server code calls `GameRpc::forSession()` yet; prompts do not use game calls.
+- `GameStateGuard`: asks every bound session's `game.state` (500 ms). Background workers that should not spend requests while the
+  player is in a menu or the game is paused call `shouldWait()`; a timeout counts as paused. With no channel, no bound game or a
+  game that does not list `game.state` it does not hold workers back. `RelationshipWorker` is the first user.
+- `DialogueNearbyItems`: during a dialogue request with no stored nearby-items context, asks `world.nearby_items` (limit 12) with a
+  timeout bound to the request's remaining budget (at most 800 ms). Any failure is null, and the prompt goes on without it.
+- `ActiveQuests` and `GET /api/v1/quests/active` (loopback only): a local read of `quests.active` that sends a `request_id` and
+  refuses a result whose session, request id or playthrough does not echo the request.
+- `RpcLoopback::boundSessions()` (`POST /rpc/sessions`) lists bound sessions for callers, such as workers, that have no session id.
+
+## Not done
 - The token and the channel are plain `ws://` and `http://`: the token proves the connection belongs to the session that was given
   it, it is not a secret against someone who can read the session's HTTP traffic. A remote installation should keep the channel
   port on its private network.
