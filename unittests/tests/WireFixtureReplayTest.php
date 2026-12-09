@@ -7,7 +7,7 @@ require_once dirname(__DIR__,2).'/api/v2/routes.php';
 // pinned golden in unittests/fixtures/wire_replay/. The run covers both main.php paths: the native api/v2 routes and the
 // legacy main_synth_pipeline.php, so later rewrites of either are gated.
 //
-// Determinism: every fixture runs in its own session (its session_id gets a "replay-NNN:" prefix), after an init with
+// Determinism: every fixture runs in its own session (its session_id gets a "replay-<hash of the fixture name>:" prefix), after an init with
 // the fixture's own capabilities and, for a context-bound event, an acknowledged minimal context at the fixture's
 // context_sequence. The LLM is a loopback provider with a fixed reply, TTS points at a closed port, outbound curl is
 // disabled and the background processor never starts. Volatile values (ids minted per run, clocks, hashes) are masked
@@ -201,8 +201,9 @@ final class WireFixtureReplayTest extends DatabaseTestCase
         $update=getenv('SYNTH_UPDATE_REPLAY_GOLDEN')==='1';
         $goldenDir=dirname(__DIR__).'/fixtures/wire_replay';
         $failures=[];$routes=[];$types=[];$seen=[];
-        foreach (self::fixtures() as $index=>[$name,$fixture]) {
-            $prefix=sprintf('replay-%03d:',$index);
+        foreach (self::fixtures() as [$name,$fixture]) {
+            // Keyed by the fixture's name, not its position, so adding a fixture never rewrites the others' goldens.
+            $prefix='replay-'.substr(sha1($name),0,8).':';
             $event=$fixture;$event['session_id']=$prefix.$fixture['session_id'];
             $visual=($fixture['schema'] ?? '')==='synth.visual_context.capture.v2';
             $type=$visual ? 'visual_context_capture' : strval($fixture['type']);
@@ -231,7 +232,7 @@ final class WireFixtureReplayTest extends DatabaseTestCase
             }
         }
         // Both main.php paths and every native route are exercised.
-        foreach (['speech_receipt','location_catalog','save_created','narrator','conversation','main_synth_pipeline.php','itt.php'] as $route)
+        foreach (['speech_receipt','location_catalog','save_created','narrator','conversation','runtime_actor','main_synth_pipeline.php','itt.php'] as $route)
             if (($routes[$route] ?? 0)===0) $failures[]="route $route was not exercised";
         fwrite(STDERR,"wire replay: ".count($seen)." fixtures, ".count($types)." message types, routes ".json_encode($routes)
             .", stub LLM requests ".count(@file($this->llmDir.'/requests.ndjson',FILE_SKIP_EMPTY_LINES) ?: [])."\n");
