@@ -44,9 +44,11 @@ These instructions apply to the entire repository.
 
 ## Workflow
 
-- Start from `docs/HANDOFF.md` (baseline, topology, deferred work, retired ledgers). Track open
-  checks and publication gates in `docs/ALPHA-ACCEPTANCE.md`. Find component notes and source
-  entry points in `docs/README.md`; code and comment conventions are in `CONTRIBUTING.md`.
+- For structure work, start from [PLAN.md](PLAN.md): the R-series order for the CHIM 4 layout
+  rework. For feature work, start from `docs/HANDOFF.md` (baseline, topology, deferred work,
+  retired ledgers). Track open checks and publication gates in `docs/ALPHA-ACCEPTANCE.md`. Find
+  component notes and source entry points in `docs/README.md`; code and comment conventions are in
+  `CONTRIBUTING.md`.
 - Start all topic work from `origin/unstable` and target every draft topic PR at `unstable`.
   Promotions are only same-repository `unstable` to `dev` and `dev` to `synth`; `alpha` is a
   legacy branch and never a PR base or promotion source. Follow `CONTRIBUTING.md`.
@@ -59,25 +61,37 @@ These instructions apply to the entire repository.
 
 ## Layering and placement
 
-The target layout follows chevo (the CHIM 4.0 server). The full map is
-[docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md); status per area is
-[docs/CHEVO-PARITY.md](docs/CHEVO-PARITY.md); style is [docs/CODING-STANDARDS.md](docs/CODING-STANDARDS.md).
-This supersedes the old rule against `config/` and `workers/` roots.
+The layout follows chevo (the CHIM 4 server) directory for directory, by the owner's order of
+2026-12-08. The full map, the kept SYNTH specifics and the legacy paths are in
+[docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md); the R-series package order is in
+[PLAN.md](PLAN.md); status per area is [docs/CHEVO-PARITY.md](docs/CHEVO-PARITY.md); style is
+[docs/CODING-STANDARDS.md](docs/CODING-STANDARDS.md).
 
 - Calls go downward only: `api/` `bin/` `ui/` -> `managers/` and `workers/` -> `drivers/` and
   `core/entities/system` -> `core/dbmanager`.
 - Only `core/dbmanager` touches PostgreSQL. New code uses `core/entities/system` classes, never the
   DAOs in `core/dbmanager/dao` or the `Abstract*` classes in `core/entities/base`. Add the missing
   method to the system class instead of reaching past it.
-- **Legacy directories are frozen for new features: thin call-through hooks only.** That covers
-  `lib/`, `processor/`, `connector/`, `tts/`, `stt/`, `itt/`, `service/` and `main.php`. Bug fixes and
-  a few-line hook that calls new code are allowed; new logic, classes, SQL, providers and workers are not.
-- Do not move or rename existing files in an ordinary PR. Domains move one at a time in dedicated PRs.
+- **Legacy paths are frozen for new features: thin call-through hooks only.** That covers the
+  global-function files in `lib/`, `processor/`, `functions/`, `prompts/`, `connector/`, `tts/`, `stt/`,
+  `itt/`, `ext/`, `service/`, `conf/`, `unittests/`, every `Native/` and `Legacy/` folder, and the logic
+  in `main.php`, `main_synth_pipeline.php` and the other root game files. Bug fixes and a few-line hook
+  that calls new code are allowed; new logic, classes, SQL, providers and workers are not.
+- Do not move or rename existing files in an ordinary PR. The R-series packages in [PLAN.md](PLAN.md)
+  are the dedicated PRs that move them. Once a merged R package has replaced a legacy file, that file
+  is deleted (owner's blanket approval, 2026-12-08).
+- The root game URLs (`main.php`, `itt.php`, `vsx.php`, `media.php`, `diary_status.php`,
+  `tts_status.php`, `processor/npc_tts_play.php`) stay as permanent shims of 20 lines or fewer, and
+  every web-reachable path stays on the `.htaccess` allowlist.
 - New PHP uses `declare(strict_types=1)`, the `Synth\` namespaces and PSR-4 paths (see the layout doc).
 
 | New code | Goes in | Namespace |
 | --- | --- | --- |
-| Feature logic, policy, lifecycle | `managers/<Name>/` plus its `README.md` | `Synth\Managers\<Name>\*` |
+| Feature logic, policy, lifecycle | `managers/<Name>/` plus its `README.md` (no loose `managers/*.php` files) | `Synth\Managers\<Name>\*` |
+| Fallout 4 game specifics | `managers/Fallout4/` | `Synth\Managers\Fallout4\*` |
+| Shared helper class with no domain | `lib/` (classes only) | `Synth\Lib\*` |
+| Reference content the server ships | `resources/` | none |
+| Service file example (cron, logrotate, sudoers) | `examples/services/` | none |
 | HTTP endpoint | `api/v<N>/<area>/`, calling a manager | `Synth\Api\*` |
 | Table, column, migration | `core/dbmanager/migrations/` (Doctrine) | `Synth\Migrations\*` |
 | Entity or query | `core/entities/system` (system class), mapping in `core/entities/base`, DAO in `core/dbmanager/dao` | `Synth\Core\Entities\*`, `Synth\Core\DbManager\*` |
@@ -87,7 +101,7 @@ This supersedes the old rule against `config/` and `workers/` roots.
 | CLI or long-running process | `bin/` (thin script) | none |
 | Configuration sample | `config/` | none |
 | Extension | `extensions/<id>/` (see `managers/ExtensionManager/README.md`) | `Synth\Extensions\<Id>\*` |
-| New automated test | `tests/` (`unittests/` stays for existing suites) | `Synth\Tests\*` |
+| New automated test | `tests/<Area>/` (`unittests/` stays for existing suites until R04 merges it) | `Synth\Tests\*` |
 
 ## Working method
 
