@@ -57,6 +57,8 @@
         };
         let rows = [];
         let busy = false;
+        // Ends the open edit dialog with null (Cancel, the close button, Escape); set while a dialog is open.
+        let dismiss = null;
         let loaded = false;
         search.elements.q.value = state.q;
         head.replaceChildren(h('tr', {}, config.columns.map(column => h('th', {scope: 'col', class: column.class, text: column.label})),
@@ -187,7 +189,7 @@
             }));
             const finish = result => {
                 form.removeEventListener('submit', submit);
-                dialog.removeEventListener('close', cancel);
+                dismiss = null;
                 dialog.close();
                 resolve(result);
             };
@@ -197,13 +199,14 @@
                 if (!form.reportValidity()) return;
                 finish(Object.fromEntries(fields.map(field => [field.name, String(form.elements[field.name].value).trim()])));
             };
-            const cancel = () => finish(null);
+            // Not the dialog's close event: it fires after close(), so it would end a dialog reopened in the meantime.
+            dismiss = () => finish(null);
             form.addEventListener('submit', submit);
-            dialog.addEventListener('close', cancel);
             dialog.showModal();
             box.querySelector('input:not([readonly]), textarea')?.focus();
         });
-        dialog.querySelector('[data-library-close]').addEventListener('click', () => dialog.close());
+        dialog.querySelector('[data-library-close]').addEventListener('click', () => dismiss?.());
+        dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss?.(); });
 
         search.addEventListener('submit', event => {
             event.preventDefault();

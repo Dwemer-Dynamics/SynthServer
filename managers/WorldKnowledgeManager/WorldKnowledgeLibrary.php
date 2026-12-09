@@ -101,6 +101,9 @@ final class WorldKnowledgeLibrary
 
         try {
             if ($origin !== null && $origin['source_kind'] === 'custom') {
+                if ($canonical !== (string) $origin['canonical_topic'] && ($this->articles->effectiveOrigin($canonical)['source_kind'] ?? '') === 'custom') {
+                    throw EditError::conflict('Another of your articles already has this topic.', 'topic_taken');
+                }
                 if ($this->articles->updateActiveCustom((int) $origin['entry_id'], $fields) !== 1) {
                     throw EditError::conflict('This article was removed meanwhile. Reload the list.', 'stale_article');
                 }
@@ -151,6 +154,11 @@ final class WorldKnowledgeLibrary
         $article = $this->articleOf($entryId);
         if ($article['source_kind'] !== 'custom') {
             throw EditError::invalid('Stock articles cannot be recovered.', 'stock_article');
+        }
+        // The unique index allows one active article of yours per topic; the check gives the refusal its own text.
+        if ($this->truthy($article['is_active']) === false
+            && ($this->articles->effectiveOrigin((string) $article['canonical_topic'])['source_kind'] ?? '') === 'custom') {
+            throw EditError::conflict('Another of your articles now has this topic. Remove it first.', 'topic_taken');
         }
         try {
             $changed = $this->articles->setCustomActive((int) $article['entry_id'], true);
