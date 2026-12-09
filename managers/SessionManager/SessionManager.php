@@ -1,12 +1,13 @@
 <?php
 
-namespace Synth\Managers;
+namespace Synth\Managers\SessionManager;
 
 use Synth\Core\TurnRejected;
 use Synth\Core\TurnRequest;
+use Synth\Managers\SaveState\SaveState;
 
-require_once dirname(__DIR__).'/core/contracts/dialogue.php';
-require_once dirname(__DIR__).'/core/entities/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
 
 // Request admission for an explicit conversation-intent (/talk) turn: the negotiated contract, a supported
 // mode and the claimed snapshot of the active save. Capability alone never selects this route, and the

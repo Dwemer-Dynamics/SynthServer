@@ -1,20 +1,26 @@
 <?php
 
-namespace Synth\Managers;
+namespace Synth\Managers\DialogueManager;
 
 use Synth\Core\AdmittedTurn;
 use Synth\Core\LlmDriver;
 use Synth\Core\TurnOutput;
 use Synth\Core\TurnRejected;
 use Synth\Core\UtteranceRepository;
+use Synth\Managers\CharacterManager\CharacterManager;
+use Synth\Managers\ContextManager\ContextManager;
 use Synth\Managers\ExtensionManager\ExtensionManager;
 use Synth\Managers\ExtensionManager\Hooks;
+use Synth\Managers\PromptManager\PromptManager;
+use Synth\Managers\SessionManager\SessionManager;
+use Synth\Managers\SpeechManager\SpeechManager;
+use Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager;
 
-require_once dirname(__DIR__).'/core/contracts/dialogue.php';
-require_once dirname(__DIR__).'/core/entities/dialogue.php';
-require_once dirname(__DIR__).'/core/dbmanager/repositories/UtteranceRepository.php';
-require_once dirname(__DIR__).'/lib/logger.php';
-require_once __DIR__.'/ExtensionManager/ExtensionManager.php';
+require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/UtteranceRepository.php';
+require_once dirname(__DIR__, 2).'/lib/logger.php';
+require_once dirname(__DIR__).'/ExtensionManager/ExtensionManager.php';
 
 // One explicit conversation turn: sequential admission, context, prompt, provider stream, utterance
 // records, speech and completion. Once admitted there is no legacy fallback; failures are terminal.

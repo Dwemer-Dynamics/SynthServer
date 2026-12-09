@@ -1,12 +1,13 @@
 <?php
 
-namespace Synth\Managers;
+namespace Synth\Managers\ReceiptManager;
 
 use Synth\Core\CharacterKey;
 use Synth\Core\UtteranceRepository;
+use Synth\Managers\SessionManager\SessionManager;
 
-require_once dirname(__DIR__).'/core/entities/dialogue.php';
-require_once dirname(__DIR__).'/core/dbmanager/repositories/UtteranceRepository.php';
+require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/UtteranceRepository.php';
 
 // Delivery receipts for emitted dialogue lines: binding to the claimed snapshot, the heard policy and the one
 // owned receipt write. It needs no provider, speech, knowledge or turn services.

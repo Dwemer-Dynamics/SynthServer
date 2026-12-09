@@ -11,16 +11,11 @@ A manager reads and writes data only through `core/entities/system` classes, cal
 through `drivers/`, and may call another manager through its public interface. It never calls an
 `api/` route, a `ui/` page or a `bin/` script, and contains no SQL.
 
-## Legacy flat files
+## Layout
 
-`DialogueManager.php`, `ReceiptManager.php`, `SessionManager.php`, `SpeechManager.php` and
-`WorldKnowledgeManager.php` (namespace `Synth\Managers\*`) stay where they are until their domain moves into a
-`managers/<Name>/` folder. Do not add new flat files; add a folder.
-
-`CharacterManager.php`, `ContextManager.php`, `PrivateNarratorManager.php`, `PromptManager.php` and `SaveState.php` are
-not implementations any more: each is a two-line hook (`require_once` plus `class_alias`) so the old class names
-(`Synth\Managers\SaveState`, ...) keep resolving for `bootstrap.php` and other legacy callers. New code uses the
-folder namespaces (`Synth\Managers\SaveState\SaveState`, ...); a hook is deleted once its last caller moves.
+Every manager lives in its own folder, `managers/<Name>/<Name>.php`, in the namespace `Synth\Managers\<Name>`
+(for example `Synth\Managers\SessionManager\SessionManager`). There are no flat files or `class_alias` hooks at the
+`managers/` root; do not add any.
 
 ## Adding a manager
 

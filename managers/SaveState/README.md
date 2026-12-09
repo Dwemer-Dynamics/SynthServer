@@ -8,4 +8,3 @@ a prompt but are never heard.
 - `boundContext()` and `conversationRows()` read through `SaveRepository`; no SQL here.
 - `created()` validates the `save_created` signal and logs it; nothing is stored until the save schema lands.
 
-`managers/SaveState.php` is a legacy alias hook.
