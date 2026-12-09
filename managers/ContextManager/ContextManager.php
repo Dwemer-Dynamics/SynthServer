@@ -32,8 +32,14 @@ final class ContextManager
             'audience' => array_values(array_filter(array_map(static fn($actor) => is_array($actor)
                 ? strval($actor['display_name'] ?? '') : '', $payload['audience'] ?? [])))];
         if (is_array($payload['world'] ?? null)) $situation['world'] = array_intersect_key($payload['world'], array_flip(['location', 'time', 'weather']));
-        $location = synth_location_prompt_line($payload['world'] ?? null);
+        // The location catalog adds the kind of place and the discovered places nearby, on the current map only; the
+        // `location.vicinity` setting (LOCATION_VICINITY) turns both off.
+        $vicinity = ['place' => '', 'near' => ''];
+        if ($this->db !== null && is_array($payload) && \Synth\Managers\LocationManager\LocationVicinity::enabled($this->db))
+            $vicinity = \Synth\Managers\LocationManager\LocationVicinity::lines($payload, $this->db);
+        $location = synth_location_prompt_line($payload['world'] ?? null, $vicinity['place']);
         if ($location !== '') $situation['location'] = $location;
+        if ($vicinity['near'] !== '') $situation['nearby'] = $vicinity['near'];
         // Only this snapshot's rows for the exact player and responder; never a name match or an older value.
         $situation['condition'] = \synth_condition_prompt(is_array($payload) ? $payload : [],
             is_array($request->context['player'] ?? null) ? $request->context['player'] : [],

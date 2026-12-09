@@ -2309,10 +2309,16 @@ PHP;
         $review=\Synth\Managers\LocationManager\LocationCatalog::review($payload);
         $this->assertSame([['index'=>2,'reason'=>'duplicate_ref'],['index'=>3,'reason'=>'self_parent'],['index'=>4,'reason'=>'duplicate_marker']],$review['refused']);
         $this->assertSame(2,$review['valid']);
-        $this->assertLessThanOrEqual(1024,strlen(\Synth\Managers\LocationManager\LocationCatalog::detail($review)));
-        $this->assertFalse(json_decode(\Synth\Managers\LocationManager\LocationCatalog::detail($review),true)['stored']);
-        // The init flag is withheld until the catalog is stored, whatever the lane or the capability.
-        $this->assertFalse(\Synth\Managers\LocationManager\LocationCatalog::STORES);
+        // The acknowledgement of a stored request stays within one status detail even with sixteen refusals.
+        $stored=['received'=>50,'valid'=>30,'markers'=>99,'refused'=>array_fill(0,20,['index'=>49,'reason'=>'invalid_light_form']),
+            'inserted'=>26,'updated'=>2,'unchanged'=>2];
+        $detail=json_decode(\Synth\Managers\LocationManager\LocationCatalog::detail($stored),true);
+        $this->assertLessThanOrEqual(1024,strlen(\Synth\Managers\LocationManager\LocationCatalog::detail($stored)));
+        $this->assertTrue($detail['stored']);
+        $this->assertCount(16,$detail['refused']);
+        $this->assertSame([26,2,2],[$detail['inserted'],$detail['updated'],$detail['unchanged']]);
+        // The init flag follows the capability now that the catalog is stored; without a database no sync verdict is added.
+        $this->assertTrue(\Synth\Managers\LocationManager\LocationCatalog::STORES);
         $saved=$GLOBALS['SYNTH_REQUEST_EVENT']??null;
         try {
             foreach (['flat','vr'] as $lane) foreach ([false,true] as $granted) {
@@ -2320,7 +2326,8 @@ PHP;
                     'request_id'=>'locations-init','turn_id'=>'locations-turn','capabilities'=>$granted?['world.location_catalog']:[]]];
                 $lines=explode("
 ",trim(synth_protocol_encode_ack('init_accepted')));
-                $this->assertFalse(json_decode($lines[1],true)['payload']['location_catalog']??false,$lane.($granted?' granted':''));
+                $this->assertSame($granted,json_decode($lines[1],true)['payload']['location_catalog']??false,$lane.($granted?' granted':''));
+                $this->assertArrayNotHasKey('location_sync',json_decode($lines[1],true)['payload']);
             }
         } finally {
             if ($saved===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']); else $GLOBALS['SYNTH_REQUEST_EVENT']=$saved;

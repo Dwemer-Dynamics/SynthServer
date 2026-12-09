@@ -73,8 +73,9 @@ function synth_location_ancestry_facts($world): ?array
         'worldspace' => trim(strval($world['worldspace'] ?? '')), 'entries' => $entries];
 }
 
-// One bounded prompt sentence for the scene's current location, or '' when no valid named ancestry exists.
-function synth_location_prompt_line($world): string
+// One bounded prompt sentence for the scene's current location, or '' when no valid named ancestry exists. A catalog note
+// (LocationVicinity's place line) is appended to a valid line only; without the ancestry it is never said on its own.
+function synth_location_prompt_line($world, string $catalogNote = ''): string
 {
     $facts = synth_location_ancestry_facts($world);
     if ($facts === null) return '';
@@ -94,5 +95,6 @@ function synth_location_prompt_line($world): string
     elseif ($facts['worldspace'] !== '') $line .= ' (worldspace: '.$facts['worldspace'].')';
     $line .= '.';
     if (!$facts['complete']) $line .= ' Where '.end($names).' sits beyond this is not known.';
+    if (trim($catalogNote) !== '') $line .= ' '.trim($catalogNote);
     return $line;
 }
