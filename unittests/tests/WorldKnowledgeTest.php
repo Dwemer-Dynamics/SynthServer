@@ -489,7 +489,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
     // Native WorldKnowledgeManager uses only its explicit NPC/profile inputs, even with conflicting request globals set.
     public function testNativeWorldKnowledgeManagerUsesExplicitInputsNotRequestGlobals(): void
     {
-        require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager.php';
+        require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/WorldKnowledgeManager.php';
         $advanced = 'laser musket a recognizable symbol';
         $basic = 'name and symbols recall the militia of the Revolutionary era';
         // Fixture-only: actor_identity_id matches the PlacedCharacter identityId (1) below, as an admitted NPC row would.
@@ -510,7 +510,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         $db = new sql();
         try {
             foreach ($poison as $key => $value) $GLOBALS[$key] = $value;
-            $manager = new \Synth\Managers\WorldKnowledgeManager($db, ['WORLDKNOWLEDGE_INFINIUM' => false],
+            $manager = new \Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager($db, ['WORLDKNOWLEDGE_INFINIUM' => false],
                 new \Synth\Core\SettingsRepository($db));
             $db->execQuery('DELETE FROM public.core_worldknowledge_audit');
 

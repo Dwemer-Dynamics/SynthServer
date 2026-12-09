@@ -24,6 +24,6 @@ and map position, cleared/discovered state per playthrough). Design: [`docs/LOCA
 
 ## Hooks elsewhere
 
-`api/v2/dispatch.php` (the event), `managers/MessageHandler/Native/response.php` (`location_sync` in the init
+`api/v2/Dispatcher.php` (the event), `managers/MessageHandler/Native/response.php` (`location_sync` in the init
 acknowledgement), `managers/ContextManager/ContextManager.php` (the situation lines), `managers/Notification/NotifyHint.php`
 (the hint topic).

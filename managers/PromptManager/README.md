@@ -7,4 +7,3 @@ situation JSON, the heard history and the player's text. It reads no database an
 `lib/synth_prompt_manager.php` (a second, unused prompt builder with its own database reads) was removed; nothing
 called it. The `synth_*_prompt` settings that name it in their descriptions are owned by the schema/config work.
 
-`managers/PromptManager.php` is a legacy alias hook.

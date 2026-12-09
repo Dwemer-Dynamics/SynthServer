@@ -9,9 +9,9 @@ require_once dirname(__DIR__, 2) . '/api/v2/dispatch.php';
 require_once __DIR__ . '/DaoTestDoubles.php';
 
 use Synth\Core\UtteranceRepository;
-use Synth\Managers\ReceiptManager;
-use Synth\Managers\SaveState;
-use Synth\Managers\SessionManager;
+use Synth\Managers\ReceiptManager\ReceiptManager;
+use Synth\Managers\SaveState\SaveState;
+use Synth\Managers\SessionManager\SessionManager;
 
 // dialogue.conversation: conversation ids, the uniform line lifecycle and the scoped player cancel. Database
 // behaviour on both dialogue lanes is covered end to end by the loopback conversation scenario.

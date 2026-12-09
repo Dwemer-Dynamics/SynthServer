@@ -61,7 +61,7 @@ function synth_autochat_pair_history(array $rows, string $targetName): array
         $colon = strpos($text, ': ');
         $text = trim($colon === false ? $text : substr($text, $colon + 2));
         if ($text !== '') $messages[] = ['role' => $own ? 'assistant' : 'user',
-            'content' => mb_substr($text, 0, Synth\Managers\ContextManager::LINE_CHARS)];
+            'content' => mb_substr($text, 0, Synth\Managers\ContextManager\ContextManager::LINE_CHARS)];
     }
     return $messages;
 }
@@ -83,7 +83,7 @@ function synth_autochat_rewrite($db, array $event, ?string $transcript): array
     };
     $assertActive();
     $intent = synth_dialogue_origin_input($event, $transcript);
-    $saves = new Synth\Managers\SaveState(new Synth\Core\SaveRepository($db));
+    $saves = new Synth\Managers\SaveState\SaveState(new Synth\Core\SaveRepository($db));
     $context = $saves->boundContext($event);
     $target = is_array($context['target'] ?? null) ? $context['target'] : null;
     $key = $target === null ? null : Synth\Core\CharacterKey::of($target);
@@ -95,7 +95,7 @@ function synth_autochat_rewrite($db, array $event, ?string $transcript): array
     $request = new Synth\Core\TurnRequest($event, $context);
     $placed = new Synth\Core\PlacedCharacter($key, $target, 0, [], [], []);
     $history = synth_autochat_pair_history($saves->conversationRows($event, $placed->displayName(),
-        Synth\Managers\ContextManager::HISTORY_ROWS), $placed->displayName());
+        Synth\Managers\ContextManager\ContextManager::HISTORY_ROWS), $placed->displayName());
     $player = [];
     try {
         $player = \Synth\Managers\ConfigManager\ConfigManager::shared()->getMany('player', ['bio', 'speech_style']);

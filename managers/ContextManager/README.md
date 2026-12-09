@@ -1,7 +1,7 @@
 # ContextManager
 
 `Synth\Managers\ContextManager\ContextManager` builds the bounded turn context: situation, heard history,
-latest diary and quest knowledge. `managers/ContextManager.php` is a legacy alias hook.
+latest diary and quest knowledge.
 
 ## Actor condition
 

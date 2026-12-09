@@ -17,14 +17,14 @@ use Synth\Core\TurnOutput;
 use Synth\Core\TurnRequest;
 use Synth\Core\UtteranceRepository;
 use Synth\Drivers\Llm\OpenAiCompatibleDriver;
-use Synth\Managers\CharacterManager;
-use Synth\Managers\ContextManager;
-use Synth\Managers\DialogueManager;
-use Synth\Managers\PromptManager;
-use Synth\Managers\ReceiptManager;
-use Synth\Managers\SaveState;
-use Synth\Managers\SessionManager;
-use Synth\Managers\SpeechManager;
+use Synth\Managers\CharacterManager\CharacterManager;
+use Synth\Managers\ContextManager\ContextManager;
+use Synth\Managers\DialogueManager\DialogueManager;
+use Synth\Managers\PromptManager\PromptManager;
+use Synth\Managers\ReceiptManager\ReceiptManager;
+use Synth\Managers\SaveState\SaveState;
+use Synth\Managers\SessionManager\SessionManager;
+use Synth\Managers\SpeechManager\SpeechManager;
 
 final class NativeDialogueTurnTest extends TestCase
 {
@@ -666,7 +666,7 @@ final class NativeDialogueTurnTest extends TestCase
     {
         $root=dirname(__DIR__,2);
         foreach (['bootstrap.php','api/v2/dispatch.php','api/v2/routes.php','api/v2/ProtocolOutput.php',
-            'managers/DialogueManager.php','core/contracts/dialogue.php','core/entities/dialogue.php',
+            'managers/DialogueManager/DialogueManager.php','core/contracts/dialogue.php','core/entities/dialogue.php',
             'core/dbmanager/repositories/UtteranceRepository.php','drivers/llm/OpenAiCompatibleDriver.php',
             'drivers/tts/ProfileSpeechDriver.php'] as $file) $this->assertFileExists($root.'/'.$file);
         foreach (['bootstrap.php','api','managers','drivers','core/contracts','core/entities','core/dbmanager','core/dialogue'] as $legacy)
@@ -798,7 +798,7 @@ final class NativeDialogueTurnTest extends TestCase
         try { synth_rechat_record_emitted_route(null,$talk,'{"type":"dialogue"}',[],$this->owner($other)); $this->fail('foreign route owner'); }
         catch (LogicException $error) { $this->assertSame('Dialogue route owner mismatch',$error->getMessage()); }
         // The dispatcher claims through the explicit owner only; legacy authority globals are not installed.
-        $source=file_get_contents(dirname(__DIR__,2).'/api/v2/dispatch.php');
+        $source=file_get_contents(dirname(__DIR__,2).'/api/v2/Dispatcher.php');
         $this->assertStringNotContainsString("GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']",$source);
         $this->assertStringNotContainsString("GLOBALS['SYNTH_REQUEST_EVENT']",$source);
     }
@@ -863,7 +863,7 @@ final class NativeDialogueTurnTest extends TestCase
             catch (SYNTHProtocolCancelled) { $output->cancelled(); } });
         $this->assertSame([$start,['response_end','cancelled']],$this->ends($sent));
         $this->assertSame(['cancelled','request_cancelled'],[$row['state'],$row['error_code']]);
-        $dispatch=file_get_contents(dirname(__DIR__,2).'/api/v2/dispatch.php');
+        $dispatch=file_get_contents(dirname(__DIR__,2).'/api/v2/Dispatcher.php');
         $this->assertLessThan(strpos($dispatch,'$output->assertActive();'),strpos($dispatch,'$output->claimed($owner);'));
         $state=file_get_contents(dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php');
         // The owner is returned by the claim itself after its attested COMMIT: no second lock can strand it.

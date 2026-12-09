@@ -79,7 +79,7 @@ These apply to new and changed code. Do not reformat or re-comment untouched cod
 Examples from the current source:
 
 ```php
-// managers/SpeechManager.php: what the class owns and refuses
+// managers/SpeechManager/SpeechManager.php: what the class owns and refuses
 // Speech comes only from the NPC profile's own TTS connector and resolved voice; there is no server-wide
 // fallback. A line that cannot be voiced is terminal for the turn, never a silent text-only line.
 
