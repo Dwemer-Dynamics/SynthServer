@@ -105,19 +105,33 @@ function synth_protocol_validate_action_result($value, string $field, int $versi
     }
     $transfer = ($value['schema'] ?? '') === 'synth.action.transfer-result.v2';
     $observed = $transfer || ($value['schema'] ?? '') === 'synth.action.result.v2';
-    synth_protocol_expect_exact_keys(
-        $value,
-        $transfer ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory', 'recipient_inventory']
-            : ($observed ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory']
-            : ['schema', 'action_id', 'idempotency_key', 'status', 'detail']),
-        [],
-        $field
-    );
+    // A player-confirmed action's result always carries the receipt; the v2 results may carry one.
+    $confirm = $version === 2 && ($value['schema'] ?? '') === 'synth.action.confirm-result.v2';
+    if ($confirm) {
+        synth_protocol_expect_exact_keys($value, ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'receipt'], [], $field);
+    } else {
+        synth_protocol_expect_exact_keys(
+            $value,
+            $transfer ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory', 'recipient_inventory']
+                : ($observed ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory']
+                : ['schema', 'action_id', 'idempotency_key', 'status', 'detail']),
+            $observed && $version === 2 ? ['receipt'] : [],
+            $field
+        );
+    }
+    if (array_key_exists('receipt', $value)) {
+        try {
+            $value['receipt'] = \Synth\Managers\ActionsManager\ActionReceipt::validate($value['receipt']);
+        } catch (InvalidArgumentException) {
+            synth_protocol_fail('invalid_action_receipt', 422, [['field' => $field.'.receipt', 'issue' => 'invalid']]);
+        }
+        if ($value['receipt']['reason'] === null) unset($value['receipt']['reason']);
+    }
     $statuses = [
         'succeeded', 'rejected', 'unavailable', 'timed_out', 'cancelled', 'failed',
         'unsupported_without_esp', 'unsupported_runtime',
     ];
-    $valid = ($value['schema'] === 'synth.action.result.v1' || ($version === 2 && $observed))
+    $valid = ($value['schema'] === 'synth.action.result.v1' || ($version === 2 && ($observed || $confirm)))
         && synth_protocol_valid_id($value['action_id'])
         && synth_protocol_valid_id($value['idempotency_key'])
         && in_array($value['status'], $statuses, true)
@@ -756,12 +770,13 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         }
         $playerKey = strtoupper($payload['player']['form_id']) . '|' .
             strtolower($payload['player']['origin_plugin']) . '|' . $payload['player']['playthrough_id'];
+        // A typed runtime-actor reference is accepted here only under identity.runtime_actors (RuntimeActorWire).
         if (array_key_exists('target', $payload)) {
-            $payload['target'] = synth_protocol_validate_identity($payload['target'], 'payload.target');
+            $payload['target'] = \Synth\Managers\NpcRegistration\RuntimeActorWire::validateReference($payload['target'], 'payload.target', 'synth_protocol_validate_identity');
         }
         $seen = [];
         foreach ($payload['audience'] as $index => $actor) {
-            $actor = synth_protocol_validate_identity($actor, 'payload.audience.' . $index);
+            $actor = \Synth\Managers\NpcRegistration\RuntimeActorWire::validateReference($actor, 'payload.audience.' . $index, 'synth_protocol_validate_identity');
             $key = strtoupper($actor['form_id']) . '|' . strtolower($actor['origin_plugin']) . '|' . $actor['playthrough_id'];
             if (isset($seen[$key])) {
                 synth_protocol_fail('invalid_payload', 422, [['field' => 'payload.audience', 'issue' => 'duplicate_identity']]);
@@ -970,6 +985,9 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         $payload=synth_private_narrator_validate_payload($type,$payload);
     } elseif ($type === 'location_catalog') {
         $payload = \Synth\Managers\LocationManager\LocationCatalog::validatePayload($payload);
+    } elseif (in_array($type, \Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES, true)) {
+        if ($version !== 2) synth_protocol_fail('invalid_payload', 422, [['field' => 'payload', 'issue' => 'v2_required']]);
+        $payload = \Synth\Managers\NpcRegistration\RuntimeActorWire::validatePayload($type, $payload);
     } elseif ($type === 'save_created') {
         synth_protocol_expect_exact_keys($payload, ['playthrough_id'], [], 'payload');
         if ($version !== 2 || !synth_protocol_valid_id($payload['playthrough_id'] ?? null)) {
@@ -1000,7 +1018,8 @@ function synth_protocol_validate_event(array $event): array
 
     $types = ['init', 'input_text', 'input_audio', 'context', 'activate', 'trigger', 'profile_refresh', 'diary_request', 'action_result', 'cancel', 'halt'];
     if ($version === 2) array_push($types,'control','social_task_request','social_task_progress','speech_receipt',
-        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created');
+        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created',
+        ...\Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES);
     $valid = in_array($version, [1, 2], true)
         && $event['schema'] === 'synth.event.v' . $version
         && in_array($event['type'], $types, true)
@@ -1065,10 +1084,21 @@ function synth_protocol_validate_event(array $event): array
     if (isset($seen['action.trade_confirmation']) && ($version!==2 || $event['runtime_variant']!=='flat'
         || !isset($seen['action.barter'],$seen['action.player_caps_inventory'],$seen['action.give_item_to'],$seen['action.transfer_inventory'],
             $seen['action.inventory_observation'],$seen['dialogue.turn_ownership']))) synth_protocol_fail('invalid_trade_capability',422);
+    // The game asks the player before a narrator cheat action and answers with a receipt (managers/ActionsManager).
+    if (isset($seen['action.player_confirm']) && ($version!==2 || $event['runtime_variant']!=='flat'
+        || !isset($seen['dialogue.turn_ownership']))) synth_protocol_fail('invalid_player_confirm_capability',422);
+    if ($event['type'] === 'action_result' && ($event['payload']['result']['schema'] ?? '') === 'synth.action.confirm-result.v2'
+        && ($version !== 2 || $event['runtime_variant'] !== 'flat' || intval($event['context_sequence'] ?? 0) < 1
+            || !isset($seen['action.player_confirm'], $seen['dialogue.turn_ownership'])))
+        synth_protocol_fail('invalid_player_confirm_capability', 422);
     if ((isset($seen['social.tasks.v1']) || in_array($event['type'],['social_task_request','social_task_progress'],true)) && !synth_social_supported($event))
         synth_protocol_fail('invalid_social_capability',422);
     if ($event['type'] === 'location_catalog' && !\Synth\Managers\LocationManager\LocationCatalog::isSupported($event))
         synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'location_catalog_capability_required']]);
+    if (in_array($event['type'], \Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES, true)
+        && (!\Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($event) || intval($event['context_sequence'] ?? -1) !== 0))
+        synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'runtime_actors_capability_required']]);
+    \Synth\Managers\NpcRegistration\RuntimeActorWire::beginEvent($event);
     $event['payload'] = synth_protocol_validate_payload($event['type'], $event['payload'], $event['protocol_version']);
     if ($event['type'] === 'save_created' && (!isset($seen['session.save_created']) || intval($event['context_sequence'] ?? -1) !== 0))
         synth_protocol_fail('invalid_payload', 422, [['field' => 'capabilities', 'issue' => 'save_created_capability_required']]);

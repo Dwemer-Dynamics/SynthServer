@@ -55,6 +55,9 @@
     "location_catalog": {
       "type": "boolean"
     },
+    "runtime_actors": {
+      "type": "boolean"
+    },
     "location_sync": {
       "type": "object",
       "additionalProperties": false,
@@ -165,6 +168,9 @@
       "type": "boolean"
     },
     "reading_events": {
+      "type": "boolean"
+    },
+    "player_confirm": {
       "type": "boolean"
     }
   }

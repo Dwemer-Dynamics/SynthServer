@@ -27,3 +27,45 @@ it when the intent is recorded, verifies the paired receipt against the original
 outcome text the NPC is given. It is pure: it reads a copied turn context and the receipt and touches no database.
 The legacy emission, intent, result and follow-up paths call it through thin hooks. The contract, limits and
 what is not proven are in [docs/CONFIRMED-TRADE.md](../../docs/CONFIRMED-TRADE.md).
+
+## Action registry and resolver
+
+Every built-in action is declared once, in `ActionDefinitions` (36 `ActionDeclaration`s in eight families: movement,
+companion orders, observation, gear, transfers, combat, conversation, and narrator/cheat). A declaration holds the
+code, the wire name and capability, the scopes it is offered in, its activation default, its parameter schema, its
+receipt shape, whether the player must confirm it, its game-time cooldown and its dispatch. `ActionDefinitions::assertValid()`
+checks all of them; `tests/ActionsManager/ActionRegistryTest.php` runs it and keeps names, offers, activation,
+cooldowns, follow-ups and dispatch equal to the shipped catalog (`data/core_action_seed.sql`) family by family.
+
+- `ActionRegistry` reads the declarations. `synthCanonicalActionCodes()`, the prompt's function list (`FUNCTIONS`,
+  `F_NAMES`, `F_DESCRIPTIONS`, `F_RETURNMESSAGES`) and `synthActionCapabilityForCode()` are thin reads of it, and
+  `synthGetActionCatalogRowsByCode()` builds every built-in row from it. Custom (non-built-in) actions are still read
+  from `synth.combined_core_action` as before.
+- An Action Editor row (`core_action_custom`) is merged over its declaration and may change only the text (prompt
+  name, description, return message, parameter descriptions) and the activation (`is_activated` and the npc, follower
+  and narrator offers), plus its own follow-up settings (`metadata.custom_config`). Wire name, capability, parameter
+  names, types and required list, receipt shape, confirmation and cooldown always come from the declaration (owner
+  decision, 2026-12-08). Text the editor merely copied from the stored base row when saving a toggle is not an edit.
+- `ActionResolver` is the one resolution path: registry rows, then a typed choice (Jev and two-step build their option
+  list with `options()` and drop what `offerable()` refuses), then `admit()` where the action is about to be sent
+  (`synth_protocol_action_from_legacy_line`, and the narrator's v1 path), then the existing encoders.
+- `ActionEligibility` holds the two checks: the game-time cooldown (game timestamp of this request against the actor's
+  last issue of the action; an unreadable clock never blocks), and whether the game can ask the player.
+- `ActionReceipt` is one terminal `{outcome, reason}` per action, with chevo's closed codes. It is stored once in
+  `core_action_receipt` from the bound action result, or written by the server when it refuses an action
+  (`cooldown`, `confirm_unavailable`). `ContextManager/NpcActionOutcomes` shows an actor's recent receipts of the
+  request's session (10 minutes, at most 4, oldest first) as `<action_outcomes>` in its next prompt.
+
+### Player-confirmed actions
+
+DirectorCommand, SpawnCaps, SpawnItem, TeleportActor and KillTarget need the player's Yes. The server sends one only to
+a flat v2 game that negotiated `action.player_confirm` (and `dialogue.turn_ownership`), as a confirm action carrying
+`confirmation: {mode: "player_confirm", summary}`; its actor is the captured player. The game answers with
+`synth.action.confirm-result.v2`, whose receipt is required; only `succeeded` with `applied` / `command_run` counts as
+run. DirectorCommand runs on the server, and only after that first confirming receipt. On v1, on VR and without the
+capability the actions are never sent. Contract: `protocol/v2/README.md`, "Player-confirmed actions and action receipts".
+
+### Not here yet
+
+- `core_action_metadata` (chevo's shape) exists but nothing reads or writes it: action policy is code-owned.
+- There are no unfulfilled-intent rows: an action the model only promised in text gets no receipt.

@@ -62,7 +62,7 @@ final class ExtensionHostTest extends TestCase
 
     public function testTheHookSetCoversChevoAndKeepsTheOldNames(): void
     {
-        $this->assertSame('1.1', Hooks::API_VERSION);
+        $this->assertSame('1.2', Hooks::API_VERSION);
         foreach (['app.boot', 'api.request', 'api.response', 'game.event.received', 'dialogue.request.received', 'dialogue.listener.resolved',
             'dialogue.context.sections', 'dialogue.prompt.messages', 'dialogue.response.schema', 'dialogue.reply.parsed', 'tts.text',
             'save.created', 'save.loaded', 'dialogue.reply.completed', 'game.context.received'] as $hook) {
@@ -72,7 +72,8 @@ final class ExtensionHostTest extends TestCase
         $base = ['id' => 'a', 'name' => 'A', 'version' => '1.0.0', 'entry' => 'Synth\\Extensions\\X\\E', 'autoload' => ['psr-4' => ['Synth\\Extensions\\X\\' => 'src/']]];
         $this->assertSame([], ManifestValidator::validate($base + ['api' => '^1.0'], 'a'), 'a 1.0 extension still loads');
         $this->assertSame([], ManifestValidator::validate($base + ['api' => '^1.1'], 'a'));
-        $this->assertNotSame([], ManifestValidator::validate($base + ['api' => '^1.2'], 'a'));
+        $this->assertSame([], ManifestValidator::validate($base + ['api' => '^1.2'], 'a'), 'a 1.2 extension may use relationship.evaluation.context');
+        $this->assertNotSame([], ManifestValidator::validate($base + ['api' => '^1.3'], 'a'));
     }
 
     public function testEveryFilterIsCheckedAgainstItsRule(): void

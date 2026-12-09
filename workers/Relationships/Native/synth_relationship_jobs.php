@@ -341,11 +341,16 @@ function synth_relationship_complete_evaluation($db, int $jobId, string $token, 
         }
         foreach ($parsed['changes'] as $change) {
             $subject=$subjects[$change['subject_id']];
+            // A pair the author locked keeps its authored baseline; the other subjects of this result still publish.
+            if ((synth_relationship_authored_baseline($db,strval($input['context']['playthrough_id']),intval($evaluation['actor_identity_id']),
+                intval($change['subject_id']))['automatic_updates_locked'] ?? false)===true) continue;
             if (array_key_exists('state',$change)) {
                 $base=$subject['relationship'];if ($base!==null) unset($base['revision']);
                 $state=$change['state'];if ($state===null || $state==$base) continue;
                 $details=array_diff_key($state,array_flip(['aff','type']));
-                synth_relationship_publish($db,$subject['label'],$state['aff']-($base['aff'] ?? 0),$state['type'],
+                // An unchanged type is no proposal, so an authored type prior is not overwritten by the default.
+                $stateType=$state['type']===($base['type'] ?? 'neutral') ? null : $state['type'];
+                synth_relationship_publish($db,$subject['label'],$state['aff']-($base['aff'] ?? 0),$stateType,
                     $subject['relationship']['revision'] ?? null,$input['source_ids'],$resultId,$details);
                 continue;
             }

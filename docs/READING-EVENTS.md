@@ -3,7 +3,7 @@
 Flat-only `context.reading_events` (protocol v2). When the player reads a book, note, magazine or
 terminal entry, the client sends the bounded title and text as `payload.reading_event` on its own
 context. The server admits it, writes one history row and lets nearby NPCs refer to it. The client
-side is described in the SYNTH repository's `docs/READING-EVENTS.md`; the schema is
+side is described in the SYNTH repository's `docs/design/READING-EVENTS.md`; the schema is
 `protocol/v2/schemas/reading-event.schema.json` (mirrored byte for byte).
 
 Source: `managers/BookManager/` (`ReadingEvent`, `ReadingHistory`); thin hooks in `lib/synth_ingress.php` (closed payload key, validation,

@@ -821,7 +821,7 @@ remain open. See
   Chatterbox, PocketTTS, Cartesia and Inworld.
 - Vision connectors are disabled.
 - Client-side gaps (pickup disabled, VR-only gaps, in-game acceptance) are listed in the
-  SYNTH client's `docs/HANDOFF.md`.
+  SYNTH client's `docs/design/HANDOFF.md`.
 
 ## Retired ledgers
 

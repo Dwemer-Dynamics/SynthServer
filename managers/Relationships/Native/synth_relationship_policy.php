@@ -8,9 +8,13 @@ function synth_relationship_canonical_type($type, array $custom=[]): ?string
 
 function synth_relationship_validate_details(array $details): void
 {
-    if (array_diff(array_keys($details),['note','best','worst','relation','best_delta','worst_delta'])) {
+    if (array_diff(array_keys($details),['note','best','worst','relation','best_delta','worst_delta',
+        'authored_affinity_revision','authored_type_revision'])) {
         throw new InvalidArgumentException('Invalid native relationship details');
     }
+    // The authored baseline revisions a state was computed against (synth_relationship_authored.php).
+    foreach (['authored_affinity_revision','authored_type_revision'] as $key) if (array_key_exists($key,$details)
+        && (!is_int($details[$key]) || $details[$key]<0)) throw new InvalidArgumentException('Invalid native relationship details');
     foreach (['note','best','worst','relation'] as $key) if (array_key_exists($key,$details)
         && (!is_string($details[$key]) || strlen($details[$key])>($key==='relation' ? 100 : 256)
             || !mb_check_encoding($details[$key],'UTF-8'))) throw new InvalidArgumentException('Invalid native relationship details');

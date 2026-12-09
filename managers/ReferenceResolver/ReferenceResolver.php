@@ -36,6 +36,97 @@ final class ReferenceResolver
         return new self(NpcActorDao::current(), NpcRuntimeActorDao::current(), PluginManifestRevisionDao::current());
     }
 
+    /** The resolver over the DAOs of one legacy database session. */
+    public static function over(object $db): self
+    {
+        // The request path does not run Database::boot(); the runtime actor entity needs the project's column types.
+        \Synth\Core\DbManager\Database::registerTypes();
+        return new self(NpcActorDao::current($db), NpcRuntimeActorDao::current($db), PluginManifestRevisionDao::current($db));
+    }
+
+    /**
+     * The init's loaded plugins (`payload.plugins`, validated by the ingress) as a `session.plugin_manifest` message whose hash
+     * the server computed itself: the init carries no hash, and no separate manifest message is sent.
+     *
+     * @param list<array<string, mixed>> $plugins entries of plugin_name, is_light, compile_index, small_file_compile_index
+     * @return array{manifest_sha256: string, plugins: list<array<string, mixed>>, runtime_variant: string}
+     * @throws InvalidArgumentException when the list breaks the manifest's limits
+     */
+    public static function initManifestMessage(array $plugins, string $runtimeVariant): array
+    {
+        $list = [];
+        foreach ($plugins as $plugin) {
+            $name = is_array($plugin) ? ($plugin['plugin_name'] ?? null) : null;
+            $list[] = !empty($plugin['is_light'])
+                ? ['name' => $name, 'is_light' => true, 'small_file_compile_index' => $plugin['small_file_compile_index'] ?? null]
+                : ['name' => $name, 'compile_index' => $plugin['compile_index'] ?? null];
+        }
+        $variant = $runtimeVariant === 'vr' ? 'vr' : 'flat';
+
+        return ['manifest_sha256' => (new PluginManifest($list, $variant))->sha256(), 'plugins' => $list, 'runtime_variant' => $variant];
+    }
+
+    /**
+     * Records an init's loaded plugins as the manifest revision of the playthrough the session holds now (an unbound session
+     * holds `unbound:<variant>`; carryManifest() moves it when the session binds), and resolves pending references to plugins
+     * the manifest added. Called inside the init's transaction, under a savepoint: a manifest that breaks the limits or a
+     * failed statement is logged and skipped, and never fails the init.
+     */
+    public static function recordInitManifest(object $db, string $playthroughId, array $event): void
+    {
+        $plugins = $event['payload']['plugins'] ?? null;
+        if (!is_array($plugins) || $plugins === [] || $playthroughId === '') {
+            return;
+        }
+        try {
+            $message = self::initManifestMessage($plugins, (string) ($event['runtime_variant'] ?? 'flat'));
+        } catch (InvalidArgumentException) {
+            \Logger::warn('[runtime_actors] init plugin list not recorded as a manifest: outside the manifest limits');
+            return;
+        }
+        self::guarded($db, static function () use ($db, $playthroughId, $message): void {
+            $resolver = self::over($db);
+            $accepted = $resolver->acceptManifest($playthroughId, $message);
+            if ($accepted['diff']['added'] !== []) {
+                (new PendingReferences(\Synth\Core\DbManager\Dao\ContextEventDao::current($db), $resolver))
+                    ->resolveAddedPlugins($playthroughId, $accepted['diff']['added'], $accepted['manifest']);
+            }
+        });
+    }
+
+    /**
+     * Copies the latest manifest revision a session recorded under its previous playthrough (often `unbound:<variant>`) to the
+     * playthrough it binds now; the load order is fixed for the life of the game process. Savepoint-guarded like
+     * recordInitManifest(); a missing source revision changes nothing.
+     */
+    public static function carryManifest(object $db, string $fromPlaythroughId, string $toPlaythroughId): void
+    {
+        if ($fromPlaythroughId === '' || $toPlaythroughId === '' || $fromPlaythroughId === $toPlaythroughId) {
+            return;
+        }
+        self::guarded($db, static function () use ($db, $fromPlaythroughId, $toPlaythroughId): void {
+            $revisions = PluginManifestRevisionDao::current($db);
+            $source = $revisions->latest($fromPlaythroughId);
+            if ($source !== null) {
+                $revisions->record($toPlaythroughId, $source->getManifestSha256(), $source->getPlugins(), $source->getRuntimeVariant(),
+                    $source->getGameVersion());
+            }
+        });
+    }
+
+    /** Runs database-only work under a savepoint of the caller's transaction; a failure is rolled back to it and logged. */
+    private static function guarded(object $db, callable $work): void
+    {
+        $db->execQuery('SAVEPOINT synth_reference_manifest');
+        try {
+            $work();
+            $db->execQuery('RELEASE SAVEPOINT synth_reference_manifest');
+        } catch (\Throwable) {
+            $db->execQuery('ROLLBACK TO SAVEPOINT synth_reference_manifest');
+            \Logger::warn('[runtime_actors] manifest revision not recorded');
+        }
+    }
+
     /**
      * Resolves one typed reference of a playthrough. The playthrough comes from the session, never from the body.
      *

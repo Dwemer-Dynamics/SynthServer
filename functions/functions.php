@@ -15,46 +15,10 @@ if (!function_exists('synthTraceFunctionsIncludePhase')) {
 
 \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'functions', "TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
+// The 36 built-in action codes, in prompt order: a read of the action registry (managers/ActionsManager).
 function synthCanonicalActionCodes()
 {
-    return [
-        'Attack',
-        'CheckInventory',
-        'ComeCloser',
-        'Consume',
-        'EquipItem',
-        'IncreaseWalkSpeed',
-        'DecreaseWalkSpeed',
-        'EndConversation',
-        'Follow',
-        'FollowPlayer',
-        'GiveItemTo',
-        'GiveCapsTo',
-        'Inspect',
-        'InspectSurroundings',
-        'MakeFollower',
-        'MoveTo',
-        'PickupItem',
-        'ReadQuests',
-        'ReleaseWait',
-        'Relax',
-        'DirectorCommand',
-        'SpawnCaps',
-        'SpawnItem',
-        'TeleportActor',
-        'KillTarget',
-        'SheatheWeapon',
-        'StopFollowing',
-        'StopWalk',
-        'TakeASeat',
-        'TakeCapsFromPlayer',
-        'TakeItemFromPlayer',
-        'Barter',
-        'OpenInventory',
-        'TravelTo',
-        'UnequipItem',
-        'WaitHere',
-    ];
+    return \Synth\Managers\ActionsManager\ActionRegistry::codes();
 }
 
 function synthCanonicalActionCodeSet()
@@ -402,124 +366,20 @@ function synthExtractActionArgumentTargetValue($arguments)
     return '';
 }
 
-// We must use internal keys here.
-
-$F_DESCRIPTIONS_LOCAL["MoveTo"] = "Move to a visible nearby actor or NPC. Use TravelTo for places, buildings, cities, doors, or locations.";
-$F_DESCRIPTIONS_LOCAL["Barter"] = "#SYNTH_NAME# offers to sell #PLAYER_NAME# one unit of one item from #SYNTH_NAME#'s own inventory for caps. The player then confirms or cancels in a box; nothing moves without a Yes. Never claim the sale happened before the result.";
-$F_DESCRIPTIONS_LOCAL["OpenInventory"] = "Open #SYNTH_NAME#'s inventory for free item exchange with #PLAYER_NAME#.";
-$F_DESCRIPTIONS_LOCAL["Attack"] = "Attack with intention to kill a target actor or entity.";
-$F_DESCRIPTIONS_LOCAL["Follow"] = "Move to and follow the specified target actor";
-$F_DESCRIPTIONS_LOCAL["Inspect"] = "Inspect a nearby actor or being for identity, condition and state. Use current_observed_equipment for captured visible gear; this action does not refresh an actor's equipment.";
-$F_DESCRIPTIONS_LOCAL["InspectSurroundings"] = "Look around and assess who or what is nearby, including people, creatures, and possible threats.";
-$F_DESCRIPTIONS_LOCAL["CheckInventory"] = "Search #SYNTH_NAME#'s own captured inventory for items or counts, including items omitted from the short prompt preview. This does not inspect the player's inventory. Answer questions about the player's visible gear from current_observed_equipment with Talk when captured. A partial observation cannot prove absence.";
-$F_DESCRIPTIONS_LOCAL["SheatheWeapon"] = "Sheathes/put away current weapon";
-$F_DESCRIPTIONS_LOCAL["TravelTo"] = "Travel long distance to a building, city, door or other location. Also known as lead the way.";
-$F_DESCRIPTIONS_LOCAL["TakeASeat"] = "#SYNTH_NAME# takes a seat at a nearby seating location.";
-$F_DESCRIPTIONS_LOCAL["ReadQuests"] = "Only use if #PLAYER_NAME# explicitly asks about a quest. Read the quest log and get information about current quests.";
-$F_DESCRIPTIONS_LOCAL["Relax"] = "#SYNTH_NAME# relaxes at the current location without being dismissed.";
-$F_DESCRIPTIONS_LOCAL["DirectorCommand"] = "Send a short freeform instruction to the game director so it can stage a scene or event.";
-$F_DESCRIPTIONS_LOCAL["SpawnCaps"] = "Create caps and give them to #PLAYER_NAME# or another nearby actor.";
-$F_DESCRIPTIONS_LOCAL["SpawnItem"] = "Create a named item from the descriptions database and give it to #PLAYER_NAME# or another nearby actor.";
-$F_DESCRIPTIONS_LOCAL["TeleportActor"] = "Teleport #PLAYER_NAME# or another nearby actor to a named synchronized location.";
-$F_DESCRIPTIONS_LOCAL["KillTarget"] = "Kill a chosen nearby actor immediately.";
-$F_DESCRIPTIONS_LOCAL["IncreaseWalkSpeed"] = "Increase #SYNTH_NAME#'s speed when moving or travelling.";
-$F_DESCRIPTIONS_LOCAL["DecreaseWalkSpeed"] = "Decrease #SYNTH_NAME#'s speed when moving or travelling.";
-$F_DESCRIPTIONS_LOCAL["StopWalk"] = "Stop all of #SYNTH_NAME#'s actions immediately.";
-$F_DESCRIPTIONS_LOCAL["WaitHere"] = "#SYNTH_NAME# waits and loiters at the current location.";
-$F_DESCRIPTIONS_LOCAL['ReleaseWait'] = 'Release #SYNTH_NAME# from SYNTH waiting at this location. This does not recruit a follower.';
-$F_DESCRIPTIONS_LOCAL["TakeCapsFromPlayer"] = "#SYNTH_NAME# takes the specified amount of caps from #PLAYER_NAME# once #PLAYER_NAME# agrees. Infer the amount from context.";
-$F_DESCRIPTIONS_LOCAL["FollowPlayer"] = "#SYNTH_NAME# follows #PLAYER_NAME#.";
-$F_DESCRIPTIONS_LOCAL["StopFollowing"] = "#SYNTH_NAME# stops following #PLAYER_NAME# and leaves the current follower role.";
-$F_DESCRIPTIONS_LOCAL["ComeCloser"] = "#SYNTH_NAME# approaches #PLAYER_NAME#.";
-$F_DESCRIPTIONS_LOCAL["GiveCapsTo"] = "#SYNTH_NAME# gives caps to another actor or #PLAYER_NAME#. REQUIRED: include the recipient in 'target' and the caps amount in 'amount' or 'item'.";
-$F_DESCRIPTIONS_LOCAL["TakeItemFromPlayer"] = "Accept an item the player explicitly offers from their pack as a gift into your own inventory. Use the exact observed player item, target Player, and optional integer amount. Decide whether to accept and how valuable it is from your own biography, personality, needs and goals. Never claim receipt before the result.";
-$F_DESCRIPTIONS_LOCAL["GiveItemTo"] = "#SYNTH_NAME# gives a specific item from inventory to another actor or #PLAYER_NAME#. REQUIRED: Must include 'item' field with exact item name from <inventory> tag, and 'target' field with recipient name.";
-$F_DESCRIPTIONS_LOCAL["PickupItem"] = "#SYNTH_NAME# picks up a specific item from the ground. Use the exact RefID:ItemName format from nearby_items or from the representative RefID shown in ITEM DESCRIPTIONS when the nearby item list is grouped (e.g. 0x12345:9mm Pistol).";
-$F_DESCRIPTIONS_LOCAL["MakeFollower"] = "#SYNTH_NAME# joins #PLAYER_NAME#, forming a squad or adventuring party.";
-
-$F_DESCRIPTIONS_LOCAL["Consume"] = "#SYNTH_NAME# consumes food, drink, chems, or another aid item from inventory. Use the exact inventory item name in the target field.";
-$F_DESCRIPTIONS_LOCAL["EquipItem"] = "#SYNTH_NAME# equips a weapon or wearable item already present in their inventory. Use the exact item name from <inventory>.";
-$F_DESCRIPTIONS_LOCAL["UnequipItem"] = "#SYNTH_NAME# removes a currently equipped weapon or wearable item. Use the exact equipped item name from <inventory>.";
-    
-$F_DESCRIPTIONS_LOCAL["EndConversation"] = "#SYNTH_NAME# ends the conversation and becomes unavailable to talk for a short time.";
-
-$F_RETURNMESSAGES_LOCAL["MoveTo"] = "#SYNTH_NAME# moves to #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["Barter"] = "#SYNTH_NAME# offered #ITEM# to #TARGET# for caps; the player's answer follows.";
-$F_RETURNMESSAGES_LOCAL["OpenInventory"] = "Opens #SYNTH_NAME#'s inventory for item exchange with #PLAYER_NAME#.";
-$F_RETURNMESSAGES_LOCAL["Attack"] = "#SYNTH_NAME# attacks #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["Follow"] = "#SYNTH_NAME# follows #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["Inspect"] = "#SYNTH_NAME# inspects #TARGET# and see this: #RESULT#";
-$F_RETURNMESSAGES_LOCAL["InspectSurroundings"] = "#SYNTH_NAME# takes a look around and see this: #RESULT#";
-$F_RETURNMESSAGES_LOCAL["CheckInventory"] = "#SYNTH_NAME#'s INVENTORY:#RESULT#";
-$F_RETURNMESSAGES_LOCAL["SheatheWeapon"] = "Sheathes/put away current weapon";
-$F_RETURNMESSAGES_LOCAL["TakeASeat"] = "#SYNTH_NAME# sits in a nearby chair or piece of furniture.";
-$F_RETURNMESSAGES_LOCAL["ReadQuests"] = "";
-$F_RETURNMESSAGES_LOCAL["Relax"] = "#SYNTH_NAME# relaxes at the current location.";
-$F_RETURNMESSAGES_LOCAL["DirectorCommand"] = "The director is preparing a scene instruction.";
-$F_RETURNMESSAGES_LOCAL["SpawnCaps"] = "#TARGET# receives #AMOUNT# caps.";
-$F_RETURNMESSAGES_LOCAL["SpawnItem"] = "#TARGET# receives #ITEM#.";
-$F_RETURNMESSAGES_LOCAL["TeleportActor"] = "#TARGET# teleports to #LOCATION#.";
-$F_RETURNMESSAGES_LOCAL["KillTarget"] = "#TARGET# is killed.";
-$F_RETURNMESSAGES_LOCAL["IncreaseWalkSpeed"] = "Increases #SYNTH_NAME#'s speed or pace when moving or travelling.";
-$F_RETURNMESSAGES_LOCAL["DecreaseWalkSpeed"] = "Decreases #SYNTH_NAME#'s speed or pace when moving or travelling.";
-$F_RETURNMESSAGES_LOCAL["StopWalk"] = "Stop all of #SYNTH_NAME#'s actions immediately.";
-$F_RETURNMESSAGES_LOCAL["TravelTo"] = "#SYNTH_NAME# begins travelling to #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["WaitHere"] = "#SYNTH_NAME# waits and stands at the place.";
-$F_RETURNMESSAGES_LOCAL['ReleaseWait'] = '#SYNTH_NAME# is released from SYNTH waiting.';
-$F_RETURNMESSAGES_LOCAL["TakeCapsFromPlayer"] = "#PLAYER_NAME# gave #TARGET# caps to #SYNTH_NAME#. If this is a transaction, maybe GiveItemTo is needed.";
-$F_RETURNMESSAGES_LOCAL["FollowPlayer"] = "#SYNTH_NAME# follows #PLAYER_NAME#.";
-$F_RETURNMESSAGES_LOCAL["StopFollowing"] = "#SYNTH_NAME# stops following #PLAYER_NAME#.";
-$F_RETURNMESSAGES_LOCAL["GiveCapsTo"] = "#SYNTH_NAME# gives #AMOUNT# caps to #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["TakeItemFromPlayer"] = "React to the verified gift transfer result as yourself; a failed transfer is not a received gift.";
-$F_RETURNMESSAGES_LOCAL["GiveItemTo"] = "#SYNTH_NAME# gives #ITEM# to #TARGET#.";
-$F_RETURNMESSAGES_LOCAL["PickupItem"] = "#SYNTH_NAME# picks up #ITEM#.";
-$F_RETURNMESSAGES_LOCAL["MakeFollower"] = "#SYNTH_NAME# is now part of the adventuring party.";
-
-$F_RETURNMESSAGES_LOCAL["Consume"] = "#SYNTH_NAME# consumes an item from inventory.";
-$F_RETURNMESSAGES_LOCAL["EquipItem"] = "#SYNTH_NAME# equips #ITEM#.";
-$F_RETURNMESSAGES_LOCAL["UnequipItem"] = "#SYNTH_NAME# removes #ITEM#.";
+// The built-in actions are declared once, in managers/ActionsManager/ActionDefinitions.php. These maps and the
+// function list keep their keys (code names) and their old shape; the catalog rows merged below replace the text with
+// any Action Editor edit.
+$F_DESCRIPTIONS_LOCAL = [];
+$F_RETURNMESSAGES_LOCAL = [];
+$F_NAMES_LOCAL = [];
+foreach (\Synth\Managers\ActionsManager\ActionRegistry::declarations() as $synthActionDeclaration) {
+    $F_DESCRIPTIONS_LOCAL[$synthActionDeclaration->code] = $synthActionDeclaration->description;
+    $F_RETURNMESSAGES_LOCAL[$synthActionDeclaration->code] = $synthActionDeclaration->returnMessage;
+    $F_NAMES_LOCAL[$synthActionDeclaration->code] = $synthActionDeclaration->promptName;
+}
+unset($synthActionDeclaration);
 
 // Action display names. Plugin commands must always resolve back to canonical code names.
-
-$F_NAMES_LOCAL["MoveTo"] = "MoveTo";
-$F_NAMES_LOCAL["Barter"] = "Barter";
-$F_NAMES_LOCAL["OpenInventory"] = "OpenInventory";
-$F_NAMES_LOCAL["Attack"] = "Attack";
-$F_NAMES_LOCAL["Follow"] = "Follow";
-$F_NAMES_LOCAL["Inspect"] = "Inspect";
-$F_NAMES_LOCAL["InspectSurroundings"] = "InspectSurroundings";
-$F_NAMES_LOCAL["CheckInventory"] = "CheckInventory";
-$F_NAMES_LOCAL["SheatheWeapon"] = "SheatheWeapon";
-$F_NAMES_LOCAL["TakeASeat"] = "TakeASeat";
-$F_NAMES_LOCAL["ReadQuests"] = "ReadQuests";
-$F_NAMES_LOCAL["Relax"] = "Relax";
-$F_NAMES_LOCAL["DirectorCommand"] = "DirectorCommand";
-$F_NAMES_LOCAL["SpawnCaps"] = "SpawnCaps";
-$F_NAMES_LOCAL["SpawnItem"] = "SpawnItem";
-$F_NAMES_LOCAL["TeleportActor"] = "TeleportActor";
-$F_NAMES_LOCAL["KillTarget"] = "KillTarget";
-$F_NAMES_LOCAL["IncreaseWalkSpeed"] = "IncreaseWalkSpeed";
-$F_NAMES_LOCAL["DecreaseWalkSpeed"] = "DecreaseWalkSpeed";
-$F_NAMES_LOCAL["StopWalk"] = "StopWalk";
-$F_NAMES_LOCAL["TravelTo"] = "TravelTo";
-$F_NAMES_LOCAL["WaitHere"] = "WaitHere";
-$F_NAMES_LOCAL['ReleaseWait'] = 'ReleaseWait';
-$F_NAMES_LOCAL["TakeCapsFromPlayer"] = "TakeCapsFromPlayer";
-$F_NAMES_LOCAL["FollowPlayer"] = "Follow_#PLAYER_NAME#";
-$F_NAMES_LOCAL["StopFollowing"] = "Stop_Following_#PLAYER_NAME#";
-$F_NAMES_LOCAL["ComeCloser"] = "ComeCloser";
-$F_NAMES_LOCAL["GiveCapsTo"] = "GiveCapsTo";
-$F_NAMES_LOCAL["TakeItemFromPlayer"] = "TakeItemFromPlayer";
-$F_NAMES_LOCAL["GiveItemTo"] = "GiveItemTo";
-$F_NAMES_LOCAL["PickupItem"] = "PickupItem";
-$F_NAMES_LOCAL["MakeFollower"] = "Join_#PLAYER_NAME#_Party";
-
-$F_NAMES_LOCAL["Consume"] = "Consume";
-$F_NAMES_LOCAL["EquipItem"] = "EquipItem";
-$F_NAMES_LOCAL["UnequipItem"] = "UnequipItem";
-
-$F_NAMES_LOCAL["EndConversation"] = "EndConversation";
-
 if (function_exists('synthNormalizeActionCatalogDisplayActionName')) {
     foreach ($F_NAMES_LOCAL as $functionCode => $functionName) {
         $F_NAMES_LOCAL[$functionCode] = synthNormalizeActionCatalogDisplayActionName($functionName);
@@ -535,475 +395,29 @@ if (function_exists('synthNormalizeActionCatalogDisplayActionName')) {
 
 synthTraceFunctionsIncludePhase(__LINE__, 'function_catalog_build_start', $startTime);
 
-\Synth\Bootstrap::set('FUNCTIONS', [
-    [
-        "name" => $F_NAMES_LOCAL["MoveTo"],
-        "description" => $F_DESCRIPTIONS_LOCAL["MoveTo"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Visible nearby target NPC, actor, or being. Do not use this for places, buildings, cities, doors, or locations.",
-                    "enum" => \Synth\Bootstrap::has('FUNCTION_PARM_MOVETO') ? \Synth\Bootstrap::config('FUNCTION_PARM_MOVETO') : [],
-                ],
-            ],
-            "required" => ["target"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Barter"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Barter"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "The player being sold to.",
-                ],
-                "item" => [
-                    "type" => "string",
-                    "description" => "Exact name of an item in your own <inventory>. One unit is offered.",
-                ],
-                "amount" => [
-                    "type" => "integer",
-                    "description" => "Price in caps, a whole number from 1 to 100000 that fits the item's value.",
-                ],
-            ],
-            "required" => ["target", "item", "amount"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["OpenInventory"],
-        "description" => $F_DESCRIPTIONS_LOCAL["OpenInventory"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Attack"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Attack"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Target NPC, Actor, or being",
-                ],
-            ],
-            "required" => ["target"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Follow"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Follow"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Target NPC, Actor, or being",
-                ],
-            ],
-            "required" => ["target"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Inspect"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Inspect"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Nearby NPC, actor, or being to inspect more closely",
-                    "enum" => \Synth\Bootstrap::has('FUNCTION_PARM_INSPECT') ? \Synth\Bootstrap::config('FUNCTION_PARM_INSPECT') : [],
-                ],
-            ],
-            "required" => ["target"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["InspectSurroundings"],
-        "description" => $F_DESCRIPTIONS_LOCAL["InspectSurroundings"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["CheckInventory"],
-        "description" => $F_DESCRIPTIONS_LOCAL["CheckInventory"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Literal item name or FormID text to match, not an actor or category. Leave empty to return all captured inventory stacks.",
-                ],
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["SheatheWeapon"],
-        "description" => $F_DESCRIPTIONS_LOCAL["SheatheWeapon"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["TravelTo"],
-        "description" => $F_DESCRIPTIONS_LOCAL["TravelTo"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "location" => [
-                    "type" => "string",
-                    "description" => "Building, city, door, or other location to travel to.",
-
-                ],
-            ],
-            "required" => ["location"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["TakeASeat"],
-        "description" => $F_DESCRIPTIONS_LOCAL["TakeASeat"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["ReadQuests"],
-        "description" => $F_DESCRIPTIONS_LOCAL["ReadQuests"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "id_quest" => [
-                    "type" => "string",
-                    "description" => "Specific quest to read. Leave blank to read current quests.",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["IncreaseWalkSpeed"],
-        "description" => $F_DESCRIPTIONS_LOCAL["IncreaseWalkSpeed"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "speed" => [
-                    "type" => "string",
-                    "description" => "Speed",
-                    "enum" => ["run", "jog"],
-                ],
-
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["DecreaseWalkSpeed"],
-        "description" => $F_DESCRIPTIONS_LOCAL["DecreaseWalkSpeed"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "speed" => [
-                    "type" => "string",
-                    "description" => "Speed",
-                    "enum" => ["jog", "walk"],
-                ],
-
-            ],
-            "required" => [],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["StopWalk"],
-        "description" => $F_DESCRIPTIONS_LOCAL["StopWalk"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "action",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["WaitHere"],
-        "description" => $F_DESCRIPTIONS_LOCAL["WaitHere"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    ['name'=>$F_NAMES_LOCAL['ReleaseWait'],'description'=>$F_DESCRIPTIONS_LOCAL['ReleaseWait'],
-        'parameters'=>['type'=>'object','additionalProperties'=>false,'properties'=>(object)[],'required'=>[]]],
-    [
-        "name" => $F_NAMES_LOCAL["TakeCapsFromPlayer"],
-        "description" => $F_DESCRIPTIONS_LOCAL["TakeCapsFromPlayer"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "amount" => [
-                    "type" => "string",
-                    "description" => "Caps amount to take from #PLAYER_NAME#.",
-                ],
-            ],
-            "required" => ["amount"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["FollowPlayer"],
-        "description" => $F_DESCRIPTIONS_LOCAL["FollowPlayer"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["StopFollowing"],
-        "description" => $F_DESCRIPTIONS_LOCAL["StopFollowing"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["ComeCloser"],
-        "description" => $F_DESCRIPTIONS_LOCAL["ComeCloser"],
-        "properties" => [
-            "target" => [
-                "type" => "string",
-                "description" => "Keep it blank",
-            ],
-        ],
-        "required" => [""],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["GiveCapsTo"],
-        "description" => $F_DESCRIPTIONS_LOCAL["GiveCapsTo"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Target NPC, Actor, or #PLAYER_NAME# who receives the caps.",
-                ],
-                "item" => [
-                    "type" => "string",
-                    "description" => "Optional caps amount as a number string if amount is not used.",
-                ],
-                "amount" => [
-                    "type" => "integer",
-                    "description" => "Caps amount to give.",
-                ],
-            ],
-            "required" => ["target"],
-        ]
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["GiveItemTo"],
-        "description" => $F_DESCRIPTIONS_LOCAL["GiveItemTo"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Target NPC, Actor, or being to receive the item",
-                ],
-                "item" => [
-                    "type" => "string",
-                    "description" => "REQUIRED: Exact name of item from <inventory> tag. Must match item name exactly.",
-                ],
-                "amount" => [
-                    "type" => "integer",
-                    "description" => "Number of items to give (default: 1). Cannot exceed quantity in <inventory>.",
-                ],
-            ],
-            "required" => ["target", "item"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["TakeItemFromPlayer"],
-        "description" => $F_DESCRIPTIONS_LOCAL["TakeItemFromPlayer"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Player who explicitly offered the gift; always use Player",
-                ],
-                "item" => [
-                    "type" => "string",
-                    "description" => "REQUIRED: Exact name of item from the captured player inventory. Must match item name exactly.",
-                ],
-                "amount" => [
-                    "type" => "integer",
-                    "description" => "Number of items to accept (default: 1). Cannot exceed quantity in <inventory>.",
-                ],
-            ],
-            "required" => ["target", "item"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["PickupItem"],
-        "description" => $F_DESCRIPTIONS_LOCAL["PickupItem"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Target actor (leave empty for PickupItem)",
-                ],
-                "item" => [
-                    "type" => "string",
-        "description" => "REQUIRED: Exact RefID:ItemName from <nearby_items> or from the representative RefID shown in ITEM DESCRIPTIONS when nearby items are grouped (e.g., 0x12345:9mm Pistol). Must match format exactly.",
-                ],
-                "amount" => [
-                    "type" => "integer",
-                    "description" => "Optional quantity to pick up when multiple matching items are stacked or grouped.",
-                ],
-            ],
-            "required" => ["item"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["MakeFollower"],
-        "description" => $F_DESCRIPTIONS_LOCAL["MakeFollower"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Consume"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Consume"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "REQUIRED: Exact name of the food, drink, chem, or aid item from <inventory> to consume.",
-                ],
-                "item" => [
-                    "type" => "string",
-                    "description" => "Optional fallback copy of the same inventory item name if target is empty.",
-                ],
-            ],
-            "required" => ["target"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["Relax"],
-        "description" => $F_DESCRIPTIONS_LOCAL["Relax"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => new stdClass(),
-            "required" => [],
-            "additionalProperties" => false,
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["EquipItem"],
-        "description" => $F_DESCRIPTIONS_LOCAL["EquipItem"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "item" => [
-                    "type" => "string",
-                    "description" => "Exact weapon or wearable item name from <inventory> to equip.",
-                ],
-            ],
-            "required" => ["item"],
-        ],
-    ],
-    [
-        "name" => $F_NAMES_LOCAL["UnequipItem"],
-        "description" => $F_DESCRIPTIONS_LOCAL["UnequipItem"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "item" => [
-                    "type" => "string",
-                    "description" => "Exact currently equipped weapon or wearable item name from <inventory> to remove.",
-                ],
-            ],
-            "required" => ["item"],
-        ],
-    ],
-
-    [
-        "name" => $F_NAMES_LOCAL["EndConversation"],
-        "description" => $F_DESCRIPTIONS_LOCAL["EndConversation"],
-        "parameters" => [
-            "type" => "object",
-            "properties" => [
-                "target" => [
-                    "type" => "string",
-                    "description" => "Keep it blank",
-                ],
-            ],
-            "required" => [""],
-        ],
-    ],
-]);
+// The visible targets a request found (prompt.includes.php) still narrow MoveTo and Inspect, as before.
+$synthRuntimeTargetEnums = [
+    'MoveTo' => \Synth\Bootstrap::has('FUNCTION_PARM_MOVETO') ? \Synth\Bootstrap::config('FUNCTION_PARM_MOVETO') : [],
+    'Inspect' => \Synth\Bootstrap::has('FUNCTION_PARM_INSPECT') ? \Synth\Bootstrap::config('FUNCTION_PARM_INSPECT') : [],
+];
+$synthFunctionEntries = [];
+foreach (\Synth\Managers\ActionsManager\ActionRegistry::declarations() as $synthActionDeclaration) {
+    $synthParameters = $synthActionDeclaration->parameters;
+    if (isset($synthRuntimeTargetEnums[$synthActionDeclaration->code], $synthParameters['properties']['target'])) {
+        $synthParameters['properties']['target']['enum'] = is_array($synthRuntimeTargetEnums[$synthActionDeclaration->code])
+            ? $synthRuntimeTargetEnums[$synthActionDeclaration->code] : [];
+    }
+    if (($synthParameters['properties'] ?? null) === []) {
+        $synthParameters['properties'] = (object) [];
+    }
+    $synthFunctionEntries[] = [
+        'name' => $F_NAMES_LOCAL[$synthActionDeclaration->code],
+        'description' => $F_DESCRIPTIONS_LOCAL[$synthActionDeclaration->code],
+        'parameters' => $synthParameters,
+    ];
+}
+\Synth\Bootstrap::set('FUNCTIONS', $synthFunctionEntries);
+unset($synthActionDeclaration, $synthParameters, $synthFunctionEntries, $synthRuntimeTargetEnums);
 
 synthTraceFunctionsIncludePhase(__LINE__, 'function_catalog_build_done', $startTime);
 
@@ -1013,6 +427,10 @@ synthTraceFunctionsIncludePhase(__LINE__, 'function_catalog_build_done', $startT
 // Converts a server action code to the exact capability the connected native runtime advertised.
 function synthActionCapabilityForCode(string $codeName): string
 {
+    $declaration = \Synth\Managers\ActionsManager\ActionRegistry::find($codeName);
+    if ($declaration !== null) {
+        return $declaration->capability;
+    }
     if ($codeName === 'Inspect') {
         return 'action.inspect_actor';
     }

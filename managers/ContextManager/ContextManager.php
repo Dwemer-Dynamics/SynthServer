@@ -56,6 +56,12 @@ final class ContextManager
         if ($line !== '') $situation['condition_line'] = $line;
         // Explicit public address: the player spoke to everyone in the audience, not to this responder alone.
         if (\synth_control_everyone_input($request->event)) $situation['addressed_everyone'] = true;
+        // How this responder currently sees the player (owner decision 2026-12-08), only while the relationship system is on.
+        if ($character !== null) {
+            $attitude = \Synth\Managers\Relationships\RelationshipPlayerAttitude::forPrompt($this->db,
+                strval($request->context['target']['playthrough_id'] ?? ''), $character->identityId);
+            if ($attitude !== null) $situation['player_attitude'] = $attitude;
+        }
         return $situation;
     }
 

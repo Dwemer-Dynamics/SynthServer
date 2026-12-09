@@ -8,8 +8,12 @@ hero inside the gutters.
 ## Navigation: `ui/nav.php`
 
 `ui/nav.php` holds every tab list (`settings`, `hub`, `control`, `roleplay`,
-`diaries`) and the top menus (`menus`: Roleplay, Diaries, Configuration, Control
-Panel). It is include-only. Two readers draw from it:
+`diaries`) and the top menus in chevo's shape (`menus`): Playthrough, Diaries
+(a top-level menu by owner decision), World (Characters; Places & Lore),
+Settings (Settings; AI & Voice) and Control Panel (Diagnostics; Monitoring;
+Data & Tools). The menus only regroup the lists' items by key (`$pick`); the
+lists stay the legacy hubs' own tab rows. It is include-only. Two readers draw
+from it:
 
 - the Slim/Twig dashboard, as the Twig global `nav`
   (`ui/templates/components/top-nav.twig` and `synth-nav.twig`);
@@ -21,7 +25,47 @@ Panel). It is include-only. Two readers draw from it:
 Each tab's `href` is its current URL below `/ui`. `page` names the script the
 tab shows, so a page opened on its own still marks its menu and tab; `default`
 is the tab a hub opens without `?tab=`; a menu's `also` lists pages without a
-tab of their own. No filename list lives anywhere else. Add a tab here once.
+tab of their own; `route` marks a tab ported to the Slim/Twig dashboard (its
+`href` is the Slim URL, and the Control Panel hub opens it as a page instead of
+an iframe). No filename list lives anywhere else. Add a tab here once.
+
+## Slim/Twig pages (R11 foundation)
+
+The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
+`ui/assets/css`:
+
+- **Routes and page tables** (`ui/public/index.php`): `/configuration?tab=`
+  (`$configurationPages`), `/?section=home|roleplay|control&tab=`
+  (`$sectionPages`), `/tts-studio` (`$studioPage`) and `/entity/{entity}` (a
+  read-only record browser for any generic edit API entity). An entry names its
+  template, the menu and tab it marks, `no_store` and an optional named
+  `loader` (`$dataLoaders`). A tab with no page yet answers 302 to its legacy
+  page, and an unknown tab to the section's legacy home. Until the cutover
+  (R13) the bare `/ui/` stays legacy; `ui/index.php` hands a request with
+  `?section=` to the Slim app.
+- **Legacy redirects** (`ui/public/legacy-redirects.php`): one table of old
+  URLs that now open a Slim page. The Slim side reads it as `$legacyRedirect`;
+  an old `ui/*.php` script calls `synth_legacy_redirect_send()` before any
+  bootstrap work. Each port adds its rows.
+- **Templates**: a page extends `layouts/page.twig` and sets `page.key`, which
+  becomes `data-page` on the root next to `data-ui-base`, `data-api-base`
+  (`/api/v1/edit`) and `data-api-root` (`/api/v1`).
+- **Script**: one `SynthUi.page(key, ctx => …)` module per page
+  (`ui/assets/lib/README.md`); the module fetches its data from `/api/v1`.
+  Writes to the edit API carry `X-Synth-Request: edit-api`
+  (`{purpose: SynthUi.api.EDIT}`).
+- **Styles**: `ui/assets/css/tokens.css` (all `--synth-*` tokens, including the
+  space, radius and font steps; `synth-theme.css` imports it), then
+  `ui/assets/app.css` (36px controls, buttons, tables, dialogs, callouts, pills
+  and the toast; Slim pages only), the page's own CSS, then `page-shell.css`.
+- **Check**: `node tools/ui-browser-check.mjs --base <dev server> <routes…>`
+  loads each route at 1920px and 390px and fails on console errors, failed
+  loads, sideways scroll, unfolded menus at 1000px and below, or menus that move
+  between routes.
+
+The first page on this pattern is System Health
+(`/ui/?section=control&tab=health`); `ui/system_health.php` and
+`control_panel.php?tab=health` answer 302 there.
 
 ## Page shell: `ui/assets/page-shell.css`
 
@@ -45,5 +89,6 @@ legacy pages).
 - The active menu and tab are marked by colour and an inset underline only, so
   marking one never moves the layout.
 
-Check a new or changed page at 1920px and 390px wide: the header sits 10% from
-each side on desktop, and nothing scrolls sideways on a phone.
+Check a new or changed page at 1920px and 390px wide (`tools/ui-browser-check.mjs`):
+the header sits 10% from each side on desktop, and nothing scrolls sideways on a
+phone.

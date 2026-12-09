@@ -9,6 +9,7 @@ namespace Synth\Api\V2;
 use Synth\Bootstrap;
 use Synth\Managers\LocationManager\LocationCatalog;
 use Synth\Managers\LocationManager\LocationStore;
+use Synth\Managers\NpcRegistration\RuntimeActorService;
 
 require_once dirname(__DIR__, 2).'/lib/request.php';
 require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
@@ -33,6 +34,9 @@ final class Dispatcher
             // A save signal carries no turn: it is validated and recorded through the session manager, takes no request claim
             // and replays freely (the record is idempotent per save).
             if ($route === 'save_created') { self::saveCreated($app, $output, $event); return; }
+            // Runtime actor registration, retirement and post-load sync: validated by ingress, checked against the session and
+            // written in their own transactions; idempotent, so no request claim (RuntimeActorService).
+            if ($route === 'runtime_actor') { self::runtimeActor($app, $output, $event); return; }
             $legacy(synthPlayer2HealthMarkGameActivity(...));
             $claim = synth_protocol_claim_request($app->db, $event, true);
             if (($claim['status'] ?? '') === 'replay') { synth_protocol_emit_replay($claim); return; }
@@ -85,6 +89,18 @@ final class Dispatcher
     {
         $app->sessions()->saveCreated($event);
         $output->ack('save_created_accepted');
+    }
+
+    // identity.runtime_actors: one runtime_actor_result status line per registered actor (one for a retire or a sync), each
+    // carrying its runtime-actor-result.schema.json detail as JSON, then the end of the stream.
+    private static function runtimeActor(Bootstrap $app, ProtocolOutput $output, array $event): void
+    {
+        $results = RuntimeActorService::over($app->db)->handle($event);
+        foreach ($results as $index => $result) {
+            $output->emit('status', 'status:'.($index + 1), ['code' => RuntimeActorService::STATUS_CODE,
+                'detail' => json_encode($result, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+        }
+        $output->complete();
     }
 
     // Legacy compatibility for one adapter call: the game-activity marker (player2 health options), the TTS

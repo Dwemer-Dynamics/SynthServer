@@ -12,7 +12,9 @@
  *
  * Hrefs are relative to the UI base path (/ui) and point at each page's current URL. `page` is the script a tab
  * shows (relative to ui/), so a page opened on its own still marks its tab and menu. `default` marks the tab a hub
- * opens with no ?tab=. Icons are shown in navigation only.
+ * opens with no ?tab=. `route` marks a tab ported to the Slim/Twig dashboard: its href is the Slim URL, ui/public/index.php
+ * has a page for it, and the legacy hubs open it as a page instead of switching an iframe to it. Icons are shown in
+ * navigation only.
  *
  * This file is include-only: .htaccess does not serve it.
  */
@@ -62,9 +64,10 @@ $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
         ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/control_panel.php?tab=srvlogs', 'page' => 'server_logs.php', 'default' => true],
         ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/control_panel.php?tab=requests', 'page' => 'request_logs.php'],
-        ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/control_panel.php?tab=health', 'page' => 'system_health.php'],
+        ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'page' => 'system_health.php', 'route' => true],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'WorldKnowledge Audit', 'href' => '/control_panel.php?tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php'],
         ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/control_panel.php?tab=rellogs', 'page' => 'relationship_logs.php'],
+        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/control_panel.php?tab=relationships', 'page' => 'relationships.php'],
     ]],
     ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
         ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/control_panel.php?tab=audit', 'page' => 'audit.php'],
@@ -96,25 +99,73 @@ $navigation['roleplay'] = [
     ]],
 ];
 
-// The Diaries menu: top level until the owner decides whether it moves under Roleplay.
+// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus.
 $navigation['diaries'] = [
     ['key' => 'diaries', 'label' => 'Diaries', 'items' => [
         ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/diaries.php', 'page' => 'diaries.php', 'default' => true],
     ]],
 ];
 
-// The SYNTH top menus in bar order (components/top-nav.twig, ui/tmpl/nav_bridge.php), each with its icon and
-// sections. Home is the brand image. The "Pages" menu of narrow screens lists the same sections in the same order,
-// and the row under the bar shows the sections of the page's own menu. `also` lists the pages (relative to ui/) that
-// have no tab of their own but belong to the menu, so the bar still marks it there.
-$navigation['menus'] = [
-    ['key' => 'roleplay', 'label' => 'Roleplay', 'icon' => '🎭', 'sections' => $navigation['roleplay'],
-        'also' => ['diarylog.php', 'diary_book.php', 'image_gallery.php']],
-    ['key' => 'diaries', 'label' => 'Diaries', 'icon' => '📔', 'sections' => $navigation['diaries']],
-    ['key' => 'configuration', 'label' => 'Configuration', 'icon' => '⚙️', 'sections' => $navigation['hub'],
-        'also' => ['synth_setup.php', 'quickstart.php']],
-    ['key' => 'control', 'label' => 'Control Panel', 'icon' => '🛠️', 'sections' => $navigation['control'],
-        'also' => ['index.php', 'tests/tts-test.php', 'tests/stt-test.php']],
+// The SYNTH top menus, regrouped in chevo's shape (abeiro/chevo ui/nav.php): Playthrough, World (Characters; Places &
+// Lore), Settings (Settings; AI & Voice) and Control Panel (Diagnostics; Monitoring; Data & Tools), plus Diaries, which
+// stays a top-level menu (owner decision). The hub, Control Panel, Roleplay and Diaries lists above stay the routing
+// source and the legacy hubs' own tab rows; `$pick` only regroups their items by key, so each tab keeps one label,
+// icon and href. A key is looked up in the named list only, so the two `pipvision` tabs (ITT and the gallery) never
+// collide.
+$pick = static function (string $list, array $keys) use (&$navigation): array {
+    $source = [];
+    foreach ($navigation[$list] as $entry) {
+        foreach ($entry['items'] ?? [$entry] as $item) {
+            $source[$item['key']] = $item;
+        }
+    }
+    $items = [];
+    foreach ($keys as $key) {
+        if (!isset($source[$key])) {
+            throw new LogicException('ui/nav.php: a SYNTH menu names an unknown ' . $list . ' tab: ' . $key);
+        }
+        $items[] = $source[$key];
+    }
+    return $items;
+};
+$navigation['synth'] = [
+    // The playthrough's own pages: the player, then every Roleplay tab. SYNTH Diaries keeps marking the Diaries menu.
+    ['key' => 'playthrough', 'menu' => 'playthrough', 'label' => 'Playthrough', 'items' => array_merge(
+        $pick('settings', ['player']),
+        $pick('roleplay', ['eventlog', 'responselog', 'adventure', 'memory', 'diaries', 'pipvision', 'quests'])
+    )],
+    ['key' => 'characters', 'menu' => 'world', 'label' => 'Characters', 'items' => array_merge(
+        $pick('settings', ['npc', 'narrator', 'profiles']),
+        $pick('hub', ['npcbio'])
+    )],
+    ['key' => 'places-lore', 'menu' => 'world', 'label' => 'Places & Lore', 'items' => $pick('hub',
+        ['worldknowledge', 'items', 'actions'])],
+    ['key' => 'settings', 'menu' => 'settings', 'label' => 'Settings', 'items' => array_merge(
+        $pick('settings', ['globals']),
+        $pick('hub', ['prompts', 'serverplugins', 'extensions'])
+    )],
+    ['key' => 'ai-voice', 'menu' => 'settings', 'label' => 'AI & Voice', 'items' => $pick('hub',
+        ['llm', 'ttscfg', 'xtts', 'sttcfg', 'pipvision', 'keys'])],
 ];
+
+// The top bar's menus in bar order (components/top-nav.twig, ui/tmpl/nav_bridge.php), each with its icon and sections.
+// Home is the brand image. The "Pages" menu of narrow screens lists the same sections in the same order, and the row
+// under the bar shows the sections of the page's own menu. `also` lists the pages (relative to ui/) that have no tab of
+// their own but belong to the menu, so the bar still marks it there.
+$navigation['menus'] = [];
+foreach ([
+    'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮', 'also' => ['diarylog.php', 'diary_book.php', 'image_gallery.php']],
+    'diaries' => ['label' => 'Diaries', 'icon' => '📔'],
+    'world' => ['label' => 'World', 'icon' => '🗺️'],
+    'settings' => ['label' => 'Settings', 'icon' => '⚙️', 'also' => ['synth_setup.php', 'quickstart.php']],
+    'control' => ['label' => 'Control Panel', 'icon' => '🛠️', 'also' => ['index.php', 'tests/tts-test.php', 'tests/stt-test.php']],
+] as $key => $menu) {
+    if ($key === 'control' || $key === 'diaries') {
+        $sections = $navigation[$key];
+    } else {
+        $sections = array_values(array_filter($navigation['synth'], static fn (array $section): bool => $section['menu'] === $key));
+    }
+    $navigation['menus'][] = $menu + ['key' => $key, 'sections' => $sections];
+}
 
 return $navigation;

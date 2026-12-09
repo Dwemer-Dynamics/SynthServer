@@ -2,6 +2,20 @@
 
 require_once __DIR__.'/synth_relationship_jobs.php';
 
+// relationship.evaluation.context (extension API 1.2): enabled extensions may add up to 8 short lines about something the two
+// NPCs shared before this exchange. HookResults checks every result; any failure gives no lines. Runs in the worker only.
+function synth_relationship_evaluation_context_lines(array $input): array
+{
+    $ids=$input['interaction']['actor_ids'] ?? [];
+    if (!is_int($ids['speaker'] ?? null) || !is_int($ids['listener'] ?? null)) return [];
+    $hook=\Synth\Managers\ExtensionManager\Hooks::RELATIONSHIP_EVALUATION_CONTEXT;
+    if (!\Synth\Managers\ExtensionManager\ExtensionManager::wants($hook)) return [];
+    $result=\Synth\Managers\ExtensionManager\ExtensionManager::filterHook($hook,['playthrough_id'=>strval($input['context']['playthrough_id'] ?? ''),
+        'source_character_id'=>$ids['speaker'],'target_character_id'=>$ids['listener'],
+        'gamets'=>intval($input['context']['world']['game_time_ticks'] ?? 0),'lines'=>[]]);
+    return array_slice(array_values(array_map('strval',$result['lines'] ?? [])),0,\Synth\Managers\ExtensionManager\HookResults::MAX_CONTEXT_LINES);
+}
+
 // Pair evidence is data for an evaluator, not a prompt to impersonate either NPC or infer physical hearing.
 function synth_relationship_interaction_prompt(array $input): array
 {
@@ -13,8 +27,12 @@ function synth_relationship_interaction_prompt(array $input): array
         || !is_bool($input['writable']['speaker'] ?? null) || !is_bool($input['writable']['listener'] ?? null)) {
         throw new InvalidArgumentException('Invalid frozen NPC interaction prompt');
     }
-    $evidence=['participants'=>$input['interaction']['participants'],'relationships'=>$input['interaction']['relationships'],
+    $evidence=['participants'=>$input['interaction']['participants'],
+        'relationships'=>array_map('synth_relationship_prompt_state',$input['interaction']['relationships']),
         'writable'=>$input['writable'],'dialogue'=>array_column($input['lines'],'entry')];
+    // relationship.evaluation.context: extension lines reach this prompt only, never the frozen input or a stored row.
+    $context=synth_relationship_evaluation_context_lines($input);
+    if ($context!==[]) $evidence['context']=$context;
     $json=json_encode($evidence,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
     if (strlen($json)>262144) throw new LengthException('NPC interaction prompt too large');
     return [

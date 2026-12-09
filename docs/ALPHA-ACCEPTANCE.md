@@ -450,7 +450,7 @@ Earlier unchecked scenarios below remain separate unless explicitly covered here
 Status: **OPEN**. Unchecked items remain open. The historical feature baseline was `bcb0c06`
 with client `f34da88`; see [HANDOFF.md](HANDOFF.md#current-cleanup-source) for current cleanup
 branches. HTTP tests, PHPUnit and the release audit are prerequisites. They are not game
-evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/ALPHA-ACCEPTANCE.md`.
+evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/design/ALPHA-ACCEPTANCE.md`.
 
 ## Current dialogue return fixes
 

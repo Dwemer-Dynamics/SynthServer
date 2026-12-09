@@ -33,6 +33,14 @@ final class NpcRuntimeActorDao
             ->findOneBy(['playthroughId' => $playthroughId, 'lastFormId' => strtoupper($formId), 'status' => 'active']);
     }
 
+    /** The ids of a playthrough's active actors (post-load sync marks the ones the save no longer holds). @return list<string> */
+    public function activeIds(string $playthroughId): array
+    {
+        return array_map('strval', $this->connection()->fetchFirstColumn(
+            "SELECT runtime_actor_id::text FROM public.core_npc_runtime_actor WHERE playthrough_id = :playthrough_id AND status = 'active'
+              ORDER BY runtime_actor_id", ['playthrough_id' => $playthroughId]));
+    }
+
     /** How many runtime actors a playthrough holds in any status (the registry cap counts them all). */
     public function countForPlaythrough(string $playthroughId): int
     {
