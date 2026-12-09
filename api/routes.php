@@ -49,6 +49,9 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
+    'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
+    'control/server-logs/assist' => [['GET', 'HEAD', 'POST'], 'control/server-logs.php'],
 ];
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
