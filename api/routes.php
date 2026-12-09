@@ -84,6 +84,12 @@ if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
     return;
 }
 
+// What one NPC inherits, for the NPC editor (private thoughts, dynamic profile, its relationships playthrough); read only.
+if (preg_match('#^edit/npc/[^/]+/settings$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/npc-settings.php';
+    return;
+}
+
 // Authored relationships of a playthrough (docs/AUTHORED-RELATIONSHIPS.md): list, pair read and replace, player attitude and
 // build preview. They hold private notes, so they answer their own gates.
 if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1) {
