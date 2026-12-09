@@ -8,7 +8,8 @@ namespace Synth\Managers\Notification;
 final class NotifyHint
 {
     public const SCHEMA = 'synth.notify.hint.v1';
-    public const TOPICS = ['speech'];
+    // speech: stored speech changed; location_catalog.sync_requested: the location catalog wants a fresh export from the game.
+    public const TOPICS = ['speech', 'location_catalog.sync_requested'];
 
     public static function welcome(): string
     {

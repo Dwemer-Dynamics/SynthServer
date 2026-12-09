@@ -1,9 +1,10 @@
 # Location catalog
 
-**Status: design (DRAFT). The wire contract and the server's accept-and-log path are implemented; storage and prompt use are not.**
-Nothing here is verified in game. The paired SYNTH change has the protocol, codec, negotiation and the engine-free export
-logic, tested without the game; the game reader and the export trigger are **not written** (see that repository's
-`docs/LOCATION-CATALOG.md`), and the capability is not advertised yet, so no server receives this event from a real client.
+**Status: implemented (P03), not verified in game.** The server stores the catalog (`managers/LocationManager/LocationStore.php`),
+answers an init with a sync verdict, wakes the game to re-export, and adds a place note and a `nearby` line to native turns.
+The paired SYNTH change adds the flat game reader, the Utilities trigger, the first-entry upsert and the automatic export, and
+advertises the capability on the flat lane only. No export from a real game has been checked yet, so the **(confirm)** items of
+section 2 (keyword list, marker sources, discovered state) are still the design's reading.
 
 Today the server knows only the player's own place: [LOCATION-ANCESTRY.md](LOCATION-ANCESTRY.md) carries the current
 `BGSLocation` and its parent chain inside a context. It knows nothing about any other place, so an NPC asked "where is
@@ -105,9 +106,11 @@ Contract files (mirrored byte-for-byte in the SYNTH client): `protocol/v2/schema
 - **Event** `location_catalog`, protocol v2 only, **unbound** (`context_sequence` is 0) because it describes the game, not a
   scene. It carries the normal envelope (session, request, turn, generation, runtime variant, capabilities).
 - **Capability** `world.location_catalog`. The init acknowledgement carries `location_catalog: true` only when the init listed
-  it **and the server stores the catalog** (`LocationCatalog::STORES`, false until storage lands, so no client is told to export
-  into a server that would drop the data); an older server never receives the event, and an older client never sees the flag. Flat and VR use the same fields. The
-  client advertises it only for a runtime lane whose adapter can read the data (flat first).
+  it **and the server stores the catalog** (`LocationCatalog::STORES`, now true); an older server never receives the event, and an
+  older client never sees the flag. Flat and VR use the same fields. The client advertises it only for a runtime lane whose
+  adapter can read the data (flat only).
+- **Sync verdict** `location_sync: {"needs_sync": bool, "reason": "empty"|"never_exported"|"load_order_changed"|null}` rides on
+  the same init acknowledgement, only beside `location_catalog: true` (section 3.3).
 - **Payload** `mode`, `playthrough_id`, `locations`, and for a batch `export_id`, `sequence`, `final`.
   - `batch`: 1 to 50 locations; `export_id`, `sequence` and `final` required. The client sends the next batch after the
     answer, so a slow server paces the export; `final` marks the last one. Fifty keeps the worst case (50 locations x 32
@@ -125,26 +128,48 @@ A shape violation refuses the whole request (`422`, `invalid_payload`, the same 
 server answers `200` with a `status` line, code `location_catalog_accepted`, whose `detail` is a JSON string:
 
 ```json
-{"received":5,"valid":2,"markers":3,"refused":[{"index":2,"reason":"duplicate_ref"}],"stored":false}
+{"received":5,"valid":2,"markers":3,"refused":[{"index":2,"reason":"duplicate_ref"}],"stored":true,"inserted":1,"updated":0,"unchanged":1}
 ```
 
 `refused` lists at most 16 records, each with its index in the request and a reason that does not stop the others:
 `duplicate_ref` (the location appears earlier in the request), `self_parent`, `duplicate_marker` (the same marker type and
-reference twice). `stored` is `false` until storage exists; when it does, the counts become `stored`, `updated` and
-`unchanged` and a refused reason list stays the same. The client treats any `200` as "send the next batch" and any other result
+reference twice), `unknown_plugin` (the plugin is not in the loaded-plugin manifest of this session's init) and
+`invalid_light_form` (a light plugin's form past 12 local bits). `markers` counts the stored markers; a marker whose reference,
+cell or worldspace names an unknown plugin is skipped. `inserted`, `updated` and `unchanged` count the valid records. A request
+from a session that is not the active generation of an initialized session writes nothing and ends with the terminal status
+`location_catalog_session_inactive`. The client treats any `200` acknowledgement as "send the next batch" and any other result
 as a failed batch.
 
 ### 3.2 Idempotency and ordering
 
-Until storage exists a request writes nothing, so it takes no request claim and replays freely. When storage exists the
-operation is a set of keyed upserts (same location, same result), so a replayed batch is harmless; the request still gets the
-shared claim so the generation and supersession rules apply. Batches of one export are applied in `sequence` order but each is
-independent: a missing earlier batch never makes a later one invalid, because parents are linked by reference.
+The operation is a set of keyed upserts with a content hash (same record, same hash, no write), so a replayed batch reports
+every record `unchanged` and changes nothing. It therefore takes no request claim; instead the store checks that the event's
+session is active at the event's generation. Batches of one export are independent: a missing earlier batch never makes a later
+one invalid, because parents are linked by reference and recomputed over the whole catalog.
+
+### 3.3 Keeping the catalog in sync
+
+`core_location_catalog_state` (one row) records the last export that reached its `final` batch: its id, the number of game
+locations then, and a fingerprint of the session's loaded plugins (SHA-256 of the sorted, lower-cased, unique plugin names, one
+per line; order does not matter because rows are plugin-local). An init that is granted the catalog also gets `location_sync`,
+judged against that init's own `payload.plugins`:
+
+- `empty`: no game location is stored;
+- `never_exported`: locations exist (from first-entry upserts) but no export reached its final batch;
+- `load_order_changed`: the plugin set differs from the last complete export;
+- `null` with `needs_sync: false` otherwise.
+
+The client exports automatically when told `needs_sync`, and never polls. During a session the server can also ask: after a
+first-entry upsert, when the verdict still says `needs_sync`, it publishes the notify wake hint
+`{"type":"wake","topic":"location_catalog.sync_requested"}` (`notify-hint.schema.json`), at most once every ten minutes across
+all sessions (`sync_requested_at`). The hint is best effort; a client without the wake channel still gets the verdict at its next
+init.
 
 ## 4. Storage addendum for PR #63
 
-Implement **only** after step 3 (catalogs) has landed on `codex/schema-redesign`; this section is the request for that step.
-It does not add a legacy table or legacy `$db->` SQL. The existing flat `synth.locations` table (name, formid, worldspace) is
+Implemented in P03 on the tables the baseline already created, plus `core_location_catalog_state` (migration
+`Version20261208140000`). It adds no legacy table and no legacy `$db->` SQL; the store's one transaction uses the shared
+session's `BEGIN`/`COMMIT`, because the DBAL shared-session driver refuses `transactional()`. The existing flat `synth.locations` table (name, formid, worldspace) is
 what the step already replaces; this design says what it becomes.
 
 Conventions from SCHEMA-REDESIGN: `public.core_*`, one `Abstract*` mapping, one system class and one DAO per table family,
@@ -220,7 +245,13 @@ Edit API and UI for the catalog, curated/authored locations, the generic "where 
 `data_functions.php` destination lookup (`FROM locations ORDER BY sim`) onto `LocationDAO` are later steps; they need the
 catalog first.
 
-## 5. Prompt use (after storage; not implemented)
+## 5. Prompt use
+
+Implemented: items 1, 2, 4 and 5 below (`LocationVicinity`), behind the setting `location.vicinity` (stored as
+`LOCATION_VICINITY` until the dotted settings registry of CONFIG-SCOPES.md exists; on by default). The place note is appended to
+the ancestry line and never said without it; the nearby line is the situation's `nearby` value, up to three discovered places
+within about 1.2 km. Without a player position in the context, the anchor is the current location's catalog position, or
+outdoors the nearest observed actor (within 2000 units). Item 3 (destinations named in dialogue) is not implemented.
 
 All additions are **turn-scoped, bounded and read-only**, like the ancestry line.
 `ContextManager::situation()` today adds `location` from `synth_location_prompt_line()`. The catalog extends that, never
@@ -245,24 +276,22 @@ replaces it, and falls back to it when the catalog has nothing.
 ## 6. Phases
 
 1. **This document** (DRAFT SynthServer PR).
-2. **Client protocol and export logic, server validation without storage** (paired DRAFT SYNTH PR, same protocol bytes). Server
-   accepts, reviews and logs; the answer says `stored: false`. The client's game reader (the **(confirm)** items of section 2)
-   is a separate step that needs the pinned engine headers and a real export.
-3. **Stop.** Storage waits for step 3 of #63 and a go message; then the addendum above is implemented on `codex/schema-redesign`
-   and the prompt use follows storage.
+2. **Client protocol and export logic, server validation without storage** (paired DRAFT SYNTH PR, same protocol bytes).
+3. **P03: storage, sync verdict and hint, prompt lines, game reader and triggers** (paired DRAFT PRs). Next: check a real export
+   against section 2's **(confirm)** items and fix the tag table and marker sources from it.
 
 ## 7. Risks and open questions
 
 - **First real export decides the keyword list, the marker sources and the Commonwealth worldspace ID.** The doc marks each
   assumption **(confirm)**; none is tested.
-- **Untrusted write endpoint.** The event carries no secret and writes nothing yet. When storage lands it is an untrusted
-  write path: a request cap per session/playthrough and a ceiling on catalog size need deciding with the unclaimed-request
-  question (a bound event would use the claim; this one is unbound by design). Not added in this phase.
+- **Untrusted write endpoint, no per-session cap (open).** The event is now an untrusted write path. It is bounded per request
+  (50 locations x 32 markers, the 1 MiB request limit), limited to plugins the session's init loaded, and bound to the active
+  session generation, but there is **no per-session request cap and no ceiling on catalog size**. A client could keep sending
+  distinct local FormIDs of loaded plugins. Deciding the cap is an owner question; none was added quietly.
 - **Cleared/discovered after load.** Save-dependent values can be stale after a load until the next visit or export; last write
   wins and nothing treats them as live.
 - **Playthrough identity.** `playthrough_id` is required on every request so a state row cannot attach to the wrong save; the
   catalog rows themselves are playthrough-independent.
 - **VR.** The fields are identical, but the VR adapter's ability to read these records is unproven; the capability is simply not
   advertised there until it is.
-- **Question for the owner:** should the catalog be re-exportable automatically after a game update or mod change (a hash of the
-  loaded-plugin manifest), or only from the manual export plus first-entry upserts?
+- **Automatic re-export** is decided (plan P03): a plugin-set fingerprint at init, plus the throttled wake hint.
