@@ -15,7 +15,7 @@ the SYNTH client's `docs/design/LOCATION-ANCESTRY.md`.
 
 ## Validation
 
-`lib/synth_location.php` owns the check; `lib/synth_ingress.php` calls it for every v2 world.
+`managers/ListenerManager/Native/synth_location.php` owns the check; `managers/ListenerManager/Native/synth_ingress.php` calls it for every v2 world.
 
 - Exact keys, one to eight entries; `depth_limit` requires eight entries. A root or unresolved
   parent reached at the bound keeps its actual end.

@@ -168,7 +168,7 @@ or gameplay acceptance is claimed; VR remains unavailable.
 
 Flat v2 contexts that negotiate `context.location_identity` and `context.location_ancestry`
 may carry `world.location_ancestry`: the current location and its parent chain as bounded
-plugin-local IDs with an explicit end. Ingress validates it strictly (`lib/synth_location.php`),
+plugin-local IDs with an explicit end. Ingress validates it strictly (`managers/ListenerManager/Native/synth_location.php`),
 init acknowledges it, and it is stored only inside the existing context snapshot; there is no
 database schema change. `ContextManager` projects its bounded current-location sentence into the
 next native prompt. Ordinary dialogue already includes the immutable world object. See LOCATION-ANCESTRY.md.
@@ -877,7 +877,7 @@ These checks ran on the baseline commit, not on the cleanup head:
 - The release audit passed: 428 PHP files, 206 JSON files and 3 World Knowledge checksums.
 - Full PHPUnit stopped at about test 300 of 472 with a pre-existing fatal error: a repeated
   `_relGetConversationListener()` declaration when a test includes
-  `ext/relationship_system/postrequest.php` a second time. The cleanup guards that file's
+  `managers/Relationships/Legacy/postrequest.php` a second time. The cleanup guards that file's
   helpers with `function_exists`, following the file's existing pattern. The hook still runs
   its per-request side effects.
 
@@ -1004,6 +1004,11 @@ rendering and key-test provider resolution are described under
 [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#dashboard-request-safety).
 
 ## Write-only credential forms candidate
+
+The Slim API Keys page (`/ui/configuration?tab=keys`, `ui/assets/keys.js`, P36) keeps the same rules over the edit API
+entity `api-badge`: a key field is always empty, a blank field keeps the saved key, Clear (SYNTH-only keys only) is
+confirmed, and global changes carry the row's revision. It has no key Test yet; the legacy page below keeps it until
+the cutover. The connector workbench names a key by reference only (`PUT /api/v1/edit/<kind>-connector/<id>/key`).
 
 The API Keys page (`ui/core/api_badge.php`) and Quickstart never render a saved key into an input value or a
 browser script; they show only whether a key is saved. A blank field keeps the saved key. Only an explicit,

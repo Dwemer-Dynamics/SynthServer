@@ -33,7 +33,7 @@ synthRuntimeBootstrapIfNeeded($rootPath, [
     'seed_narrator' => !$profileLoaderReadOnly,
 ]);
 
-require_once($rootPath . "lib" .DIRECTORY_SEPARATOR."model_dynmodel.php");
+require_once($rootPath . "drivers/llm/Native/model_dynmodel.php");
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."conf".DIRECTORY_SEPARATOR.'conf_loader.php');
 
@@ -47,5 +47,5 @@ synthRuntimeApplyBootstrapOptions($rootPath, [
 ]);
 
 // Initialize automatic backup system (after profiles are loaded)
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "automatic_backup.php");
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "log_trim.php");
+require_once($rootPath . "managers/ServerStatus/Native/automatic_backup.php");
+require_once($rootPath . "managers/ServerStatus/Native/log_trim.php");

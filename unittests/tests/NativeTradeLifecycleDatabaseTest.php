@@ -1,10 +1,10 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__, 2).'/lib/request.php';
-require_once dirname(__DIR__, 2).'/lib/response.php';
+require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2).'/tests/Fixtures/phpunit.class.php';
-require_once dirname(__DIR__, 2).'/lib/synth_wait_actions.php';
+require_once dirname(__DIR__, 2).'/managers/ActionsManager/Native/synth_wait_actions.php';
 require_once dirname(__DIR__, 2).'/managers/ActionsManager/TradeOffer.php';
 
 // Same single-connection owner lock the real native request uses, so the intent is written by the real code path.

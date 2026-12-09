@@ -14,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 if (!\Synth\Bootstrap::has('db')) {
     \Synth\Bootstrap::set('db', new sql());
@@ -459,7 +459,8 @@ function profileConnectorTestsTestLlm(int $connectorId): array
     if (!preg_match('/^[A-Za-z0-9_]+$/', $driver)) {
         return profileConnectorTestsProblemResult('llm', $connectorId, 'fail', 'LLM connector driver has an invalid name', $details);
     }
-    if (!file_exists(\Synth\Bootstrap::enginePath() . "connector" . DIRECTORY_SEPARATOR . $driver . ".php")) {
+    require_once(\Synth\Bootstrap::enginePath() . "drivers" . DIRECTORY_SEPARATOR . "llm" . DIRECTORY_SEPARATOR . "LlmWrapper.php");
+    if (!\Synth\Drivers\Llm\LlmWrapper::hasLegacyConnector($driver)) {
         return profileConnectorTestsProblemResult('llm', $connectorId, 'fail', "LLM driver file '{$driver}.php' was not found", $details);
     }
 
@@ -490,8 +491,7 @@ function profileConnectorTestsTestLlm(int $connectorId): array
         \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', '');
 
         $llm->setOldGlobals($connector);
-        require_once(\Synth\Bootstrap::enginePath() . "connector" . DIRECTORY_SEPARATOR . $driver . ".php");
-        $handler = new $driver();
+        $handler = \Synth\Drivers\Llm\LlmWrapper::legacyConnector($driver, null, false);
         $contextData = [
             ['role' => 'system', 'content' => 'You are a connection health check. Reply with OK.'],
             ['role' => 'user', 'content' => 'Reply with exactly OK.'],
@@ -595,7 +595,7 @@ function profileConnectorTestsTestTts(int $connectorId): array
         }
     }
 
-    require_once(\Synth\Bootstrap::enginePath() . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+    require_once(\Synth\Bootstrap::enginePath() . "drivers/llm/Native/model_dynmodel.php");
     require_once(\Synth\Bootstrap::enginePath() . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
     require_once(\Synth\Bootstrap::enginePath() . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
     require_once(\Synth\Bootstrap::enginePath() . "prompt.includes.php");

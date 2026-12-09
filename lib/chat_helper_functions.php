@@ -7,14 +7,14 @@ define("_MINIMAL_ELEMENTS_TO_TRIGGER_MESSAGE", 3);
 //prevent in-game buffer overflow (does not truncate tts only subtitles. Fixes long player input playertts (auto-chat / manual player scene setting)) - ideally player input needs splitting for tts but returnLines is not appropriate
 define("_MAX_SUBTITLE_LENGTH", 1000);
 
-require_once(__DIR__."/utils_game_timestamp.php");
-require_once(__DIR__."/emote_moods.php");
-require_once(__DIR__."/npc_tts_status.php");
-require_once(__DIR__."/tts_pronunciation.php");
-require_once(__DIR__."/relationship_response.php");
-require_once __DIR__.'/synth_diary_scope.php';
-require_once __DIR__.'/synth_protocol_state.php';
-require_once __DIR__.'/synth_character_forms.php';
+require_once(dirname(__DIR__) . "/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(dirname(__DIR__) . "/managers/CharacterManager/Native/emote_moods.php");
+require_once(dirname(__DIR__) . "/managers/TtsStudio/Native/npc_tts_status.php");
+require_once(dirname(__DIR__) . "/managers/TtsStudio/Native/tts_pronunciation.php");
+require_once(dirname(__DIR__) . "/managers/Relationships/Native/relationship_response.php");
+require_once dirname(__DIR__) . '/managers/MemoryManager/Native/synth_diary_scope.php';
+require_once dirname(__DIR__) . '/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__) . '/managers/CharacterManager/Native/synth_character_forms.php';
 
 // Function groups moved out of this file.
 require_once dirname(__DIR__).'/managers/MemoryManager/Native/chat_diary_blocks.php';

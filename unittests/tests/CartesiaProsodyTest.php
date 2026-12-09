@@ -42,7 +42,7 @@ final class CartesiaProsodyTest extends TestCase
 
     protected function setUp(): void
     {
-        require_once dirname(__DIR__, 2).'/lib/cartesia_generation.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/cartesia_generation.php';
         foreach (self::TEST_GLOBALS as $key) {
             if (array_key_exists($key, $GLOBALS)) $this->previous[$key] = $GLOBALS[$key];
             unset($GLOBALS[$key]);
@@ -66,8 +66,8 @@ final class CartesiaProsodyTest extends TestCase
     {
         // Run driver tests in their own process: registrations and tts() cannot be unloaded.
         $this->loggerHandlerInstalled = !class_exists('Logger', false);
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_plan.php';
-        require_once dirname(__DIR__, 2).'/tts/tts-cartesia.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_plan.php';
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
     }
 
     public static function modernModels(): array

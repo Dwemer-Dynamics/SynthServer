@@ -1,11 +1,11 @@
 <?php
 require_once __DIR__ . '/../lib/autoload.php';
-require_once(\Synth\Bootstrap::enginePath()."/lib/dynamic_update_util.php");
-require_once(\Synth\Bootstrap::enginePath()."/lib/utils_game_timestamp.php");
-require_once(\Synth\Bootstrap::enginePath()."/lib/playthrough_snapshot.php");
-require_once(\Synth\Bootstrap::enginePath()."/lib/save_rollback.php");
+require_once(\Synth\Bootstrap::enginePath()."/workers/Profiles/Native/dynamic_update_util.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/SaveState/Native/playthrough_snapshot.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/SaveState/Native/save_rollback.php");
 require_once(\Synth\Bootstrap::enginePath()."/lib/core/game_plugins.php");
-require_once(\Synth\Bootstrap::enginePath()."/lib/player_tts_helpers.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/TtsStudio/Native/player_tts_helpers.php");
 
 $MUST_END=false;
 
@@ -837,7 +837,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
             $mode = "STANDARD";
         }
         // The global mode shares the audience gate and reset with every other mode writer, never the generic upsert.
-        require_once __DIR__.'/../lib/synth_control.php';
+        require_once __DIR__.'/../managers/ContextManager/Native/synth_control.php';
         try {
             synth_control_write_global_mode($db, $mode);
         } catch (Throwable $error) {
@@ -957,7 +957,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
             if (empty(\Synth\Bootstrap::claimedRequest()) || ($requestEvent['type'] ?? '') !== 'profile_refresh') {
                 throw new LogicException('Native profile eligibility requires its claimed profile refresh.');
             }
-            require_once(\Synth\Bootstrap::enginePath() . "/lib/synth_profile_scope.php");
+            require_once(\Synth\Bootstrap::enginePath() . "/workers/Profiles/Native/synth_profile_scope.php");
             synth_protocol_assert_request_active();
             $nativeBindings = synth_profile_refresh_bindings(\Synth\Bootstrap::db(), $requestEvent, true);
         } catch (SYNTHProtocolCancelled $error) {

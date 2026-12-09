@@ -9,7 +9,7 @@ Turn context helpers beside it.
 
 - `ActorConditionValidator` validates the optional v2 `actor_states[].actor_condition` object
   (capability `context.actor_condition`, acknowledged by init status `actor_condition: true`). It is called
-  from the protocol ingress hook in `lib/synth_ingress.php`.
+  from the protocol ingress hook in `managers/ListenerManager/Native/synth_ingress.php`.
 - `ConditionProjector` turns the player's and the exact responder's snapshot rows into one bounded condition
   line: radiation tier, addictions, active chems and effects, crippled limbs, low health and power armor.
   Low health and power armor come from the existing `health_percent` and `in_power_armor` fields, so a client

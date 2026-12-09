@@ -1,7 +1,7 @@
 <?php
 require_once dirname(__DIR__, 3).'/lib' . '/autoload.php';
-require_once dirname(__DIR__, 3).'/lib' . '/synth_combat_target.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_social_contract.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_combat_target.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_contract.php';
 require_once __DIR__.'/synth_location.php';
 
 const SYNTH_PROTOCOL_MAX_JSON_BYTES = 1048576;
@@ -291,7 +291,7 @@ function synth_protocol_validate_actor_state($value, string $field, int $version
             synth_protocol_fail('invalid_wait_state',422,[['field'=>$field.'.wait_held','issue'=>'live_owned_npc_required']]);
     }
     if (array_key_exists('actor_stats',$value)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_biography.php';
+        require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
         $value['actor_stats']=synth_protocol_validate_actor_stats($value['actor_stats'],$field.'.actor_stats');
     }
     if (array_key_exists('actor_condition',$value)) {
@@ -689,7 +689,7 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         }
     } elseif ($type === 'control') {
         synth_protocol_expect_exact_keys($payload, ['setting', 'value'], [], 'payload');
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_control.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
         if (!synth_control_valid_change($payload['setting'], $payload['value']))
             synth_protocol_fail('invalid_control', 422);
     } elseif ($type === 'input_text') {
@@ -739,12 +739,12 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
             }
         }
         if (array_key_exists('player_event',$payload)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/player_event.php';
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/player_event.php';
             try {$payload['player_event']=synthValidatePlayerEvent($payload['player_event']);}
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
         if (array_key_exists('actor_events',$payload)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/actor_event.php';
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/actor_event.php';
             try {$payload['actor_events']=synthValidateActorEvents($payload['actor_events']);}
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
@@ -806,7 +806,7 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         }
         // Bound after audience and world validation: the witnesses must be exactly this published scene.
         if (array_key_exists('observed_dialogue',$payload)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/observed_dialogue.php';
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/observed_dialogue.php';
             try {$payload['observed_dialogue']=synthValidateObservedDialogue($payload['observed_dialogue'],$payload);}
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
@@ -1254,7 +1254,7 @@ function synth_protocol_validate_event(array $event): array
         }
     }
     if ($event['type'] === 'control' || (is_array($event['payload']) && isset($event['payload']['control']))) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_control.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
         if ($version !== 2 || !in_array('control.menu', $event['capabilities'], true))
             synth_protocol_fail('control_capability_required', 422);
         if (isset($event['payload']['control'])) {
@@ -1272,7 +1272,7 @@ function synth_protocol_validate_event(array $event): array
     // an explicit Standard/Shout selection and a bound context. An epoch alone or any other intent is refused.
     if (in_array($event['type'], ['input_text', 'input_audio'], true) && is_array($event['payload'])
         && (array_key_exists('audience_intent', $event['payload']) || array_key_exists('audience_reset_epoch', $event['payload']))) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_control.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
         $epoch = $event['payload']['audience_reset_epoch'] ?? null;
         if (($event['payload']['audience_intent'] ?? null) !== 'everyone'
             || !is_int($epoch) || $epoch < 0 || $epoch > 9007199254740991)

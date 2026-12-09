@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../lib/settings.php';
 require_once __DIR__.'/DaoTestDoubles.php';
-require_once __DIR__ . '/../../lib/worldknowledge_forced_context.php';
+require_once __DIR__ . '/../../managers/WorldKnowledgeManager/Native/worldknowledge_forced_context.php';
 require_once __DIR__ . '/DaoTestDoubles.php';
 
 final class WorldKnowledgeForcedContextTest extends TestCase

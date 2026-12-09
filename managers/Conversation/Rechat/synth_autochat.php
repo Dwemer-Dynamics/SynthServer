@@ -6,7 +6,7 @@
 // The canonical event and dialogue_origin_policies.input_text keep the raw intent exactly. Legacy `**` respeech
 // and its player_rewrite.php subprocess are never used here.
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Closed failure details for the terminal provider_failed status; anything else is reported as provider_failed.
 const SYNTH_AUTOCHAT_FAILURES = ['provider_unsupported', 'provider_failed', 'provider_stream_incomplete',
@@ -71,7 +71,7 @@ function synth_autochat_pair_history(array $rows, string $targetName): array
 // and the server's own player profile; never a latest-name row. Throws on any failure; nothing is retried.
 function synth_autochat_rewrite($db, array $event, ?string $transcript): array
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_dialogue_policy.php';
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_dialogue_policy.php';
     require_once __DIR__.'/synth_player_rewrite.php';
     require_once dirname(__DIR__, 3).'/lib'.'/core/llm_connector.class.php';
     if (!synth_autochat_selected($event) || empty(\Synth\Bootstrap::claimedRequest())
@@ -112,7 +112,7 @@ function synth_autochat_rewrite($db, array $event, ?string $transcript): array
         static fn(array $row): array => $connectors->dialogueProviderConfig($row) + ['http_timeout' => $timeout])]);
     $line = (new SynthPlayerRewrite($driver, $assertActive))->rewrite($request, $placed, $intent, $connector, $player, $history);
     // The ordinary input adapter collapses whitespace and pipes; such a line would differ in history and on the wire.
-    require_once dirname(__DIR__, 3).'/lib'.'/request.php';
+    require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
     if (synth_sanitize_pipeline_input_fragment($line) !== $line) throw new UnexpectedValueException('rewrite_output_unsafe');
     return ['text' => $line, 'target' => $target, 'player' => trim(strval($context['player']['display_name'] ?? ''))];
 }
@@ -139,7 +139,7 @@ function synth_autochat_prepare($db, array $event, array &$gameRequest, ?string 
 // derived text is frozen for the history row.
 function synth_autochat_freeze_input(array $adapted, array $gameRequest): void
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/request.php';
+    require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
     $line = synth_autochat_line();
     $fields = \Synth\Bootstrap::config('SYNTH_STRUCTURED_INPUT_FIELDS') ?? null;
     $target = $line['target'] ?? null;
@@ -190,7 +190,7 @@ function synth_autochat_emit_player_line(bool $voiced): bool
         'listener_plugin' => $target['origin_plugin'], 'utterance_id' => $line['utterance_id'], 'volume' => 1.0];
     $seed = null;
     if ($voiced) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_tts_plan.php';
+        require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_plan.php';
         // A voice failure keeps the line text-visible (failed speech status, or text-only when no plan could be
         // captured); provider errors are not logged.
         try {

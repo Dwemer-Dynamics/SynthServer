@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_runtime.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/synth_runtime.php';
 
 const SYNTH_FALLOUT_CONTENT_FIELDS = ['core','npc_static_bio','worldknowledge_tags',
     'personality','occupation','appearance','skills','speechstyle','goals'];

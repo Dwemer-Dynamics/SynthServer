@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/wav_utils.php';
+require_once dirname(__DIR__, 2) . '/drivers/tts/Native/wav_utils.php';
 
 final class WavUtilsTest extends TestCase
 {

@@ -1,6 +1,6 @@
 <?php
 
-require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "player_tts_helpers.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "managers/TtsStudio/Native/player_tts_helpers.php");
 
 $cleaned_dialogue = synthExtractPlayerTtsDialogueLine($gameRequest[3] ?? '');
 // Auto Chat publishes its exact accepted line, never a re-extraction of the derived payload.

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__.'/synth_social_contract.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 function synth_social_schema_ready($db): bool {
     $row=$db->fetchOne("SELECT to_regclass('public.core_social_task_input') IS NOT NULL AND to_regclass('public.core_social_task_event') IS NOT NULL AND to_regclass('public.core_social_task_claim') IS NOT NULL AS ready");

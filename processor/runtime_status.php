@@ -13,7 +13,7 @@ $path = $root . DIRECTORY_SEPARATOR;
 \Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($path . "lib/legacy_logger.php");
 
 if (PHP_SAPI !== "cli" && !headers_sent()) {
     header("Content-Type: application/json; charset=utf-8");

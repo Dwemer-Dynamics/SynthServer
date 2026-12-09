@@ -335,7 +335,7 @@ final class Bootstrap
     // The configured STT connector reads its legacy globals; they are installed for this one call and restored.
     private function transcribe(array $media): string
     {
-        require_once __DIR__.'/lib/synth_stt_pipeline.php';
+        require_once __DIR__.'/drivers/stt/Native/synth_stt_pipeline.php';
         $keys = ['STTFUNCTION', 'STT'];
         $previous = array_intersect_key($GLOBALS, array_flip($keys));
         try {

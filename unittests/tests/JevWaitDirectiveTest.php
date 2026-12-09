@@ -2,9 +2,9 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__,2).'/lib/synth_ingress.php';
-require_once dirname(__DIR__,2).'/lib/synth_wait_actions.php';
-require_once dirname(__DIR__,2).'/lib/synth_jev_actions.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/synth_ingress.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_wait_actions.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_jev_actions.php';
 
 /** Pure command/policy checks only. Database capture freshness belongs to the HTTP/PG tests. */
 final class JevWaitDirectiveTest extends TestCase

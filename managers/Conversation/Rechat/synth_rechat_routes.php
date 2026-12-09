@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // A proven move ends this continuation; it does not authorize a new physical scene.
 final class SYNTHRechatSceneChanged extends LogicException {}
@@ -366,7 +366,7 @@ function synth_rechat_record_emitted_route($db, array $event, string $wire, arra
             if (!$found) throw new LogicException('Dialogue route speaker outside captured context');
         }
         if (($event['payload']['kind'] ?? '')==='bored' && in_array('dialogue.ambient_npc',$event['capabilities'] ?? [],true)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/synth_ambient_npc.php';
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_ambient_npc.php';
             if (synth_ambient_npc_projection($event)===null) throw new LogicException('ambient_origin_not_prepared');
             $ambient=synth_ambient_npc_prepare($db,$event);
             if ($ambient===null || synth_protocol_canonical_json($speaker)!==synth_protocol_canonical_json($ambient['speaker']))
@@ -484,7 +484,7 @@ function synth_rechat_completed_parent_evidence($connection, array $event, bool 
     }
     if (($origin['request_id'] ?? null)!==$parent || !synth_protocol_owns_dialogue_turn($origin)) return null;
     if (($origin['type'] ?? '')==='social_task_progress') {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_social_tasks.php';
+        require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_tasks.php';
         if (!synth_social_arrival_parent_valid($connection,$origin)) return null;
     }
     $body=synth_protocol_decode_bytea($row['response_body']);

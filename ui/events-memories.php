@@ -341,10 +341,10 @@ include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
 require_once(LIB_PATH .DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
 require_once(LIB_PATH .DIRECTORY_SEPARATOR."misc_ui_functions.php");
 require_once(LIB_PATH .DIRECTORY_SEPARATOR."chat_helper_functions.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."eventlog_helper.php");
+require_once(BASE_PATH . "/managers/MessageHandler/Native/eventlog_helper.php");
 
 // Include game timestamp utilities
-require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."utils_game_timestamp.php");
+require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
 
 $db = \Synth\Bootstrap::db() ?? new sql();
 \Synth\Bootstrap::set('db', $db);

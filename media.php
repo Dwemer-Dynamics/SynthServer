@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'media_store.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'drivers/tts/Native/media_store.php';
 
 function synth_media_error(int $status, string $code, string $message): void
 {

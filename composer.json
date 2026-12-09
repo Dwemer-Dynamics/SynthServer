@@ -43,13 +43,14 @@
             "Synth\\Drivers\\Stt\\": "drivers/stt/",
             "Synth\\Drivers\\Itt\\": "drivers/itt/",
             "Synth\\Workers\\": "workers/",
-            "Synth\\Lib\\": ["lib/", "lib/classes/"]
+            "Synth\\Lib\\": "lib/"
         },
         "classmap": [
-            "core/dbmanager/Legacy/"
+            "core/dbmanager/Legacy/",
+            "core/dbmanager/repositories/ApiBadgeRepository.php"
         ],
         "exclude-from-classmap": [
-            "lib/logger.php",
+            "lib/legacy_logger.php",
             "lib/postgresql.class.php"
         ],
         "files": [

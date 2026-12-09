@@ -237,7 +237,7 @@ Evidence is `git grep` on `origin/unstable` outside `debug/db_updates.php`, the 
 | `synth.log`, `synth.audit_request` | Merged into `core_llm_request_log`. | same. |
 | `synth.database_versioning` (47 version floors) | Floors were upgrade gates for the legacy chain. | `core_catalog_version` for content only. |
 | schema `plugins` | Created empty; no table or function lives in it. | none. |
-| functions `clone_schema`, `drop_schema_safe`, `get_schema_size`, `sync_schema_sequences` | Only `lib/playthrough_schema.php` and `lib/runtime_bootstrap.php`; already refused while snapshots are paused. | [section 9](#9-snapshots). |
+| functions `clone_schema`, `drop_schema_safe`, `get_schema_size`, `sync_schema_sequences` | Only `managers/SaveState/Native/playthrough_schema.php` and `lib/runtime_bootstrap.php`; already refused while snapshots are paused. | [section 9](#9-snapshots). |
 | `synth.core_api_badge` (today's mixed local table) | Replaced by shared `api_keys` (default) and a local table for **custom keys only**, both owned by #62. | `ApiBadge` facade. |
 
 Functions kept: `synth.convert_gamets2*` (6, used by 9 files) become `public` helpers; `json_object_has_unique_keys` is kept for the protocol `CHECK`s.

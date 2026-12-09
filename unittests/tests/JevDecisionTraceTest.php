@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__,2).'/lib/synth_jev_actions.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_jev_actions.php';
 
 /** Metadata only: no database, provider, logger file, or game operation. */
 final class JevDecisionTraceTest extends TestCase

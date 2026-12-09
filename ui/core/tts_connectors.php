@@ -16,7 +16,7 @@ synthRuntimeBootstrap($enginePath, [
  'load_tts_connector' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 $scriptPath = $_SERVER['SCRIPT_NAME'] ?? '';
 $uiPos = strpos($scriptPath, '/ui/');

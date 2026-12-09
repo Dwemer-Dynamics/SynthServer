@@ -2,7 +2,7 @@
 
 namespace Synth\Core;
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Save-scoped reads over the shared native primitives: the claimed snapshot of the active generation and
 // playthrough, and saved-ancestry history in which older and newer saves stay non-destructively visible.

@@ -5,7 +5,7 @@ namespace Synth\Managers\PromptManager;
 use Synth\Core\PlacedCharacter;
 
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/lib/synth_biography.php';
+require_once dirname(__DIR__, 2).'/managers/CharacterManager/Native/synth_biography.php';
 
 // Pure prompt assembly from the NPC profile, bounded context and the player's text.
 final class PromptManager

@@ -142,14 +142,33 @@ $legacyRedirect = static function (ServerRequestInterface $request) use ($synthU
 //   template   the page skeleton under ui/templates;
 //   menu, tab  the ui/nav.php menu and tab it marks (nav_menu, nav_current);
 //   no_store   the page shows live or private state, so the browser must not cache it;
-//   loader     the one server-side read the page needs, from $dataLoaders below.
+//   loader     the one server-side read the page needs, from $dataLoaders below;
+//   vars       fixed template variables (the connector pages name their entity and wording here).
 // Empty lists are sections with no ported page yet: every tab there opens its legacy page.
-$configurationPages = [];
+// The four connector menus share one workbench (connectors.twig, assets/connectors.js), as in chevo.
+$connectorPage = static fn (string $tab, string $entity, string $kind, string $note): array => [
+    'template' => 'connectors.twig', 'menu' => 'settings', 'tab' => $tab, 'no_store' => true,
+    'vars' => ['connector' => ['entity' => $entity, 'kind' => $kind, 'tab' => $tab, 'note' => $note]],
+];
+$configurationPages = [
+    'llm' => $connectorPage('llm', 'llm-connector', 'LLM', 'The language models that write SYNTH dialogue.'),
+    'ttscfg' => $connectorPage('ttscfg', 'tts-connector', 'TTS', 'The text-to-speech services that voice dialogue.'),
+    'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
+    'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
+    'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+];
 $sectionPages = [
     'home' => [],
     'roleplay' => [],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
+        // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).
+        'requests' => ['template' => 'control-request-logs.twig', 'menu' => 'control', 'tab' => 'requests', 'no_store' => true],
+        'responses' => ['template' => 'control-response-queue.twig', 'menu' => 'control', 'tab' => 'responses', 'no_store' => true],
+        'audit' => ['template' => 'control-cost-breakdown.twig', 'menu' => 'control', 'tab' => 'audit', 'no_store' => true],
+        'cache' => ['template' => 'control-cache.twig', 'menu' => 'control', 'tab' => 'cache', 'no_store' => true],
+        'rellogs' => ['template' => 'control-relationship-logs.twig', 'menu' => 'control', 'tab' => 'rellogs', 'no_store' => true],
+        'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
     ],
 ];
 // TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
@@ -200,7 +219,7 @@ $renderPage = static function (ServerRequestInterface $request, ResponseInterfac
         $response = $response->withHeader('Cache-Control', 'no-store');
     }
 
-    return Twig::fromRequest($request)->render($response, $page['template'], ($loaded['vars'] ?? []) + $vars + [
+    return Twig::fromRequest($request)->render($response, $page['template'], ($loaded['vars'] ?? []) + ($page['vars'] ?? []) + $vars + [
         'nav_menu' => $page['menu'] ?? null,
         'nav_current' => $page['tab'] ?? null,
     ]);

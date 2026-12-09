@@ -6,9 +6,9 @@ $root=dirname(__DIR__);
 require_once $root.'/lib/runtime_bootstrap.php';
 synthRuntimeBootstrap($root,['run_db_updates'=>false,'load_general_settings'=>false,
     'load_stt_connector'=>false,'load_tts_connector'=>false,'load_narrator'=>false]);
-require_once $root.'/lib/synth_runtime.php';
-require_once $root.'/lib/synth_biography.php';
-require_once $root.'/lib/fallout_content_catalog.php';
+require_once $root.'/managers/ListenerManager/Native/synth_runtime.php';
+require_once $root.'/managers/CharacterManager/Native/synth_biography.php';
+require_once $root.'/managers/WorldKnowledgeManager/Fallout/fallout_content_catalog.php';
 $factories=array_column(synthLoadFalloutContentPack($root)['npcs'],'fields','npc_name');
 $apply=in_array('--apply',$argv,true);
 $db=\Synth\Bootstrap::db();

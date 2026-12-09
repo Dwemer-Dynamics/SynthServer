@@ -18,11 +18,11 @@ final class CompanionOrdersTest extends TestCase
         ini_set('error_log', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
         $GLOBALS['PLAYER_NAME'] = 'Nora';
         $GLOBALS['db'] = null;
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
-        require_once dirname(__DIR__, 2).'/lib/request.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
+        require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
         require_once dirname(__DIR__, 2).'/functions/functions.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_command_payload.php';
+        require_once dirname(__DIR__, 2).'/managers/ActionsManager/Native/synth_command_payload.php';
         require_once dirname(__DIR__, 2).'/managers/ActionsManager/CompanionOrders.php';
         restore_error_handler();
         $this->event = ['protocol_version' => 2, 'type' => 'input_text', 'runtime_variant' => 'flat', 'session_id' => 's1', 'request_id' => 'r1',

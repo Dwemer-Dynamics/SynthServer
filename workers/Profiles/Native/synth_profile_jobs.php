@@ -16,7 +16,7 @@ function synth_profile_prepare_fields(string $name, array $fields, string $histo
 {
     if (!isset(\Synth\Bootstrap::config('SYNTH_NATIVE_PROFILE_INPUTS')[$name]) || !$fields
         || array_diff($fields,array_keys(synth_profile_fields([])))) throw new LogicException('Invalid native profile field selection.');
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_biography.php';
+    require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
     // An NPC selection left empty by the expertise policy has no native field to generate.
     if ($name!=='The Narrator' && !($fields=synth_biography_dynamic_npc_fields($fields)))
         throw new LogicException('Invalid native profile field selection.');

@@ -961,7 +961,7 @@ function synthActionCatalogGetLastIssuedActionFollowupChainDepth($codeName)
 
     $event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (($event['protocol_version'] ?? 1) === 2) {
-        require_once dirname(__DIR__, 3).'/lib' . '/synth_protocol_state.php';
+        require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $depth = synth_protocol_action_followup_depth(\Synth\Bootstrap::db(), $event, $codeName);
         if ($depth === null) {
             Logger::warn('Native action follow-up ancestry unavailable; further action chaining disabled.');
@@ -1399,7 +1399,7 @@ function synthActionCatalogGetLastActionsIssuedMap()
 
     $event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (($event['protocol_version'] ?? 1) === 2) {
-        require_once dirname(__DIR__, 3).'/lib' . '/synth_protocol_state.php';
+        require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
         // Current-turn issuance can advance after a read; never reuse the legacy name-only cache.
         return synth_protocol_last_actions_issued(\Synth\Bootstrap::db(), $event, $localActorName);
     }
@@ -1441,7 +1441,7 @@ function synthActionCatalogIsActionOnCooldown($codeName, $cooldownSeconds)
         return false;
     }
 
-    require_once dirname(__DIR__, 3).'/lib/core' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'utils_game_timestamp.php';
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/utils_game_timestamp.php';
 
     $lastActionsIssuedMap = synthActionCatalogGetLastActionsIssuedMap();
     if (!isset($lastActionsIssuedMap[$codeName])) {
@@ -3236,7 +3236,7 @@ function synthActionCatalogExecuteScriptProxyAction($action)
         return false;
     }
 
-    require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php';
+    require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_command_payload.php';
     $decodedAction = synthDecodeActionLine(strval($action));
     $codeName = trim(strval($decodedAction['action'] ?? ''));
     if ($codeName === '') {

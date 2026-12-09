@@ -35,7 +35,7 @@ final class LegacyEntry
      */
     public static function requireEventType(array $types, ?string $payloadKey = null): void
     {
-        require_once self::script('lib/request.php');
+        require_once self::script('managers/ListenerManager/Native/request.php');
         $event = synth_decode_json_body();
         $payload = $event['payload'] ?? null;
         $matches = in_array($event['type'] ?? null, $types, true)
@@ -93,7 +93,7 @@ final class LegacyEntry
 
     private static function mismatch(): never
     {
-        require_once self::script('lib/request.php');
+        require_once self::script('managers/ListenerManager/Native/request.php');
         synth_reject_json_request(422, 'The event does not belong to this route', ['code' => 'route_type_mismatch']);
     }
 }

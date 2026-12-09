@@ -8,7 +8,7 @@ disagree. Both send `/` to `<base>/ui/`, the page the game client opens.
 Unreachable from the web, and kept that way: `debug/` (including the 5,000-line frozen `db_updates.php`),
 `bin/` (including `install-db.php`, moved here from `ui/cmd/`), `tools/`, `conf/`, `log/`, `service/`, `workers/`,
 `lib/`, `core/`, `managers/`, every other root script, every other `processor/` script, `data/` except the
-media listed below, and the dashboard's include-only folders (`ui/tmpl`, `ui/lib`, `ui/tmp`, `ui/data`).
+media listed below, and the dashboard's include-only folders (`ui/tmpl`, `ui/lib` except the two Bootstrap files below, `ui/tmp`, `ui/data`).
 
 Apache's `Require local` (`tools/apache/synthserver.conf`) still limits the client address, and
 `lib/management_request_guard.php` still limits the Host and origin of every `ui/` script. The guard now
@@ -41,6 +41,7 @@ body. The development router answers the dashboard to a direct loopback client o
 | `ui/tests/vector-compact-chromadb.php`, `vector-delete-memory_summary.php` | the Memories page's confirmed POST actions |
 | `ui/core/tests/{apikey_test,llmtest}.php` | the API key and LLM connector test buttons |
 | `ui/{css,js,images,addons/pmstt}/**` static files | dashboard styles, scripts, images and fonts |
+| `ui/lib/ui/bootstrap/bootstrap.min.css`, `bootstrap.bundle.min.js` | the bundled Bootstrap the legacy pages load (`ui/tmpl/head.html`, quickstart); nothing else in `ui/lib` |
 | `soundcache/**.{wav,mp3,ogg}` | cached speech the dashboard plays (control panel, cache browser, previews) |
 | `data/pictures/**` images | image gallery, Pip-Boy vision gallery and NPC portraits |
 | `data/fonts/*.{ttf,otf,woff,woff2}` | the diary font |

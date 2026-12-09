@@ -14,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "profile_loader.php");
 
 $TITLE = "Action Editor";

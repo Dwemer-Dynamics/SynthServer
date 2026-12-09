@@ -14,10 +14,8 @@ function callConfiguredTts($textString, $mood, $stringforhash)
         return false;
     }
 
-    $ttsFile = dirname(__DIR__, 3).'/lib' . "/../tts/tts-" . $ttsFunction . ".php";
-    if (file_exists($ttsFile)) {
-        require_once($ttsFile);
-    }
+    require_once dirname(__DIR__, 3) . '/drivers/tts/TtsProviderRegistry.php';
+    \Synth\Drivers\Tts\TtsProviderRegistry::load($ttsFunction);
     // A provider can also be registered before this call (the test fixture driver); otherwise nothing loaded it.
     // require_once does not reassign TTS_IN_USE when switching A -> B -> A in one process.
     $driver = \Synth\Bootstrap::config('SYNTH_TTS_DRIVERS')[$ttsFunction] ?? null;
@@ -31,7 +29,7 @@ function callConfiguredTts($textString, $mood, $stringforhash)
 function synthTtsCacheKeyForLine(string $speaker, string $text): string
 {
     // Main-pipeline callers must not silently share a text-only key across different voices.
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_tts.php';
+    require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts.php';
     return synth_tts_cache_seed(dirname(__DIR__, 3), $speaker, $text);
 }
 
@@ -174,7 +172,7 @@ function synth_call_planned_npc_tts(?array $plan, string $text, string $mood, st
     if (($plan['text'] ?? null) !== trim($text) || ($plan['mood'] ?? null) !== $mood) {
         throw new RuntimeException('Queued speech content does not match its plan');
     }
-    require_once dirname(__DIR__, 3).'/lib' . '/synth_tts_plan.php';
+    require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_plan.php';
     return synth_with_tts_plan($plan, $seed, $plan['speaker'], dirname(__DIR__, 3), $generate);
 }
 
@@ -204,7 +202,7 @@ function saveCurrentVoiceSettings() {
 
 function applyVoiceIdToTtsGlobals(string $voiceid): void
 {
-    require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "voice_clone_resolver.php");
+    require_once(dirname(__DIR__, 3).'/managers/TtsStudio/Native/voice_clone_resolver.php');
 
     $voiceReference = synth_resolve_tts_voice_reference($voiceid, [
         'actor_name' => \Synth\Bootstrap::config("SYNTH_NAME") ?? '',
@@ -464,7 +462,7 @@ function synth_spawn_deferred_npc_tts_worker(array $entry): bool
     $owner=\Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (!empty(\Synth\Bootstrap::claimedRequest()) && synth_protocol_owns_dialogue_turn($owner)
         && in_array($entry['tts_plan']['inputs']['TTSFUNCTION'] ?? '',['xtts-fastapi','chatterbox','pockettts','cartesia','inworld'],true)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_tts_worker.php';
+        require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $entry['cache_seed']=$cacheSeed;$entry['cache_key']=$cacheKey;
         $id=synth_tts_enqueue_job(\Synth\Bootstrap::db(),$entry,$root);
         synth_tts_launch_job($id,$root);

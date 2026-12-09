@@ -21,14 +21,14 @@ try {
     # Target layout is docs/SERVER-FILE-LAYOUT.md (chevo-aligned): config/ and workers/ are allowed roots;
     # these roots stay unused so there is one implementation tree.
     $legacyLayoutPaths = @($tracked | Where-Object {
-        $_ -match '^(?:public|src|resources|database)/'
+        $_ -match '^(?:public|src|database)/'
     })
     if ($legacyLayoutPaths.Count -gt 0) {
         Fail "noncanonical server layout: $($legacyLayoutPaths -join ', '); see docs/SERVER-FILE-LAYOUT.md"
     }
     $sharedRuntimeDirectories = @(
-        'conf', 'connector', 'data', 'debug', 'functions', 'lib',
-        'processor', 'prompts', 'service', 'stt', 'tts', 'ui'
+        'conf', 'data', 'debug', 'drivers', 'functions', 'lib',
+        'processor', 'prompts', 'resources', 'service', 'ui'
     )
     foreach ($directory in $sharedRuntimeDirectories) {
         if (@($tracked | Where-Object { $_.StartsWith("$directory/", [StringComparison]::Ordinal) }).Count -eq 0) {
@@ -39,7 +39,6 @@ try {
     $forbiddenTrackedPatterns = @(
         '^vendor/',
         '^unittests/vendor/',
-        '^connector/vendor/',
         '^uploads/',
         '^data/tmp/',
         '^ui/tmp/(?!\.placeholder$)',
@@ -103,7 +102,7 @@ try {
         'prompt.includes.php',
         'conf/conf_loader.php',
         'conf/conf_schema.json',
-        'connector/openrouterjson.php',
+        'drivers/llm/Drivers/OpenRouterJsonDriver.php',
         'functions/functions.php',
         'lib/core/core_profiles.class.php',
         'processor/request.php',
@@ -130,20 +129,27 @@ try {
     $sttDrivers = @($schema.STTFUNCTION.values | Where-Object { $_ -ne 'none' })
     $ittDrivers = @($schema.ITTFUNCTION.values | Where-Object { $_ -ne 'none' })
 
+    # TTS providers resolve by key through TtsProviderRegistry::PROVIDER_DRIVERS (drivers/tts/Drivers/<Class>.php).
+    $ttsMapJson = & $PhpExecutable -r "require 'drivers/tts/TtsProviderRegistry.php'; echo json_encode(Synth\Drivers\Tts\TtsProviderRegistry::PROVIDER_DRIVERS);"
+    if ($LASTEXITCODE -ne 0) {
+        Fail "unable to read the TTS provider map from drivers/tts/TtsProviderRegistry.php"
+    }
+    $ttsMap = $ttsMapJson | ConvertFrom-Json
     foreach ($driver in $ttsDrivers) {
-        $driverFile = "tts/tts-$driver.php"
-        if ($driverFile -notin $tracked -or -not (Test-Path -LiteralPath $driverFile -PathType Leaf)) {
-            Fail "selectable TTS driver '$driver' has no tracked implementation at $driverFile"
+        $driverClass = $ttsMap.PSObject.Properties[$driver].Value
+        $driverFile = "drivers/tts/Drivers/$driverClass.php"
+        if (-not $driverClass -or $driverFile -notin $tracked -or -not (Test-Path -LiteralPath $driverFile -PathType Leaf)) {
+            Fail "selectable TTS driver '$driver' has no tracked implementation in TtsProviderRegistry::PROVIDER_DRIVERS"
         }
     }
     foreach ($driver in $sttDrivers) {
-        $driverFile = "stt/stt-$driver.php"
+        $driverFile = "drivers/stt/Native/stt-$driver.php"
         if ($driverFile -notin $tracked -or -not (Test-Path -LiteralPath $driverFile -PathType Leaf)) {
             Fail "selectable STT driver '$driver' has no tracked implementation at $driverFile"
         }
     }
     foreach ($driver in $ittDrivers) {
-        $driverFile = "itt/itt-$driver.php"
+        $driverFile = "drivers/itt/Native/itt-$driver.php"
         if ($driverFile -notin $tracked -or -not (Test-Path -LiteralPath $driverFile -PathType Leaf)) {
             Fail "selectable ITT driver '$driver' has no tracked implementation at $driverFile"
         }

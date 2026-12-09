@@ -3,7 +3,7 @@
 // fail-closed reader for prompt integration. It describes where the captured scene was; it writes
 // nothing and grants no location knowledge to any NPC.
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_social_contract.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_contract.php';
 
 const SYNTH_LOCATION_ANCESTRY_LIMIT = 8;
 

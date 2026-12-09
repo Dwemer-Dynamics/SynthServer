@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/fallout_content_pack.php';
-require_once dirname(__DIR__,2).'/lib/worldknowledge_catalog.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
 
 /** Forward to disposable PostgreSQL, intercepting only the selected failure point. */
 final class FalloutContentBundleTestAdapter

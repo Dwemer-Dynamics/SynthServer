@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/worldknowledge_runtime.php';
+require_once __DIR__ . '/../../managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
 require_once __DIR__ . '/DaoTestDoubles.php';
-require_once __DIR__ . '/../../lib/worldknowledge_catalog.php';
-require_once __DIR__ . '/../../lib/fallout_content_pack.php';
+require_once __DIR__ . '/../../managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
+require_once __DIR__ . '/../../managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php';
 
 final class WorldKnowledgePrewarAccessTest extends TestCase
 {

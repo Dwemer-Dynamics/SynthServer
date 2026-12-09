@@ -17,11 +17,11 @@ and checks the deployed WSL tree for stale source files.
 
 ## Dynamically Loaded Files
 
-- `connector/*.php` and `connector/templates/*.php`: selectable LLM drivers and
-  KoboldCPP prompt templates.
-- `tts/tts-*.php`: selectable NPC/player TTS drivers and the PHPUnit fake.
-- `stt/stt-*.php`: selectable STT drivers and the disabled fallback.
-- `ext/relationship_system/`: relationship context, queue, and worker hooks.
+- `drivers/llm/Drivers/*.php` (through `LlmWrapper::PROVIDER_DRIVERS`) and `resources/llm-templates/*.php`:
+  selectable LLM drivers and KoboldCPP prompt templates.
+- `drivers/tts/Drivers/*.php` (through `TtsProviderRegistry::PROVIDER_DRIVERS`): selectable NPC/player TTS drivers.
+- `drivers/stt/Native/stt-*.php`: selectable STT drivers and the disabled fallback.
+- `drivers/itt/Native/itt-*.php`: selectable ITT drivers.
 - `service/processors/*/entrypoint.php`: middle-term memory and rolemaster
   processors discovered by `service/manager.php`.
 - `processor/`, `prompts/`, and `functions/`: request routing and prompt hooks.

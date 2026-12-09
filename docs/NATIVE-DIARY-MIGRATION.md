@@ -80,7 +80,7 @@ One diary is tracked at a time, with five-second idle checks/two-second HTTP tim
 
 ## Role-specific configuration boundary
 
-lib/synth_diary_config.php now resolves bounded instructions, diary history limits and token
+managers/MemoryManager/Native/synth_diary_config.php now resolves bounded instructions, diary history limits and token
 limits without loading credentials or invoking providers. Native NPC admission uses it now.
 All three native diary roles now use this resolver. Player additionally requires diary_enabled even for manual requests.
 

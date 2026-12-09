@@ -24,7 +24,7 @@ final class SchemaCloneIdentityTest extends TestCase
     {
         // Loading the logger installs its error handler. Keep the test runner's handler, removing only one this load added.
         $loggerHandlerInstalled = !class_exists('Logger', false);
-        require_once dirname(__DIR__, 2) . '/lib/playthrough_snapshot.php';
+        require_once dirname(__DIR__, 2) . '/managers/SaveState/Native/playthrough_snapshot.php';
         if ($loggerHandlerInstalled) restore_error_handler();
         $refused = ['success' => false, 'error' => PTS_SNAPSHOTS_UNAVAILABLE];
         $this->assertSame($refused, pts_clone_schema(null, 'synth', 'synth_profile_new'));

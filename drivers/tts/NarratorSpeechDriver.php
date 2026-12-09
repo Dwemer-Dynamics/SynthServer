@@ -72,10 +72,10 @@ final class NarratorSpeechDriver implements TtsSynthesisInterface
     {
         try {
             $media = ($this->legacy)(function () use ($speaker, $text, $settings, $correlation): array {
-                require_once dirname(__DIR__, 2).'/lib/synth_tts_plan.php';
+                require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_plan.php';
                 require_once dirname(__DIR__, 2).'/lib/chat_helper_functions.php';
-                require_once dirname(__DIR__, 2).'/lib/npc_tts_status.php';
-                require_once dirname(__DIR__, 2).'/lib/media_store.php';
+                require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/npc_tts_status.php';
+                require_once dirname(__DIR__, 2).'/drivers/tts/Native/media_store.php';
                 $plan = synth_capture_tts_plan($this->root, $speaker, $text, 'default', $text, $settings);
                 if (empty($plan['portable'])) throw new \RuntimeException('speech_unavailable');
                 $key = md5($plan['cache_seed']);

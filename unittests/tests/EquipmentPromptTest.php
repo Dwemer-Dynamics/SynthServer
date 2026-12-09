@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/synth_equipment_prompt.php';
+require_once dirname(__DIR__, 2) . '/managers/PromptManager/Native/synth_equipment_prompt.php';
 
 final class EquipmentPromptTest extends TestCase
 {

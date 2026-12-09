@@ -9,9 +9,9 @@ use Synth\Core\TurnRequest;
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/SettingsRepository.php';
 require_once dirname(__DIR__, 2).'/lib/settings.php';
-require_once dirname(__DIR__, 2).'/lib/worldknowledge_runtime.php';
-require_once dirname(__DIR__, 2).'/lib/worldknowledge_forced_context.php';
-require_once dirname(__DIR__, 2).'/lib/worldknowledge_vocabulary.php';
+require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
+require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_forced_context.php';
+require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_vocabulary.php';
 
 // World Knowledge for one native conversation turn: the shared effective catalogue, deterministic retriever,
 // access tiers and article renderer, driven only by explicit inputs (server configuration, stored general settings,

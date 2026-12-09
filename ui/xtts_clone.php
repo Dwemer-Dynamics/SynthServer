@@ -8,15 +8,15 @@ $webRoot = rtrim($webRoot, '/');
 
 // Load necessary files for returnLines() function
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "lib/legacy_logger.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf_loader.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_studio_provider_detection.php");
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "tts_pronunciation.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "tts_pronunciation_preview.php");
+require_once($enginePath . "managers/TtsStudio/Native/tts_pronunciation.php");
+require_once($enginePath . "managers/TtsStudio/Native/tts_pronunciation_preview.php");
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 
@@ -1087,12 +1087,12 @@ if (isset($_GET['action']) && ($_GET['action'] === 'test_cartesia' || $_GET['act
         }
         if ($provider === 'cartesia') {
             synthTtsStudioApplyConnectorGlobals('cartesia');
-            require_once(__DIR__ . '/../tts/tts-cartesia.php');
+            \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
             return getCartesiaCachedVoicesMap();
         }
         if ($provider === 'inworld') {
             synthTtsStudioApplyConnectorGlobals('inworld');
-            require_once(__DIR__ . '/../tts/tts-inworld.php');
+            \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
             return getInworldCachedVoicesMap();
         }
         $prefix = $provider . '_voice_id_';
@@ -1140,7 +1140,7 @@ if (isset($_GET['action']) && ($_GET['action'] === 'test_cartesia' || $_GET['act
             exit;
         }
 
-        require_once(__DIR__ . '/../tts/tts-cartesia.php');
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
         $testText = 'Patrolling the Commonwealth almost makes you wish for a Nuclear Winter.';
         $audioData = generateCartesiaTTS($testText, $clonedVoices[$voice]);
         if (($audioData === false || empty($audioData))) {
@@ -1217,7 +1217,7 @@ if (isset($_GET['action']) && ($_GET['action'] === 'test_cartesia' || $_GET['act
             exit;
         }
 
-        require_once(__DIR__ . '/../tts/tts-inworld.php');
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
         $testText = 'Patrolling the Commonwealth almost makes you wish for a Nuclear Winter.';
 
         // Generate raw PCM audio data (no output file = returns raw PCM)
@@ -1366,7 +1366,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'batch_process' && isset($_GET
 
         } elseif ($provider === 'cartesia') {
             // Load Cartesia TTS functions
-            require_once($enginePath . 'tts' . DIRECTORY_SEPARATOR . 'tts-cartesia.php');
+            \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
             synthTtsStudioApplyConnectorGlobals('cartesia');
 
             $voiceBasename = pathinfo($voiceName, PATHINFO_FILENAME);
@@ -1389,7 +1389,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'batch_process' && isset($_GET
 
         } elseif ($provider === 'inworld') {
             // Load Inworld TTS functions
-            require_once($enginePath . 'tts' . DIRECTORY_SEPARATOR . 'tts-inworld.php');
+            \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
             synthTtsStudioApplyConnectorGlobals('inworld');
 
             $voiceBasename = pathinfo($voiceName, PATHINFO_FILENAME);
@@ -1474,8 +1474,8 @@ if ($activeTtsStudioDriver !== '') {
 }
 
 // Load TTS functions for Cartesia and Inworld
-require_once(__DIR__ . '/../tts/tts-cartesia.php');
-require_once(__DIR__ . '/../tts/tts-inworld.php');
+\Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
+\Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
 
 // Helper functions
 
@@ -1539,12 +1539,12 @@ function getClonedVoices($provider) {
     }
     if ($provider === 'cartesia') {
         synthTtsStudioApplyConnectorGlobals('cartesia');
-        require_once(__DIR__ . '/../tts/tts-cartesia.php');
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('cartesia');
         return getCartesiaCachedVoicesMap();
     }
     if ($provider === 'inworld') {
         synthTtsStudioApplyConnectorGlobals('inworld');
-        require_once(__DIR__ . '/../tts/tts-inworld.php');
+        \Synth\Drivers\Tts\TtsProviderRegistry::load('inworld');
         return getInworldCachedVoicesMap();
     }
     $prefix = $provider . '_voice_id_';

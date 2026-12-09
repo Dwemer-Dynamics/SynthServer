@@ -31,11 +31,11 @@ final class LegacyDecisionLanesTest extends TestCase
         $GLOBALS['SYNTH_ACTION_CATALOG_DB_READY'] = false;
         $GLOBALS['db'] = null;
         require_once $root . '/lib/autoload.php';
-        require_once $root . '/lib/logger.php';
-        require_once $root . '/lib/synth_protocol_state.php';
-        require_once $root . '/lib/request.php';
+        require_once $root . '/lib/legacy_logger.php';
+        require_once $root . '/managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once $root . '/managers/ListenerManager/Native/request.php';
         require_once $root . '/functions/functions.php';
-        require_once $root . '/lib/synth_jev_actions.php';
+        require_once $root . '/managers/ActionsManager/Native/synth_jev_actions.php';
         restore_error_handler();
         $this->event = ['protocol_version' => 2, 'type' => 'input_text', 'runtime_variant' => 'flat', 'session_id' => 's1', 'request_id' => 'r1',
             'generation' => 1, 'context_sequence' => 1, 'payload' => ['text' => 'Codsworth, follow me.', 'control' => ['mode' => 'STANDARD']],

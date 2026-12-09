@@ -8,7 +8,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_itt_connector' => false,
 ]);
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'itt_connector.class.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'itt_service.php');
+require_once($enginePath . 'drivers/itt/Native/itt_service.php');
 
 $connector = new ITTConnector();
 $activeId = synthGetGeneralSettingInt('GLOBAL_ITT_CONNECTOR_ID', 0);

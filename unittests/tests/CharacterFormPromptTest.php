@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_character_forms.php';
+require_once dirname(__DIR__,2).'/managers/CharacterManager/Native/synth_character_forms.php';
 
 final class CharacterFormPromptTest extends TestCase
 {

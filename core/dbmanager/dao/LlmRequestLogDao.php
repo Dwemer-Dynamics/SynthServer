@@ -128,6 +128,69 @@ final class LlmRequestLogDao
     }
 
     /**
+     * The purposes recorded so far, with their request counts, for the Request Logs purpose filter. Unlabelled rows are
+     * left out; retention keeps the table small, so the scan stays bounded.
+     *
+     * @return list<array{purpose: string, requests: int}>
+     */
+    public function purposes(int $limit = 200): array
+    {
+        $rows = $this->connection()->fetchAllAssociative(
+            "SELECT purpose, COUNT(*) AS requests FROM public.core_llm_request_log
+             WHERE purpose IS NOT NULL AND btrim(purpose) <> '' GROUP BY purpose ORDER BY purpose COLLATE \"C\" LIMIT :limit",
+            ['limit' => max(1, min(500, $limit))]
+        );
+
+        return array_map(static fn (array $row): array => ['purpose' => (string) $row['purpose'], 'requests' => (int) $row['requests']], $rows);
+    }
+
+    /**
+     * Recorded provider cost per purpose for requests created in [$start, $end), most expensive first, plus one overall
+     * row (overall = 1). The cost is the provider's usage figure (usage.cost, else the provider's upstream cost details);
+     * a value that is not a plain number counts as not recorded. Totals stay text so no precision is lost.
+     *
+     * @return list<array{purpose: ?string, overall: int, requests: int, recorded: int, zeros: int, total: ?string}>
+     */
+    public function costBreakdown(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        $rows = $this->connection()->fetchAllAssociative(<<<'SQL'
+            WITH source AS (
+                SELECT purpose,
+                    COALESCE(
+                        usage->>'cost',
+                        usage->'cost_details'->>'upstream_inference_cost',
+                        CASE WHEN usage->'cost_details'->>'upstream_inference_prompt_cost' ~ '^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                            THEN ((usage->'cost_details'->>'upstream_inference_prompt_cost')::numeric
+                                + COALESCE(CASE WHEN usage->'cost_details'->>'upstream_inference_completions_cost' ~ '^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                                    THEN (usage->'cost_details'->>'upstream_inference_completions_cost')::numeric END, 0))::text
+                        END
+                    ) AS raw_cost
+                FROM public.core_llm_request_log
+                WHERE created_at >= :start AND created_at < :end
+            ), recorded AS (
+                SELECT CASE WHEN raw_cost ~ '^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$' THEN raw_cost::numeric END AS amount,
+                    NULLIF(btrim(purpose), '') AS purpose
+                FROM source
+            )
+            SELECT purpose, GROUPING(purpose) AS overall, COUNT(*) AS requests, COUNT(amount) AS recorded,
+                COUNT(*) FILTER (WHERE amount = 0) AS zeros, CAST(SUM(amount) AS text) AS total
+            FROM recorded
+            GROUP BY GROUPING SETS ((purpose), ())
+            HAVING GROUPING(purpose) = 1 OR COUNT(amount) > 0
+            ORDER BY overall DESC, SUM(amount) DESC NULLS LAST, purpose COLLATE "C" NULLS LAST
+            SQL, ['start' => $start->format(DATE_ATOM), 'end' => $end->format(DATE_ATOM)]);
+
+        return array_map(static fn (array $row): array => [
+            'purpose' => $row['purpose'] === null ? null : (string) $row['purpose'],
+            'overall' => (int) $row['overall'],
+            'requests' => (int) $row['requests'],
+            'recorded' => (int) $row['recorded'],
+            'zeros' => (int) $row['zeros'],
+            'total' => $row['total'] === null ? null : (string) $row['total'],
+        ], $rows);
+    }
+
+    /**
      * Retention: ends rows left running for more than an hour (a worker killed mid-request), deletes rows older than the
      * given number of days, then deletes the oldest rows beyond the cap. A replay's link to a deleted original is cleared
      * by the foreign key.

@@ -178,7 +178,7 @@ function synth_try_llm_fallback($reason = "unknown") {
 }
 
 function call_llm() {
-    require_once dirname(__DIR__, 3).'/lib'.'/relationship_response.php';
+    require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
     $contextData = &\Synth\Bootstrap::ref('contextData'); $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
     $ERROR_TRIGGERED = &\Synth\Bootstrap::ref('ERROR_TRIGGERED'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $alreadysent = &\Synth\Bootstrap::ref('alreadysent'); $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
     $overrideParameters = &\Synth\Bootstrap::ref('overrideParameters'); $request = &\Synth\Bootstrap::ref('request');
@@ -236,7 +236,7 @@ function synthRecoverPlainLlmSpeech(): bool
 
 function call_llm_internal() {
     if (function_exists('synth_protocol_assert_request_active')) synth_protocol_assert_request_active();
-    require_once dirname(__DIR__, 3).'/lib'.'/relationship_response.php';
+    require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
     synth_relationship_begin_response();
     $contextData = &\Synth\Bootstrap::ref('contextData'); $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
     $ERROR_TRIGGERED = &\Synth\Bootstrap::ref('ERROR_TRIGGERED'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $alreadysent = &\Synth\Bootstrap::ref('alreadysent'); $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
@@ -630,7 +630,7 @@ function call_llm_internal() {
         }
 
         if (is_array($actions)) {
-            require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php');
+            require_once(dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_command_payload.php');
             $actionNamesForLog = [];
             foreach ($actions as $actionForLog) {
                 $decodedForLog = synthDecodeActionLine((string)$actionForLog);
@@ -987,7 +987,7 @@ function call_llm_internal() {
                 }
             }
 
-            require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php');
+            require_once(dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_command_payload.php');
             if (is_array($actions)) {
                 $actions = array_map(static function ($action) {
                     $decodedAction = synthDecodeActionLine((string)$action);

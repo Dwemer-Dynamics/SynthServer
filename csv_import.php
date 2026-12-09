@@ -19,9 +19,9 @@ try {
         'load_stt_connector' => false,
         'load_itt_connector' => false,
     ]);
-    require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-    require_once($path . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
-    require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+    require_once($path . "managers/ServerStatus/Native/auditing.php");
+    require_once($path . "drivers/llm/Native/model_dynmodel.php");
+    require_once($path . "lib/legacy_logger.php");
 } catch (Throwable $e) {
     http_response_code(500);
     \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'csv_import', "SYNTH CSV Import bootstrap failed: " . $e->getMessage());

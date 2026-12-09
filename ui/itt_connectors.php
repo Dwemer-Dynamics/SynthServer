@@ -3,7 +3,7 @@
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php');
+require_once($enginePath . 'lib/legacy_logger.php');
 
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,

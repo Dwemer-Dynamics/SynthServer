@@ -28,7 +28,7 @@ function synth_capture_tts_plan(string $root, string $speaker, string $cacheText
         elseif ($explicitInputs !== null && array_key_exists($key, $explicitInputs)) $inputs[$key] = $explicitInputs[$key];
     }
     $inputs['SYNTH_NAME'] = $speaker;
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+    require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
     $inputs['SYNTH_SPEECH_ROLE'] = $explicitInputs['SYNTH_SPEECH_ROLE'] ?? synth_protocol_current_speech_role($speaker);
     // Deep-copy plain data and reject accidental objects/resources instead of silently serializing them.
     array_walk_recursive($inputs, static function ($value): void {
@@ -101,7 +101,8 @@ function synth_capture_tts_plan(string $root, string $speaker, string $cacheText
         // Resolve remote-only names before enqueue. Local sample clones remain deferred and versioned.
         $plan['remote_voices'] = synth_with_tts_plan($plan, $plan['cache_seed'], $speaker, $root,
             static function () use ($driver, $samples): array {
-                require_once dirname(__DIR__, 3) . '/tts/tts-' . $driver . '.php';
+                require_once dirname(__DIR__, 3) . '/drivers/tts/TtsProviderRegistry.php';
+                \Synth\Drivers\Tts\TtsProviderRegistry::load($driver);
                 $title = $driver === 'cartesia' ? 'Cartesia' : 'Inworld';
                 $getter = 'get' . $title . 'ActiveConfig';
                 $cached = 'getCached' . $title . 'VoiceId';

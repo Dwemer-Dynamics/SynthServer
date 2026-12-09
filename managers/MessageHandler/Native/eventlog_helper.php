@@ -89,7 +89,7 @@ if (!function_exists('synthRelationshipTierLabel')) {
     function synthRelationshipTierLabel($affinity)
     {
         if (!class_exists('RelationshipManager')) {
-            $managerPath = dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'relationship_manager.php';
+            $managerPath = dirname(__DIR__, 3).'/managers/Relationships/Legacy/RelationshipManager.php';
             if (is_file($managerPath)) {
                 require_once $managerPath;
             }

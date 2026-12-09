@@ -123,7 +123,7 @@ final class TradeOffer
     // The NPC's first dialogue line of this request, noted as it was encoded; one offer per request, so a second is refused.
     public static function claimReplyLine(string $requestId, array $actor): ?string
     {
-        require_once dirname(__DIR__, 2) . '/lib/synth_wait_actions.php';
+        require_once dirname(__DIR__, 2) . '/managers/ActionsManager/Native/synth_wait_actions.php';
         $key = synth_wait_actor_key($actor);
         if ($key === null || !empty(\Synth\Bootstrap::config('SYNTH_TRADE_ISSUED')[$requestId])) return null;
         foreach (\Synth\Bootstrap::config('SYNTH_ORDER_REPLY_LINES') ?? [] as $note) {

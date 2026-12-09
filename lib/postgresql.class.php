@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . "/autoload.php";
 require_once __DIR__ . "/db_connection_settings.php";
-require_once("logger.php");
+require_once(__DIR__ . "/legacy_logger.php");
 
 if (class_exists('sql', false)) {
     return;
@@ -314,7 +314,7 @@ class sql
             [$session, $event['generation'], $event['context_sequence']]);
         $context = $contextResult ? pg_fetch_assoc($contextResult) : false;
         if (!$context) throw new RuntimeException('Native history context unavailable');
-        require_once __DIR__.'/synth_rechat_routes.php';
+        require_once dirname(__DIR__) . '/managers/Conversation/Rechat/synth_rechat_routes.php';
         $scene=synth_rechat_response_scene_locked($connection,$event,$ownFailed);
         $sceneSequence=$scene['scene_context_sequence'] ?? null;
         // Caller-provided extra columns must never override native ownership or allocate an old row ID.
@@ -424,7 +424,7 @@ class sql
     // One implementation of the claim lock and transaction. Legacy callers also recheck their worker leases.
     private function lockedNativeRequest(array $event, callable $operation, int $statementTimeoutMs, bool $publication, bool $legacy)
     {
-        require_once __DIR__.'/synth_protocol_state.php';
+        require_once dirname(__DIR__) . '/managers/MessageHandler/Native/synth_protocol_state.php';
         $this->re_connect();
         $startedTransaction = pg_transaction_status(self::$link) === PGSQL_TRANSACTION_IDLE;
         if ($startedTransaction && @pg_query(self::$link, 'BEGIN ISOLATION LEVEL READ COMMITTED') === false) {

@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
-require_once dirname(__DIR__, 2).'/lib/worldknowledge_forced_context.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_forced_context.php';
 require_once __DIR__.'/DaoTestDoubles.php';
 
 /** Authored replacements must protect every ordinary catalogue access path. */

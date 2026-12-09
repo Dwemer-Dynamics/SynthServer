@@ -7,9 +7,9 @@ SYNTH repository (`docs/design/CONFIRMED-TRADE.md`); the wire contract is in
 been exercised in the game; see [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#confirmed-npc-trade).
 
 Code: `managers/ActionsManager/TradeOffer.php` (validation, receipt verification, the text the NPC is given) and
-small hooks in `lib/response.php`, `lib/synth_protocol_state.php`, `lib/synth_action_inventory.php`,
-`lib/synth_ingress.php`, `functions/functions.php`, `functions/json_response.php`,
-`lib/synth_command_payload.php` and `lib/core/action_catalog.php`.
+small hooks in `managers/MessageHandler/Native/response.php`, `managers/MessageHandler/Native/synth_protocol_state.php`, `managers/ActionsManager/Native/synth_action_inventory.php`,
+`managers/ListenerManager/Native/synth_ingress.php`, `functions/functions.php`, `functions/json_response.php`,
+`managers/ActionsManager/Native/synth_command_payload.php` and `lib/core/action_catalog.php`.
 
 ## Negotiation
 

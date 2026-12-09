@@ -16,7 +16,7 @@
  */
 
 // Ensure Logger is available
-require_once \Synth\Bootstrap::enginePath() . "lib/logger.php";
+require_once \Synth\Bootstrap::enginePath() . "lib/legacy_logger.php";
 
 /**
  * Queue a relationship evaluation for async processing

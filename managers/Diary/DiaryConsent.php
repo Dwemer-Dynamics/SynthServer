@@ -127,7 +127,7 @@ final class DiaryConsent
      */
     private static function connectorFor(array $author): ?int
     {
-        require_once dirname(__DIR__, 2) . '/lib/llm_randomizer.php';
+        require_once dirname(__DIR__, 2) . '/drivers/llm/Native/llm_randomizer.php';
         $id = (int) \LLMRandomizer::getConnectorIdForField(['diary_connector_id' => $author['diary_connector_id']], 'diary_connector_id');
 
         return $id > 0 ? $id : null;

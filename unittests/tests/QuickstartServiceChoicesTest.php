@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/quickstart_service_choices.php';
+require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/quickstart_service_choices.php';
 
 final class QuickstartServiceChoicesTest extends TestCase
 {
