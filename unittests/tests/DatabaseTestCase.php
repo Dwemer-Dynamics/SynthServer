@@ -107,7 +107,7 @@ abstract class DatabaseTestCase extends TestCase
         pg_query($shared, 'TRUNCATE public.api_keys');
         pg_close($shared);
         \Synth\Core\ApiBadgeRepository::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
-            ['host' => 'localhost', 'port' => '5432', 'dbname' => 'dwemer_unit_keys', 'user' => 'dwemer', 'password' => 'dwemer']));
+            ['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'], 'dbname' => 'dwemer_unit_keys', 'user' => 'dwemer', 'password' => 'dwemer']));
         (new \Synth\Core\ApiBadgeRepository($db))->add('OpenRouter', 'openrouterjson_key');
     }
 
@@ -140,8 +140,7 @@ abstract class DatabaseTestCase extends TestCase
     {
         $process = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/tools/bootstrap-database.php'],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
-            array_merge(getenv(), ['SYNTH_DB_HOST' => 'localhost', 'SYNTH_DB_PORT' => '5432', 'SYNTH_DB_NAME' => self::$testDatabaseName,
-                'SYNTH_DB_USER' => 'dwemer', 'SYNTH_DB_PASSWORD' => 'dwemer']));
+            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => self::$testDatabaseName]));
         if (!is_resource($process)) {
             self::fail('Failed to start the test database bootstrap.');
         }

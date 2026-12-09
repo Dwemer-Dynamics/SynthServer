@@ -207,7 +207,7 @@ final class TwoStepActionTest extends TestCase
         $port = (int)substr(strrchr(stream_socket_get_name($probe, false), ':'), 1);
         fclose($probe);
         $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:'.$port, '-t', $dir, $dir.DIRECTORY_SEPARATOR.'router.php'],
-            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, null, synthTestDatabaseEnvironment());
         for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
         return [$process, $pipes, $dir, $port];
     }

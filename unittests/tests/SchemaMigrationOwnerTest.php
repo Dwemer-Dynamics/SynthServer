@@ -42,8 +42,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         // narrator settings, seeding their missing keys), before setUp() adjusts test rows. setUp() replaces this copy.
         $process = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/tools/bootstrap-database.php'],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
-            array_merge(getenv(), ['SYNTH_DB_HOST' => 'localhost', 'SYNTH_DB_PORT' => '5432', 'SYNTH_DB_NAME' => 'testdb',
-                'SYNTH_DB_USER' => 'dwemer', 'SYNTH_DB_PASSWORD' => 'dwemer']));
+            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']));
         self::assertIsResource($process);
         $output = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
@@ -163,8 +162,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $out = tempnam(sys_get_temp_dir(), 'synth-boot-out');
         $err = tempnam(sys_get_temp_dir(), 'synth-boot-err');
-        $env = array_merge(getenv(), ['SYNTH_DB_HOST' => 'localhost', 'SYNTH_DB_PORT' => '5432',
-            'SYNTH_DB_NAME' => 'testdb', 'SYNTH_DB_USER' => 'dwemer', 'SYNTH_DB_PASSWORD' => 'dwemer']);
+        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
         $process = proc_open($command,
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']], $pipes, null, $env);
         self::assertIsResource($process);
@@ -341,7 +339,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         $data = $this->dataChecksum();
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
-        $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => '5432',
+        $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
             'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer']);
         try {
             self::assertSame([], $owner->revertTo('first'));
@@ -403,7 +401,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         self::assertSame([], $this->recorded());
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
-        $bounded = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => '5432',
+        $bounded = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
             'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1);
         try {
             $bounded->revertTo('first');
@@ -687,7 +685,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         require_once dirname(__DIR__, 2).'/vendor/autoload.php';
         require_once dirname(__DIR__, 2).'/core/dbmanager/migrations/Version20261117000000.php';
         $connect = static fn (): \Doctrine\DBAL\Connection => \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pgsql',
-            'host' => 'localhost', 'port' => 5432, 'dbname' => 'testdb', 'user' => 'dwemer', 'password' => 'dwemer']);
+            'host' => 'localhost', 'port' => (int) synthTestDatabaseSettings()['port'], 'dbname' => 'testdb', 'user' => 'dwemer', 'password' => 'dwemer']);
         $connection = $connect();
         try {
             self::assertFalse(\Synth\Migrations\Version20261117000000::isEmptyDatabase($connection), 'A legacy install is not empty.');
@@ -792,7 +790,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     private function owner(bool $later = false): \Synth\Core\Doctrine\SchemaMigrations
     {
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
-        $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => '5432',
+        $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
             'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1, $later ? [self::LATER] : []);
         if ($later && !class_exists(self::LATER, false)) {
             eval('namespace Synth\Migrations; final class Version29990101000001 extends \Doctrine\Migrations\AbstractMigration
