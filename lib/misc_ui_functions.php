@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__.'/legacy_row_management.php';
+require_once dirname(__DIR__) . '/core/dbmanager/Legacy/legacy_row_management.php';
 // Both management pages start their session before output; other callers remain read-only without one.
 if (session_status()===PHP_SESSION_ACTIVE && (!is_string($_SESSION['synth_row_delete_csrf'] ?? null)
     || !preg_match('/^[a-f0-9]{64}$/D',$_SESSION['synth_row_delete_csrf']))) {

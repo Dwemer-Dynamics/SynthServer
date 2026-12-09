@@ -440,7 +440,7 @@ function synth_is_temporary_silent_voice(string $voiceId, string $voiceName = ''
 
 function synth_ensure_npc(object $db, string $npcName, string $refid = '', array $profileFields = []): void
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_npc_identity.php';
+    require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_npc_identity.php';
     if (synth_npc_native_request()) {
         $db->withNativeRequestLock(static function() use($db,$npcName,$refid,$profileFields):void {
             $actorId=synth_npc_request_actor_id($db,$npcName);
@@ -521,7 +521,7 @@ function synth_upsert_npc_profile(object $db, string $npcName, string $refid, ar
     $occupation = $templateValue('occupation');
     $appearance = $templateValue('appearance');
     // Authored expertise joins the background once; the skills column never carries authored or runtime stats.
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_biography.php';
+    require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
     $npcStaticBio = synth_biography_background($npcStaticBio, $templateValue('skills'));
     $skills = '';
     $speechstyle = $templateValue('speechstyle');

@@ -299,7 +299,7 @@ Method: files that declare only classes or guarded functions and have no load-ti
 | Autoloaded by | Files |
 | --- | --- |
 | `classmap` `core/dbmanager/Legacy/` | `ApiBadge`, `CoreProfile`, `ImportRules`, `ITTConnector`, `LLMConnector`, `Narrator`, `NpcMaster`, `Player`, `STTConnector`, `TTSConnector` (global-namespace legacy classes). The `lib/core/*.class.php` hooks stay as one-line shims; requiring them still works, it is just no longer needed. |
-| PSR-4 `Synth\Lib\` => `lib/classes/` | `Synth\Lib\Logger` |
+| PSR-4 `Synth\Lib\` => `lib/classes/` (now `lib/`, since R03) | `Synth\Lib\Logger` |
 
 `lib/logger.php` (the global `Logger` shim) is not autoloaded: it installs the error handlers when it is included, so it stays an explicit `require_once`. `lib/runtime_bootstrap.php` and `lib/autoload.php` are entry-point loaders and stay.
 

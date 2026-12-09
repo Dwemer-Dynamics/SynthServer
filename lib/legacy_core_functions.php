@@ -78,7 +78,7 @@ if (!function_exists('synthBuildNarratorContextLine')) {
 if (!function_exists('synthGetPromptCharacterName')) {
     function synthGetPromptCharacterName(): string
     {
-        require_once __DIR__.'/synth_protocol_state.php';
+        require_once dirname(__DIR__) . '/managers/MessageHandler/Native/synth_protocol_state.php';
         $canonicalName = trim((string)(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
         $role=synth_protocol_owned_response_role();
         if ($role==='narrator') return synthGetNarratorRoleplayName();
@@ -104,7 +104,7 @@ if (!function_exists('synthGetPromptCharacterName')) {
 if (!function_exists('synthRenderNarratorRoleplayText')) {
     function synthRenderNarratorRoleplayText($text): string
     {
-        require_once __DIR__.'/synth_protocol_state.php';
+        require_once dirname(__DIR__) . '/managers/MessageHandler/Native/synth_protocol_state.php';
         $text = (string)$text;
         // Untyped quoted text can mention a real NPC with this name; never rewrite owned conversation evidence.
         if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) return $text;
@@ -141,7 +141,7 @@ if (!function_exists('synthApplyNarratorRoleplayNameToContext')) {
 if (!function_exists('synthNormalizeNarratorRoleplayActorName')) {
     function synthNormalizeNarratorRoleplayActorName($name): string
     {
-        require_once __DIR__.'/synth_protocol_state.php';
+        require_once dirname(__DIR__) . '/managers/MessageHandler/Native/synth_protocol_state.php';
         $name = trim((string)$name);
         // Candidate normalization runs before selection: labels cannot decide the future responder's role.
         if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) return $name;
@@ -358,8 +358,8 @@ if (!function_exists('synthRelationshipTimelineStamp')) {
     // Snapshot each changed relationship state; identical state is deduplicated without a wall-clock throttle.
     function synthRelationshipTimelineStamp($npcId, $source = 'relationship')
     {
-        require_once __DIR__.'/synth_npc_identity.php';
-        require_once __DIR__.'/utils_game_timestamp.php';
+        require_once dirname(__DIR__) . '/managers/CharacterManager/Native/synth_npc_identity.php';
+        require_once dirname(__DIR__) . '/managers/ContextManager/Native/utils_game_timestamp.php';
         try {
             $npcId = (int)$npcId;
             if ($npcId <= 0 || !\Synth\Bootstrap::has('db')) {

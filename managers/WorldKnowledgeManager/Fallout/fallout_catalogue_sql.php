@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/fallout_content_catalog.php';
-require_once dirname(__DIR__, 3).'/lib/worldknowledge_catalog.php';
+require_once dirname(__DIR__, 3).'/managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
 
 const SYNTH_FALLOUT_CATALOGUE_SQL_VERSION = 20261009002;
 const SYNTH_FALLOUT_CATALOGUE_SQL_SOURCES = [

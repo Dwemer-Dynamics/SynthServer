@@ -148,7 +148,7 @@ function synth_rechat_history($db, array $event): array
                 array_unshift($messages,['request_id'=>$node['request_id'],'role'=>'player','speaker'=>$response['player'],
                     'text'=>synth_autochat_root_line($response,$node)]);
             } elseif ($origin && $origin['input_text']!==null) {
-                require_once dirname(__DIR__, 3).'/lib'.'/synth_dialogue_policy.php';
+                require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_dialogue_policy.php';
                 $input=synth_dialogue_origin_input($node,$node['type']==='input_audio' ? $origin['input_text'] : null);
                 if ($input!==$origin['input_text']) throw new LogicException('rechat_history_input_mismatch');
                 // The root's public intent is kept apart from its transport responder and from who could hear.

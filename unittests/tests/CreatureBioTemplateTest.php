@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'DatabaseTestCase.php';
-require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'synth_runtime.php';
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'managers/ListenerManager/Native/synth_runtime.php';
 
 final class CreatureBioTemplateTest extends DatabaseTestCase
 {

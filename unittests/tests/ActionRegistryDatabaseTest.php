@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__, 2).'/lib/request.php';
-require_once dirname(__DIR__, 2).'/lib/response.php';
+require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2).'/managers/ActionsManager/Native/action_catalog.php';
 
 use Synth\Managers\ActionsManager\ActionRegistry;

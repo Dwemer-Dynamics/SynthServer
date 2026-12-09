@@ -5,7 +5,7 @@
 // the published scene. This file admits that evidence and writes one provenance-bound history row.
 // Visibility is the canonical witness binding; names and later audiences never grant anything.
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 const SYNTH_OBSERVED_DIALOGUE_POLICIES=['same_cell_speaker_radius_1000_v1'];
 

@@ -2,7 +2,7 @@
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'synth_command_payload.php';
 require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'game_plugins.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 function synthNarratorActionRequestIsActive(): bool
 {

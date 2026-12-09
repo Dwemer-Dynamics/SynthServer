@@ -2,7 +2,7 @@
 
 require_once dirname(__DIR__, 3).'/lib' . '/../lib/autoload.php';
 require_once __DIR__ . '/voice_sample.php';
-require_once dirname(__DIR__, 3).'/lib' . '/provider_stream.php';
+require_once dirname(__DIR__, 3).'/drivers/llm/Native/provider_stream.php';
 
 if (!function_exists('synth_voice_clone_sync_root')) {
     function synth_voice_clone_sync_root(?string $root = null): string

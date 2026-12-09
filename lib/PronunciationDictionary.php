@@ -6,7 +6,7 @@
  * Only the text sent to the TTS provider changes: subtitles, the dialogue history and the queued payloads keep the line
  * as written. This class is the pure part of the dictionary: it resolves a list of rules (rows) for one speaker and
  * applies them to a text, with no database access. The rules come from the `core_tts_pronunciation` table through
- * `SynthTtsPronunciationDictionary` in `lib/tts_pronunciation.php`, whose procedural functions are thin hooks over this
+ * `SynthTtsPronunciationDictionary` in `managers/TtsStudio/Native/tts_pronunciation.php`, whose procedural functions are thin hooks over this
  * class.
  *
  * Matching: a rule matches whole words only, ignoring case (letters, digits and "_" make up words, in any script); the

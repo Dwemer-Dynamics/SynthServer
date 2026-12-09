@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'media_store.php';
+require_once dirname(__DIR__, 3).'/drivers/tts/Native/media_store.php';
 
 // An accepted service response with no recognized text is a completed no-work request.
 final class SYNTHSpeechNotRecognized extends RuntimeException {}
@@ -47,7 +47,7 @@ function synth_protocol_transcribe_media(array $media): string
     }
     try {
         $driver = strtolower(trim(strval(\Synth\Bootstrap::config('STTFUNCTION') ?? 'none')));
-        $connector = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'stt' . DIRECTORY_SEPARATOR . 'stt-' . $driver . '.php';
+        $connector = __DIR__ . DIRECTORY_SEPARATOR . 'stt-' . $driver . '.php';
         if (!is_file($connector)) {
             throw new RuntimeException('stt_connector_unavailable');
         }

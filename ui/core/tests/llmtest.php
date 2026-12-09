@@ -13,7 +13,7 @@ synthRuntimeBootstrap($enginePath, [
 
 if (!\Synth\Bootstrap::has('db')) { \Synth\Bootstrap::set('db', new sql()); }
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "llm_connector.class.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "api_badge.class.php");
 
@@ -111,8 +111,8 @@ include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRE
  return false; // allow default handling too
  });
  try {
- require_once($enginePath . "connector" . DIRECTORY_SEPARATOR . $driver . ".php");
- $handler = new $driver();
+ require_once($enginePath . "drivers" . DIRECTORY_SEPARATOR . "llm" . DIRECTORY_SEPARATOR . "LlmWrapper.php");
+ $handler = \Synth\Drivers\Llm\LlmWrapper::legacyConnector($driver, null, false);
  $start = microtime(true);
  $handler->open($contextData, []);
  $accum = '';

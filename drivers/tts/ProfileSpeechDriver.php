@@ -62,9 +62,9 @@ final class ProfileSpeechDriver implements TtsDriverInterface
     public function queue(array $speaker, string $lineId, string $text, array $settings): string
     {
         $this->messageId = null;
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_plan.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_jobs.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_worker.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_plan.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_jobs.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $name = strval($speaker['display_name']);
         $plan = ($this->legacy)(fn() => synth_capture_tts_plan($this->root, $name, $text, 'default', $text, $settings, $speaker));
         if (empty($plan['portable'])) throw new \RuntimeException('speech_unavailable');

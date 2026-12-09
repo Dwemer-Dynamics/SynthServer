@@ -2,8 +2,8 @@
 
 require_once 'DatabaseTestCase.php';
 require_once 'CallableMock.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'worldknowledge_topic.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'worldknowledge_catalog.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/WorldKnowledgeManager/Native/worldknowledge_topic.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php';
 
 // setUp and tearDown for the test database are in DatabaseTestCase.php
 final class WorldKnowledgeTest extends DatabaseTestCase

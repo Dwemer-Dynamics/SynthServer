@@ -2,7 +2,7 @@
 // Historical edges use evidence under the actual current owner, never a substituted request global.
 function synth_protocol_inventory_rechat_parent($db, array $root, array $event): array
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_history.php';
+    require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_history.php';
     return $db->withNativeRequestLock(static function($connection,array $owner) use($root,$event) {
         if ($owner!==$root) throw new DomainException('action_inventory_owner_changed');
         foreach (['session_id','generation','turn_id','context_sequence','runtime_variant'] as $field) {

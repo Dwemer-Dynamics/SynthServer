@@ -219,7 +219,7 @@ function synth_visual_validate_runtime($db, array $request): array
         throw new SynthVisualRequestException(409, 'capability_not_negotiated', "Runtime did not negotiate {$modeCapability}.");
     }
     if (($request['protocol_version'] ?? 1) === 2) {
-        require_once dirname(__DIR__, 3).'/lib' . '/synth_protocol_state.php';
+        require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $context = synth_protocol_current_context($db, $request);
         $sequence = intval($request['context_sequence']);
         $anchor = \Synth\Core\DbManager\Dao\RequestExecutionDao::current($db)->hasCompleteContext(strval($request['session_id']), intval($request['generation']),

@@ -168,7 +168,7 @@ or gameplay acceptance is claimed; VR remains unavailable.
 
 Flat v2 contexts that negotiate `context.location_identity` and `context.location_ancestry`
 may carry `world.location_ancestry`: the current location and its parent chain as bounded
-plugin-local IDs with an explicit end. Ingress validates it strictly (`lib/synth_location.php`),
+plugin-local IDs with an explicit end. Ingress validates it strictly (`managers/ListenerManager/Native/synth_location.php`),
 init acknowledges it, and it is stored only inside the existing context snapshot; there is no
 database schema change. `ContextManager` projects its bounded current-location sentence into the
 next native prompt. Ordinary dialogue already includes the immutable world object. See LOCATION-ANCESTRY.md.
@@ -877,7 +877,7 @@ These checks ran on the baseline commit, not on the cleanup head:
 - The release audit passed: 428 PHP files, 206 JSON files and 3 World Knowledge checksums.
 - Full PHPUnit stopped at about test 300 of 472 with a pre-existing fatal error: a repeated
   `_relGetConversationListener()` declaration when a test includes
-  `ext/relationship_system/postrequest.php` a second time. The cleanup guards that file's
+  `managers/Relationships/Legacy/postrequest.php` a second time. The cleanup guards that file's
   helpers with `function_exists`, following the file's existing pattern. The hook still runs
   its per-request side effects.
 

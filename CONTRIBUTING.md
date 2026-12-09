@@ -50,8 +50,8 @@ rules, in short:
 - New features go in the chevo directories: `managers/<Name>/` (with a `README.md`; Fallout 4
   specifics in `managers/Fallout4/`), `drivers/<kind>/`, `workers/<Name>/` with `bin/`, `api/`, `lib/`
   (classes only), `resources/`, `examples/services/` and `core/{entities,dbmanager}`.
-- Legacy paths (global-function files in `lib/`, `processor/`, `functions/`, `prompts/`, `connector/`,
-  `tts/`, `stt/`, `itt/`, `ext/`, `service/`, `conf/`, `Native/` and `Legacy/` folders, and the logic in
+- Legacy paths (global-function files in `lib/`, `processor/`, `functions/`, `prompts/`,
+  `service/`, `conf/`, `Native/` and `Legacy/` folders, and the logic in
   the root game files) are frozen for new features: bug fixes and thin call-through hooks only. An
   R-series package moves them and deletes what it replaced.
 - Only `core/dbmanager` touches the database; other code uses `core/entities/system` classes.
@@ -88,7 +88,7 @@ Examples from the current source:
 // Speech comes only from the NPC profile's own TTS connector and resolved voice; there is no server-wide
 // fallback. A line that cannot be voiced is terminal for the turn, never a silent text-only line.
 
-// lib/synth_wait_actions.php: intent above a function whose name does not show the limit
+// managers/ActionsManager/Native/synth_wait_actions.php: intent above a function whose name does not show the limit
 // Waiting changes only the addressed NPC. It is never an autonomous or narrator action.
 ```
 

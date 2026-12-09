@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
 // The test decodes protocol bytea itself; load the helper instead of relying on an earlier test to have loaded it.
 require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
 

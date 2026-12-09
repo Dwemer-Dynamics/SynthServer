@@ -20,7 +20,7 @@ function synth_middleterm_task_prepare(): void
     require_once($enginePath . "prompts/command_prompt.php");
     require_once($enginePath . "lib/chat_helper_functions.php");
     require_once($enginePath . "lib/data_functions.php");
-    require_once($enginePath . "lib/utils_game_timestamp.php");
+    require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
 }
 
 // The legacy store's half: per-NPC legacy narratives and automatic compaction of core_memory. Native narratives use their own

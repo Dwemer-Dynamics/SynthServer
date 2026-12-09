@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__.'/synth_memory.php';
-require_once dirname(__DIR__, 3).'/lib/synth_npc_identity.php';
+require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_npc_identity.php';
 
 // Runs a DAO statement that must succeed; a statement failure keeps the original RuntimeException message of its site.
 function synth_middleterm_dao(callable $statement, string $message): mixed

@@ -1,13 +1,13 @@
 <?php
 
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'utils_game_timestamp.php');
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'logger.php');
+require_once(dirname(__DIR__, 3).'/managers/ContextManager/Native/utils_game_timestamp.php');
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 require_once(__DIR__ . DIRECTORY_SEPARATOR . 'playthrough_schema.php');
 require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'db_connection_settings.php');
 
 /**
  * Timeline Break autosnapshot helper.
- * Detects a large rollback. Snapshot creation is paused (see lib/playthrough_schema.php), so no
+ * Detects a large rollback. Snapshot creation is paused (see managers/SaveState/Native/playthrough_schema.php), so no
  * snapshot is taken and callers receive 0, the existing "no snapshot" result.
  */
 

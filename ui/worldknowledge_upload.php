@@ -27,8 +27,8 @@ if (is_file($configFilepath . "conf.php")) {
     require_once($configFilepath . "conf.php");
 }
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "worldknowledge_topic.php");
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "worldknowledge_catalog.php");
+require_once($rootPath . "managers/WorldKnowledgeManager/Native/worldknowledge_topic.php");
+require_once($rootPath . "managers/WorldKnowledgeManager/Native/worldknowledge_catalog.php");
 
 $dbSettings = synthDbConnectionSettings('synth');
 $host = $dbSettings['host'];

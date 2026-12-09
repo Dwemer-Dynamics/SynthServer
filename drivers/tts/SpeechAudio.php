@@ -2,11 +2,11 @@
 
 namespace Synth\Drivers\Tts;
 
-require_once dirname(__DIR__, 2) . '/lib/synth_protocol_state.php';
-require_once dirname(__DIR__, 2) . '/lib/media_store.php';
+require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__, 2) . '/drivers/tts/Native/media_store.php';
 
 // Speech audio: WAV validation and the publication of cached speech into soundcache/.
-// The lib/speech_cache.php functions are thin delegates to these methods.
+// The managers/TtsStudio/Native/speech_cache.php functions are thin delegates to these methods.
 final class SpeechAudio
 {
     // Usable synthesized speech: a valid WAV that is not digital silence. Silent output is treated as no audio,
@@ -93,7 +93,7 @@ final class SpeechAudio
             $outputArgs=['-c:a','pcm_s16le','-ar','22050','-ac','1'];
         }
         if ($ffmpeg===null) {
-            require_once dirname(__DIR__, 2).'/lib/voice_clone_resolver.php';
+            require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/voice_clone_resolver.php';
             $ffmpeg=synth_voice_clone_ffmpeg_path();
         }
         $directory=realpath(dirname($target));

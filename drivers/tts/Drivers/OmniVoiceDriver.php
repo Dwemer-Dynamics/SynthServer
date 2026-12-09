@@ -1,18 +1,19 @@
 <?php
 
-// OmniVoice speech provider (TTS key "omnivoice"). Moved from tts/tts-omnivoice.php, which now only registers this driver.
+// OmniVoice speech provider (TTS key "omnivoice"). TtsProviderRegistry::load('omnivoice') includes and registers it.
 // The provider logic is unchanged: it reads the connector's own TTS settings from the legacy globals and writes
 // the speech cache exactly as before.
 
 namespace {
-    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/tts');
+    // Any directory directly under the server root: providers build paths as SYNTH_TTS_SCRIPT_DIR/../<path>.
+    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/drivers');
 }
 
 namespace {
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/speech_cache.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/speech_cache.php';
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/provider_stream.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/drivers/llm/Native/provider_stream.php';
 
 if (!function_exists('omnivoice_normalize_endpoint_url')) {
     function omnivoice_normalize_endpoint_url($url) {

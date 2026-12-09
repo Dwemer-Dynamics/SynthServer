@@ -1,15 +1,15 @@
 <?php
 
 require_once dirname(__DIR__, 3).'/lib'.'/autoload.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_jev_actions.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_jev_actions.php';
 
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'synth_command_payload.php');
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'npc_tts_status.php');
+require_once(dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_command_payload.php');
+require_once(dirname(__DIR__, 3).'/managers/TtsStudio/Native/npc_tts_status.php');
 require_once __DIR__.'/synth_protocol_state.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_combat_target.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_attack_actions.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_social_contract.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_location.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_combat_target.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_attack_actions.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_contract.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/synth_location.php';
 
 // An explicit validated wire event gives request-local context; otherwise the legacy request globals do.
 function synth_protocol_response_context(?array $wire = null): array
@@ -67,7 +67,7 @@ function synth_protocol_write_response_line(string $type, array $payload, string
             if (($line[$field] ?? null)!==($event[$field] ?? null)) throw new LogicException('rechat_emission_owner_mismatch');
         }
         if ($type==='action') {
-            require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_emission.php';
+            require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_emission.php';
             synth_rechat_assert_action_emission(\Synth\Bootstrap::db(),$event,$payload['action'] ?? [],true);
         }
     }
@@ -102,7 +102,7 @@ function synth_protocol_prepare_line($db, array $event, bool $claimed, string $t
     if ($type === 'dialogue' && $claimed && (synth_protocol_owns_rechat($event) || (($event['protocol_version'] ?? 1) === 2
         && intval($event['context_sequence'] ?? 0) > 0
         && in_array('dialogue.turn_ownership', $event['capabilities'] ?? [], true)))) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $wire = synth_rechat_record_emitted_route($db, $event, $wire, $routeMetadata, $owner);
         $line = json_decode($wire, true, flags: JSON_THROW_ON_ERROR);
         $utterance = $line['payload']['speech']['utterance_id'] ?? $routeMetadata['utterance_id']
@@ -274,7 +274,7 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
     }
     $event=\Synth\Bootstrap::requestEvent()['json'] ?? [];
     if ($serverCode==='ReleaseWait' || ($serverCode==='WaitHere' && ($event['protocol_version'] ?? 1)===2)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_wait_actions.php';
+        require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_wait_actions.php';
         if (!synth_wait_action_supported($event,$serverCode) || !synth_wait_action_legacy_empty($line)) return null;
     }
     $order = in_array($serverCode,['FollowPlayer','StopFollowing','TakeASeat'],true);
@@ -335,7 +335,7 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
         if ($target===null) return null;
     } elseif ($targetName!=='' && $nativeTarget && $capability!=='action.check_inventory') {
         // An action target is not another response speaker; resolve only an unambiguous captured actor.
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $captured=synth_protocol_current_context($db,$event);
         $matches=[];
         foreach (array_merge([$captured['player'] ?? null,$captured['target'] ?? null],$captured['payload']['audience'] ?? []) as $candidate) {
@@ -373,7 +373,7 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
         $arguments = ['item' => $consumeItem];
     }
     if ($nativeTarget && $capability==='action.open_inventory') {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_wait_actions.php';
+        require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_wait_actions.php';
         if (!synth_wait_action_legacy_empty($line)) return null;
         $captured=synth_protocol_current_context($db,$event);
         if (!$captured) return null;
@@ -642,7 +642,7 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     // Only an init or control_state of a session that negotiated Everyone carries the closed audience object.
     $audience = $detail['control_audience'] ?? null;
     if (is_array($audience) && ($status === 'control_state' || ($event['type'] ?? '') === 'init')) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_control.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
         if (synth_control_everyone_supported($event) && in_array($audience['intent'] ?? null, ['normal','everyone'], true)
             && is_int($audience['reset_epoch'] ?? null) && $audience['reset_epoch'] >= 0)
             $statusPayload['control_audience'] = ['intent'=>$audience['intent'], 'reset_epoch'=>$audience['reset_epoch']];
@@ -787,7 +787,7 @@ function synth_emit_json_response_envelope(array $lines, bool $close = false): v
                 if ($cacheKey !== '') {
                     $ttsStatus = synth_read_npc_tts_status($cacheKey, dirname(__DIR__, 3));
                     if (isset($ttsStatus['_job_id'])) {
-                        require_once dirname(__DIR__, 3).'/lib'.'/synth_tts_worker.php';
+                        require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_worker.php';
                         $ttsStatus=synth_tts_resolve_job_status(\Synth\Bootstrap::db(),$ttsStatus);
                     }
                     if (($ttsStatus['status'] ?? '')==='ready' && is_array($ttsStatus['media'] ?? null)) {
@@ -858,7 +858,7 @@ function synth_buffer_response_line(string $speaker, string $action, string $tex
     // returnLines. Never retain an audio key for rejected or replaced speech.
     if (strcasecmp($action,'say')===0
         && ($speechRole ?? synth_protocol_current_speech_role($speaker))==='npc') {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_character_forms.php';
+        require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_character_forms.php';
         $policy=synth_character_current_speech_policy();
         if ($policy!=='') {
             $emitted=(bool)(\Synth\Bootstrap::config('SYNTH_CANONICAL_SPEECH_BUFFERED') ?? false);
@@ -1207,7 +1207,7 @@ function synth_emit_buffered_json_response(): void
                 'application/x-ndjson',
                 strval(\Synth\Bootstrap::config('SYNTH_PROTOCOL_RESPONSE_BODY') ?? '')
             );
-            require_once dirname(__DIR__, 3).'/lib'.'/relationship_response.php';
+            require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
             synth_relationship_complete_inline_response($db);
         }
         return;
@@ -1233,7 +1233,7 @@ function synth_emit_buffered_json_response(): void
             'application/x-ndjson',
             strval(\Synth\Bootstrap::config('SYNTH_PROTOCOL_RESPONSE_BODY') ?? '')
         );
-        require_once dirname(__DIR__, 3).'/lib'.'/relationship_response.php';
+        require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
         synth_relationship_complete_inline_response($db);
     }
 }

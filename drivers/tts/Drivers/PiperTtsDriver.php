@@ -1,18 +1,19 @@
 <?php
 
-// PiperTts speech provider (TTS key "piper-tts"). Moved from tts/tts-piper-tts.php, which now only registers this driver.
+// PiperTts speech provider (TTS key "piper-tts"). TtsProviderRegistry::load('piper-tts') includes and registers it.
 // The provider logic is unchanged: it reads the connector's own TTS settings from the legacy globals and writes
 // the speech cache exactly as before.
 
 namespace {
-    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/tts');
+    // Any directory directly under the server root: providers build paths as SYNTH_TTS_SCRIPT_DIR/../<path>.
+    if (!defined('SYNTH_TTS_SCRIPT_DIR')) define('SYNTH_TTS_SCRIPT_DIR', dirname(__DIR__, 3) . '/drivers');
 }
 
 namespace {
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/speech_cache.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/speech_cache.php';
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/provider_stream.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/drivers/llm/Native/provider_stream.php';
 
 if (!function_exists('piper_tts_synthesis_url')) {
 	function piper_tts_synthesis_url($endpoint) {

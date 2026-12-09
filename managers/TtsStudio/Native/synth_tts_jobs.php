@@ -1,7 +1,7 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/request.php';
-require_once dirname(__DIR__, 3).'/lib'.'/response.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/response.php';
 require_once __DIR__.'/synth_tts_plan.php';
 
 // Credential-bearing snapshots live outside the document root, with one private directory per server.

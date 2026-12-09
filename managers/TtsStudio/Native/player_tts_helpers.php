@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_autochat.php';
+require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_autochat.php';
 
 // A native player's own text/transcript is an acknowledgement, independent of NPC prompt and voice work.
 // Bind deduplication to the exact admitted request; a fallback must not repeat it. Auto Chat intent is never

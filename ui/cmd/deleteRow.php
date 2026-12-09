@@ -34,7 +34,7 @@ session_write_close();
 if (!$verified) synthRowDeleteRespond(['ok'=>false,'error'=>'Reload the page and confirm the deletion again.'],403);
 
 $enginePath=dirname(__DIR__,2).DIRECTORY_SEPARATOR;
-require_once $enginePath.'lib/legacy_row_management.php';
+require_once $enginePath.'core/dbmanager/Legacy/legacy_row_management.php';
 try { synthLegacyRowTarget($input); }
 catch (InvalidArgumentException $error) { synthRowDeleteRespond(['ok'=>false,'error'=>$error->getMessage()],400); }
 try {

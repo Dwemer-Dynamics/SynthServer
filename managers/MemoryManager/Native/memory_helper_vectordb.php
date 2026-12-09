@@ -1,6 +1,6 @@
 <?php
 
-require_once(dirname(__DIR__, 3).'/lib/worldknowledge_topic.php');
+require_once(dirname(__DIR__, 3).'/managers/WorldKnowledgeManager/Native/worldknowledge_topic.php');
 
 
 

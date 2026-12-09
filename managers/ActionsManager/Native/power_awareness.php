@@ -6,7 +6,7 @@
  * contextual descriptions for AI NPCs to be aware of relative threats.
  */
 
-require_once(dirname(__DIR__, 3).'/lib' . "/logger.php");
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 
 /**
  * Calculate power comparison descriptor based on level difference

@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/dynamic_update_util.php';
+require_once __DIR__ . '/../../workers/Profiles/Native/dynamic_update_util.php';
 require_once __DIR__ . '/../../lib/core/core_profiles.class.php';
 
 final class AutoDiaryAudienceTest extends TestCase

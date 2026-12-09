@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Relationship evidence belongs to the proven replying NPC, not the scene focus or parent speaker.
 function synth_relationship_responder($db, array $event, array $context): ?array

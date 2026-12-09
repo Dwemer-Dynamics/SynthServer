@@ -3,7 +3,7 @@
 namespace Synth\Drivers\Llm;
 
 
-require_once dirname(__DIR__, 2).'/lib/provider_stream.php';
+require_once dirname(__DIR__, 2).'/drivers/llm/Native/provider_stream.php';
 
 // Plain OpenAI-compatible chat streaming from the stored connector; credentials stay in memory. Reasoning,
 // quickstart-managed and other drivers keep their legacy connector semantics and are not supported here.

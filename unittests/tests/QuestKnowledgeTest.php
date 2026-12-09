@@ -1,10 +1,10 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
-require_once dirname(__DIR__,2).'/lib/quest_knowledge.php';
-require_once dirname(__DIR__,2).'/lib/quest_access.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__,2).'/managers/QuestManager/Native/quest_knowledge.php';
+require_once dirname(__DIR__,2).'/managers/QuestManager/Native/quest_access.php';
 
 /** Captured disposable connection: never reconnects or touches an application database. */
 final class QuestKnowledgeFixtureDatabase
@@ -323,7 +323,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
     {
         $autoload=dirname((new ReflectionClass(Composer\Autoload\ClassLoader::class))->getFileName(),2).'/autoload.php';
         $script='require '.var_export($autoload,true).'; require '.var_export(__FILE__,true).'; '
-            .'require '.var_export(dirname(__DIR__,2).'/lib/response.php',true).'; '
+            .'require_once '.var_export(dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php',true).'; '
             .'$connection=pg_connect("host=localhost dbname=testdb user=dwemer password=dwemer",PGSQL_CONNECT_FORCE_NEW); '
             .'if (!$connection) exit(81); $db=new QuestKnowledgeFixtureDatabase($connection); '
             .'$db->execQuery("SET search_path TO synth,synth_meta,public"); $GLOBALS["db"]=$db; '
@@ -1782,7 +1782,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
 
     public function testQuestReactionUsesOnlyKnownReportAndSuppressesUninformedNpc(): void
     {
-        require_once dirname(__DIR__,2).'/lib/quest_reaction.php';
+        require_once dirname(__DIR__,2).'/managers/QuestManager/Native/quest_reaction.php';
         $privateObjective='Secret route to the Institute';
         $this->configureReaction(1,$privateObjective);
         $reaction=synthBindQuestReaction($this->fixtureDb,$this->event,$this->context);
@@ -2069,7 +2069,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
 
     public function testCentralQuestAccessReplacesCustomTextAndKnowallCannotGrantOtherActorsRole(): void
     {
-        require_once dirname(__DIR__,2).'/lib/worldknowledge_runtime.php';
+        require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
         $row=['topic'=>'quest_when_freedom_calls','canonical_topic'=>'quest_when_freedom_calls',
             'topic_desc'=>'ADVANCED CUSTOM SPOILER SENTINEL','knowledge_class'=>'',
             'topic_desc_basic'=>'BASIC CUSTOM SPOILER SENTINEL','knowledge_class_basic'=>'common'];
@@ -2097,7 +2097,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
 
     public function testCentralQuestAccessPropagatesCancelledOwnerInsteadOfFallingBackToPublicText(): void
     {
-        require_once dirname(__DIR__,2).'/lib/worldknowledge_runtime.php';
+        require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
         $this->observeMin00();
         $this->fixtureDb->execQuery("UPDATE public.core_request_execution SET state='cancelled' WHERE request_id=$1",[$this->event['request_id']]);
         $row=['topic'=>'quest_when_freedom_calls','canonical_topic'=>'quest_when_freedom_calls',

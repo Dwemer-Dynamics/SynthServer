@@ -7,13 +7,13 @@ use Logger;
 use SYNTHProtocolCancelled;
 use SynthProviderStream;
 
-// Provider logic moved from connector/openrouterjson.php. The stateful open/process/close/fast_request API and behaviour are
-// unchanged; connector/openrouterjson.php remains as a thin hook so call sites and config keep working.
+// Stateful provider for connector rows whose driver is "openrouterjson"; LlmWrapper::legacyConnector() loads it by that name.
+// Its open/process/close/fast_request API is what the rest of the server calls.
 require_once __DIR__ . '/../../../lib/autoload.php';
-require_once dirname(__DIR__, 3) . '/lib/provider_stream.php';
+require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 $enginePath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."tokenizer_helper_functions.php");
+require_once($enginePath . "managers/ServerStatus/Native/tokenizer_helper_functions.php");
 
 class OpenRouterJsonDriver
 {
@@ -94,7 +94,7 @@ class OpenRouterJsonDriver
         $this->_lastStreamErrorCode=null;
         $this->_lastStreamErrorType="";
         $this->_lastStreamErrorMessage="";
-        require_once(dirname(__DIR__, 3) . "/connector/__jpd.php");
+        require_once(dirname(__DIR__) . "/Native/jpd.php");
     }
 
     protected function captureStreamError($line) {
@@ -1237,7 +1237,7 @@ class OpenRouterJsonDriver
 
         if ($this->_functionName) {
             Logger::info("Old function scheme");
-            require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "synth_command_payload.php");
+            require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");
             $parameterArr = json_decode($this->_parameterBuff, true);
             if (is_array($parameterArr)) {
                 $parameter = $parameterArr;

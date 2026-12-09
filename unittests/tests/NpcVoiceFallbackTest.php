@@ -2,19 +2,19 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/logger.php';
-require_once dirname(__DIR__, 2) . '/lib/voice_clone_resolver.php';
+require_once dirname(__DIR__, 2) . '/lib/legacy_logger.php';
+require_once dirname(__DIR__, 2) . '/managers/TtsStudio/Native/voice_clone_resolver.php';
 require_once dirname(__DIR__, 2) . '/lib/core/tts_connector.class.php';
 require_once dirname(__DIR__, 2) . '/lib/core/npc_master.class.php';
-require_once dirname(__DIR__, 2) . '/lib/voice_sample.php';
-require_once dirname(__DIR__, 2) . '/lib/fuz_convert.php';
-require_once dirname(__DIR__, 2) . '/lib/synth_tts.php';
+require_once dirname(__DIR__, 2) . '/managers/TtsStudio/Native/voice_sample.php';
+require_once dirname(__DIR__, 2) . '/drivers/tts/Native/fuz_convert.php';
+require_once dirname(__DIR__, 2) . '/managers/TtsStudio/Native/synth_tts.php';
 
 final class NpcVoiceFallbackTest extends TestCase
 {
     public function testCuratedVoiceRejectsSupersededCapturedSample(): void
     {
-        require_once dirname(__DIR__, 2) . '/lib/voice_catalog.php';
+        require_once dirname(__DIR__, 2) . '/managers/TtsStudio/Native/voice_catalog.php';
         $root = sys_get_temp_dir() . '/synth_catalog_guard_' . bin2hex(random_bytes(8));
         mkdir($root . '/data/voices', 0755, true);
         $file = $root . '/data/voices/testvoice.json';

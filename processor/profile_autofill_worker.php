@@ -41,7 +41,7 @@ if ($npcName === '') {
 ]);
 
 require_once($path . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
-require_once($path . 'lib' . DIRECTORY_SEPARATOR . 'logger.php');
+require_once($path . 'lib/legacy_logger.php');
 
 try {
     if (class_exists('Logger')) {

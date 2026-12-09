@@ -4,7 +4,7 @@
  * Legacy playthrough snapshot schemas: read-only readiness, listing and inspection helpers.
  */
 
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'logger.php');
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 
 // Snapshot create, restore and delete are paused. Snapshots copy the configured application schema but
 // not its migration version, and the old restore dropped `public` and cleared public.core_catalog_version.

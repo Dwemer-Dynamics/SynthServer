@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__.'/quest_knowledge.php';
-require_once dirname(__DIR__, 3).'/lib/worldknowledge_topic.php';
+require_once dirname(__DIR__, 3).'/managers/WorldKnowledgeManager/Native/worldknowledge_topic.php';
 
 function synthQuestAccessCanonicalTopic(string $value): string
 {

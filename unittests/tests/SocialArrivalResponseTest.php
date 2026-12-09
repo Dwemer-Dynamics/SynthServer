@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_social_response.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_social_response.php';
 
 final class SocialArrivalResponseTest extends TestCase {
     private function actor(string $form,string $name): array {

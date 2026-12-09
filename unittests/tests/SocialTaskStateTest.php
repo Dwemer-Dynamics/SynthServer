@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/synth_social_tasks.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_social_tasks.php';
 final class SocialTaskFixtureDatabase
 {
     public int $locks=0;
@@ -141,7 +141,7 @@ final class SocialTaskStateTest extends DatabaseTestCase {
       $this->assertFalse(synth_social_spoken_proof($this->fixtureDb->connection,$this->event,$task,['request_id'=>$arrival['request_id'],'line_id'=>'follower-first-line']));
     }
     public function testProductionArrivalEmitterPreparesOnlyAddressedRecipientRechatAndItsRealRouteCanComplete(): void {
-      require_once dirname(__DIR__,2).'/lib/synth_social_response.php';require_once dirname(__DIR__,2).'/lib/synth_rechat_prepare.php';
+      require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_social_response.php';require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
       foreach([$this->performer,$this->recipient] as $actor)$this->fixtureDb->execQuery('INSERT INTO public.core_npc(npc_name,actor_identity_id,profile_id) VALUES($1,$2,1)',[$actor['display_name'],synth_protocol_actor_identity_id($this->fixtureDb,$actor)]);
       $task=synth_social_admit_from_input($this->fixtureDb,$this->event);$this->finish();$acceptedRevision=$task['revision'];
       $this->snapshot('social-session',1,2,$acceptedRevision);$this->select('social-session',1,2,'input_text',['text'=>'Checkpoint after accepting the task.']);$this->finish();$task=$this->progress($task,'started');
@@ -181,7 +181,7 @@ final class SocialTaskStateTest extends DatabaseTestCase {
       } finally {foreach($save as $key=>[$exists,$value]){if($exists)$GLOBALS[$key]=$value;else unset($GLOBALS[$key]);}}
     }
     public function testAudioAdmissionUsesOnlyDurablyCapturedTranscriptionAndCanonicalSourceMedia(): void {
-      require_once dirname(__DIR__,2).'/lib/synth_dialogue_policy.php';
+      require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_dialogue_policy.php';
       $media=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/input-audio.json'),true,flags:JSON_THROW_ON_ERROR)['payload']['media'];
       $this->select('social-session',1,1,'input_audio',['media'=>$media]);$source=$this->event;$text='Go talk to Jun about repairs.';
       try{synth_social_admit_from_input($this->fixtureDb,$source,$text);$this->fail('Unbound transcript accepted');}catch(DomainException $e){$this->assertSame('social_transcript_not_captured',$e->getMessage());}

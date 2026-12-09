@@ -5,8 +5,8 @@ require_once(__DIR__ . DIRECTORY_SEPARATOR . "management_request_guard.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "autoload.php");
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "bootstrap.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "settings.php");
-require_once(__DIR__ . DIRECTORY_SEPARATOR . "synth_runtime.php");
-require_once(__DIR__ . DIRECTORY_SEPARATOR . "logger.php");
+require_once(dirname(__DIR__) . "/managers/ListenerManager/Native/synth_runtime.php");
+require_once(dirname(__DIR__) . "/lib/legacy_logger.php");
 
 if (!function_exists('synthRuntimeDatabaseEncoding')) {
     function synthRuntimeDatabaseEncoding(): string

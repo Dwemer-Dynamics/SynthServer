@@ -8,7 +8,7 @@ namespace Synth\Drivers\Tts;
  * One speech provider (XTTS, PocketTTS, Cartesia and so on): turns one line of text into a cached audio file.
  *
  * Providers read their own block of the legacy TTS settings globals and write the speech cache, so a provider is
- * only ever invoked through TtsProviderRegistry (the tts/tts-*.php hooks), never constructed by managers. Managers
+ * only ever invoked through TtsProviderRegistry (TtsProviderRegistry::load()), never constructed by managers. Managers
  * use TtsWrapper.
  */
 interface TtsProviderInterface

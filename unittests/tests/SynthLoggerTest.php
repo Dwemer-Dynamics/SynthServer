@@ -3,7 +3,7 @@
 use PHPUnit\Framework\TestCase;
 use Synth\Lib\Logger;
 
-require_once dirname(__DIR__, 2) . '/lib/logger.php';
+require_once dirname(__DIR__, 2) . '/lib/legacy_logger.php';
 
 final class SynthLoggerTest extends TestCase
 {

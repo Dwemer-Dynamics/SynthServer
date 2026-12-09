@@ -523,7 +523,7 @@ not replace the baseline's own verification.
   The Timeline Break autosnapshot copied `synth` without a migration version. Now:
   - `ui/playthrough_manager.php` only lists and inspects profiles. It refuses every request other than GET or
     HEAD (405) before loading configuration or the database, and GET no longer captures a `default` profile.
-  - In `lib/playthrough_schema.php`, `pts_clone_schema`, `pts_drop_schema` and `pts_recreate_public_schema`
+  - In `managers/SaveState/Native/playthrough_schema.php`, `pts_clone_schema`, `pts_drop_schema` and `pts_recreate_public_schema`
     refuse without using the connection (same array/bool returns). `pts_metadata_schema_ready` and
     `pts_ensure_functions` only read; neither installs the clone functions (`debug/db_updates.php` still
     does, unchanged).

@@ -137,7 +137,7 @@ final class LlmRequestReplayer
     private function replayLegacy(array $connector, string $driver, string $kind, array $messages, array $parameters, mixed $callName): string
     {
         $this->connectors->setOldGlobals($connector);
-        $handler = LlmWrapper::legacyConnector($driver, \Synth\Bootstrap::enginePath() ?? null, $connector);
+        $handler = LlmWrapper::legacyConnector($driver, $connector);
         if ($kind === AbstractLlmRequestLog::KIND_FAST) {
             return (string) $handler->fast_request($messages, $parameters, is_string($callName) ? $callName : '');
         }

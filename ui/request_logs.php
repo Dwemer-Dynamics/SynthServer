@@ -14,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "profile_loader.php");
 
 function h(mixed $value): string

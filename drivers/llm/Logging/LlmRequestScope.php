@@ -8,7 +8,7 @@ namespace Synth\Drivers\Llm\Logging;
  * What the provider HTTP layer saw of the request being logged.
  *
  * The drivers build the provider body themselves, so the log learns the exact URL, body and status from the one place
- * every provider call goes through (lib/provider_stream.php) instead of from each driver. Only a call between begin() and
+ * every provider call goes through (drivers/llm/Native/provider_stream.php) instead of from each driver. Only a call between begin() and
  * take() is captured; other users of the same helpers (memory embeddings, for example) leave no trace here. Headers are
  * never captured, so the Authorization header cannot reach the log.
  */

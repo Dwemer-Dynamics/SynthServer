@@ -1,8 +1,8 @@
 # Relationships manager
 
 Namespace `Synth\Managers\Relationships`. One home for everything relationship-related; the old `lib/` and
-`ext/relationship_system/` paths are thin `require_once`/`include` hooks over these files (they stay so existing
-entry points, tests and the hard includes in `main_synth_pipeline.php` and `ui/core/npc_master.php` keep working).
+`ext/relationship_system/` hooks were removed in R03, and `main_synth_pipeline.php` and `ui/core/npc_master.php`
+require the `Legacy/` files directly.
 
 | Folder / file | What it holds | Old home |
 | --- | --- | --- |

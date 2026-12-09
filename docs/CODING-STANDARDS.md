@@ -33,7 +33,7 @@ layering rules are in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md); contributi
 
 | Topic | chevo | SYNTH |
 | --- | --- | --- |
-| Existing `snake_case` code in `lib/`, `processor/`, `connector/`, `service/`, `ui/` | n/a | Exempt in ordinary PRs: do not rename or reformat it. The R-series package that moves it rewrites it as classes to these standards. |
+| Existing `snake_case` code in `lib/`, `processor/`, `service/`, `ui/` | n/a | Exempt in ordinary PRs: do not rename or reformat it. The R-series package that moves it rewrites it as classes to these standards. |
 | Comment quota | Every method needs a comment | Required for **new** code in target directories. Untouched legacy code is not re-commented, and [CONTRIBUTING.md](../CONTRIBUTING.md#code-and-comments) still applies to legacy edits. |
 | Wording | Avoid the words "contracts", "consumers", "producers" | `core/contracts/` is a directory name here; keep it, but prefer plain words in comments. |
 | Database | Only `core/dbmanager` | Same for new code. Legacy `$db->` calls stay until their domain moves. |

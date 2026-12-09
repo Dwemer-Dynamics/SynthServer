@@ -77,7 +77,7 @@ completion or rewrite history that an earlier cancellation already erased.
 
 ## Ownership and save/load
 
-`lib/quest_knowledge.php` reads the existing `native_history` relation. Its ancestry
+`managers/QuestManager/Native/quest_knowledge.php` reads the existing `native_history` relation. Its ancestry
 and insertion frontiers restrict information to the current playthrough, runtime
 lane, canonical responder, and explicit saved-context anchors. Loading a capture
 before the report excludes the later report. An unrelated save or session does
@@ -182,7 +182,7 @@ class and region conditions still apply to nonparticipants. Conflicting topic
 identities and unknown reserved quest topics deny both tiers before rendering or
 audit output. A missing or malformed rule catalogue fails closed.
 
-`lib/quest_access.php` derives this access view from the locked reader. Its
+`managers/QuestManager/Native/quest_access.php` derives this access view from the locked reader. Its
 `observation: complete` means the role projection was established, never that a
 quest was completed. Caller-supplied facts are ignored. Narrator journal access
 does not grant the narrator a participant role.

@@ -266,14 +266,14 @@ class UtteranceRepository
     // execution still counts, every ancestor stays complete. Null when the proof is missing.
     private static function parentEvidence($connection, array $origin): ?array
     {
-        require_once dirname(__DIR__, 3).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         return \synth_rechat_completed_parent_evidence($connection, $origin, true);
     }
 
     // The proven root's saved execution mode, under the caller's claimed lock. Missing or mismatched ancestry throws.
     private static function inheritedPolicy($connection, array $origin, bool $ownFailed = false): array
     {
-        require_once dirname(__DIR__, 3).'/lib/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         return \synth_rechat_inherited_policy_locked($connection, $origin, $ownFailed);
     }
 

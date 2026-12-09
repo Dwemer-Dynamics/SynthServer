@@ -15,8 +15,8 @@ if (is_file($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php")) {
     require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
 }
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
-require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."lib/utils_game_timestamp.php");
-require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."logger.php");
+require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib/legacy_logger.php");
 
 $dbSettings = synthDbConnectionSettings('synth');
 $host = $dbSettings['host'];

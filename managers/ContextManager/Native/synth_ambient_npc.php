@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_selection.php';
+require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_selection.php';
 
 function synth_ambient_npc_requested(array $event): bool
 {
@@ -150,7 +150,7 @@ function synth_ambient_npc_frozen_route($connection,array $event,array $speaker,
 // Reuse the native profile loader's canonical NPC binding without manufacturing a rechat selection.
 function synth_ambient_npc_load_profile($db, array $event): array
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_profile.php';
+    require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_profile.php';
     return $db->withNativeRequestLock(static function($connection,array $owner) use($db,$event): array {
         if ($owner!==$event) throw new LogicException('ambient_profile_owner_changed');
         if (synth_ambient_npc_projection($event)===null) throw new LogicException('ambient_origin_not_prepared');

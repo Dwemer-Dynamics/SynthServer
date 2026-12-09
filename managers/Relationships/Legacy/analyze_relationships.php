@@ -12,8 +12,8 @@ synthRuntimeBootstrap($enginePath, [
 ]);
 require_once $enginePath . 'lib/core/llm_connector.class.php';
 require_once $enginePath . 'lib/core/npc_master.class.php';
-require_once $enginePath . 'lib/logger.php';
-require_once $enginePath . 'lib/relationship_manager.php';
+require_once $enginePath . 'lib/legacy_logger.php';
+require_once $enginePath . 'managers/Relationships/Legacy/RelationshipManager.php';
 require_once __DIR__.'/event_baseline.php';
 
 try {

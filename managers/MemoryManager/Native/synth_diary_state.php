@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_profile_state.php';
+require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
 
 // Internal callers must prove the original canonical ingress owner, not only reuse its session/request IDs.
 function synth_diary_assert_owner($connection, array $event, bool $complete=false): void

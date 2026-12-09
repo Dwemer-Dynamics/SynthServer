@@ -20,7 +20,7 @@ foreach (['conf.sample.php', 'conf.php'] as $configurationFile) {
     $configuration = array_merge($configuration, $loaded);
 }
 synthRuntimeImportConfigVariables($configuration);
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'plugin_package_manager.php';
+require_once $enginePath . 'managers/ExtensionManager/Native/plugin_package_manager.php';
 
 header('Cache-Control: no-store');
 

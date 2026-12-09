@@ -25,20 +25,21 @@ never writes to the database.
 Every kind now has an Interface and a Wrapper (class names follow the PHP casing used here: `SttWrapper`,
 `IttWrapper`, `LlmWrapper`, `TtsWrapper`).
 
-- `stt/` and `itt/`: one driver per provider under `Drivers/`. They take plain config (URL, model, key) and a request
+- `stt/` and `itt/`: one driver per provider under `Drivers/`; `Native/stt-<key>.php` and `Native/itt-<key>.php` are the
+  legacy entry files the STT and ITT services pick by the connector's `driver` value. They take plain config (URL, model, key) and a request
   value, and throw `SttException` / `IttException`. The wrapper creates the driver from the connector's `driver` value.
   The caller resolves settings and the API key through `ApiBadge` and the shared key store; drivers never do.
 - `llm/`: `LlmWrapper` is the `SynthCorelmdriver` the managers receive and streams through the first driver that
-  supports the stored connector row. `LlmWrapper::legacyConnector()` loads a `connector/*` class by plain name.
+  supports the stored connector row. `LlmWrapper::legacyConnector()` builds the stateful
+  provider for a legacy `driver` name through `LlmWrapper::PROVIDER_DRIVERS`. KoboldCpp prompt templates are in `resources/llm-templates/`.
 - `tts/`: `TtsWrapper` forwards to a `TtsDriverInterface` driver: `ProfileSpeechDriver` (queued NPC speech) or `NarratorSpeechDriver`
   (voiced inline, through `TtsSynthesisInterface::synthesize()`). Each provider is `Drivers/<Name>Driver.php`
-  (`TtsProviderInterface`); `tts/tts-<key>.php` is a thin hook that registers it with `TtsProviderRegistry`. `SpeechAudio`
+  (`TtsProviderInterface`); `TtsProviderRegistry::load('<key>')` includes and registers it by its stored key. `SpeechAudio`
   (WAV validation, transcoding, publication into `soundcache/`) and `SpeechStorage` (status files, published media)
-  hold the audio and storage handling; `lib/speech_cache.php` and `lib/npc_tts_status.php` are function delegates.
+  hold the audio and storage handling; `managers/TtsStudio/Native/speech_cache.php` and `managers/TtsStudio/Native/npc_tts_status.php` are function delegates.
 
 ## Legacy
 
-`connector/` (LLM connectors), `tts/`, `stt/` and `itt/` are frozen for new features; `stt/stt-*.php` and
-`itt/itt-*.php` are thin hooks into the wrappers. `connector/*` and `tts/tts-*.php` still hold their provider logic
-and `NarratorSpeechDriver` keeps its own contract. New providers go to `drivers/<kind>/Drivers/`.
+The `Native/` folders are frozen for new features; `stt/Native/stt-*.php` and `itt/Native/itt-*.php` are thin hooks into
+the wrappers, and `NarratorSpeechDriver` keeps its own contract. New providers go to `drivers/<kind>/Drivers/`.
 See [docs/SERVER-FILE-LAYOUT.md](../docs/SERVER-FILE-LAYOUT.md).

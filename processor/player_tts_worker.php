@@ -39,12 +39,12 @@ if ($line === "") {
 \Synth\Bootstrap::set('AUDIT_RUNID_REQUEST', "player_menu_tts_worker");
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "response.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts.php");
+require_once($path . "managers/MessageHandler/Native/response.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
+require_once($path . "lib/legacy_logger.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts.php");
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "player_tts_helpers.php");
+require_once($path . "managers/TtsStudio/Native/player_tts_helpers.php");
 
 try {
     synthRuntimeBootstrap($path, [

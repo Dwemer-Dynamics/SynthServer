@@ -14,10 +14,10 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib/model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib/chat_helper_functions.php");
 require_once($enginePath . "lib/data_functions.php");
-require_once($enginePath . "lib/logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 // Helper function to convert nested arrays to YAML format
 function array_to_yaml($arr, $indent = 0) {
@@ -80,7 +80,7 @@ function synth_llm_apply_connector_metadata_post_overrides(array $metadata, arra
  }
 
  if (isset($post['extra_parameters_yaml'])) {
- require_once __DIR__ . '/../../connector/parse_simple_yaml.php';
+ require_once __DIR__ . '/../../drivers/llm/Native/parse_simple_yaml.php';
  $extra_parameters = parse_simple_yaml($post['extra_parameters_yaml']);
  if (is_array($extra_parameters)) {
  $metadata['extra_parameters'] = $extra_parameters;

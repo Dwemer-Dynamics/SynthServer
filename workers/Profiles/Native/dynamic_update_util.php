@@ -1,7 +1,7 @@
 <?php
 require_once dirname(__DIR__, 3).'/lib' . '/../lib/autoload.php';
 require_once __DIR__.'/synth_profile_jobs.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_diary_scope.php';
+require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_diary_scope.php';
 // Function to process diary entries for all nearby NPCs (triggered by C++ with 400 unit range)
 function processNearbyDiary($gameRequest, $eventType) {
     $db = \Synth\Bootstrap::db();
@@ -892,7 +892,7 @@ function processSingleDynamicProfile($npcName, $gameRequest, bool $prepareOnly =
         }
         
         // Get dynamic profile fields to update
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_biography.php';
+        require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
         $fieldsToUpdate = synth_biography_dynamic_npc_fields($characterDynamicProfileFields);
         
         if (empty($fieldsToUpdate)) {

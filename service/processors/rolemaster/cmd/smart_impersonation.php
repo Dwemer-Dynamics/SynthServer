@@ -1,17 +1,17 @@
 <?php 
-require_once(__DIR__ . '/../../../../lib/logger.php');
-require_once(__DIR__ . '/../../../../lib/synth_command_payload.php');
+require_once(__DIR__ . '/../../../../lib/legacy_logger.php');
+require_once(__DIR__ . '/../../../../drivers/llm/LlmWrapper.php');
+require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 \Synth\Bootstrap::set('CURRENT_CONNECTOR', DMgetCurrentModel());
 \Synth\Bootstrap::set('SYNTH_NO_EXAMPLES', true); // When no assistant entry in history, will try ti provide a bogus example.
 
 
-if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!file_exists($enginePath."connector".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CURRENT_CONNECTOR') . ".php")))) {
+if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!\Synth\Drivers\Llm\LlmWrapper::hasLegacyConnector(strval(\Synth\Bootstrap::config('CURRENT_CONNECTOR'))))) {
         logMsg(("Choose a LLM model and connector. Used '" . \Synth\Bootstrap::config('CURRENT_CONNECTOR') . "'"),S_LOG_CRITICAL);
 
     } else {
         logMsg(("Using " . \Synth\Bootstrap::config('CURRENT_CONNECTOR')));
-        require($enginePath."connector".DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('CURRENT_CONNECTOR') . ".php"));
 
         $contextDataHistoric = DataLastDataExpandedFor("", -15);    // Full context
         
@@ -60,7 +60,7 @@ $sysprompt
         });
         \Synth\Bootstrap::setPath('CONNECTOR', [\Synth\Bootstrap::config("CURRENT_CONNECTOR"), "json_schema"], false);
 
-        $connectionHandler = new (\Synth\Bootstrap::config('CURRENT_CONNECTOR'));
+        $connectionHandler = \Synth\Drivers\Llm\LlmWrapper::legacyConnector(strval(\Synth\Bootstrap::config('CURRENT_CONNECTOR')), null, false);
         $connectionHandler->open($prompt,$customParm);
 
         $buffer="";

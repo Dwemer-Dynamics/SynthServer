@@ -104,7 +104,7 @@ final class ActionEligibility
             return null;
         }
         if (!function_exists('convert_gamets2seconds')) {
-            require_once dirname(__DIR__, 2) . '/lib/utils_game_timestamp.php';
+            require_once dirname(__DIR__, 2) . '/managers/ContextManager/Native/utils_game_timestamp.php';
         }
         $seconds = convert_gamets2seconds($gamets);
 

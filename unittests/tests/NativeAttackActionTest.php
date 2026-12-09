@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_attack_actions.php';
-require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_attack_actions.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 final class NativeAttackActionTest extends TestCase
 {

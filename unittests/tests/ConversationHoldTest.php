@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/synth_rechat_selection.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_selection.php';
 
 final class ConversationHoldTest extends TestCase
 {
@@ -40,7 +40,7 @@ final class ConversationHoldTest extends TestCase
             unset($state);
             $version=$case==='v1'?1:2;
             $root=dirname(__DIR__,2);
-            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_actor_state(json_decode('.var_export(json_encode($event['payload']['actor_states'][0]),true).',true),"state",'.$version.');echo "ACCEPTED";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_actor_state(json_decode('.var_export(json_encode($event['payload']['actor_states'][0]),true).',true),"state",'.$version.');echo "ACCEPTED";';
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
             $this->assertStringNotContainsString('ACCEPTED',$output,$case);
             $this->assertFalse(json_decode($output,true)['ok']??true,$case);

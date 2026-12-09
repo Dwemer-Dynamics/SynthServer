@@ -19,9 +19,9 @@ require_once dirname(__DIR__, 2) . '/core/contracts/dialogue.php';
  * - Typed drivers (OpenAiCompatibleDriver, PlayerRewriteDriver): the wrapper is itself the Synth\Core\LlmDriver the
  *   managers receive. It asks each driver in order whether it supports the stored connector row and streams through
  *   the first that does; none is "provider_unsupported", the same refusal a lone driver gave.
- * - Stateful providers: legacyConnector() validates the driver name and returns the provider driver from Drivers/
- *   (open/process/close/fast_request). connector/<name>.php are thin hooks that keep the legacy global class names;
- *   a provider file added to connector/ outside the built-in set still loads as before.
+ * - Stateful providers: legacyConnector() maps the stored driver name (a connector row's "driver", the name saved
+ *   configs use) through PROVIDER_DRIVERS and returns that provider driver from Drivers/
+ *   (open/process/close/fast_request). A name that is not in the map is not a provider.
  *
  * Both shapes are logged to core_llm_request_log (Logging/): stream() here, and the stateful drivers through
  * LoggedLegacyConnector. The log is redacted and bounded, never breaks the request, and complements the per-request files
@@ -29,10 +29,7 @@ require_once dirname(__DIR__, 2) . '/core/contracts/dialogue.php';
  */
 final class LlmWrapper implements LlmDriver
 {
-    /** Files in connector/ that are helpers, not providers. */
-    private const NOT_PROVIDERS = ['__jpd', 'parse_simple_yaml'];
-
-    /** Provider name (the connector row's driver) => class in drivers/llm/Drivers/. */
+    /** Provider name (the connector row's driver, as saved configs store it) => class in drivers/llm/Drivers/. */
     public const PROVIDER_DRIVERS = [
         'openaijson' => 'OpenAiJsonDriver',
         'openrouterjson' => 'OpenRouterJsonDriver',
@@ -114,51 +111,39 @@ final class LlmWrapper implements LlmDriver
     }
 
     /**
-     * True when connector/<driver>.php is a provider this wrapper may load.
+     * True when $driver names a stateful provider in PROVIDER_DRIVERS.
      *
-     * Only a plain name is accepted, never a path, and helper files in the folder are not providers.
+     * Only an exact provider name is accepted, never a path.
      */
-    public static function hasLegacyConnector(string $driver, ?string $root = null): bool
+    public static function hasLegacyConnector(string $driver): bool
     {
-        return preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $driver) === 1
-            && !in_array($driver, self::NOT_PROVIDERS, true)
-            && is_file(self::connectorFile($driver, $root));
+        return isset(self::PROVIDER_DRIVERS[$driver]);
     }
 
     /**
-     * Loads connector/<driver>.php and returns a new instance of its class.
+     * Returns a new instance of the provider driver that PROVIDER_DRIVERS maps $driver to.
      *
-     * Wrapped in LoggedLegacyConnector unless $logged is false (the replay tool's own control calls); $connectorRow is the
-     * stored connector row, which tells the log the connector id and model.
+     * Wrapped in LoggedLegacyConnector unless $logged is false (the replay tool's own control calls, and callers that
+     * never logged); $connectorRow is the stored connector row, which tells the log the connector id and model.
      *
-     * @throws \InvalidArgumentException When the name is not a provider present in connector/.
+     * @throws \InvalidArgumentException When the name is not a provider in PROVIDER_DRIVERS.
      */
-    public static function legacyConnector(string $driver, ?string $root = null, ?array $connectorRow = null, bool $logged = true): object
+    public static function legacyConnector(string $driver, ?array $connectorRow = null, bool $logged = true): object
     {
-        $provider = self::loadLegacyConnector($driver, $root);
+        $provider = self::loadLegacyConnector($driver);
 
         return $logged ? new LoggedLegacyConnector($provider, $driver, $connectorRow) : $provider;
     }
 
-    private static function loadLegacyConnector(string $driver, ?string $root): object
+    private static function loadLegacyConnector(string $driver): object
     {
-        if (!self::hasLegacyConnector($driver, $root)) {
+        if (!self::hasLegacyConnector($driver)) {
             throw new \InvalidArgumentException("LLM connector \"{$driver}\" is not available.");
         }
-        if (isset(self::PROVIDER_DRIVERS[$driver])) {
-            $class = self::PROVIDER_DRIVERS[$driver];
-            require_once __DIR__ . '/Drivers/' . $class . '.php';
-            $class = __NAMESPACE__ . '\\Drivers\\' . $class;
+        $class = self::PROVIDER_DRIVERS[$driver];
+        require_once __DIR__ . '/Drivers/' . $class . '.php';
+        $class = __NAMESPACE__ . '\\Drivers\\' . $class;
 
-            return new $class();
-        }
-        require_once self::connectorFile($driver, $root);
-
-        return new $driver();
-    }
-
-    private static function connectorFile(string $driver, ?string $root): string
-    {
-        return rtrim($root ?? dirname(__DIR__, 2), '/\\') . DIRECTORY_SEPARATOR . 'connector' . DIRECTORY_SEPARATOR . $driver . '.php';
+        return new $class();
     }
 }

@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/synth_wait_actions.php';
-require_once dirname(__DIR__,2).'/lib/synth_memory_recall.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_wait_actions.php';
+require_once dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_memory_recall.php';
 require_once dirname(__DIR__,2).'/lib/chat_helper_functions.php';
 require_once dirname(__DIR__,2).'/lib/data_functions.php';
 final class WaitConsequenceFixtureDatabase

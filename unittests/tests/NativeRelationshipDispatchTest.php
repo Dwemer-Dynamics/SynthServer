@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_dispatch.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction_dispatch.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_dispatch.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_interaction_dispatch.php';
 
 /** The real request-active guard is retained inside a disposable database transaction. */
 final class NativeRelationshipDispatchFixtureDatabase
@@ -289,7 +289,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
     }
     #[\PHPUnit\Framework\Attributes\DataProvider('closeContinuationCases')]
     public function testCloseContinuationHearsOnlyCapturedGroupStillWithinRange(string $case): void {
-        require_once dirname(__DIR__,2).'/lib/synth_dialogue_policy.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_dialogue_policy.php';
         $nick=$this->secondaryNpc([1,2,3],['form_id'=>'0x00002F25','origin_plugin'=>'Fallout4.esm',
             'playthrough_id'=>'relationship-dispatch-save','display_name'=>'Nick Valentine'])['identity'];
         $newcomer=$this->secondaryNpc([2],['form_id'=>'0x0001A4E7','origin_plugin'=>'Fallout4.esm',
@@ -347,7 +347,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
         $this->assertSame('unavailable',synth_response_listener_route($nick,['listener'=>'Deacon'],$context['payload'],$child)['availability']);
     }
     private function ambientFixture(bool $robot=false): array {
-        require_once dirname(__DIR__,2).'/lib/synth_ambient_npc.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_ambient_npc.php';
         $npc=$this->secondaryNpc([1,2]);
         $this->query('UPDATE public.core_npc SET md5=md5(npc_name) WHERE id IN ($1,$2)',[$this->npcId,$npc['npc_id']]);
         $this->query('UPDATE public.core_profiles SET metadata=$1::jsonb WHERE id=$2',[$this->json(['RECHAT_H'=>4,'RECHAT_P'=>100]),$npc['profile_id']]);
@@ -376,7 +376,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
     }
     #[\PHPUnit\Framework\Attributes\DataProvider('ambientModelListeners')]
     public function testAmbientNpcOriginEmitsOwnedListenerAndStartsOnlyItsRealBoundedContinuation(string $modelListener,bool $robot): void {
-        require_once dirname(__DIR__,2).'/lib/synth_dialogue_policy.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_dialogue_policy.php';
         [$event,$npc]=$this->ambientFixture($robot);$request=['bored',1,2,''];$stop=null;
         $this->assertTrue(synth_protocol_bind_trigger_context($this->database,$event,$request,$stop));
         $pair=synth_ambient_npc_projection($event);$this->assertNotNull($pair);
@@ -407,7 +407,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
         $this->assertSame([],$frozen['input_events'],'An ambient origin must not manufacture player input.');
         [$child,$chain]=$this->continuation('npc',true,$event);$this->query('DELETE FROM public.core_rechat_chain WHERE id=$1',[$chain]);
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$child];
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_prepare.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         $prepared=synth_rechat_prepare_continuation($this->database,$child);
         $this->assertSame(synth_protocol_canonical_json($npc['identity']),synth_protocol_canonical_json($prepared['selection']['identity']));
         $chain=pg_fetch_assoc($this->query('SELECT budget,used_rounds FROM public.core_rechat_chain'));
@@ -607,7 +607,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
             'actor'=>$npc,'target'=>$player,'arguments'=>['item'=>'Fixture pistol','amount'=>1],'deadline_ms'=>30000];
         if ($menu) {$action['name']='open_inventory';$action['capability']='action.open_inventory';$action['server_code']='OpenInventory';$action['arguments']=[];}
         synth_protocol_record_action_intent($this->database,$action);
-        require_once dirname(__DIR__,2).'/lib/response.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
         $GLOBALS['SYNTH_REQUEST_EVENT']=$parent+['json'=>$parent];
         unset($action['server_code']);
         $action['arguments']=(object)$action['arguments'];
@@ -787,8 +787,8 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
         $this->request($event);
         $script=<<<'PHP'
 require 'lib/postgresql.class.php';
-require 'lib/synth_protocol_state.php';
-require 'lib/synth_autochat.php';
+require_once 'managers/MessageHandler/Native/synth_protocol_state.php';
+require_once 'managers/Conversation/Rechat/synth_autochat.php';
 $db=new sql();
 $GLOBALS['db']=$db;$GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=true;
 $event=json_decode(stream_get_contents(STDIN),true,flags:JSON_THROW_ON_ERROR);
@@ -862,8 +862,8 @@ PHP;
     // route through the real locked history reader, never the frozen raw intent. Any unproven route, hash, speaker,
     // listener, utterance, body or mode fails closed, and the restored proof reads the same history again.
     public function testAutoChatRootContinuationHistoryUsesOnlyTheProvenGeneratedLineOnce(): void {
-        require_once dirname(__DIR__,2).'/lib/synth_autochat.php';
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_history.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_autochat.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_history.php';
         $root=$this->parent;$root['request_id']='relationship-autochat-root';
         $root['payload']=['text'=>'[grateful] thank her','control'=>['mode'=>'AUTOCHAT','model_slot'=>1]];
         $generated='Thanks for pulling me out of there.';
@@ -919,7 +919,7 @@ PHP;
 
     #[\PHPUnit\Framework\Attributes\DataProvider('receiptEvaluationModes')]
     public function testReceiptEnrolledLinesReachRechatAncestryOnlyWhenHeard(bool $dedicated): void {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_history.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_history.php';
         require_once dirname(__DIR__,2).'/core/entities/dialogue.php';
         $GLOBALS['RELLLM_CONNECTOR']=$dedicated ? 5 : 0;
         $root=$this->parent;$root['request_id']='relationship-receipt-root';
@@ -1109,7 +1109,7 @@ PHP;
             'context_sequence'=>$sequence,'runtime_variant'=>$lane];
     }
     private function assertGiftRechatProfileSurvivesLockContention(array $child): void {
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_profile.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_profile.php';
         $connector=pg_fetch_assoc($this->query('SELECT id FROM public.core_llm_connector ORDER BY id LIMIT 1'));
         $this->assertNotFalse($connector);
         $this->query('UPDATE public.core_profiles SET llm_primary_id=$1,llm_secondary_id=$1,llm_tertiary_id=$1,llm_quaternary_id=$1
@@ -1119,7 +1119,7 @@ PHP;
         $this->assertNotFalse($locker);
         $script=<<<'PHP'
 require 'lib/postgresql.class.php';
-require 'lib/synth_rechat_profile.php';
+require_once 'managers/Conversation/Rechat/synth_rechat_profile.php';
 $db=new sql();
 $GLOBALS['db']=$db;
 $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=true;
@@ -1917,7 +1917,7 @@ PHP;
     {
         require_once dirname(__DIR__,2).'/core/entities/dialogue.php';
         require_once dirname(__DIR__,2).'/core/dbmanager/repositories/SaveRepository.php';
-        require_once dirname(__DIR__,2).'/lib/synth_history_speech.php';
+        require_once dirname(__DIR__,2).'/managers/ContextManager/Native/synth_history_speech.php';
         $speaker=$this->context['target'];$speaker['display_name']='The Narrator';
         $other=$speaker;$other['form_id']='0x0000AAAA';$otherId=$this->identity($other);
         foreach([1,2,3] as $sequence) {
