@@ -2420,7 +2420,7 @@ $rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
 if (!empty($rpgCommentEventType)) {
     require_once $path.'managers/ActionsManager/Native/rpg_comment.php';
     try {
-        $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? []);
+        $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? [], $rpgCommentEventType);
     } catch (Throwable $error) {
         Logger::warn('RPG comment skipped: cooldown ownership or claim unavailable.');
         terminate();

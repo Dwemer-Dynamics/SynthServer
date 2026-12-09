@@ -10,11 +10,9 @@ function synthBindPlayerReaction($db, array $event, array $context): ?array
     if (!synthObservationReactionAudienceAvailable($context)) return null;
     $transition=synthPlayerReactionEvidence($db,$event,$context,$eventId);
     if ($transition===null || !synthPlayerReactionFirstClaim($db,$event,$eventId,$context['player']['playthrough_id'])) return null;
-    $name=str_replace('|',' ',trim($context['player']['display_name']));
     return ['event_id'=>$eventId,'kind'=>$transition['kind'],'input_event'=>$transition,
-        'text'=>$transition['kind']==='level_up'
-            ? $name.' reached level '.$transition['after']['level'].' (previous observed level '.$transition['before']['level'].').'
-            : 'Combat ended near '.$name.'. The cause and outcome are unknown.'];
+        'text'=>\Synth\Managers\ContextManager\EventCommentCatalog::fact($transition['kind'],['player'=>$context['player']['display_name'],
+            'level'=>$transition['after']['level'],'previous'=>$transition['before']['level']])];
 }
 
 // Select only among the end's stored participant evidence; current teammate status alone never proves participation.

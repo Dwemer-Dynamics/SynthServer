@@ -25,3 +25,21 @@ See `protocol/v2/README.md` for the wire shape.
 Reads the responding NPC's recent action receipts (`core_action_receipt`, see `managers/ActionsManager/README.md`) for
 the request's own session and writes them as `<action_outcomes>` in its next prompt: the last 10 minutes, at most 4,
 oldest first, closed codes only, never the game's detail text. Nothing is written to history or memory.
+
+## Event comments
+
+`EventCommentCatalog` is the one table of game events a nearby NPC may comment on: label, rank, audience (`party` =
+followers only, `nearby` = any registered NPC), cooldown and the Fallout 4 fact the line is about. The `RPG_COMMENTS`
+keys `levelup`, `sleep` and `location_changed` are aliases of `level_up`, `woke_up` and `location_entered`. The v2
+player-reaction facts (`managers/ContextManager/Native/player_reaction.php`) are filled from it.
+
+`EventCommentSpeaker` admits a v2 `player_reaction` or `companion_combat_comment` in place of the old shared RPG
+window (`managers/ActionsManager/Native/rpg_comment.php`). Checks, in order: a 30-second gap after any unprompted line
+(player reaction, post-combat remark, bored line), at most 3 such lines per 10 minutes, the event's catalog cooldown,
+the NPC's `RPG_COMMENTS` list (and a follower for a party event), and a 90-second per-NPC cooldown. The candidates are
+scored (follower +3, last unprompted speaker -2, up to -2 for distance, +0.5 for line of sight). History is the
+session's triggers that produced a dialogue line (`ProtocolEventDao::unpromptedLinesSince`), so a declined or failed
+request never counts; a `core_config_setting` gap claim stops two concurrent requests both speaking.
+
+The chance roll stays `RPG_COMMENTS_CHANCE` (`prompts.php`). Today the only candidate is the NPC the client asked for;
+offering several candidates, and the events the client does not report yet, need a paired protocol change.
