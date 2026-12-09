@@ -77,6 +77,12 @@ final class LoggedLegacyConnector
         $name = (string) $callName;
         $failed = $name !== '' && preg_match('/fail|empty|cancel/i', $name) === 1;
         $this->log->end($failed ? 'failed' : 'completed', is_string($reply) ? $reply : null, null, $failed ? $name : null);
+        // The dialogue call's complete reply and finish reason, for managers/PrivateThoughts (which ignores it unless the
+        // request asked for a thought). Only the pipeline's normal close is named 'standard'.
+        if ($name === 'standard') {
+            $finishReason = method_exists($this->driver, 'privateFinishReason') ? $this->driver->privateFinishReason() : null;
+            \Synth\Managers\PrivateThoughts\PrivateThoughts::noteReply(is_string($reply) ? $reply : null, $finishReason);
+        }
 
         return $reply;
     }

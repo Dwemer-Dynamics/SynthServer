@@ -47,11 +47,7 @@ ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Override main container styles */
- main {
- padding-top: <?php echo ((isset($_GET['embed']) && $_GET['embed'])) ? '20' : '160'; ?>px; /* Space for navbar */
- padding-bottom: 40px; /* Reduced space for footer */
- padding-left: 10px;
- }
+
 
  /* Override footer styles */
  footer {
@@ -245,7 +241,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "responselog")) {
  $results = \Synth\Core\DbManager\Dao\ResponseLogDao::current($db)->allOldestFirst();
- echo "<h1 class='my-2'>Response Queue</h1>";
+ echo synth_page_head('Response Queue');
  print_array_as_table($results);
  }
 
@@ -300,7 +296,7 @@ if (isset($_POST["animation"])) {
  // Event Log title with integrated monitor toggle
  $isAutoRefresh = isset($_GET["autorefresh"]) && $_GET["autorefresh"];
  echo "<div style='display: flex; align-items: center; margin: 20px 0;'>";
- echo "<h1 class='my-2' style='margin-right: 15px;'>Event Log</h1>";
+ echo synth_page_head('Event Log');
 
  if ($isAutoRefresh) {
  echo "<button onclick=\"window.location.href='?table=eventlog&page=1'\" class='btn-base btn-secondary' style='padding: 8px 12px; font-size: 0.9em;' title='Stop monitoring events'> Stop Live</button>";
@@ -421,7 +417,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "cache")) {
  $results = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->allNewestTsFirst();
- echo "<h1 class='my-2'>Event Log</h1>";
+ echo synth_page_head('Event Log');
  print_array_as_table($results);
  }
  if (isset($_GET["table"]) && ($_GET["table"] == "log")) {
@@ -597,7 +593,7 @@ if (isset($_POST["animation"])) {
  return $mappedRow;
  }, $results);
 
- echo "<h1 class='my-2'>Response Log</h1>";
+ echo synth_page_head('Response Log');
 
  // Add Clean and Export buttons
  echo "<div class='response-log-actions' style='margin: 15px 0;'>";
@@ -641,7 +637,7 @@ if (isset($_POST["animation"])) {
  );
  }
 
- echo "<h1 class='my-2'>Current Active Quests</h1>";
+ echo synth_page_head('Current Active Quests');
  echo "<p>Note: These quests are only known by your followers. We only track quests which you have active in your journal.</p>";
 
  print_array_as_table(array_values($finalRow));
@@ -685,7 +681,7 @@ if (isset($_POST["animation"])) {
  $mappedResults[] = $newRow;
  }
 
- echo "<h1 class='my-2'>Diary Entries</h1>";
+ echo synth_page_head('Diary Entries');
  print_array_as_table($mappedResults);
  }
 
@@ -705,7 +701,7 @@ if (isset($_POST["animation"])) {
  $escapedRequestLogUrl = htmlspecialchars($requestLogUrl, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
 
  echo "<div class='table-container'>";
- echo "<h1 class='my-2'>Request to LLM Services Log</h1>";
+ echo synth_page_head('Request to LLM Services Log');
  echo "<p>This view moved to the dedicated request log page.</p>";
  echo "<p><a class='btn-base btn-primary' href='{$escapedRequestLogUrl}'>Open Request Logs</a></p>";
  echo "<script>window.location.replace(" . json_encode($requestLogUrl) . ");</script>";
@@ -714,7 +710,7 @@ if (isset($_POST["animation"])) {
 
  if (isset($_GET["table"]) && ($_GET["table"] == "openai_token_count")) {
  $results = $db->fetchAll("select A.*,ROWID FROM openai_token_count A order by rowid desc limit 150 offset 0");
- echo "<h1 class='my-2'>OpenAI Token Pricing</h1>";
+ echo synth_page_head('OpenAI Token Pricing');
  echo ($results);
  }
 
@@ -773,7 +769,7 @@ if (isset($_POST["animation"])) {
  $mappedResults[] = $newRow;
  }
 
- echo "<h1 class='my-2'>Memories Log</h1>";
+ echo synth_page_head('Memories Log');
  print_array_as_table($mappedResults);
  }
 
@@ -831,7 +827,7 @@ if (isset($_POST["animation"])) {
  }
 
  // 5. Output the page header
- echo "<h1 class='my-2'>Summarized Memories Log</h1>";
+ echo synth_page_head('Summarized Memories Log');
  echo "<h3>(Enable AUTO_CREATE_SUMMARYS in the default profile)</h3>";
 
  // Add Memory Management buttons

@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 /**
  * Serves /api/v1/edit: the generic edit API, in the shape of chevo's `api/v1/edit` (one self-describing surface a UI
- * or an MCP client builds on). This first slice edits config settings; every later entity is one more row of
- * `$synthEditEntities`.
+ * or an MCP client builds on). EntityCatalog lists every entity; `config` (ConfigManager settings) keeps its own code
+ * below, `api-badge` goes through ApiBadgeEditor, and every other entity through EntityEditor.
  *
  * Routes (`$route` is `edit` or `edit/...`):
- * - GET   /edit                         describes every entity.
- * - GET   /edit/{entity}/_schema        describes one entity.
- * - GET   /edit/{entity}                lists records; `?scope=general` picks the storage scope.
- * - GET   /edit/{entity}/{key}          reads one record.
- * - PATCH /edit/{entity}/{key}          changes the allowed fields, given as a JSON object.
+ * - GET    /edit                         describes every entity.
+ * - GET    /edit/{entity}/_schema        describes one entity.
+ * - GET    /edit/{entity}                lists records (limit, offset, order, q, filter[column]);
+ *                                        config takes `?scope=general` instead.
+ * - POST   /edit/{entity}                creates a record from a JSON object of column => value.
+ * - GET    /edit/{entity}/{key...}       reads one record; a composite key uses one segment per key column.
+ * - PATCH  /edit/{entity}/{key...}       changes the columns given in a JSON object.
+ * - DELETE /edit/{entity}/{key...}       deletes the record.
  *
- * Entity, scope, field and key are all checked against server-side allowlists before anything is read or written: the
- * entity and scope against `$synthEditEntities`, the fields against that entity's writable list, and the key against
- * the declared settings in ConfigManager. The route changes server configuration, so it keeps the dashboard's
- * management guards (allowed host, same-origin). Answers carry a generic message, never exception text.
+ * Entity, column, order, filter, method and key are all checked against server-side allowlists (EntityCatalog and the
+ * entity's mapping) before anything is read or written, and keys are converted to their column types. Every request
+ * passes the dashboard's management guard (allowed host, same-origin). A POST, PATCH or DELETE on an EntityCatalog
+ * entity also needs LocalAccess::allows() (a web-server login, or a loopback peer naming this machine) and the
+ * header "X-Synth-Request: edit-api" with a JSON body, which no cross-site form can send. Config writes keep their
+ * existing rules. Answers carry a fixed message and code, never exception text; failures log only the exception class.
+ *
+ * There is no rate limit or submission cap on these routes beyond the 1 MiB body limit; they are management routes
+ * for this machine.
  */
 
 require_once __DIR__ . '/../../../lib/autoload.php';
@@ -26,7 +34,166 @@ require_once dirname(__DIR__, 3) . '/lib/RequestBody.php';
 require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
 require_once dirname(__DIR__, 3) . '/managers/ConfigManager/ConfigManager.php';
 
+use Synth\Core\DbManager\Editor\ApiBadgeEditor;
+use Synth\Core\DbManager\Editor\EditError;
+use Synth\Core\DbManager\Editor\EntityCatalog;
+use Synth\Core\DbManager\Editor\EntityEditor;
 use Synth\Managers\ConfigManager\ConfigManager;
+
+if (!function_exists('synthEditServeEntity')) {
+/**
+ * Serves one request on an EntityCatalog entity other than config. $parts are the decoded segments after /edit.
+ *
+ * @param list<string> $parts
+ */
+function synthEditServeEntity(array $parts, string $method): void
+{
+    $entityName = $parts[0];
+    $key = array_slice($parts, 1);
+    $answerMethods = static function (array $allowed) use ($method): bool {
+        if (in_array($method, $allowed, true)) {
+            return true;
+        }
+        header('Allow: ' . implode(', ', $allowed));
+        synthApiRefuse(405, 'Method not allowed');
+
+        return false;
+    };
+
+    try {
+        if (!EntityCatalog::has($entityName)) {
+            throw EditError::notFound('Unknown entity', 'unknown_entity');
+        }
+        $isKeys = $entityName === EntityCatalog::API_BADGE;
+
+        if ($key === ['_schema']) {
+            if ($answerMethods(['GET', 'HEAD'])) {
+                synthApiSend(200, ['ok' => true, 'entity' => $isKeys ? ApiBadgeEditor::describe() : (new EntityEditor())->describe($entityName)]);
+            }
+            return;
+        }
+
+        // P09b attaches connector setup (/edit/{connector}/_setup) and readiness (/edit/{connector}/{id}/readiness)
+        // here, for EntityCatalog::CONNECTORS only. Until then both paths are unknown.
+        if (in_array($entityName, EntityCatalog::CONNECTORS, true)
+            && (($key[0] ?? null) === '_setup' || ($key[1] ?? null) === 'readiness')) {
+            throw EditError::notFound('Route not found');
+        }
+
+        if (!$answerMethods($key === [] ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD', 'PATCH', 'DELETE'])) {
+            return;
+        }
+
+        $values = [];
+        if (!in_array($method, ['GET', 'HEAD'], true)) {
+            if (PHP_SAPI !== 'cli' && (
+                !\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
+                || synthManagementRequestRefusal($_SERVER, 'browser', true) !== null
+                || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api'
+            )) {
+                synthApiRefuse(403, 'Request not allowed', 'forbidden');
+                return;
+            }
+            if ($method !== 'DELETE') {
+                $values = synthEditReadBody();
+                if ($values === null) {
+                    return;
+                }
+            }
+        }
+
+        synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+        \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+        $query = $_GET;
+
+        if ($isKeys) {
+            $keys = new ApiBadgeEditor(new \Synth\Core\DbManager\Dao\ApiBadgeDao(\Synth\Bootstrap::db()));
+            if ($key !== [] && count($key) !== 2) {
+                throw EditError::invalid('An API key is named /shared/<uuid> or /local/<id>.', 'invalid_key');
+            }
+            if ($key === []) {
+                if ($method === 'POST') {
+                    synthApiSend(201, ['ok' => true, 'item' => $keys->create($values)]);
+                } else {
+                    synthApiSend(200, ['ok' => true, 'entity' => $entityName] + $keys->list($query));
+                }
+            } elseif ($method === 'PATCH') {
+                synthApiSend(200, ['ok' => true, 'item' => $keys->update($key[0], $key[1], $values)]);
+            } elseif ($method === 'DELETE') {
+                $keys->delete($key[0], $key[1], $query);
+                synthApiSend(200, ['ok' => true, 'deleted' => true]);
+            } else {
+                synthApiSend(200, ['ok' => true, 'item' => $keys->read($key[0], $key[1])]);
+            }
+            return;
+        }
+
+        $editor = EntityEditor::createDefault();
+        if ($key === []) {
+            if ($method === 'POST') {
+                synthApiSend(201, ['ok' => true, 'item' => $editor->create($entityName, $values)]);
+            } else {
+                synthApiSend(200, ['ok' => true, 'entity' => $entityName] + $editor->list($entityName, $query));
+            }
+            return;
+        }
+        if ($query !== []) {
+            throw EditError::invalid('A single record accepts no query parameters.', 'unknown_parameter');
+        }
+        if ($method === 'PATCH') {
+            synthApiSend(200, ['ok' => true, 'item' => $editor->update($entityName, $key, $values)]);
+        } elseif ($method === 'DELETE') {
+            $editor->delete($entityName, $key);
+            synthApiSend(200, ['ok' => true, 'deleted' => true]);
+        } else {
+            synthApiSend(200, ['ok' => true, 'item' => $editor->read($entityName, $key)]);
+        }
+    } catch (EditError $refused) {
+        synthApiRefuse($refused->getStatus(), $refused->getMessage(), $refused->errorCode());
+    } catch (\Throwable $error) {
+        // Database and driver messages can hold stored values; only the class is logged.
+        \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'edit', 'entity api failed: ' . get_class($error));
+        synthApiRefuse(500, 'The edit could not be completed', 'edit_failed');
+    }
+}
+}
+
+if (!function_exists('synthEditReadBody')) {
+/**
+ * Reads a write body: a JSON object of at most 1 MiB sent as application/json. Answers the refusal itself and
+ * returns null when the body is not acceptable.
+ *
+ * @return array<string, mixed>|null
+ */
+function synthEditReadBody(): ?array
+{
+    $limit = 1048576;
+    $status = \Synth\Lib\RequestBody::refusalStatus($_SERVER, $limit);
+    if ($status !== null) {
+        synthApiRefuse($status, $status === 411 ? 'Content-Length is required' : 'The request body is too large',
+            $status === 411 ? 'length_required' : 'too_large');
+        return null;
+    }
+    $type = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    if ($type !== 'application/json') {
+        synthApiRefuse(415, 'The request body must be application/json', 'bad_body');
+        return null;
+    }
+    \Synth\Lib\RequestBody::limit($limit);
+    $raw = \Synth\Lib\RequestBody::read();
+    try {
+        $body = is_string($raw) && $raw !== '' ? json_decode($raw, true, 32, JSON_THROW_ON_ERROR) : null;
+    } catch (\JsonException) {
+        $body = null;
+    }
+    if (!is_array($body) || ($body !== [] && array_is_list($body)) || (is_string($raw) && !str_starts_with(ltrim($raw), '{'))) {
+        synthApiRefuse(400, 'The request body must be a JSON object', 'bad_body');
+        return null;
+    }
+
+    return $body;
+}
+}
 
 (static function () use ($route, $method): void {
     /**
@@ -53,6 +220,10 @@ use Synth\Managers\ConfigManager\ConfigManager;
 
     $parts = array_map('rawurldecode', array_slice(explode('/', $route), 1));
     $entityName = $parts[0] ?? null;
+    if ($entityName !== null && $entityName !== 'config' && !in_array('', $parts, true)) {
+        synthEditServeEntity($parts, $method);
+        return;
+    }
     $key = $parts[1] ?? null;
     if (count($parts) > 2 || $entityName === '' || $key === '') {
         synthApiRefuse(404, 'Route not found', 'not_found');
@@ -89,7 +260,12 @@ use Synth\Managers\ConfigManager\ConfigManager;
             if (!$allowMethod(['GET', 'HEAD'])) {
                 return;
             }
-            synthApiSend(200, ['ok' => true, 'entities' => array_map($describe, array_keys($synthEditEntities))]);
+            // The mapping is read from the entity attributes, so the catalog is described without a database.
+            synthApiSend(200, ['ok' => true, 'entities' => [
+                ...array_map($describe, array_keys($synthEditEntities)),
+                ApiBadgeEditor::describe(),
+                ...(new EntityEditor())->describeAll(),
+            ]]);
             return;
         }
         if (!isset($synthEditEntities[$entityName])) {

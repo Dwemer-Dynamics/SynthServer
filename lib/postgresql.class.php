@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/autoload.php";
+require_once __DIR__ . "/db_connection_settings.php";
 require_once("logger.php");
 
 if (class_exists('sql', false)) {
@@ -86,6 +87,8 @@ class sql
         $connectTimeout = $this->readConnectionSetting('SYNTH_DB_CONNECT_TIMEOUT', 'SYNTH_DB_CONNECT_TIMEOUT', '90');
         // No configured SYNTH_DB_PORT leaves the port to libpq (PGPORT, then 5432).
         $port = $this->readConnectionSetting('SYNTH_DB_PORT', 'SYNTH_DB_PORT', '');
+        // Test runs only (SYNTH_TEST_ENVIRONMENT): never reach the live server; production is unaffected.
+        synthDbRefuseLiveServerUnderTest(['host' => $host, 'port' => $port, 'dbname' => $dbname]);
 
         $parts = ['host=' . $this->escapeConnectionValue($host)];
         if ($port !== '') {

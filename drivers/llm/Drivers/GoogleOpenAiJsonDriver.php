@@ -314,7 +314,7 @@ class GoogleOpenAiJsonDriver
 
         \Synth\Bootstrap::setAt('DEBUG_DATA', "full", ($data));
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $headers = array(
             'Content-Type: application/json',
@@ -409,7 +409,7 @@ class GoogleOpenAiJsonDriver
         $finalData="";
         $mangledBuffer="";
         
-        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", $line, FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::streamChunk((string)$line), FILE_APPEND);
 
         $data=json_decode(substr($line, 6), true);
         if (isset($data["choices"][0]["delta"]["content"])) {
@@ -705,10 +705,10 @@ class GoogleOpenAiJsonDriver
 
         $context = stream_context_create($options);
         
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $json_response=synth_provider_fetch($this->_url, $context);
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n{$json_response}\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$json_response)."\n=\n", FILE_APPEND);
 
         if ($json_response) {
             $text_response=json_decode($json_response,true);

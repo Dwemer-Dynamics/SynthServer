@@ -37,12 +37,7 @@ final class DashboardContentCatalogTest extends DatabaseTestCase
             fwrite($owned,"<?php require __DIR__.'/conf.sample.php';\n");
             fclose($owned);
         }
-        $environment=getenv();
-        $environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_HOST']='127.0.0.1';
-        $environment['SYNTH_DB_PORT']='5432';
-        $environment['SYNTH_DB_USER']='dwemer';
-        $environment['SYNTH_DB_PASSWORD']='dwemer';
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);
         $get=['embed'=>'1','dashboard_regression'=>'1']+$get;
         $bootstrap='$_GET='.var_export($get,true).';$_POST='.var_export($post,true).';'
             .'$_SERVER["SCRIPT_NAME"]='.var_export('/Synthserver/'.$page,true).';'

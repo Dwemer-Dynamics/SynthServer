@@ -1,12 +1,120 @@
 <?php
 
 /**
- * Every tab list of the Slim/Twig dashboard, drawn by its templates as `nav` (ui/public/index.php adds it as a Twig
- * global). The router takes its valid tab keys from the same lists, so a page is added here once.
+ * Every tab list and top menu of the SYNTH web UI, in one place.
  *
- * Empty until the navigation and page shell are ported (SYNTH Full Parity Plan, P08); the legacy pages keep their own
- * menus until then.
+ * Two readers draw the same navigation from it:
+ *  - the Slim/Twig dashboard: ui/public/index.php gives it to every template as the Twig global `nav`
+ *    (components/top-nav.twig draws the bar, components/synth-nav.twig the row under it);
+ *  - the legacy ui/*.php pages: ui/tmpl/nav_bridge.php draws the same bar and row in PHP, and the hub pages
+ *    (Configuration, Control Panel, Roleplay) draw their own tab rows from the lists below.
+ * A tab added here therefore appears in every menu without editing another list.
+ *
+ * Hrefs are relative to the UI base path (/ui) and point at each page's current URL. `page` is the script a tab
+ * shows (relative to ui/), so a page opened on its own still marks its tab and menu. `default` marks the tab a hub
+ * opens with no ?tab=. Icons are shown in navigation only.
+ *
+ * This file is include-only: .htaccess does not serve it.
  */
 declare(strict_types=1);
 
-return [];
+$navigation = [
+    // Where the DwemerDistro Home link goes (the distro dashboard, outside this application).
+    'distro_home' => '/Dwemer-Dashboard/index.php',
+
+    // The Configuration hub's Settings group (ui/core/config_hub.php). SYNTH has no separate Global categories page,
+    // so this list is that group; the hub list below uses it as its first group.
+    'settings' => [
+        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/core/config_hub.php?tab=globals', 'page' => 'global_settings.php'],
+        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/core/config_hub.php?tab=profiles', 'page' => 'core/core_profiles.php'],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/core/config_hub.php?tab=npc', 'page' => 'core/npc_master.php', 'default' => true],
+        ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/core/config_hub.php?tab=player', 'page' => 'core/player_management.php'],
+        ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
+    ],
+];
+
+// The Configuration hub tabs (ui/core/config_hub.php?tab=), in its groups and order. The hub loads `page` in an
+// iframe with ?embed=1.
+$navigation['hub'] = [
+    ['key' => 'settings', 'label' => 'Settings', 'items' => $navigation['settings']],
+    ['key' => 'ai-voice', 'label' => 'AI & Voice', 'items' => [
+        ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/core/config_hub.php?tab=llm', 'page' => 'core/llm_connectors.php'],
+        ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/core/config_hub.php?tab=ttscfg', 'page' => 'core/tts_connectors.php'],
+        ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/core/config_hub.php?tab=xtts', 'page' => 'xtts_clone.php'],
+        ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/core/config_hub.php?tab=sttcfg', 'page' => 'stt_connectors.php'],
+        ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/core/config_hub.php?tab=pipvision', 'page' => 'itt_connectors.php'],
+        ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/core/config_hub.php?tab=keys', 'page' => 'core/api_badge.php'],
+    ]],
+    ['key' => 'world-behavior', 'label' => 'World & Behavior', 'items' => [
+        ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/core/config_hub.php?tab=npcbio', 'page' => 'npc_upload.php'],
+        ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/core/config_hub.php?tab=worldknowledge', 'page' => 'worldknowledge_upload.php'],
+        ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/core/config_hub.php?tab=items', 'page' => 'description_upload.php'],
+        ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/core/config_hub.php?tab=actions', 'page' => 'function_editor.php'],
+        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/core/config_hub.php?tab=prompts', 'page' => 'prompts_manager.php'],
+        ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
+        ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
+    ]],
+];
+
+// The Control Panel tabs (ui/control_panel.php?tab=), in its groups and order. `page` is the iframe's page; Database
+// Manager is the DwemerDistro dashboard's page, so it has none here (control_panel.php builds its URL).
+$navigation['control'] = [
+    ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
+        ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/control_panel.php?tab=srvlogs', 'page' => 'server_logs.php', 'default' => true],
+        ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/control_panel.php?tab=requests', 'page' => 'request_logs.php'],
+        ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/control_panel.php?tab=health', 'page' => 'system_health.php'],
+        ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'WorldKnowledge Audit', 'href' => '/control_panel.php?tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php'],
+        ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/control_panel.php?tab=rellogs', 'page' => 'relationship_logs.php'],
+    ]],
+    ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
+        ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/control_panel.php?tab=audit', 'page' => 'audit.php'],
+        ['key' => 'responses', 'icon' => '💬', 'label' => 'Response Queue', 'href' => '/control_panel.php?tab=responses', 'page' => 'response_queue.php'],
+    ]],
+    ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
+        ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/control_panel.php?tab=cache', 'page' => 'cache_browser.php'],
+        ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/control_panel.php?tab=playthrough', 'page' => 'playthrough_manager.php'],
+        ['key' => 'dbmgr', 'icon' => '🗄️', 'label' => 'Database Manager', 'href' => '/control_panel.php?tab=dbmgr'],
+    ]],
+];
+
+// The Roleplay tabs (ui/events-memories.php?tab=; ui/tmpl/events_memories_navigation.php draws them). AI Responses
+// is its own page (`external`: a plain link, not switched in place). The diaries tab marks the Diaries menu
+// (`menu`), as it always has.
+$navigation['roleplay'] = [
+    ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
+        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/events-memories.php?tab=eventlog', 'default' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/ai-response.php', 'page' => 'ai-response.php', 'external' => true],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/events-memories.php?tab=adventure', 'page' => 'adventurelog.php'],
+    ]],
+    ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
+        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/events-memories.php?tab=memory'],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/events-memories.php?tab=diaries', 'menu' => 'diaries'],
+        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/events-memories.php?tab=pipvision', 'page' => 'pipvision_gallery.php'],
+    ]],
+    ['key' => 'world-quests', 'label' => 'World & Quests', 'aria' => 'World and quest pages', 'items' => [
+        ['key' => 'quests', 'icon' => '🎯', 'label' => 'Active Quests', 'href' => '/events-memories.php?tab=quests'],
+    ]],
+];
+
+// The Diaries menu: top level until the owner decides whether it moves under Roleplay.
+$navigation['diaries'] = [
+    ['key' => 'diaries', 'label' => 'Diaries', 'items' => [
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/diaries.php', 'page' => 'diaries.php', 'default' => true],
+    ]],
+];
+
+// The SYNTH top menus in bar order (components/top-nav.twig, ui/tmpl/nav_bridge.php), each with its icon and
+// sections. Home is the brand image. The "Pages" menu of narrow screens lists the same sections in the same order,
+// and the row under the bar shows the sections of the page's own menu. `also` lists the pages (relative to ui/) that
+// have no tab of their own but belong to the menu, so the bar still marks it there.
+$navigation['menus'] = [
+    ['key' => 'roleplay', 'label' => 'Roleplay', 'icon' => '🎭', 'sections' => $navigation['roleplay'],
+        'also' => ['diarylog.php', 'diary_book.php', 'image_gallery.php']],
+    ['key' => 'diaries', 'label' => 'Diaries', 'icon' => '📔', 'sections' => $navigation['diaries']],
+    ['key' => 'configuration', 'label' => 'Configuration', 'icon' => '⚙️', 'sections' => $navigation['hub'],
+        'also' => ['synth_setup.php', 'quickstart.php']],
+    ['key' => 'control', 'label' => 'Control Panel', 'icon' => '🛠️', 'sections' => $navigation['control'],
+        'also' => ['index.php', 'tests/tts-test.php', 'tests/stt-test.php']],
+];
+
+return $navigation;

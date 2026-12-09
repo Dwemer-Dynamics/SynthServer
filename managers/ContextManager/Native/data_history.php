@@ -631,6 +631,10 @@ function buildHistoricContext($actor, $lastNelements = -10,$sqlfilter="") {
     $results = array_filter($results, function ($row) {
         return !synthShouldExcludeEventFromPromptContext($row);
     });
+    // The speaker's own fetched history rows: its prompt may show its private thoughts on these lines only (managers/PrivateThoughts).
+    if ($nativeHistory && $b_actor && strcasecmp(trim((string)$actor), trim((string)(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''))) === 0) {
+        \Synth\Managers\PrivateThoughts\PrivateThoughts::noteRenderedHistory(array_column($results, 'history_event_id'));
+    }
 
     //error_log($query);
     $rawData=[];

@@ -264,8 +264,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
 
 <link rel="stylesheet" href="<?php echo ih($webRoot); ?>/ui/css/main.css">
 <style>
-main { padding: <?php echo $isEmbed ? '20px 5px 5px' : '30px 5px 5px'; ?>; }
-.page-shell { max-width: 1450px; margin: 0 auto; }
 .page-header, .left-col, .right-col { background: #242424; border: 1px solid #414141; border-radius: 8px; }
 .page-header { padding: 20px; text-align: center; margin-bottom: 30px; }
 h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); text-align: center; }
@@ -318,9 +316,9 @@ h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); te
 
 <main>
     <div class="page-shell">
-        <div class="page-header">
-            <h1 class="api-title">ITT Connector</h1>
-            <p class="page-subtitle">Image-to-Text Setup Options.</p>
+        <div class="page-header chim-page-head synth-page-head">
+            <h1 class="api-title chim-page-head-title synth-page-head-title">ITT/PipVision</h1>
+            <p class="page-subtitle chim-page-head-note synth-page-head-note">Image-to-Text Setup Options.</p>
         </div>
 
         <?php if ($saved): ?>

@@ -20,8 +20,6 @@ include __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
 
 <link rel="stylesheet" href="<?php echo htmlspecialchars($webRoot, ENT_QUOTES, 'UTF-8'); ?>/ui/css/main.css">
 <style>
-main { padding: <?php echo $isEmbedded ? '10px 12px 24px' : '80px 12px 24px'; ?>; }
-.ext-shell { max-width: 1080px; margin: 0 auto; }
 body .ext-heading { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid #3a3a3a; }
 .ext-heading h1 { margin: 0; color: var(--synth-accent) !important; font-family: 'Gothic821', sans-serif; font-weight: normal; font-size: 1.3rem; }
 .ext-heading p { margin: 0; color: #bdbdbd; }

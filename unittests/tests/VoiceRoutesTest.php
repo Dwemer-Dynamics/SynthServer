@@ -23,7 +23,8 @@ final class VoiceRoutesTest extends TestCase
             [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root],
             [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'], 2 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w']],
             $pipes,
-            $root
+            $root,
+            synthTestDatabaseEnvironment()
         );
         $this->base = "http://127.0.0.1:$port";
         for ($i = 0; $i < 50; $i++) {

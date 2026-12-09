@@ -245,6 +245,8 @@ function call_llm_internal() {
     $outputWasValid = true;
     $firstLlmChunkLogged = false;
     \Synth\Bootstrap::forget('SYNTH_LLM_RAW_TEXT');
+    // A new attempt (first call or fallback) starts without a noted reply (managers/PrivateThoughts).
+    \Synth\Managers\PrivateThoughts\PrivateThoughts::forgetReply();
 
 
     if (\Synth\Bootstrap::has('SYNTH_CORE_CURRENT_CONNECTOR_DATA')) {

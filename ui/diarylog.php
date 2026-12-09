@@ -405,14 +405,13 @@ include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
  margin: 0;
  }
  <?php if ($isEmbed): ?>
- main { padding-top: 20px; }
  <?php endif; ?>
  @media (max-width: 480px) {
  .page-header h1 { font-size: 1.6em; }
  }
 </style><?php if ($isEmbed): ?><style>
  /* Embedded in container: reduce top padding since navbar is hidden */
- main { padding-top: 20px; }
+
 </style><?php endif; ?><?php
 
 $debugPaneLink = false;
@@ -759,7 +758,7 @@ if ($shouldFetchEvents) {
 } else {
  $rows = false;
 }
-?><main class="container"><div class="page-header"><h1>Diary Log</h1></div><?php
+?><main class="container"><?php echo synth_page_head('Diary Log', 'The older diary log, as a searchable table.'); ?><?php
  function renderHeader() {
  echo "<div class='csv-buttons'>";
 

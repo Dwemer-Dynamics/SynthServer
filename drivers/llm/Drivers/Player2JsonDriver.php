@@ -483,7 +483,7 @@ class Player2JsonDriver
 
         \Synth\Bootstrap::setAt('DEBUG_DATA', "full", ($data));
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $headers = $this->buildHeaders();
         
@@ -580,7 +580,7 @@ class Player2JsonDriver
         $finalData="";
         $mangledBuffer="";
         
-        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", $line, FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::streamChunk((string)$line), FILE_APPEND);
 
         if (!$this->_is_streaming) { // --- not streaming, catch all 
 
@@ -697,7 +697,7 @@ class Player2JsonDriver
         }
         
         // Write the buffer to the log file without timestamp separators
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", $this->_buffer . "\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$this->_buffer) . "\n", FILE_APPEND);
         file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log","\n== ".date(DATE_ATOM)." END\n\n", FILE_APPEND);
 
         return $this->_buffer;
@@ -791,9 +791,9 @@ class Player2JsonDriver
 
         $context = stream_context_create($options);
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
         $json_response=synth_provider_fetch($this->_url, $context);
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n{$json_response}\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$json_response)."\n=\n", FILE_APPEND);
 
         if ($json_response) {
             $text_response=json_decode($json_response,true);

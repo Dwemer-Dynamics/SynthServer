@@ -93,7 +93,7 @@ foreach(['config','input'] as $stage) {
 }
 echo json_encode($result);
 PHP;
-        $process=proc_open([PHP_BINARY,'-d','allow_url_fopen=0','-d','disable_functions=curl_init','-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        $process=proc_open([PHP_BINARY,'-d','allow_url_fopen=0','-d','disable_functions=curl_init','-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
         $this->assertIsResource($process);fclose($pipes[0]);
         $stdout=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
         $this->assertSame(0,proc_close($process),$stderr);
@@ -178,7 +178,7 @@ catch(SYNTHProtocolCancelled) { echo 'cancelled';exit; }
 $GLOBALS['later_work']++;
 echo json_encode(['continue'=>$transcript]);
 PHP;
-        $process=proc_open([PHP_BINARY,'-d','display_errors=stderr','-r',$bootstrap],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        $process=proc_open([PHP_BINARY,'-d','display_errors=stderr','-r',$bootstrap],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
         $this->assertIsResource($process);fclose($pipes[0]);
         $calls=0;
         try {

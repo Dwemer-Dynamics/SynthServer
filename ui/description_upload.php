@@ -246,12 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
  ========================================================================== */
 
  /* Override main container styles */
- main {
- /* Compact responsive gutter instead of a fixed 10% on every viewport. */
- padding: 10px clamp(10px, 2.5vw, 34px) 24px;
- width: 100%;
- margin: 0;
- }
+ main { width: 100%; }
 
  /* Override footer styles */
  footer {
@@ -608,7 +603,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
  }
 </style><?php if ($isEmbed): ?><style>
  /* Embedded in hub: remove extra top padding since navbar is hidden */
- main { padding-top: 10px; }
+
 </style><?php endif; ?><main><div id="toast" class="toast-notification"><span class="message"></span></div><div class="page-header synth-page-head"><h1 id="page-title" class="synth-page-head-title"><span id="title-text">Description Manager</span></h1><p class="page-subtitle synth-page-head-note">Create custom descriptions for items and equipment that enhance NPC context</p></div><div class="content-grid"><div class="content-section"><h2>Batch Upload</h2><form action="" method="post" enctype="multipart/form-data"><div><label for="csv_file">Select .csv file to upload:</label><input type="file" name="csv_file" id="csv_file" accept=".csv" required style="margin-top: 10px;"></div><div class="button-group"><input type="submit" name="submit_csv" value="Upload CSV" class="action-button upload-csv"><a href="?action=download_example" class="action-button download-csv">Download Example CSV</a><a href="?action=export_custom_items" class="action-button export-csv">Export Custom Descriptions</a></div><p style="margin-top: 15px;">CSV format: plugin, baseid, name, description</p><p style="margin-top: 10px; color: #bbb;">
  Use the plugin filename in the first column, such as <code>Fallout.esm</code>, and the local FormID in the baseid column, such as <code>000098A0</code>.
  Leave plugin blank only for wildcard keys like <code>XX0098A0</code> or <code>FEXXX822</code>.

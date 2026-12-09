@@ -133,14 +133,7 @@ ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Match worldknowledge_upload/api_badge page layout and colors */
- main {
- padding-top: 40px;
- padding-bottom: 40px;
- padding-left: 10%;
- padding-right: 10%;
- width: 100%;
- margin: 0;
- }
+ main { width: 100%; }
 
  footer {
  position: fixed;
@@ -187,7 +180,7 @@ include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
  .report-body ul { margin: 10px 0 10px 22px; padding: 0; }
  .report-body li { margin: 6px 0; }
  .report-body strong { color: var(--synth-accent-bright); }
-</style><main><h1 class="api-title">NPC Report<?php if ($npcName) { echo ' - '.htmlspecialchars($npcName); } ?></h1><div class="content-grid"><div class="content-section"><h2>Report</h2><div class="report-body"><?php
+</style><main><?php echo synth_page_head('NPC Report' . ($npcName ? ' - ' . $npcName : ''), 'A written report on one NPC.'); ?><div class="content-grid"><div class="content-section"><h2>Report</h2><div class="report-body"><?php
  if ($pageError) {
  echo htmlspecialchars($pageError);
  } else {

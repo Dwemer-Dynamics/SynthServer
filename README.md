@@ -203,15 +203,38 @@ validates JSON and World Knowledge checksums, and checks the TTS, STT and ITT dr
 rejects runtime files, vendored test dependencies and assets without verified redistribution
 rights.
 
+### Tests
+
 Unit-test dependencies are not committed. Run PHPUnit only against a **disposable** PostgreSQL 17
-with pgvector, the `dwemer` role and port 5432 (see `.github/workflows/server.yml`):
+cluster with pgvector and a `dwemer` superuser (password `dwemer`), never the live one. On the
+DwemerDistro machine the live cluster `17/dwemer` on port 5432 serves chevo, Dialectic and SYNTH;
+tests use the shared test cluster `17/regress` on port **5433**. CI builds the same kind of
+cluster on 5433 (see `.github/workflows/server.yml`):
 
 ```bash
 composer install --no-dev
 cd unittests
 composer install
-./vendor/bin/phpunit
+PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit
 ```
+
+The test server is `SYNTH_DB_HOST`/`SYNTH_DB_PORT` when set, otherwise `PGHOST`/`PGPORT`, otherwise
+`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. Both PHPUnit bootstraps
+(`tests/bootstrap.php`, `unittests/bootstrap.php`) **refuse to start**, before any connection, when
+that is local port 5432 or the database is a live name (`dwemer`, `synth`). Otherwise they export
+the full `SYNTH_DB_*` settings and `SYNTH_TEST_ENVIRONMENT=1`, and every `php -S` server, worker and
+CLI child a test spawns takes its environment from `synthTestDatabaseEnvironment()`
+(`tests/Fixtures/test_database_guard.php`). While `SYNTH_TEST_ENVIRONMENT=1` is set,
+`lib/db_connection_settings.php` and the `sql` class also refuse local port 5432, a live database
+name, and the 5432 fallback when no `SYNTH_DB_PORT` is set. Production never sets the marker. On a
+throwaway machine whose only cluster is 5432, `SYNTH_TEST_SHARE_LIVE_SERVER=1` turns the refusal off.
+
+Heavy database test runs on the shared WSL machine go **one at a time** across every chat and
+session, SYNTH and CHIM 4 alike: hold the lock file `D:\build\chevo-test-db.lock`
+(`/mnt/d/build/chevo-test-db.lock` in WSL) for the whole run, for example
+`flock /mnt/d/build/chevo-test-db.lock env PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit`.
+Never run tests, migrations or scratch databases against 5432, and never stop or restart the live
+cluster.
 
 Set `SYNTH_CLIENT_ROOT` to a SYNTH checkout to enable the cross-repository wiring test.
 
