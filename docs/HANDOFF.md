@@ -131,7 +131,7 @@ model-answer review, migration or game run. VR is unavailable. See
 
 Native `/talk` conversation turns previously sent no lore. The candidate adds deterministic,
 request-owned selection through the existing catalogue, retriever, tier policy and renderer
-(`managers/WorldKnowledgeManager.php`). It uses explicit configuration, profile and NPC settings,
+(`managers/WorldKnowledgeManager/WorldKnowledgeManager.php`). It uses explicit configuration, profile and NPC settings,
 the admitted actor and the bound snapshot. It adds no provider call, extractor fallback or forced
 location/actor articles. Participant-only quest tiers use the native quest view below. The vocabulary
 article can still appear on a turn with no matched topic. Disposable-database loopback checks and the
