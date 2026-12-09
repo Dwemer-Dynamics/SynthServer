@@ -38,6 +38,8 @@ final class RuntimeActorService
     /** The service over one legacy database session. */
     public static function over(object $db, int $maxPerPlaythrough = NpcRegistration::MAX_PER_PLAYTHROUGH): self
     {
+        // The request path does not run Database::boot(); the runtime actor entity needs the project's column types.
+        \Synth\Core\DbManager\Database::registerTypes();
         $runtimeActors = NpcRuntimeActorDao::current($db);
         $actors = NpcActorDao::current($db);
         $resolver = new ReferenceResolver($actors, $runtimeActors, PluginManifestRevisionDao::current($db));

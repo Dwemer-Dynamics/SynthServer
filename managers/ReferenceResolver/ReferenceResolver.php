@@ -39,6 +39,8 @@ final class ReferenceResolver
     /** The resolver over the DAOs of one legacy database session. */
     public static function over(object $db): self
     {
+        // The request path does not run Database::boot(); the runtime actor entity needs the project's column types.
+        \Synth\Core\DbManager\Database::registerTypes();
         return new self(NpcActorDao::current($db), NpcRuntimeActorDao::current($db), PluginManifestRevisionDao::current($db));
     }
 
