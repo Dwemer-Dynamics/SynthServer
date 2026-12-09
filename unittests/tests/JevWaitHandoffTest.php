@@ -30,9 +30,7 @@ final class JevWaitHandoffTest extends DatabaseTestCase
         $listener=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
         $this->assertIsResource($listener);$this->address=stream_socket_get_name($listener,false);fclose($listener);
         $this->log=tempnam(sys_get_temp_dir(),'synth-jev-wait-http-');
-        $environment=getenv();unset($environment['PHPUNIT_TEST']);
-        $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $pipes=[];
         $this->server=proc_open([PHP_BINARY,'-d','output_buffering=4096','-d',

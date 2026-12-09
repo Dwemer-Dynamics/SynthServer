@@ -107,7 +107,7 @@ final class LoopbackDialogueTest extends DatabaseTestCase
         $this->assertNotFalse($this->connection);
         $this->log=tempnam(sys_get_temp_dir(),'synth-loopback-http-');
         $this->llmDir=sys_get_temp_dir().'/synth-loopback-llm-'.bin2hex(random_bytes(6));mkdir($this->llmDir,0700);
-        $environment=getenv();unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
         $llm=$this->startServer(dirname(__DIR__).'/fixtures/loopback_llm_router.php',$environment+['SYNTH_LOOPBACK_LLM_DIR'=>$this->llmDir]);
         // The profile worker's fast_request expects one non-streamed chat.completion: "<prefix> <field>." per call.
         file_put_contents($this->llmDir.'/profile_router.php',<<<'PHP'
@@ -121,8 +121,7 @@ final class LoopbackDialogueTest extends DatabaseTestCase
                 'message'=>['role'=>'assistant','content'=>trim(strval(file_get_contents($dir.'/profile_prefix')))." $field."],'finish_reason'=>'stop']]]);
             PHP);
         $profile=$this->startServer($this->llmDir.'/profile_router.php',$environment+['SYNTH_LOOPBACK_LLM_DIR'=>$this->llmDir]);
-        $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb'])+$environment;unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $this->address=$this->startServer(dirname(__DIR__).'/fixtures/context_ack_router.php',$environment);

@@ -27,7 +27,7 @@ final class RequestBoundaryTest extends TestCase
             . 'echo ($r===false?"serve":"handled"),"|",http_response_code();';
         // An argument list, not a shell line: Windows escapeshellarg() would blank the script's double quotes.
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
-        $child = proc_open([PHP_BINARY, '-r', $script], [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes);
+        $child = proc_open([PHP_BINARY, '-r', $script], [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes, null, synthTestDatabaseEnvironment());
         $out = is_resource($child) ? trim((string) stream_get_contents($pipes[1])) : '';
         if (is_resource($child)) {
             fclose($pipes[1]);
@@ -125,7 +125,7 @@ final class RequestBoundaryTest extends TestCase
         $root = dirname(__DIR__, 2);
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root, $root . '/router.php'],
-            [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes, $root);
+            [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes, $root, synthTestDatabaseEnvironment());
         try {
             for ($i = 0; $i < 50 && !($probe = @fsockopen('127.0.0.1', $port)); $i++) {
                 usleep(100000);
