@@ -15,6 +15,5 @@
     require_once $enginePath . 'lib/dynamic_update_util.php';
     
 triggerImmediateProfileProcessing();
-    require_once $enginePath . 'lib/synth_diary_jobs.php';
-    synth_diary_dispatch_jobs(\Synth\Bootstrap::db());
+    // Queued diaries are written by the wait-diary worker (workers/WaitDiary), not by this task.
 });

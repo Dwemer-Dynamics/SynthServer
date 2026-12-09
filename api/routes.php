@@ -36,6 +36,7 @@ $synthApiRoutes = [
     'books/read' => [['POST'], 'books/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
+    'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
     'tts/studio' => [['POST'], 'tts/studio.php'],
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
@@ -46,6 +47,18 @@ $synthApiRoutes = [
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
     $messageIdText = $synthApiMessage[1];
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'messages.php'];
+}
+
+// Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
+if ($route === 'edit/memory-edits') {
+    require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
+// Standing consent for automatic NPC diaries (status, grant, revoke) answers its own methods and gates.
+if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-consent/')) {
+    require __DIR__ . '/v1/diary/wait-consent.php';
+    return;
 }
 
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {

@@ -11,11 +11,19 @@ stored row is unchanged.
 | `Native/synth_diary_{state,scope,config,browser,status}.php` | Diary state, scope, settings, browser and request status. | `lib/` |
 | `Native/synth_middleterm.php`, `_approval`, `_scope`, `_regeneration` | Middle-term narrative read model, approval and regeneration policy. | `lib/` |
 
-The worker side (memory jobs and dispatch, diary jobs, middle-term jobs) is in
-[`workers/Memory/`](../../workers/Memory/). The functions are moved, not rewritten: they still use the
-request-scoped `$db` helper and SQL. Moving them onto `core/entities/system` classes waits for the memory DAOs
-from the schema redesign (`core_memory`, `core_memory_log`, `core_context_event`), none of which exist yet.
+| `MiniMe/MiniMeClient.php` | The MiniMe `/embed` call (384 dimensions) used by the `memory-embedding` worker, outside any request. | new |
+| `MemoryEditor.php`, `MemoryEditRefused.php` | Forget, restore, edit and undo memories (`core_memory`, and forget/restore of `core_memory_summary`), each change compared by `revision` and recorded in `core_memory_edit_audit`. | new |
+| `MemorySync.php` | Sync now (wakes the memory workers), legacy digest rebuild, and review/approval of a native narrative's regeneration plan. | new |
 
-chevo splits the same work into `workers/MemoryContext`, `MemorySources`, `MemoryEmbedding` and `MiddleTerm`
-around a `managers/MemoryManager` interface; SYNTH keeps `workers/Memory/` (`MemoryWorker`, `MiddleTermWorker`)
-until the DAOs land.
+The worker side is split as chevo splits it, one registered worker per step (see [`workers/README.md`](../../workers/README.md)):
+`wait-diary` writes queued diaries, `memory-context` writes summaries, `memory-sources` copies published diaries into
+`core_memory` (`source_type='diary'`, marked `Native-diary,<id>` in `tags`), `memory-embedding` adds MiniMe vectors to
+summaries and diaries published without one, and `middleterm` writes the per-NPC digests. The memory and diary jobs no
+longer call MiniMe themselves. The job, dispatch and diary functions stay in [`workers/Memory/Native/`](../../workers/Memory/Native/)
+and keep their `core_worker_job` leases, fencing tokens and save-visibility checks; the worker classes only bound and count.
+chevo's `memory-individual` worker is not ported yet: it needs an owner column on the memory store.
+
+Forgetting is soft. A forgotten row keeps its place: a forgotten native summary stays in its batch chain, so the batches
+after it remain valid, but recall and new middle-term digests leave it out. Legacy recall (`MemoryDao`) skips forgotten
+rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
+and the Memories page (`ui/events-memories.php`), where Forget and Restore replace Delete.

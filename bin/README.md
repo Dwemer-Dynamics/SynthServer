@@ -8,4 +8,6 @@ Deployment and developer helpers (`deploy-*.ps1`, schema and import tools) stay 
 worker supervisor here is the default runtime, started by `service/start.sh`; `service/manager.php` runs only
 with `SYNTH_LEGACY_MANAGER=1` for one release (see [workers/README.md](../workers/README.md)). See [docs/SERVER-FILE-LAYOUT.md](../docs/SERVER-FILE-LAYOUT.md).
 
-`notify-server.php` runs the optional wake-up channel (`managers/Notification/README.md`). It is not started by default.
+`notify-server.php` runs the wake-up and game-RPC channel (`managers/Notification/README.md`). `service/start.sh` keeps it
+running (`SYNTH_NOTIFY_SERVER=0` turns that off), `tools/notify-server-wsl.sh` restarts it after a WSL deploy, and
+`notify-server.php --check` exits 0 when it answers.

@@ -9,6 +9,7 @@
  * The supervisor itself never opens the database. One supervisor runs per lane
  * (see WorkerRegistry::LANES) in an installation: a second one for the same lane
  * finds the lock file held and exits. The default lane keeps the original file names.
+ * Between runs it consumes wake signals (WorkerWake) so a web request can make a worker due at once.
  */
 declare(strict_types=1);
 
@@ -49,6 +50,7 @@ final class WorkerSupervisor
         private readonly array $workers,
         private readonly int $maxSeconds = 120,
         string $lane = self::DEFAULT_LANE,
+        private readonly WorkerWake $wake = new WorkerWake(),
     ) {
         if (preg_match('/^[a-z]+$/', $lane) !== 1) {
             throw new InvalidArgumentException('A lane name is lowercase letters only.');
@@ -79,6 +81,7 @@ final class WorkerSupervisor
         $lastHeartbeat = 0.0;
         while (!$this->stopRequested) {
             $now = microtime(true);
+            $this->applyWakeSignals($now);
             $worker = $this->scheduler->next($now);
             if ($worker !== null) {
                 $this->runWorker($worker);
@@ -99,6 +102,18 @@ final class WorkerSupervisor
         flock($this->lock, LOCK_UN);
 
         return true;
+    }
+
+    /**
+     * Makes every worker of this lane with a waiting wake signal (WorkerWake) due now.
+     */
+    private function applyWakeSignals(float $now): void
+    {
+        foreach ($this->workers as $worker) {
+            if ($this->wake->consume($worker)) {
+                $this->scheduler->wake($worker, $now);
+            }
+        }
     }
 
     /**

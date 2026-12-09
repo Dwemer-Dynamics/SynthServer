@@ -1,7 +1,7 @@
 <?php
 
-// Reads core_memory and runs the diary-page and memory-maintenance statements on it, one row or one filter at a time. No
-// method here begins a transaction or takes a lock.
+// Reads core_memory and runs the diary-page, memory-maintenance and memory-admin statements on it, one row or one filter at a time. No
+// method here begins a transaction; lockEditable() takes row locks inside the caller's.
 
 declare(strict_types=1);
 
@@ -33,7 +33,7 @@ class MemoryDao
         $row = $this->connection()->fetchAssociative(
             "SELECT topic, summary AS content
                  FROM public.core_memory
-                 WHERE source_type = 'diary' AND lower(trim(companions)) = lower(?)
+                 WHERE source_type = 'diary' AND status = 'active' AND lower(trim(companions)) = lower(?)
                  ORDER BY gamets DESC, localts DESC, rowid DESC
                  LIMIT 1",
             [$companion]
@@ -65,7 +65,7 @@ class MemoryDao
     {
         $row = $this->connection()->fetchAssociative(
             "SELECT summary, gamets_truncated FROM public.core_memory"
-            . " WHERE source_type='summary' AND classifier='dialogue'"
+            . " WHERE source_type='summary' AND classifier='dialogue' AND status='active'"
             . " AND NULLIF(BTRIM(COALESCE(summary, '')), '') IS NOT NULL"
             . " AND gamets_truncated < " . $floor
             . " AND {$scopeSql} AND {$companionSql}"
@@ -83,7 +83,7 @@ class MemoryDao
         ts_rank(native_vec, to_tsquery(:any)) AS rank_any,
         ts_rank(native_vec, to_tsquery(:all)) AS rank_all
         FROM core_memory A
-        where source_type='summary' AND native_vec @@to_tsquery(:any)
+        where source_type='summary' AND status='active' AND native_vec @@to_tsquery(:any)
         and not (native_vec @@to_tsquery('#Reminiscence'))
         and {$scopeSql}
         and {$companionSql}
@@ -117,7 +117,7 @@ class MemoryDao
                          (embedding <-> CAST(:vector AS public.vector)) - $rankCombined AS mixed_distance,
                          summary
                     FROM public.core_memory
-                    WHERE source_type='summary' AND embedding IS NOT NULL
+                    WHERE source_type='summary' AND status='active' AND embedding IS NOT NULL
                     and {$scopeSql}
                     and {$companionSql}
                     and (gamets_truncated<:threshold or :threshold=0)
@@ -136,7 +136,7 @@ class MemoryDao
     public function companionSummariesAfter(string $scopeSql, string $companion, int|string $afterGamets): array
     {
         return $this->connection()->fetchAllAssociative(
-            "SELECT summary as content,gamets_truncated FROM core_memory where source_type='summary' AND summary is not null and {$scopeSql} and companions like '%|'||?||'|%' and gamets_truncated>? order by gamets_truncated desc LIMIT 100",
+            "SELECT summary as content,gamets_truncated FROM core_memory where source_type='summary' AND status='active' AND summary is not null and {$scopeSql} and companions like '%|'||?||'|%' and gamets_truncated>? order by gamets_truncated desc LIMIT 100",
             [$companion, $afterGamets]
         );
     }
@@ -512,7 +512,7 @@ class MemoryDao
     public function recentSummariesWithScope(int $limit): array
     {
         return $this->connection()->fetchAllAssociative(
-            'SELECT gamets_truncated, n, summary, companions, tags, classifier, scope, rowid, packed_message, native_vec'
+            'SELECT gamets_truncated, n, summary, companions, tags, classifier, scope, rowid, packed_message, native_vec, status, revision'
             ." FROM public.core_memory WHERE source_type = 'summary' ORDER BY gamets_truncated DESC, rowid DESC LIMIT ?",
             [$limit]
         );
@@ -760,5 +760,37 @@ class MemoryDao
         } catch (\Doctrine\DBAL\Exception) {
             return [];
         }
+    }
+
+    // Memory administration (managers/MemoryManager/MemoryEditor). They run inside the editor's management transaction.
+
+    /**
+     * Locks the given rows for an edit and returns their editable state (rowid, source_type, status, revision, summary, tags,
+     * companions), in rowid order. Rows that do not exist are absent.
+     *
+     * @param list<int> $rowids
+     * @return list<array<string, mixed>>
+     */
+    public function lockEditable(array $rowids): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            'SELECT rowid,source_type,status,revision,summary,tags,companions FROM public.core_memory
+             WHERE rowid = ANY(CAST(? AS bigint[])) ORDER BY rowid FOR UPDATE',
+            ['{' . implode(',', array_map('intval', $rowids)) . '}']
+        );
+    }
+
+    /**
+     * Writes one row's editable state and raises its revision, only while the revision is still $expectedRevision. A changed text
+     * clears the embedding; the caller then calls refreshSearchVector(). Returns whether it was written.
+     */
+    public function writeEditable(int $rowid, int $expectedRevision, string $status, ?string $summary, ?string $tags, ?string $companions): bool
+    {
+        return $this->connection()->executeStatement(
+            'UPDATE public.core_memory SET status=?,summary=?,tags=?,companions=?,revision=revision+1,
+                embedding=CASE WHEN summary IS DISTINCT FROM CAST(? AS text) THEN NULL ELSE embedding END
+             WHERE rowid=? AND revision=?',
+            [$status, $summary, $tags, $companions, $summary, $rowid, $expectedRevision]
+        ) === 1;
     }
 }
