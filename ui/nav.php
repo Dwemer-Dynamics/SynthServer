@@ -63,18 +63,18 @@ $navigation['hub'] = [
 $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
         ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/control_panel.php?tab=srvlogs', 'page' => 'server_logs.php', 'default' => true],
-        ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/control_panel.php?tab=requests', 'page' => 'request_logs.php'],
+        ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/?section=control&tab=requests', 'page' => 'request_logs.php', 'route' => true],
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'page' => 'system_health.php', 'route' => true],
-        ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'WorldKnowledge Audit', 'href' => '/control_panel.php?tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php'],
-        ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/control_panel.php?tab=rellogs', 'page' => 'relationship_logs.php'],
+        ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'World Knowledge Audit', 'href' => '/?section=control&tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php', 'route' => true],
+        ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/?section=control&tab=rellogs', 'page' => 'relationship_logs.php', 'route' => true],
         ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/control_panel.php?tab=relationships', 'page' => 'relationships.php'],
     ]],
     ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
-        ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/control_panel.php?tab=audit', 'page' => 'audit.php'],
-        ['key' => 'responses', 'icon' => '💬', 'label' => 'Response Queue', 'href' => '/control_panel.php?tab=responses', 'page' => 'response_queue.php'],
+        ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/?section=control&tab=audit', 'page' => 'audit.php', 'route' => true],
+        ['key' => 'responses', 'icon' => '💬', 'label' => 'Response Queue', 'href' => '/?section=control&tab=responses', 'page' => 'response_queue.php', 'route' => true],
     ]],
     ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
-        ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/control_panel.php?tab=cache', 'page' => 'cache_browser.php'],
+        ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'page' => 'cache_browser.php', 'route' => true],
         ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/control_panel.php?tab=playthrough', 'page' => 'playthrough_manager.php'],
         ['key' => 'dbmgr', 'icon' => '🗄️', 'label' => 'Database Manager', 'href' => '/control_panel.php?tab=dbmgr'],
     ]],

@@ -65,7 +65,13 @@ The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
 
 The first page on this pattern is System Health
 (`/ui/?section=control&tab=health`); `ui/system_health.php` and
-`control_panel.php?tab=health` answer 302 there.
+`control_panel.php?tab=health` answer 302 there. P33a added the read-only
+Control Panel views on the same pattern: Request Logs, Response Queue, Cost
+Breakdown, Audio & Image Cache, Relationship Logs and World Knowledge Audit
+(`?section=control&tab=requests|responses|audit|cache|rellogs|worldknowledgeaudit`,
+styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
+API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
+still answer, because they hold clean-up actions not ported yet.
 
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page

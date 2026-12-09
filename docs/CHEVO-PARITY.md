@@ -411,7 +411,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Profiles, Prompts Manager | `ui/core/core_profiles.php`, `ui/prompts_manager.php` | parity (port) | P35 |
 | NPC Biographies, Descriptions | `ui/npc_upload.php`, `ui/description_upload.php` | parity (port) | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
-| Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | WorldKnowledge audit, `relationship_logs.php`, `audit.php`, `response_queue.php`, `cache_browser.php` | parity (port) | P33 |
+| Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
 | Home | `ui/home.php`: no health row, Test LLM, Browse saves or alerts | partial | P40 |
 | Player | `ui/core/player_management.php`: no active quests or books | partial | P40 |
@@ -428,7 +428,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
 | Server Logs | `ui/server_logs.php`: single-log tail | partial | P34 |
-| Request Logs | `ui/request_logs.php`: no purpose filter or explain | partial | P33 |
+| Request Logs | `?section=control&tab=requests` (P33a): purpose, status, text and request filters and a record dialog; no model-written explanation (a provider call, not read-only) | partial | P33 |
 | Playthrough management and timelines | `ui/playthrough_manager.php`: restore and delete paused | partial | P44 |
 | Database | Distro Dashboard iframe | partial | P44 |
 | AI Quest Manager | — | missing | P23 |
