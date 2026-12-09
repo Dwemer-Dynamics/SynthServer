@@ -1,40 +1,35 @@
 {#
-  Page skeleton for a Slim/Twig dashboard page. A page extends this layout and fills its blocks:
+  Page skeleton for a Slim/Twig dashboard page, inside the SYNTH page shell (layouts/shell.twig). A page extends this
+  layout, sets `page` (and nav_menu/nav_current when it belongs to a menu) before any block, and fills page_body
+  instead of writing its own root and header:
 
     {% extends 'layouts/page.twig' %}
-    {% set page = {class: 'about-style-page', title: 'Theme tokens', note: 'One line on what the page is for.'} %}
-    {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/about-style.css">{% endblock %}
+    {% set nav_menu = 'control' %}{% set nav_current = 'requests' %}
+    {% set page = {class: 'request-logs-page', title: 'Request Logs', note: 'One line on what the page is for.'} %}
+    {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/request-logs.css">{% endblock %}
     {% block page_body %}…{% endblock %}
 
   page:
-    class  the page's own scope class on the root.
-    title  the document title and the page's heading.
-    note   a one-line purpose under the heading; omit for none.
+    class         the page's own scope class on the root (.synth-page-root).
+    title         the document title and the h1 of the page header bar (components/ui.twig page_head).
+    note          the header's one-line purpose; omit for none.
+    head_class    extra header classes.
 
-  The theme tokens come from the legacy ui/css/synth-theme.css (synth_theme_href), never a copy. The navigation and
-  the shared page shell are not drawn yet (SYNTH Full Parity Plan, P08); this layout is the minimal document they will
-  wrap.
+  Blocks:
+    page_attrs  the root's data-* attributes, each starting with a space.
+    page_head   the header bar; override it only to add actions_html.
+    page_tabs   a tab row under the header, when the page has one.
+    page_body   everything else.
+  The title, styles and scripts blocks are layouts/shell.twig's. The root adds no padding, centring or max-width:
+  the shell's frame owns the gutters (ui/assets/page-shell.css).
 #}
-{% set page = {class: '', title: 'SYNTH', note: null}|merge(page|default({})) %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}{{ page.title }} - SYNTH{% endblock %}</title>
-    <link rel="stylesheet" href="{{ synth_theme_href }}">
-    {% block styles %}{% endblock %}
-</head>
-<body>
-<main class="synth-ui-page{{ page.class ? ' ' ~ page.class : '' }}">
-    {% block page_head %}
-    <header class="synth-ui-page-head">
-        <h1>{{ page.title }}</h1>
-        {% if page.note %}<p>{{ page.note }}</p>{% endif %}
-    </header>
-    {% endblock %}
-    {% block page_body %}{% endblock %}
-</main>
-{% block scripts %}{% endblock %}
-</body>
-</html>
+{% extends 'layouts/shell.twig' %}
+{% block title %}{{ page.title|default('SYNTH') }} - SYNTH{% endblock %}
+{% block content %}
+{% set page = {class: '', title: 'SYNTH', note: null, head_class: ''}|merge(page|default({})) %}
+<div class="synth-page-root{{ page.class ? ' ' ~ page.class : '' }}"{% block page_attrs %}{% endblock %}>
+{% block page_head %}{% import 'components/ui.twig' as ui %}{{ ui.page_head(page.title, page.note, {class: page.head_class}) }}{% endblock %}
+{% block page_tabs %}{% endblock %}
+{% block page_body %}{% endblock %}
+</div>
+{% endblock %}

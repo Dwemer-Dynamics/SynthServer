@@ -168,7 +168,7 @@ init.
 ## 4. Storage addendum for PR #63
 
 Implemented in P03 on the tables the baseline already created, plus `core_location_catalog_state` (migration
-`Version20261208140000`). It adds no legacy table and no legacy `$db->` SQL; the store's one transaction uses the shared
+`Version20261208150000`). It adds no legacy table and no legacy `$db->` SQL; the store's one transaction uses the shared
 session's `BEGIN`/`COMMIT`, because the DBAL shared-session driver refuses `transactional()`. The existing flat `synth.locations` table (name, formid, worldspace) is
 what the step already replaces; this design says what it becomes.
 

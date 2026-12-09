@@ -954,14 +954,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 ?>
 <link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css">
 <style>
-    main {
-        padding-top: <?php echo $isEmbed ? "10px" : "80px"; ?>;
-        padding-bottom: 24px;
-        padding-left: 5px;
-        padding-right: 5px;
-        width: 100%;
-        margin: 0;
-    }
+    main { width: 100%; }
     /* Page header is the shared compact inline row (.synth-page-head in synth-theme.css). */
     .page-header h1.api-title {
         font-family: "Monofonto", serif;
@@ -1794,10 +1787,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
         color: #c8ced8;
     }
     @media (max-width: 1024px) {
-        main {
-            padding-left: 4%;
-            padding-right: 4%;
-        }
+
         .content-grid {
             grid-template-columns: 1fr;
             gap: 20px;

@@ -5,8 +5,8 @@
  *
  * .htaccess (and router.php, which reads it) sends only extension-less paths such as /ui/about-style and the
  * /ui/assets/ files here. The bare /ui/ and every .php URL stay on the legacy pages, so no existing URL changes.
- * Pages are ported one at a time (docs/CHEVO-PARITY.md); navigation and the page shell are ui/nav.php and
- * ui/templates/layouts/.
+ * Pages are ported one at a time (docs/CHEVO-PARITY.md). Navigation is ui/nav.php; every page renders inside
+ * layouts/shell.twig (through layouts/page.twig), the same shell the legacy pages draw with ui/tmpl/nav_bridge.php.
  */
 declare(strict_types=1);
 
@@ -51,7 +51,10 @@ $twigEnvironment->addGlobal('app_base_path', $synthAppBasePath);
 $twigEnvironment->addGlobal('ui_base_path', $synthUiBasePath);
 // The legacy theme (ui/css/synth-theme.css) is the one source of the --synth-* tokens; it is linked, not copied.
 $twigEnvironment->addGlobal('synth_theme_href', $synthAppBasePath . '/ui/css/synth-theme.css');
-$twigEnvironment->addGlobal('nav', require dirname(__DIR__) . '/nav.php');
+// The navigation (ui/nav.php) through the legacy shell bridge, so both shells read the same lists the same way.
+require_once dirname(__DIR__) . '/tmpl/nav_bridge.php';
+$twigEnvironment->addGlobal('nav', synth_nav());
+$twigEnvironment->addGlobal('synth_dev_build', synth_nav_dev_build());
 // The session form token shared with the legacy pages. It is created only when a template asks for it.
 $twigEnvironment->addFunction(new TwigFunction('csrf_token', static fn(): string => synthManagementCsrfToken()));
 

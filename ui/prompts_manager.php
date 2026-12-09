@@ -225,12 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Override main container styles */
- main {
- padding: 10px clamp(10px, 2.5vw, 34px) 24px;
- width: 100%;
- margin: 0;
- max-width: 100%;
- }
+ main { width: 100%; }
 
  /* Override footer styles */
  footer {
@@ -840,7 +835,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
  }
  }
 </style><?php if ($isEmbed): ?><style>
- main { padding-top: 10px; }
 </style><?php endif; ?><main><div id="toast" class="toast-notification"><span class="message"></span></div><div class="page-header synth-page-head"><h1 class="synth-page-head-title">Prompts Manager</h1><p class="page-subtitle synth-page-head-note">Manage system and custom prompts used throughout SYNTH</p></div><div class="import-export-section"><div class="export-section"><p><strong> Export Custom Prompts</strong></p><p>Download all your custom prompts as a CSV file to share with others.</p><a href="?action=export_custom" class="btn-export"> Export Custom Prompts</a></div><div class="import-section"><p><strong> Import Custom Prompts</strong></p><p>Upload a CSV file to import custom prompts shared by others.</p><form method="post" enctype="multipart/form-data" id="importForm"><input type="hidden" name="action" value="import_custom"><div class="file-input-wrapper"><input type="file" name="csv_file" id="csvFile" accept=".csv" onchange="handleFileSelect(this)"><label for="csvFile" class="file-input-label"> Choose CSV File</label><span class="selected-file" id="selectedFileName"></span></div><br><button type="submit" class="btn-import" id="importBtn" disabled> Import Custom Prompts</button></form></div><aside class="prompt-guidance"><p><strong>Note:</strong> Recommended for advanced users only. Changing prompts can cause unexpected behavior that may worsen the roleplay experience.</p><p><strong>Default Prompt:</strong> System-maintained baseline that updates with SYNTH. <strong>Custom Prompt:</strong> Your personalized override that takes precedence when set.</p><p>Click <strong>Edit</strong> to view and modify prompts. Click <strong>Clear</strong> to revert to default.</p></aside></div><div class="prompts-search-section"><label class="prompts-search-label" for="promptsSearch">Search Prompts</label><p class="prompts-search-help">Filter by prompt key, description, status, or preview text.</p><input
  type="text"
  id="promptsSearch"

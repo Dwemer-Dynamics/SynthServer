@@ -201,11 +201,26 @@ final class ApiV1RoutesTest extends TestCase
         [$status, $body] = $this->call('GET', '/api/v1/edit');
         self::assertSame(200, $status);
         $decoded = json_decode($body, true);
-        self::assertSame(['config'], array_column($decoded['entities'], 'name'));
-        self::assertSame(['value'], $decoded['entities'][0]['writable_fields']);
+        $entities = array_column($decoded['entities'], null, 'name');
+        self::assertSame(['config', 'api-badge', 'npc'], array_slice(array_keys($entities), 0, 3));
+        self::assertSame(['value'], $entities['config']['writable_fields']);
+        // Composite keys come from the mapping, in column order; the API key itself is write-only.
+        self::assertSame(['refid', 'plugin'], $entities['npc-actor']['key']);
+        self::assertSame(['playthrough_id', 'location_id'], $entities['location-state']['key']);
+        self::assertSame(['list', 'read'], $entities['memory']['operations']);
+        self::assertTrue(array_column($entities['api-badge']['fields'], null, 'name')['api_key']['write_only']);
 
-        [$status, $body] = $this->call('PUT', '/api/v1/edit/npc/1', '{}');
+        [$status, $body] = $this->call('GET', '/api/v1/edit/no-such-entity');
         self::assertSame([404, 'unknown_entity'], [$status, json_decode($body, true)['code'] ?? null]);
+        [$status, , $allow] = $this->call('PUT', '/api/v1/edit/npc/1', '{}');
+        self::assertSame([405, 'GET, HEAD, PATCH, DELETE'], [$status, $allow]);
+        // A generic write needs the X-Synth-Request marker, and a cross-origin one is refused; both before any read.
+        [$status, $body] = $this->call('PATCH', '/api/v1/edit/npc/1', '{"npc_name":"x"}');
+        self::assertSame([403, 'forbidden'], [$status, json_decode($body, true)['code'] ?? null]);
+        [$status] = $this->call('PATCH', '/api/v1/edit/npc/1', '{"npc_name":"x"}', ['Content-Type: application/json', 'X-Synth-Request: edit-api', 'Origin: http://evil.example']);
+        self::assertSame(403, $status);
+        [$status] = $this->call('DELETE', '/api/v1/edit/api-badge/local/1', null, ['X-Synth-Request: edit-api', 'Sec-Fetch-Site: cross-site']);
+        self::assertSame(403, $status);
         [$status] = $this->call('GET', '/api/v1/edit/config/a/b');
         self::assertSame(404, $status);
         [$status, , $allow] = $this->call('POST', '/api/v1/edit');

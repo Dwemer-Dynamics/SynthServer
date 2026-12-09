@@ -144,6 +144,28 @@ final class LocalAccess
     }
 
     /**
+     * Returns whether a request may use a route kept for logged-in users and this machine, such as an edit API write.
+     *
+     * A user the web server authenticated (REMOTE_USER and AUTH_TYPE, both set by the server, never by request
+     * headers) passes; otherwise the connection must come straight from this machine (loopback peer, no forwarding
+     * header) and the Host header must name this machine or one of $allowedHosts, so a page reached through a
+     * rebound DNS name is refused.
+     *
+     * @param array<string, mixed> $server The request's $_SERVER values.
+     * @param list<string> $allowedHosts Operator host names, already parsed.
+     */
+    public static function allows(array $server, array $allowedHosts = []): bool
+    {
+        $user = $server['REMOTE_USER'] ?? null;
+        $authType = $server['AUTH_TYPE'] ?? null;
+        if (is_string($user) && trim($user) !== '' && is_string($authType) && trim($authType) !== '') {
+            return true;
+        }
+
+        return self::isDirectLoopbackClient($server) && self::hostAllowed($server, $allowedHosts);
+    }
+
+    /**
      * Returns whether a request may use the development server's dashboard: a direct loopback client that
      * names this machine in the Host header.
      *

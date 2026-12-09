@@ -15,8 +15,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars($webRoot, ENT_QUOTES, 'UTF-8') ?>/ui/css/main.css">
 <style>
-main { padding: <?= $isEmbedded ? '18px' : '0 18px 24px' ?>; }
-.health-shell { max-width: 1200px; margin: 0 auto; }
 .health-heading { color: var(--synth-accent); font-family: 'Gothic821', serif; margin: 0 0 8px; }
 .health-summary { color: #aaa; margin-bottom: 18px; }
 .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
@@ -38,7 +36,7 @@ main { padding: <?= $isEmbedded ? '18px' : '0 18px 24px' ?>; }
 </style>
 <main>
     <section class="health-shell" aria-labelledby="health-heading">
-        <h1 id="health-heading" class="health-heading">SYNTH Runtime Health</h1>
+        <?php echo synth_page_head('System Health', 'The runtime health checks of this SYNTH server.', '', 'health-heading'); ?>
         <div id="health-summary" class="health-summary" aria-live="polite">Loading the canonical health endpoint...</div>
         <div id="health-grid" class="health-grid"></div>
         <div id="health-error" class="health-error" hidden></div>

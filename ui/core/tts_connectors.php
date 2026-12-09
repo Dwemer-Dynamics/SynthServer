@@ -577,8 +577,6 @@ $TITLE = "TTS Connectors";
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css?v=<?php echo (int) @filemtime(dirname(__DIR__) . '/css/main.css'); ?>"><style>
-main { padding: <?php echo $isEmbed ? '10px 5px 5px' : '30px 5px 5px'; ?>; }
-.page-shell { max-width: 1450px; margin: 0 auto; }
 /* Page header is the shared compact inline row (.synth-page-head in synth-theme.css). */
 .notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(var(--synth-accent-rgb), .25); background: rgba(42,42,42,.9); color: #cace90; }
 .layout { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 18px; align-items: start; }

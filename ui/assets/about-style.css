@@ -1,21 +1,4 @@
 /* Theme tokens probe page (/ui/about-style). Draws only with the --synth-* tokens of ui/css/synth-theme.css. */
-.synth-ui-page {
-    box-sizing: border-box;
-    padding: 16px;
-    color: var(--synth-text);
-}
-
-.synth-ui-page-head h1 {
-    margin: 0 0 4px;
-    font-size: 1.4rem;
-    color: var(--synth-accent);
-}
-
-.synth-ui-page-head p {
-    margin: 0 0 16px;
-    color: var(--synth-text-muted);
-}
-
 .about-style-stack dl {
     display: flex;
     flex-wrap: wrap;

@@ -76,8 +76,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars($webRoot, ENT_QUOTES, 'UTF-8') ?>/ui/css/main.css">
 <style>
-main { padding: <?= $isEmbedded ? '18px' : '0 18px 24px' ?>; }
-.log-shell { max-width: 1500px; margin: 0 auto; }
 .log-heading { color: var(--synth-accent); font-family: 'Gothic821', serif; margin: 0 0 8px; }
 .log-meta { color: #aaa; margin-bottom: 14px; }
 .log-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -85,11 +83,11 @@ main { padding: <?= $isEmbedded ? '18px' : '0 18px 24px' ?>; }
 .log-picker a:hover, .log-picker a:focus-visible, .log-picker a.active { color: var(--synth-accent); border-color: rgba(var(--synth-accent-rgb), .65); background: rgba(var(--synth-accent-rgb), .12); outline: none; }
 .log-output { min-height: 480px; max-height: calc(100vh - 260px); overflow: auto; margin: 0; padding: 16px; color: #e8e8e8; background: #171717; border: 1px solid #444; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 Consolas, 'Courier New', monospace; }
 .empty-state { color: #aaa; }
-@media (max-width: 640px) { main { padding-left: 10px; padding-right: 10px; } .log-output { min-height: 360px; max-height: none; } }
+@media (max-width: 640px) { .log-output { min-height: 360px; max-height: none; } }
 </style>
 <main>
     <section class="log-shell" aria-labelledby="server-log-heading">
-        <h1 id="server-log-heading" class="log-heading">SYNTH Server Logs</h1>
+        <?php echo synth_page_head('Server Logs', 'The SYNTH server log files, newest lines last.', '', 'server-log-heading'); ?>
         <div class="log-meta">
             <?= htmlspecialchars($selected['label'], ENT_QUOTES, 'UTF-8') ?>
             &middot; <?= number_format($size) ?> bytes
