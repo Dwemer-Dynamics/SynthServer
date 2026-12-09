@@ -28,12 +28,12 @@ final class LocationCatalogStateDao
     /**
      * The state as plain values, or null when there is no row.
      *
-     * @return array{export_id: ?string, load_order_fingerprint: ?string, game_locations: int, last_full_export_at: ?string}|null
+     * @return array{export_id: ?string, load_order_fingerprint: ?string, game_locations: int, last_full_export_at: ?string, sync_requested_at: ?string}|null
      */
     public function row(): ?array
     {
         $row = $this->connection()->fetchAssociative(
-            'SELECT export_id, load_order_fingerprint, game_locations, last_full_export_at FROM public.core_location_catalog_state WHERE id = 1'
+            'SELECT export_id, load_order_fingerprint, game_locations, last_full_export_at, sync_requested_at FROM public.core_location_catalog_state WHERE id = 1'
         );
         if ($row === false) {
             return null;
@@ -42,7 +42,8 @@ final class LocationCatalogStateDao
         return ['export_id' => $row['export_id'] === null ? null : (string) $row['export_id'],
             'load_order_fingerprint' => $row['load_order_fingerprint'] === null ? null : trim((string) $row['load_order_fingerprint']),
             'game_locations' => (int) $row['game_locations'],
-            'last_full_export_at' => $row['last_full_export_at'] === null ? null : (string) $row['last_full_export_at']];
+            'last_full_export_at' => $row['last_full_export_at'] === null ? null : (string) $row['last_full_export_at'],
+            'sync_requested_at' => $row['sync_requested_at'] === null ? null : (string) $row['sync_requested_at']];
     }
 
     /** Records a complete export: its id, the plugin fingerprint of the session that sent it and the catalog size now. */

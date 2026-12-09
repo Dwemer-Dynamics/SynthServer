@@ -97,6 +97,8 @@ $gsSections = [
  [ 'name' => 'AUTO_LOCK_PROFILE', 'type' => 'boolean' ],
  [ 'name' => 'AUTOFILL_CUSTOM_PROFILES', 'type' => 'boolean' ],
  [ 'name' => 'AUTOFILL_CUSTOM_PROFILES_TRIGGER', 'type' => 'integer', 'min' => 10, 'max' => 100 ],
+ [ 'name' => 'BIOGRAPHY_AUTOFILL_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'BIOGRAPHY_AUTOFILL_MIN_LINES', 'type' => 'integer', 'min' => 10, 'max' => 100 ],
  [ 'name' => 'CLEAN_CONTEXT_FOCUS_CHAT_HISTORY', 'type' => 'integer' ],
  ],
 ];
@@ -150,6 +152,8 @@ function pretty_label(string $flatName): string
  'TWO_STEP_ACTION_TIMEOUT_MS' => 'Two-Step Time Budget (ms)',
  'SCENE_CLASSIFIER_ENABLED' => 'Scene Classifier',
  'CORE_CONNECTOR_PROFILES' => 'Dynamic Profile',
+ 'BIOGRAPHY_AUTOFILL_ENABLED' => 'Automatic First Biography',
+ 'BIOGRAPHY_AUTOFILL_MIN_LINES' => 'First Biography After (lines)',
  'CORE_CONNECTOR_DIRECTOR' => 'Director Mode',
  'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM' => 'World Knowledge Fallback Connector',
  'WORLDKNOWLEDGE_INFINIUM' => 'World Knowledge Enabled',
@@ -231,6 +235,8 @@ function icon_for_field(string $flatName): string
  'AUTO_LOCK_PROFILE' => '&#128274;',
  'AUTOFILL_CUSTOM_PROFILES' => '&#10024;',
  'AUTOFILL_CUSTOM_PROFILES_TRIGGER' => '&#127919;',
+ 'BIOGRAPHY_AUTOFILL_ENABLED' => '&#128221;',
+ 'BIOGRAPHY_AUTOFILL_MIN_LINES' => '&#128172;',
  'CLEAN_CONTEXT_FOCUS_CHAT_HISTORY' => '&#129504;',
  ];
  if (isset($icons[$u])) return $icons[$u];

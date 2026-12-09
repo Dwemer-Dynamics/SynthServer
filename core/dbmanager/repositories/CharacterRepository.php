@@ -49,6 +49,12 @@ class CharacterRepository
         return $this->one('SELECT * FROM public.core_profiles WHERE id=$1', [$id]);
     }
 
+    /** One LLM connector row by id, or null when there is none. */
+    public function connector(int $id): ?array
+    {
+        return $this->one('SELECT * FROM public.core_llm_connector WHERE id=$1', [$id]);
+    }
+
     /** Latest dynamic NPC profile revision visible to the admitted event's save for exactly this identity: null
      *  when none is eligible; throws when it cannot be read. */
     public function savedProfile(array $event, int $identityId): ?array
