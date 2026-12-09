@@ -54,6 +54,12 @@ if ($route === 'edit/memory-edits') {
     return;
 }
 
+// Standing consent for automatic NPC diaries (status, grant, revoke) answers its own methods and gates.
+if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-consent/')) {
+    require __DIR__ . '/v1/diary/wait-consent.php';
+    return;
+}
+
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {
     require __DIR__ . '/v1/editing/index.php';
     return;
