@@ -83,7 +83,10 @@ function synth_relationship_dispatch($db, ?callable $generate=null, bool $player
                         WHERE i.response_history_event_id=response.history_event_id AND i.session_id=$1 AND i.generation=$2
                             AND r.history_event_id>(SELECT history_event_id FROM public.core_runtime_context
                                 WHERE session_id=$1 AND generation=$2 AND snapshot_sequence::text=$3))
-                ORDER BY response.history_event_id LIMIT 1",[$event['session_id'],$event['generation'],strval($event['context_sequence'])]);
+                    -- relationships.update_chance: each reply is in or out once and for all, so a skipped one is never retried.
+                    AND ($4::integer>=100 OR ((hashtext(response.history_event_id::text)::bigint%100)+100)%100<$4::integer)
+                ORDER BY response.history_event_id LIMIT 1",[$event['session_id'],$event['generation'],strval($event['context_sequence']),
+                \Synth\Managers\Relationships\RelationshipSettings::updateChance()]);
             if (!$result) throw new RuntimeException('Unable to discover dedicated relationship response');
             $row=pg_fetch_assoc($result);return $row ? ['response'=>intval($row['history_event_id'])] : [];
         },2000);

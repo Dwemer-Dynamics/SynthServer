@@ -45,6 +45,10 @@ class AbstractRelationshipConfig
     #[ORM\Column(name: 'baseline_type', type: 'string', nullable: true, length: 50)]
     protected ?string $baselineType = null;
 
+    // Authored signals (last, best, worst, best_delta, worst_delta): Version20261208170000. Never read for a prompt.
+    #[ORM\Column(type: 'json', options: ['jsonb' => true])]
+    protected mixed $signals = null;
+
     #[ORM\Column(type: 'bigint')]
     protected int $revision;
 
@@ -73,6 +77,7 @@ class AbstractRelationshipConfig
             'automatic_updates_locked' => $this->automaticUpdatesLocked,
             'baseline_affinity' => $this->baselineAffinity,
             'baseline_type' => $this->baselineType,
+            'signals' => $this->signals,
             'revision' => $this->revision,
             'affinity_baseline_revision' => $this->affinityBaselineRevision,
             'type_baseline_revision' => $this->typeBaselineRevision,

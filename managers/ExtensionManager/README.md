@@ -17,9 +17,10 @@ extension files.
   enabled. Installing a folder changes nothing until it is enabled.
 - **Trust**: an enabled extension runs inside the server's PHP process.
 
-## Hooks (API 1.1)
+## Hooks (API 1.2)
 
-API 1.1 adds the hooks marked 1.1; the four of 1.0 are unchanged, so an extension written for `^1.0` still loads. Filters get
+API 1.1 adds the hooks marked 1.1 and API 1.2 the one marked 1.2; the four of 1.0 are unchanged, so an extension written for
+`^1.0` still loads. Filters get
 a payload array and return one. Every result is checked by `HookResults`: a result that breaks its hook's rule is discarded,
 counted as an extension failure, and the value continues unchanged. Events only observe.
 
@@ -36,6 +37,7 @@ counted as an extension failure, and the value continues unchanged. Events only 
 | `dialogue.response.schema` (1.1) | filter | `synthApplyJsonTemplateHooks()`, the legacy JSON answer format | `fields` (name => description). May add up to 8 snake_case fields; existing ones cannot change. |
 | `dialogue.reply.parsed` (1.1) | filter | `DialogueManager::run`, once per parsed line, before it is recorded, voiced and sent | `request_id`, `character_key`, `npc_name`, `line_index`, `text`. May change `text` (up to 1,000 characters); empty drops the line. |
 | `tts.text` (1.1) | filter | `SpeechManager::speak`, before a line is queued for synthesis | `character_key`, `line_id`, `text`. Changes what is voiced, not the line shown (non-empty, up to 1,000 characters). |
+| `relationship.evaluation.context` (1.2) | filter | the relationship worker, when it builds an NPC interaction evaluation prompt (`synth_relationship_interaction_prompt()`), never while the game waits | `playthrough_id`, `source_character_id` (the speaking NPC), `target_character_id` (the addressed NPC), `gamets`, `lines`. May change `lines`: at most 8 different single-line texts of 1 to 500 characters about something both took part in. They are sent to the model as `context`, evidence that is not instructions, and are never stored: the frozen input, its hash and every stored row stay as they were. |
 | `save.created` (1.1) | event, inline | `SaveState::created` | `playthrough_id`, `session_id`, `generation`. |
 | `save.loaded` (1.1) | event, inline | after the `init` event is committed (the game announced a loaded save) | `session_id`, `generation`. |
 | `game.context.received` | event, deferrable | `synth_protocol_admit` after a `context` event is committed | `session_id`, `snapshot_sequence`, `world`. |
