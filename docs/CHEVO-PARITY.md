@@ -191,7 +191,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `service/start.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
 | Memory workers (chevo: IndividualMemory, MemoryContext, MemoryEmbedding, MemorySources, MiddleTerm), Relationships, ExtensionEvents | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's memory workers. | partial (P10) |
 | WaitDiary worker | — | not started (P10) |
-| BiographyAutofill, DynamicBiography workers | `workers/Profiles` (dynamic profile updates); no automatic first biography. | partial (P13) |
+| BiographyAutofill, DynamicBiography workers | `workers/BiographyAutofill` writes a first biography (`CharacterManager/BiographyGenerator`, off by default); `workers/Profiles` keeps the dynamic profile updates the game asks for with `profile_refresh`. No "Update now" or "Revert" yet. | partial (P13) |
 | BglEnroll, BglLetters, BglLife, BglTrack workers | — | not started (P28–P30) |
 | TTS, profile and Player2 workers | `workers/{Speech,Profiles,Player2}`. | SYNTH-specific |
 | `bin/notify-server.php` | Wake-up hints and the GameRpc channel, on by default (D1, P02); `--check` is its health check. | parity |
@@ -365,7 +365,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
 | Diaries (requested, player, wait, book) | Requested, player, narrator and book; no WaitDiary | partial | P10 |
-| Biographies and dynamic profile | 204 Fallout templates and profile workers; no automatic first biography | partial | P13 |
+| Biographies and dynamic profile | 204 Fallout templates, profile workers, automatic first biography, per-profile backup dialogue connectors on native `/talk`; NPC defaults are the default NPC profile. No dynamic profile "Update now" or "Revert": SYNTH revisions are save-bound and made only for a game `profile_refresh` | partial | P13 |
 | Relationships | No authored storage editor, build preview or evaluation hook | partial | P12 |
 | Oghma, Dynamic Oghma, rumors | `WorldKnowledgeManager` and quest-aware knowledge; no NPC articles or gameplay layer | partial | P25 |
 | LocationManager | `LocationCatalog` classes; no stored catalog, prompt use or editor | partial | P03, P41 |

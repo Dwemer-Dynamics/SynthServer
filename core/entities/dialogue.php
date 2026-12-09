@@ -57,9 +57,10 @@ final class TurnRequest
 // A registered placed NPC: stable key, current runtime binding and the profile that owns model and voice.
 final class PlacedCharacter
 {
+    /** @param list<array> $fallbackConnectors the profile's backup dialogue connectors, in the order they are tried */
     public function __construct(public readonly string $key, public readonly array $identity,
         public readonly int $identityId, public readonly array $npc, public readonly array $profile,
-        public readonly array $connector) {}
+        public readonly array $connector, public readonly array $fallbackConnectors = []) {}
 
     public function displayName(): string
     {
