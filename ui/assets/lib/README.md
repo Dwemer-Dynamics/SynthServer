@@ -53,4 +53,5 @@ Rules:
 - Don't read another script's globals while the file is being parsed. Read them inside `init`.
 - Keep each page's own wording for errors. `SynthUi.api.send` lets a page map statuses to its own messages.
 
-Pages on this library so far: `system-health.js`.
+Pages on this library so far: `system-health.js`, `request-logs.js`, `response-queue.js`, `cost-breakdown.js`, `cache.js`,
+`relationship-logs.js` and `worldknowledge-audit.js`.
