@@ -114,7 +114,7 @@ are added only where a package needs a server endpoint (for the web UI or a new 
 | `quests/*` (5: active, ai-stop, progress, vanilla-decide, watch) | — | P22 |
 | `dialogue/` action-receipt, combat-bark, director, director-note, director-scene, director-scene-line, npc-greeting | request, spoken, cancel, observe | P06, P14, P18 |
 | `diary/*`, `context/history-delete`, `context/pickup-policy` | — | P10, P48, P15 |
-| `locations/place`, `locations/sync-status` | `locations/save` | P03 |
+| `locations/place`, `locations/sync-status` | `locations/save`; `locations/catalog` (the Locations page's reads, P41) | P03 |
 | `vision/` background, equipment, policy, status | `vision/describe` | P26 |
 | `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
 | `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
@@ -433,7 +433,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Database | Distro Dashboard iframe | partial | P44 |
 | AI Quest Manager | — | missing | P23 |
 | Background Life | — | missing | P32 |
-| Locations | Home modal only | missing | P41 |
+| Locations | `/ui/configuration?tab=locations` (P41): search, map, region, type and per-playthrough discovered/cleared filters, sync state and a record dialog (markers, parent, places inside); read-only, because SYNTH stores no overrides or custom locations | partial | P41 |
 | Dynamic Oghma view | — | missing | P25 |
 | Animations | — | skipped (Skyrim only) | — |
 

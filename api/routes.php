@@ -35,6 +35,8 @@ $synthApiRoutes = [
     'npc/view' => [['POST'], 'npc/view.php'],
     'books/read' => [['POST'], 'books/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
+    // The Locations page's catalog reads (P41); one handler answers the list and one location.
+    'locations/catalog' => [['GET', 'HEAD'], 'locations/catalog.php'],
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
     'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
@@ -50,6 +52,10 @@ $synthApiRoutes = [
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
 ];
+
+if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
     $messageIdText = $synthApiMessage[1];

@@ -156,6 +156,8 @@ $configurationPages = [
     'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
     'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
     'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
+    'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
 ];
 $sectionPages = [
     'home' => [],

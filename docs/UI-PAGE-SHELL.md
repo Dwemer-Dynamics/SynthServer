@@ -78,6 +78,10 @@ workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
 old connector and key pages themselves stay reachable until the cutover (R13).
 
+World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`locations.twig`, `assets/locations.js`,
+`assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
+Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

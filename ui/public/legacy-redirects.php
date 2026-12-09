@@ -40,5 +40,7 @@ return [
         ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
         ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
         ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
+        // P41: Locations has no legacy page; its hub tab opens the Slim page.
+        ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
     ],
 ];
