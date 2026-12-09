@@ -16,7 +16,7 @@ Baselines: chevo `ceb8d16d` and CHIM_4 `8043f03` (both `abeiro` `unstable`), Syn
   work packages P01–P51.
 - **Server detail:** [CHEVO-PARITY.md](CHEVO-PARITY.md) has the structural status, the per-area
   [feature table](CHEVO-PARITY.md#feature-parity) and the per-page [UI table](CHEVO-PARITY.md#ui-parity).
-- **Client detail:** the SYNTH repository's `docs/FEATURE-PARITY-MATRIX.md`.
+- **Client detail:** the SYNTH repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 - **Rough coverage:** about 8 of chevo's 40 feature areas and about 12 of its 35 pages are at parity. The client
   covers core dialogue, speech, trade and PipVision, but few CHIM_4 actions, events or menus.
 - **Decisions (2026-12-08):** keep the v2 protocol and turn on the notify socket and GameRpc by default (D1); port the
@@ -2428,7 +2428,7 @@ inactive. Ordered scalar queue/load/exception boundaries pass both native builds
 all17 suites, MSVC/GCC observer74 and2M concurrent attempts per platform. Protocol
 and packages pass. Server runtimef26fcf1 unchanged/HTTP200. Native event transport,
 player-visible eligibility, canonical/save-bound history and reactions remain open.
-See SYNTH docs/FLAT-SEMANTIC-EVENT-AUDIT.md and the paired goal ledgers; no game proof.
+See SYNTH docs/design/FLAT-SEMANTIC-EVENT-AUDIT.md and the paired goal ledgers; no game proof.
 
 ## Native semantic-event binding audit (2026-09-06)
 
@@ -2436,7 +2436,7 @@ AUDITED / NOT IMPLEMENTED: client exact-runtime audit identifies6 concrete nativ
 sinks with13 instruction checks. Scalar quest stage/start-stop events are the next
 paired boundary. Current strict v2 context has no native-event batch; ordered
 transport, canonical/save-owned history, hidden-quest eligibility and permission-
-gated reactions remain incomplete. Details: SYNTH docs/FLAT-SEMANTIC-EVENT-AUDIT.md.
+gated reactions remain incomplete. Details: SYNTH docs/design/FLAT-SEMANTIC-EVENT-AUDIT.md.
 Installed d454b3e/f26fcf1 unchanged; client hash/HTTP200 and protocol24/77/93 pass.
 No new product code, deployment or gameplay proof; full goal remains active.
 
@@ -2638,7 +2638,7 @@ verified the installed DLL and unchanged custom INI; server unchanged, health 20
 Claude UI delegation failed without edits; Codex performed the bounded fallback.
 VR prompt presentation, PEX compilation, native/script runtime calls, flat visual/
 input/save-load behavior and full parity remain unproven. See the paired goal
-checkpoint and SYNTH docs/NATIVE-EVENT-API.md for exact limits.
+checkpoint and SYNTH docs/design/NATIVE-EVENT-API.md for exact limits.
 
 ## Value-only Papyrus native bridge (2026-09-05)
 
@@ -2665,7 +2665,7 @@ retain their turn's owner. Both DLL builds/all 17 suites, focused owner tests,
 Installed DLL hash and unchanged custom INI verified through synth-full-deploy;
 server code/runtime unchanged, health 200. Actual interruption timing, complete
 conversation lifetime, third-party/flat/VR acceptance and full API parity remain
-unproven. See the paired goal checkpoint and SYNTH docs/NATIVE-EVENT-API.md.
+unproven. See the paired goal checkpoint and SYNTH docs/design/NATIVE-EVENT-API.md.
 
 ## Exact API actors outside nearest discovery (2026-09-05)
 
@@ -2694,7 +2694,7 @@ ambiguity; not claimed passing. Client DLL hash and preserved INI verified throu
 the deployment skill; server runtime unchanged, health 200. Papyrus, OpenPrompt,
 followers, same-actor Ask preemption, crowded-scene exact targeting, SDK packaging
 and actual third-party/flat/VR gameplay acceptance remain open. See
-docs/NATIVE-EVENT-API.md in SYNTH and the paired goal checkpoint for the contract.
+docs/design/NATIVE-EVENT-API.md in SYNTH and the paired goal checkpoint for the contract.
 
 ## Faction extra-data traversal bound (2026-09-05)
 

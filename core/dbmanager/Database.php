@@ -47,6 +47,7 @@ use Synth\Core\DbManager\Dao\IttConnectorDao;
 use Synth\Core\DbManager\Dao\LlmConnectorDao;
 use Synth\Core\DbManager\Dao\ExtensionDataDao;
 use Synth\Core\DbManager\Dao\LlmRequestLogDao;
+use Synth\Core\DbManager\Dao\LocationCatalogStateDao;
 use Synth\Core\DbManager\Dao\LocationDao;
 use Synth\Core\DbManager\Dao\LocationLegacyDao;
 use Synth\Core\DbManager\Dao\LocationStateDao;
@@ -153,7 +154,7 @@ final class Database
         TtsConnectorDao::class,
         SttConnectorDao::class,
         IttConnectorDao::class,
-        ProfileDao::class, LocationDao::class, LocationStateDao::class, WorldspaceDao::class, RelationshipConfigDao::class,
+        ProfileDao::class, LocationDao::class, LocationStateDao::class, LocationCatalogStateDao::class, WorldspaceDao::class, RelationshipConfigDao::class,
         NpcDao::class,
         NpcHistoryDao::class,
         NpcBiographyTemplateDao::class,

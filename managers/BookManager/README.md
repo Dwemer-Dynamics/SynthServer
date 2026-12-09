@@ -2,7 +2,7 @@
 
 Owns what the player reads (protocol v2 `context.reading_events`): the bounded title and text of a
 book, note, magazine, terminal entry or holotape. Client side: the SYNTH repository's
-`docs/READING-EVENTS.md`. Schema: `protocol/v2/schemas/reading-event.schema.json`.
+`docs/design/READING-EVENTS.md`. Schema: `protocol/v2/schemas/reading-event.schema.json`.
 
 ## Public methods
 

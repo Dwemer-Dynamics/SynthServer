@@ -15,6 +15,16 @@
     One hub-style tab row (.config-navigation, .tab-group[data-category], a.tab-button[data-tab]) from a grouped
     list of ui/nav.php ({key, label, items}). current is the key of this page's tab (active class, aria-current).
     opts: base (the UI base path every href starts with), label (aria-label), class (extra row classes).
+    Each tab is a hub_link().
+
+  hub_link(item, current, opts)
+    One hub tab link (chevo's hub_link): a.tab-button with the icon and label of a ui/nav.php item, `active` and
+    aria-current="page" when item.key is current. opts: base (prefixed to item.href), link_attrs (which attributes to
+    write, in order: 'href', 'tab' (data-tab), 'current' (aria-current); default all three), suffix (appended to the
+    href, such as a carried ?playthrough=), label_class (default tab-label), class (extra link classes).
+
+  toast(opts)
+    The #toast box SynthUi.toast() fills (ui/assets/app.css .synth-toast). opts: class.
 
   empty(text, opts), loading(text, opts), error(text, opts)
     Waiting and outcome states: an .empty-state box, a role="status" line, and a p.error role="alert" kept for real
@@ -50,6 +60,7 @@
 {% endmacro %}
 
 {% macro section_tabs(groups, current, opts) %}
+{% import _self as self %}
 {% set o = {base: '', label: '', class: ''}|merge(opts|default({})) %}
 {% set count = groups|length %}
 <div class="config-navigation{{ o.class ? ' ' ~ o.class : '' }}" role="navigation" aria-label="{{ o.label }}">
@@ -59,8 +70,7 @@
             <div class="tab-group-label">{{ group.label }}</div>
             <div class="tab-buttons">
 {% for item in group.items %}
-{% set on = current is not null and item.key == current %}
-                <a class="tab-button{{ on ? ' active' : '' }}" href="{{ o.base ~ item.href }}" data-tab="{{ item.key }}"{% if on %} aria-current="page"{% endif %}><span class="tab-icon" aria-hidden="true">{{ item.icon }}</span><span class="tab-label">{{ item.label }}</span></a>
+                {{ self.hub_link(item, current, {base: o.base}) }}
 {% endfor %}
             </div>
         </section>
@@ -68,6 +78,24 @@
     </div>
 </div>
 {% endmacro %}
+
+{% macro hub_link(item, current, opts) %}
+{%- set o = {base: '', link_attrs: ['href', 'tab', 'current'], suffix: '', label_class: 'tab-label', class: ''}|merge(opts|default({})) -%}
+{%- set on = current is not null and item.key == current -%}
+<a class="tab-button{{ on ? ' active' : '' }}{{ o.class ? ' ' ~ o.class : '' }}"
+    {%- for attr in o.link_attrs -%}
+        {%- if attr == 'href' %} href="{{ o.base ~ item.href ~ o.suffix }}"
+        {%- elseif attr == 'tab' %} data-tab="{{ item.key }}"
+        {%- elseif attr == 'current' and on %} aria-current="page"
+        {%- endif -%}
+    {%- endfor -%}
+><span class="tab-icon" aria-hidden="true">{{ item.icon }}</span><span{% if o.label_class %} class="{{ o.label_class }}"{% endif %}>{{ item.label }}</span></a>
+{%- endmacro %}
+
+{% macro toast(opts) %}
+{%- set o = {class: ''}|merge(opts|default({})) -%}
+<div id="toast" class="synth-toast{{ o.class ? ' ' ~ o.class : '' }}" role="status" aria-live="polite"><span class="message"></span></div>
+{%- endmacro %}
 
 {% macro empty(text, opts) %}
 {% set o = {class: '', tag: 'p'}|merge(opts|default({})) %}

@@ -266,7 +266,7 @@ The last inspected live chain was tight/no_candidate, not a failed HTTP request.
 
 The paired SYNTH client warms one child's first WAV but keeps complete-response,
 parent-delivery and fresh-scene gates. Its manual acceptance matrix is in
-SYNTH `docs/CONVERSATION-PARITY-GOAL.md`. No voiced multi-NPC continuation or
+SYNTH `docs/design/CONVERSATION-PARITY-GOAL.md`. No voiced multi-NPC continuation or
 audible interruption has been newly proven in game. Unit test counts are not that proof.
 
 The parent contract and durable routing/decision work must land as a coherent

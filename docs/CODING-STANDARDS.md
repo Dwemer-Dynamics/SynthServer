@@ -1,7 +1,8 @@
 # Coding standards
 
 Adapted from chevo's `coding-standards.txt`. They apply to **new and changed code in the target
-directories** (`api/`, `managers/`, `drivers/`, `core/`, `workers/`, `bin/`, `tests/`). The layout and
+directories** (`api/`, `managers/`, `drivers/`, `core/`, `lib/`, `workers/`, `bin/`, `tests/`) and to
+code an R-series package moves (see [PLAN.md](../PLAN.md)). The layout and
 layering rules are in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md); contribution rules are in
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
@@ -32,11 +33,11 @@ layering rules are in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md); contributi
 
 | Topic | chevo | SYNTH |
 | --- | --- | --- |
-| Existing `snake_case` code in `lib/`, `processor/`, `connector/`, `service/`, `ui/` | n/a | Exempt. Do not rename or reformat it. |
+| Existing `snake_case` code in `lib/`, `processor/`, `connector/`, `service/`, `ui/` | n/a | Exempt in ordinary PRs: do not rename or reformat it. The R-series package that moves it rewrites it as classes to these standards. |
 | Comment quota | Every method needs a comment | Required for **new** code in target directories. Untouched legacy code is not re-commented, and [CONTRIBUTING.md](../CONTRIBUTING.md#code-and-comments) still applies to legacy edits. |
 | Wording | Avoid the words "contracts", "consumers", "producers" | `core/contracts/` is a directory name here; keep it, but prefer plain words in comments. |
 | Database | Only `core/dbmanager` | Same for new code. Legacy `$db->` calls stay until their domain moves. |
-| Tests | `tests/` | `unittests/` stays for existing suites; new tests go in `tests/` once it exists. |
+| Tests | `tests/` | New tests go in `tests/<Area>/`. `unittests/` stays for existing suites until R04 merges it into `tests/`. |
 | Formatter | none | none. Match the file you edit. |
 
 ## Golden rule

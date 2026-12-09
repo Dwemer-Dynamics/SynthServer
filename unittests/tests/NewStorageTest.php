@@ -107,6 +107,86 @@ final class NewStorageTest extends DatabaseTestCase
         }
     }
 
+    // LocationStore end to end on the shared fixture: refusals, a replay that changes nothing, the final batch clearing the sync
+    // verdict, a changed plugin set bringing it back, and prompt lines that never cross a map worldspace.
+    public function testLocationStoreStoresReplaysSyncsAndDescribes(): void
+    {
+        $db = new sql();
+        try {
+            $this->boot($db);
+            $db->execQuery('DELETE FROM public.core_location_catalog_state');
+            $db->execQuery('DELETE FROM public.core_location');
+            $db->execQuery('DELETE FROM public.core_worldspace');
+            \Synth\Core\DbManager\Dao\PluginsDao::shared()->replaceAll([
+                ['plugin_name' => 'Fallout4.esm', 'is_light' => false, 'compile_index' => 0, 'small_file_compile_index' => 0, 'partial_index' => 0, 'formid_prefix' => '00'],
+                ['plugin_name' => 'DLCCoast.esm', 'is_light' => false, 'compile_index' => 1, 'small_file_compile_index' => 0, 'partial_index' => 1, 'formid_prefix' => '01'],
+                ['plugin_name' => 'Tiny.esl', 'is_light' => true, 'compile_index' => 254, 'small_file_compile_index' => 0, 'partial_index' => 2, 'formid_prefix' => 'FE000'],
+            ]);
+            $this->assertNotNull(\Synth\Core\DbManager\Dao\RuntimeSessionDao::shared()->upsertInit('session-flat-001', 'playthrough-001', 'flat', '0.1.0', '1.10.163', 7, '["world.location_catalog"]', false));
+            $store = new \Synth\Managers\LocationManager\LocationStore($db);
+            $names = ['Fallout4.esm', 'DLCCoast.esm', 'Tiny.esl'];
+            $this->assertSame(['needs_sync' => true, 'reason' => 'empty'], $store->syncStatus($names));
+
+            $ref = static fn(string $plugin, string $local): array => ['origin_plugin' => $plugin, 'local_form_id' => $local];
+            $world = static fn(string $plugin, string $local, string $name): array => ['ref' => $ref($plugin, $local), 'name' => $name, 'parent_ref' => null, 'uses_parent_map' => false];
+            $marker = static fn(string $type, string $local, array $worldspace, float $x, float $y): array => ['type' => $type,
+                'ref' => $ref($worldspace['ref']['origin_plugin'], $local), 'interior' => false, 'worldspace' => $worldspace,
+                'position' => ['x' => $x, 'y' => $y, 'z' => 0.0], 'disabled' => false];
+            $commonwealth = $world('Fallout4.esm', '0x00003C', 'Commonwealth');
+            $harbor = $world('DLCCoast.esm', '0x000B0F', 'Far Harbor');
+            $locations = [
+                ['ref' => $ref('Fallout4.esm', '0x002CF0'), 'name' => 'Commonwealth', 'keywords' => [], 'markers' => []],
+                ['ref' => $ref('Fallout4.esm', '0x002CEF'), 'name' => 'Diamond City', 'parent_ref' => $ref('Fallout4.esm', '0x002CF0'),
+                    'keywords' => ['LocTypeCity'], 'discovered' => true, 'markers' => [$marker('map_marker', '0x0A1B01', $commonwealth, 10000.0, 10000.0)]],
+                ['ref' => $ref('Fallout4.esm', '0x002D00'), 'name' => 'Dugout Inn', 'parent_ref' => $ref('Fallout4.esm', '0x002CEF'),
+                    'keywords' => ['LocTypeInn'], 'discovered' => true, 'markers' => []],
+                ['ref' => $ref('Fallout4.esm', '0x002D01'), 'name' => 'Fenway Ruins', 'parent_ref' => $ref('Fallout4.esm', '0x002CF0'),
+                    'keywords' => ['LocTypeDungeon'], 'discovered' => true, 'markers' => [$marker('map_marker', '0x0A1B05', $commonwealth, 10700.0, 10000.0)]],
+                ['ref' => $ref('Fallout4.esm', '0x002D02'), 'name' => 'Hidden Cache', 'parent_ref' => $ref('Fallout4.esm', '0x002CF0'),
+                    'keywords' => [], 'discovered' => false, 'markers' => [$marker('map_marker', '0x0A1B06', $commonwealth, 10100.0, 10000.0)]],
+                ['ref' => $ref('DLCCoast.esm', '0x000100'), 'name' => 'The Last Plank', 'keywords' => ['LocTypeInn'], 'discovered' => true,
+                    'markers' => [$marker('map_marker', '0x000101', $harbor, 10050.0, 10000.0)]],
+                ['ref' => $ref('Unloaded.esp', '0x000800'), 'name' => 'Nowhere', 'keywords' => [], 'markers' => []],
+                ['ref' => $ref('Tiny.esl', '0x001000'), 'name' => 'Too Far', 'keywords' => [], 'markers' => []],
+            ];
+            $event = ['session_id' => 'session-flat-001', 'generation' => 7, 'runtime_variant' => 'flat', 'payload' => ['mode' => 'batch',
+                'playthrough_id' => 'playthrough-001', 'export_id' => 'export-001', 'sequence' => 0, 'final' => false, 'locations' => $locations]];
+
+            $first = $store->store($event);
+            $this->assertSame([6, 0, 0], [$first['inserted'], $first['updated'], $first['unchanged']]);
+            $this->assertSame([['index' => 6, 'reason' => 'unknown_plugin'], ['index' => 7, 'reason' => 'invalid_light_form']], $first['refused']);
+            $this->assertSame(['needs_sync' => true, 'reason' => 'never_exported'], $store->syncStatus($names));
+            $replay = $store->store($event);
+            $this->assertSame([0, 0, 6], [$replay['inserted'], $replay['updated'], $replay['unchanged']], 'a replayed batch changes nothing');
+            $this->assertNull($store->store(['generation' => 6] + $event), 'an older generation writes nothing');
+
+            $inn = \Synth\Core\DbManager\Dao\LocationDao::shared()->placeFacts('fallout4.esm', 0x2D00, 'playthrough-001');
+            $this->assertSame(['Diamond City', 'parent', 10000.0], [$inn['region_name'], $inn['position_source'], $inn['map_x']]);
+
+            $event['payload']['final'] = true;
+            $event['payload']['sequence'] = 1;
+            $event['payload']['locations'] = [$locations[0]];
+            $this->assertTrue($store->store($event)['final']);
+            $this->assertSame(['needs_sync' => false, 'reason' => null], $store->syncStatus(array_reverse($names)), 'plugin order does not matter');
+            $this->assertSame(['needs_sync' => true, 'reason' => 'load_order_changed'], $store->syncStatus(['Fallout4.esm']));
+
+            // In Dugout Inn: the place note names its city; nearby lists discovered places on the Commonwealth map only.
+            $payload = ['playthrough_id' => 'playthrough-001', 'world' => ['interior' => true,
+                'location_ref' => ['form_id' => '0x00002D00', 'origin_plugin' => 'Fallout4.esm']]];
+            $lines = \Synth\Managers\LocationManager\LocationVicinity::lines($payload, $db);
+            $this->assertSame('Dugout Inn is an inn. Dugout Inn lies within Diamond City, a city.', $lines['place']);
+            $this->assertSame('Known places nearby: Fenway Ruins (about 50 m).', $lines['near'], 'no undiscovered place, no Far Harbor place');
+            // In the open in Far Harbor next to an actor: only the Far Harbor map is searched.
+            $payload = ['playthrough_id' => 'playthrough-001', 'world' => ['interior' => false,
+                'scene' => ['worldspace' => ['form_id' => '0x01000B0F', 'origin_plugin' => 'DLCCoast.esm']]],
+                'actor_states' => [['position' => ['x' => 10000.0, 'y' => 10000.0, 'z' => 0.0], 'distance' => 120.0]]];
+            $this->assertSame('Known places nearby: The Last Plank (about 50 m).', \Synth\Managers\LocationManager\LocationVicinity::lines($payload, $db)['near']);
+            $this->assertSame(['place' => '', 'near' => ''], \Synth\Managers\LocationManager\LocationVicinity::lines(['world' => []], $db));
+        } finally {
+            $db->close();
+        }
+    }
+
     private function tryStatement(sql $db, string $statement): bool
     {
         $db->execQuery('BEGIN');

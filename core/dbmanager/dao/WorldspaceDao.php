@@ -55,4 +55,29 @@ final class WorldspaceDao
 
         return $id;
     }
+
+    /** Every worldspace with its parent and stored map link. @return list<array{worldspace_id: int, parent_worldspace_id: ?int, map_worldspace_id: ?int}> */
+    public function linkRows(): array
+    {
+        return array_map(static fn(array $row): array => ['worldspace_id' => (int) $row['worldspace_id'],
+            'parent_worldspace_id' => $row['parent_worldspace_id'] === null ? null : (int) $row['parent_worldspace_id'],
+            'map_worldspace_id' => $row['map_worldspace_id'] === null ? null : (int) $row['map_worldspace_id']],
+            $this->connection()->fetchAllAssociative('SELECT worldspace_id, parent_worldspace_id, map_worldspace_id FROM public.core_worldspace ORDER BY worldspace_id'));
+    }
+
+    /** Sets the worldspace whose coordinates this one uses. */
+    public function setMap(int $worldspaceId, int $mapWorldspaceId): void
+    {
+        $this->connection()->executeStatement('UPDATE public.core_worldspace SET map_worldspace_id = :map WHERE worldspace_id = :id',
+            ['map' => $mapWorldspaceId, 'id' => $worldspaceId]);
+    }
+
+    /** The map worldspace of the worldspace with this plugin-local identity, or null when the catalog has never seen it. */
+    public function mapOfRef(string $plugin, int $baseid): ?int
+    {
+        $value = $this->connection()->fetchOne('SELECT map_worldspace_id FROM public.core_worldspace WHERE plugin = :plugin AND baseid = :baseid',
+            ['plugin' => strtolower($plugin), 'baseid' => $baseid]);
+
+        return $value === false || $value === null ? null : (int) $value;
+    }
 }

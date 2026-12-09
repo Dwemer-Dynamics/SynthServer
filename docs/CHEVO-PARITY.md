@@ -350,7 +350,7 @@ chevo `ceb8d16d` against Synthserver `1a7878a`, from reading code. "Missing" for
 thoughts, WaitDiary, Interact, quest authoring, NPC tasks and MCP means no manager, worker, route or keyword was
 found. Synthserver leads on audiences, the caps economy, combat awareness and Fallout content; it trails on actions,
 memory administration, quests, narrator triggers and all of Background Life. Client-side gaps are in the SYNTH
-repository's `docs/FEATURE-PARITY-MATRIX.md`.
+repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 
 | chevo area | Synthserver today | Status | Package |
 | --- | --- | --- | --- |
