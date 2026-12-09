@@ -1,6 +1,6 @@
 <?php
 
-require_once(dirname(__DIR__, 3).'/lib'.DIRECTORY_SEPARATOR."logger.php");
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 
 /**
  * Initialize log trimming once per server restart (deferred after DB ready)

@@ -8,7 +8,7 @@ $webRoot = rtrim($webRoot, '/');
 
 // Load necessary files for returnLines() function
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf_loader.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");

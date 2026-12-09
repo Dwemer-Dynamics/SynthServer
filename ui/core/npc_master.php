@@ -18,7 +18,7 @@ require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 require_once($enginePath . "managers/CharacterManager/Native/synth_biography.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
 require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
 require_once($enginePath . "managers/CharacterManager/Native/synth_actor_identity_labels.php");

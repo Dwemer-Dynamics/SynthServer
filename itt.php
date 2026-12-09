@@ -62,7 +62,7 @@ try {
         'load_itt_connector' => $isDescribe,
         'run_db_updates' => false,
     ]);
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php';
+    require_once $enginePath . 'lib/legacy_logger.php';
     require_once $enginePath . 'managers/VisualContext/Native/visual_context.php';
     require_once $enginePath . 'managers/MessageHandler/Native/synth_protocol_state.php';
     if ($isDescribe) {

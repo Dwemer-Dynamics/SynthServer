@@ -1,7 +1,7 @@
 <?php
 
 require_once(dirname(__DIR__, 3).'/managers/ContextManager/Native/utils_game_timestamp.php');
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'logger.php');
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 require_once(__DIR__ . DIRECTORY_SEPARATOR . 'playthrough_schema.php');
 require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'db_connection_settings.php');
 

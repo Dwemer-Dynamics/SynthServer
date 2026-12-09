@@ -47,7 +47,7 @@ if (!synthRelationshipSettingEnabled()) {
 }
 
 // Ensure Logger is available
-require_once \Synth\Bootstrap::enginePath() . "lib/logger.php";
+require_once \Synth\Bootstrap::enginePath() . "lib/legacy_logger.php";
 
 // Entry-level logging - track when this file is loaded and for which NPC
 $_relEntryNpcName = \Synth\Bootstrap::config("SYNTH_NAME") ?? 'NULL';

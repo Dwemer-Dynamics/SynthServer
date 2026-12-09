@@ -31,7 +31,7 @@ final class LegacyDecisionLanesTest extends TestCase
         $GLOBALS['SYNTH_ACTION_CATALOG_DB_READY'] = false;
         $GLOBALS['db'] = null;
         require_once $root . '/lib/autoload.php';
-        require_once $root . '/lib/logger.php';
+        require_once $root . '/lib/legacy_logger.php';
         require_once $root . '/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once $root . '/managers/ListenerManager/Native/request.php';
         require_once $root . '/functions/functions.php';

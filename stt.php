@@ -11,7 +11,7 @@ synthRuntimeBootstrap($path, [
     'run_db_updates' => false,
 ]);
 require_once($path . "managers/ServerStatus/Native/auditing.php");
-require_once($path . "lib" .DIRECTORY_SEPARATOR."logger.php");
+require_once($path . "lib/legacy_logger.php");
 
 function synthSttRespond(int $statusCode, bool $ok, string $text = '', string $error = ''): void
 {

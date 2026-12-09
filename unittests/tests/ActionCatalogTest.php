@@ -22,7 +22,7 @@ final class ActionCatalogTest extends TestCase
         $GLOBALS['SYNTH_ACTION_CATALOG_DB_READY'] = false;
         $GLOBALS['db'] = null;
         unset($GLOBALS['BASE_FUNCTIONS']);
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         restore_error_handler();
         set_error_handler(static function (int $severity, string $message): bool {
             if (str_contains($message, 'BASE_FUNCTIONS')) {
@@ -58,7 +58,7 @@ final class ActionCatalogTest extends TestCase
             'game_function'=>true,'metadata'=>['parameter_template'=>['target'=>'Foreign actor']],'script_proxy_program'=>null,
             'parameters_json'=>['type'=>'object','properties'=>['target'=>['type'=>'string']], 'required'=>['target']]];
         $before=$GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE'];
-        require_once dirname(__DIR__,2).'/lib/logger.php';restore_error_handler();
+        require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/functions/functions.php';
         foreach (['WaitHere','ReleaseWait'] as $code) {
             $definition=findFunctionByName($code);
@@ -98,7 +98,7 @@ final class ActionCatalogTest extends TestCase
             'parameters_json'=>['type'=>'object','properties'=>['target'=>['type'=>'string'],'item'=>['type'=>'string']], 'required'=>['target']]];
         $GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE']['TakeCapsFromPlayer']=array_replace(
             $GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE']['GiveCapsTo'],['code_name'=>'TakeCapsFromPlayer','action_name'=>'Take_Caps_From_Player']);
-        require_once dirname(__DIR__,2).'/lib/logger.php';restore_error_handler();
+        require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once dirname(__DIR__,2).'/functions/functions.php';
         $definition=findFunctionByName('GiveCapsTo');
@@ -135,7 +135,7 @@ final class ActionCatalogTest extends TestCase
             'capabilities'=>['dialogue.turn_ownership','action.transfer_inventory','action.inventory_observation','action.give_item_to',
                 'action.open_inventory','action.gift_menu_inventory','action.take_item_from_player','action.player_item_inventory']];
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];$GLOBALS['SYNTH_CLIENT_CAPABILITIES']=$event['capabilities'];
-        require_once dirname(__DIR__,2).'/lib/logger.php';restore_error_handler();
+        require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/functions/functions.php';
         require_once dirname(__DIR__,2).'/connector/__jpd.php';require_once dirname(__DIR__,2).'/connector/openrouterjson.php';
         self::assertNotNull(findFunctionByName('OpenInventory'));self::assertNull(findFunctionByName('TakeItemFromPlayer'));
@@ -215,7 +215,7 @@ final class ActionCatalogTest extends TestCase
                 'parameters_json' => ['type' => 'object', 'properties' => [], 'required' => []],
             ];
         }
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         restore_error_handler();
         require_once dirname(__DIR__, 2).'/functions/functions.php';
 
@@ -337,7 +337,7 @@ final class ActionCatalogTest extends TestCase
                 'action.give_item_to','action.give_caps_to','action.caps_inventory',
                 'action.take_caps_from_player','action.player_caps_inventory','action.take_item_from_player','action.player_item_inventory']];
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];$GLOBALS['SYNTH_CLIENT_CAPABILITIES']=$event['capabilities'];
-        require_once dirname(__DIR__,2).'/lib/logger.php';restore_error_handler();
+        require_once dirname(__DIR__,2).'/lib/legacy_logger.php';restore_error_handler();
         require_once dirname(__DIR__,2).'/functions/functions.php';
         require_once dirname(__DIR__,2).'/connector/__jpd.php';
         require_once dirname(__DIR__,2).'/connector/openrouterjson.php';

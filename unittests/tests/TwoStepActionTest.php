@@ -20,7 +20,7 @@ final class TwoStepActionTest extends TestCase
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['dialogue.text'];
         $GLOBALS['SYNTH_ACTION_CATALOG_DB_READY'] = false;
         $GLOBALS['db'] = null;
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
         require_once dirname(__DIR__, 2).'/functions/functions.php';

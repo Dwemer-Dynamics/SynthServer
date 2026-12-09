@@ -15,7 +15,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . "lib/logger.php";
+require_once $enginePath . "lib/legacy_logger.php";
 require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
 require_once $enginePath . "lib/chat_helper_functions.php";
 require_once $enginePath . "managers/MemoryManager/Native/memory_helper_vectordb.php";

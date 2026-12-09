@@ -26,7 +26,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+require_once $enginePath . "lib/legacy_logger.php";
 
 function truncate_text($text, $maxLength = 260)
 {

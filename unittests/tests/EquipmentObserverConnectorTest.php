@@ -40,7 +40,7 @@ final class EquipmentObserverConnectorTest extends TestCase
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = $event['capabilities'];
         $utterance = 'Fixture Player: What gun am I holding now? (Talking to Fixture NPC)';
         $GLOBALS['gameRequest'] = ['inputtext', 1, 1, $utterance];
-        require_once dirname(__DIR__, 2) . '/lib/logger.php';
+        require_once dirname(__DIR__, 2) . '/lib/legacy_logger.php';
         restore_error_handler();
         require_once dirname(__DIR__, 2) . '/lib/data_functions.php';
         require_once dirname(__DIR__, 2) . '/lib/core/llm_connector.class.php';

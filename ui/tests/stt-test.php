@@ -3,7 +3,7 @@ session_start();
 error_reporting(E_ALL);
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."../profile_loader.php");
-require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."logger.php");
+require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib/legacy_logger.php");
 
 $TITLE = "SYNTH - STT Test - SYNTH Server";
 $HIDE_NAVBAR = true;

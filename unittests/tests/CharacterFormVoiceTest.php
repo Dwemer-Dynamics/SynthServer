@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__.'/DaoTestDoubles.php';
 require_once dirname(__DIR__,2).'/managers/CharacterManager/Native/synth_character_voice.php';
 require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
-require_once dirname(__DIR__,2).'/lib/logger.php';
+require_once dirname(__DIR__,2).'/lib/legacy_logger.php';
 require_once dirname(__DIR__,2).'/lib/core/npc_master.class.php';
 
 final class CharacterFormVoiceTest extends TestCase

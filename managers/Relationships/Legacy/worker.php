@@ -103,7 +103,7 @@ try {
     ]);
 
     @file_put_contents($logFile, date('[Y-m-d H:i:s]') . " TRACE: Loading api_badge and logger\n", FILE_APPEND);
-    require_once $enginePath . 'lib/logger.php';
+    require_once $enginePath . 'lib/legacy_logger.php';
 
     // Set up minimal globals that LLM connector needs
     \Synth\Bootstrap::set('SYNTH_NAME', 'Worker');

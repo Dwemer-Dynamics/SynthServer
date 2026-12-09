@@ -14,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+require_once $enginePath . "lib/legacy_logger.php";
 require_once $enginePath . "workers/Profiles/Native/dynamic_update_util.php";
 require_once $enginePath . "drivers/llm/Native/lazy_xml.php";
 require_once __DIR__ . DIRECTORY_SEPARATOR . "ai_profile_generation_service.php";

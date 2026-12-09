@@ -53,7 +53,7 @@ final class DiaryConnectorTimeoutTest extends TestCase
         $GLOBALS['DIRECT_NARRATOR_DIALOGUE'] = false;
         $GLOBALS['db'] = null;
         $GLOBALS['gameRequest'] = ['diary', 1, 1, 'Native manual diary'];
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         restore_error_handler();
         require_once dirname(__DIR__, 2).'/lib/data_functions.php';
         require_once dirname(__DIR__, 2).'/lib/core/llm_connector.class.php';

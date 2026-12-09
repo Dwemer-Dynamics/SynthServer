@@ -15,7 +15,7 @@ final class PlayerTtsHelpersTest extends TestCase
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
 require_once $root.'/managers/MessageHandler/Native/response.php';
 require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
@@ -114,7 +114,7 @@ PHP;
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
 require_once $root.'/managers/MessageHandler/Native/response.php';
 require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
@@ -223,7 +223,7 @@ PHP;
         $root=var_export(dirname(__DIR__,2),true);
         $code=<<<'PHP'
 $root=ROOT_PATH;
-require $root.'/lib/logger.php';
+require $root.'/lib/legacy_logger.php';
 require $root.'/lib/chat_helper_functions.php';
 require_once $root.'/managers/MessageHandler/Native/response.php';
 require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';

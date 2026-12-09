@@ -3,7 +3,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/MessageHandler/Native/response.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'logger.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib/legacy_logger.php';
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'core'
     .DIRECTORY_SEPARATOR.'narrator.class.php';
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'drivers/tts/Native/media_store.php';
@@ -1616,7 +1616,7 @@ PHP;
             $third=array_values(array_diff($providers,[$first,$second]))[0];
             $order=[$first,$second,$third,$first];
             $script='require '.var_export($root.'/lib/chat_helper_functions.php',true).'; '
-                .'require '.var_export($root.'/lib/logger.php',true).'; '
+                .'require '.var_export($root.'/lib/legacy_logger.php',true).'; '
                 .'$root='.var_export($root,true).'; $order='.var_export($order,true).'; '. <<<'PHP'
 $GLOBALS['TTS']=[]; $GLOBALS['TTS_FFMPEG_FILTERS']=[]; $GLOBALS['SYNTH_NAME']='Fixture';
 foreach (['POCKETTTS','CHATTERBOX','XTTSFASTAPI'] as $provider) {
@@ -2203,7 +2203,7 @@ synth_buffer_speech_response_line(
 PHP;
         $script = strtr($script, [
             '__RESPONSE_PATH__' => var_export(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/MessageHandler/Native/response.php', true),
-            '__LOGGER_PATH__' => var_export(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'logger.php', true),
+            '__LOGGER_PATH__' => var_export(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib/legacy_logger.php', true),
             '__LOG_PATH__' => var_export($logFile, true),
         ]);
         file_put_contents($scriptFile, $script);

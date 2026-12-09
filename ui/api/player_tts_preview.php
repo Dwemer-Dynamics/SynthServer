@@ -14,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "managers/ServerStatus/Native/auditing.php");
 require_once($enginePath . "managers/TtsStudio/Native/synth_tts.php");
 require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");

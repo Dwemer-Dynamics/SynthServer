@@ -6,7 +6,7 @@
  * Shape follows chevo's Chevo\Lib\Logger (required classifier, level, caller file:line, error_log), written for
  * SynthServer's needs: it also keeps the DwemerDistro log files under log/ (synth.log and the other named sinks),
  * size rotation, the per-request id, and the single PHP error/exception handler. The old global `Logger` class in
- * lib/logger.php is a thin shim over this class.
+ * lib/legacy_logger.php is a thin shim over this class.
  */
 declare(strict_types=1);
 

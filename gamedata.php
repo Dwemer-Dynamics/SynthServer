@@ -22,7 +22,7 @@ synthRuntimeBootstrap(__DIR__, [
 require_once(__DIR__ . "/lib/core/activity_status.php");
 require_once(__DIR__ . "/lib/core/game_plugins.php");
 require_once(__DIR__ . "/managers/ListenerManager/Native/synth_runtime.php");
-require_once(__DIR__ . "/lib/logger.php");
+require_once(__DIR__ . "/lib/legacy_logger.php");
 require_once(__DIR__ . "/lib/settings.php");
 require_once(__DIR__ . "/managers/SaveState/Native/save_rollback.php");
 require_once(__DIR__ . "/managers/Conversation/Rechat/auto_greeting.php");

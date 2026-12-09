@@ -18,7 +18,7 @@ error_reporting(E_ALL);
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "managers/WorldKnowledgeManager/Fallout/fallout_stats.php");
 require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
 require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");

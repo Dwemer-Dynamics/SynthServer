@@ -1,5 +1,5 @@
 <?php
-require_once(__DIR__ . '/../../../../lib/logger.php');
+require_once(__DIR__ . '/../../../../lib/legacy_logger.php');
 require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 

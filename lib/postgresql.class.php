@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . "/autoload.php";
 require_once __DIR__ . "/db_connection_settings.php";
-require_once("logger.php");
+require_once(__DIR__ . "/legacy_logger.php");
 
 if (class_exists('sql', false)) {
     return;

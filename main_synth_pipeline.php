@@ -63,7 +63,7 @@ require_once($path . "drivers/llm/Native/lazy_xml.php");
 require_once($path . "managers/MemoryManager/Native/memory_helper_vectordb.php");
 require_once($path . "drivers/llm/Native/llm_randomizer.php");
 require_once($path . "managers/ContextManager/Native/utils_game_timestamp.php");
-require_once($path . "lib/logger.php");
+require_once($path . "lib/legacy_logger.php");
 require_once($path . "managers/SaveState/Native/save_rollback.php");
 require_once($path . "processor/captured_dialogue.php");
 

@@ -3,7 +3,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once(__DIR__ . "/DaoTestDoubles.php");
-require_once(__DIR__ . "/../../lib/logger.php");
+require_once(__DIR__ . "/../../lib/legacy_logger.php");
 
 @define("MAXIMUM_SENTENCE_SIZE", 125);
 @define("MINIMUM_SENTENCE_SIZE", 75);

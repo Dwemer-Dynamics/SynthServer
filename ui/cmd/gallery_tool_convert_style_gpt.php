@@ -24,7 +24,7 @@ require_once __DIR__ . '/../../lib/autoload.php';
         require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
         require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php";
         require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
-        require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+        require_once $enginePath . "lib/legacy_logger.php";
 
         \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 

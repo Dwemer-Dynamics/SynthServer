@@ -20,7 +20,7 @@ final class PlayerConfirmProtocolTest extends TestCase
         $this->root = dirname(__DIR__, 2);
         $GLOBALS['PLAYER_NAME'] = 'Nora';
         $GLOBALS['db'] = null;
-        require_once $this->root.'/lib/logger.php';
+        require_once $this->root.'/lib/legacy_logger.php';
         require_once $this->root.'/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once $this->root.'/managers/ListenerManager/Native/request.php';
         restore_error_handler();

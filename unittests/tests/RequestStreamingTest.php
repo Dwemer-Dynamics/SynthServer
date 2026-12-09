@@ -3087,7 +3087,7 @@ final class RequestStreamingTest extends TestCase
         $GLOBALS['SYNTH_NAME'] = 'Preston';
         $GLOBALS['BASE_FUNCTIONS'] = [];
         $GLOBALS['db'] = null;
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         restore_error_handler(); // Keep PHPUnit's handler instead of the application's handler.
         require_once dirname(__DIR__, 2).'/functions/functions.php';
         require_once dirname(__DIR__, 2).'/lib/core/narrator.class.php';

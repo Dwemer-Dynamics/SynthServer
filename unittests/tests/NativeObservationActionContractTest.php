@@ -45,7 +45,7 @@ final class NativeObservationActionContractTest extends TestCase
             ];
         }
         $GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE'] = $rows;
-        require_once dirname(__DIR__, 2) . '/lib/logger.php';
+        require_once dirname(__DIR__, 2) . '/lib/legacy_logger.php';
         restore_error_handler();
         require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once dirname(__DIR__, 2) . '/functions/functions.php';

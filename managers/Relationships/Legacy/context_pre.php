@@ -33,7 +33,7 @@ if (!synthRelationshipSettingEnabled()) {
     return;
 }
 
-require_once \Synth\Bootstrap::enginePath() . "lib/logger.php";
+require_once \Synth\Bootstrap::enginePath() . "lib/legacy_logger.php";
 
 // Native requests use only their saved canonical graph. Never start or consult the legacy profile worker.
 if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)===2) {

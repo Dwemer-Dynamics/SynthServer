@@ -18,7 +18,7 @@ final class CompanionOrdersTest extends TestCase
         ini_set('error_log', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
         $GLOBALS['PLAYER_NAME'] = 'Nora';
         $GLOBALS['db'] = null;
-        require_once dirname(__DIR__, 2).'/lib/logger.php';
+        require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
         require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
         require_once dirname(__DIR__, 2).'/functions/functions.php';

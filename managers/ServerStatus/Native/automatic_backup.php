@@ -4,7 +4,7 @@
  * Handles automatic backup creation and cleanup
  */
 
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . "logger.php");
+require_once(dirname(__DIR__, 3).'/lib/legacy_logger.php');
 
 class AutomaticBackup {
     
