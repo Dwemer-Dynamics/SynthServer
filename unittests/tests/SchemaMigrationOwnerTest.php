@@ -942,7 +942,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
             $this->rows("INSERT INTO synth_meta.doctrine_migration_versions (version) VALUES ('Synth\\Migrations\\Version29990101000000')");
             $this->assertSnapshotRefused($capture(), 'does not contain: Synth\\Migrations\\Version29990101000000');
             $this->assertSnapshotRefused($restore($unread), 'does not contain: Synth\\Migrations\\Version29990101000000');
-            $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version NOT IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH]);
+            $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version NOT IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)', [self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH]);
         } finally {
             $owner->close();
         }
