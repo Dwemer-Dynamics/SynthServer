@@ -3,7 +3,7 @@
 The server admits the flat client's `context.observed_dialogue`: one vanilla NPC line, observed by
 sampling, with canonical witnesses granted at the first observation. Policy
 `same_cell_speaker_radius_1000_v1`, basis `first_observed`. The client documents capture
-semantics, limits and ABI provenance in its own `docs/VANILLA-DIALOGUE-WITNESSES.md`. Nothing
+semantics, limits and ABI provenance in its own `docs/design/VANILLA-DIALOGUE-WITNESSES.md`. Nothing
 here proves a voice start, audibility or that anyone listened.
 
 - Admission (`lib/observed_dialogue.php`, `lib/synth_ingress.php`) requires protocol v2, the

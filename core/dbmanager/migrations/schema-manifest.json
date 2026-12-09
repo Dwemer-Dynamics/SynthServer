@@ -91,6 +91,17 @@
                 "entries": 27
             }
         },
+        "Version20261208150000": {
+            "class": "Synth\\Migrations\\Version20261208150000",
+            "files": {
+                "Version20261208150000.php": "a1dadd0cbe54708930df66b78b49975b612ac7abd11e42de31e8fb7a9b0f2e3f",
+                "Version20261208150000.structure.txt": "f4d8036b3ff7b468c076ad11cc019fa1d62e8f3f4f8f16fa96c4412bd9318b22"
+            },
+            "structure": {
+                "file": "Version20261208150000.structure.txt",
+                "entries": 14
+            }
+        },
         "Version20261208160000": {
             "class": "Synth\\Migrations\\Version20261208160000",
             "files": {

@@ -110,4 +110,150 @@ final class LocationDao
 
         return $count;
     }
+
+    /** The stored id and normalized-record hash of one game location, or null when it is new. @return array{location_id: int, sha: ?string}|null */
+    public function refState(string $plugin, int $baseid): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT location_id, last_catalog_sha256 FROM public.core_location WHERE plugin = :plugin AND baseid = :baseid',
+            ['plugin' => strtolower($plugin), 'baseid' => $baseid]
+        );
+
+        return $row === false ? null : ['location_id' => (int) $row['location_id'],
+            'sha' => $row['last_catalog_sha256'] === null ? null : trim((string) $row['last_catalog_sha256'])];
+    }
+
+    /** How many game locations the catalog holds. */
+    public function countGame(): int
+    {
+        return (int) $this->connection()->fetchOne("SELECT count(*) FROM public.core_location WHERE kind = 'game'");
+    }
+
+    /**
+     * Every location with the columns the computed fields are derived from, keywords and tags decoded.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function computeRows(): array
+    {
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT location_id, kind, plugin, baseid, parent_plugin, parent_baseid, parent_location_id, region_location_id, keywords, tags,
+                    map_worldspace_id, map_x, map_y, position_source FROM public.core_location ORDER BY location_id'
+        );
+        foreach ($rows as &$row) {
+            $row['location_id'] = (int) $row['location_id'];
+            $row['baseid'] = (int) $row['baseid'];
+            $row['parent_baseid'] = $row['parent_baseid'] === null ? null : (int) $row['parent_baseid'];
+            $row['parent_location_id'] = $row['parent_location_id'] === null ? null : (int) $row['parent_location_id'];
+            $row['region_location_id'] = $row['region_location_id'] === null ? null : (int) $row['region_location_id'];
+            $row['map_worldspace_id'] = $row['map_worldspace_id'] === null ? null : (int) $row['map_worldspace_id'];
+            $row['map_x'] = $row['map_x'] === null ? null : (float) $row['map_x'];
+            $row['map_y'] = $row['map_y'] === null ? null : (float) $row['map_y'];
+            $row['keywords'] = self::jsonList($row['keywords']);
+            $row['tags'] = self::jsonList($row['tags']);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Every marker that can place a location (has a position), grouped by location id.
+     *
+     * @return array<int, list<array{marker_type: string, interior: bool, worldspace_id: ?int, x: ?float, y: ?float, disabled: bool}>>
+     */
+    public function markersByLocation(): array
+    {
+        $grouped = [];
+        foreach ($this->connection()->fetchAllAssociative(
+            'SELECT location_id, marker_type, interior, worldspace_id, x, y, disabled FROM public.core_location_marker ORDER BY location_id, marker_id'
+        ) as $row) {
+            $grouped[(int) $row['location_id']][] = ['marker_type' => (string) $row['marker_type'], 'interior' => self::bool($row['interior']),
+                'worldspace_id' => $row['worldspace_id'] === null ? null : (int) $row['worldspace_id'],
+                'x' => $row['x'] === null ? null : (float) $row['x'], 'y' => $row['y'] === null ? null : (float) $row['y'],
+                'disabled' => self::bool($row['disabled'])];
+        }
+
+        return $grouped;
+    }
+
+    /** Writes the computed columns of one location. */
+    public function updateComputed(int $locationId, ?int $parentId, ?int $regionId, ?int $mapWorldspaceId, ?float $x, ?float $y, string $source): void
+    {
+        $this->connection()->executeStatement(
+            'UPDATE public.core_location SET parent_location_id = :parent, region_location_id = :region, map_worldspace_id = :map,
+                    map_x = :x, map_y = :y, position_source = :source, updated_at = now() WHERE location_id = :id',
+            ['parent' => $parentId, 'region' => $regionId, 'map' => $mapWorldspaceId, 'x' => $x, 'y' => $y, 'source' => $source, 'id' => $locationId]
+        );
+    }
+
+    /**
+     * One game location by plugin-local identity with the facts a prompt may use: name, tags, its region's name and tags, its map
+     * position, and this playthrough's discovered flag. Null when the catalog does not know it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function placeFacts(string $plugin, int $baseid, string $playthroughId): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT l.location_id, l.name, l.tags, l.map_worldspace_id, l.map_x, l.map_y, l.position_source, r.location_id AS region_id,
+                    r.name AS region_name, r.tags AS region_tags, r.map_worldspace_id AS region_map_worldspace_id, s.discovered
+               FROM public.core_location l
+               LEFT JOIN public.core_location r ON r.location_id = l.region_location_id
+               LEFT JOIN public.core_location_state s ON s.location_id = l.location_id AND s.playthrough_id = :playthrough
+              WHERE l.plugin = :plugin AND l.baseid = :baseid',
+            ['plugin' => strtolower($plugin), 'baseid' => $baseid, 'playthrough' => $playthroughId]
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        return ['location_id' => (int) $row['location_id'], 'name' => (string) $row['name'], 'tags' => self::jsonList($row['tags']),
+            'map_worldspace_id' => $row['map_worldspace_id'] === null ? null : (int) $row['map_worldspace_id'],
+            'map_x' => $row['map_x'] === null ? null : (float) $row['map_x'], 'map_y' => $row['map_y'] === null ? null : (float) $row['map_y'],
+            'region_id' => $row['region_id'] === null ? null : (int) $row['region_id'],
+            'region_name' => $row['region_name'] === null ? null : (string) $row['region_name'],
+            'region_tags' => $row['region_tags'] === null ? [] : self::jsonList($row['region_tags']),
+            'region_map_worldspace_id' => $row['region_map_worldspace_id'] === null ? null : (int) $row['region_map_worldspace_id'],
+            'position_source' => (string) $row['position_source'],
+            'discovered' => $row['discovered'] === null ? null : self::bool($row['discovered'])];
+    }
+
+    /**
+     * The nearest locations this playthrough has discovered on one map, nearest first, never from another map. Locations whose
+     * position only comes from a parent are left out (they would repeat the parent's point).
+     *
+     * @param list<int> $exclude location ids to leave out (the current place and its ancestors)
+     * @return list<array{location_id: int, name: string, tags: list<string>, distance: float}>
+     */
+    public function nearestDiscovered(int $mapWorldspaceId, float $x, float $y, string $playthroughId, array $exclude, int $limit): array
+    {
+        $limit = max(1, min($limit, 8));
+        $exclude = array_values(array_map('intval', $exclude));
+        $rows = $this->connection()->fetchAllAssociative(
+            "SELECT l.location_id, l.name, l.tags, sqrt(power(l.map_x - :x, 2) + power(l.map_y - :y, 2)) AS distance
+               FROM public.core_location l
+               JOIN public.core_location_state s ON s.location_id = l.location_id AND s.playthrough_id = :playthrough AND s.discovered
+              WHERE l.map_worldspace_id = :map AND l.map_x IS NOT NULL AND l.position_source <> 'parent'
+                AND NOT (l.location_id = ANY(CAST(:exclude AS bigint[])))
+              ORDER BY distance, l.location_id LIMIT ".$limit,
+            ['x' => $x, 'y' => $y, 'playthrough' => $playthroughId, 'map' => $mapWorldspaceId, 'exclude' => '{'.implode(',', $exclude).'}']
+        );
+
+        return array_map(static fn(array $row): array => ['location_id' => (int) $row['location_id'], 'name' => (string) $row['name'],
+            'tags' => self::jsonList($row['tags']), 'distance' => (float) $row['distance']], $rows);
+    }
+
+    /** Decodes a jsonb list column into a list of strings. @return list<string> */
+    private static function jsonList(mixed $value): array
+    {
+        $decoded = is_string($value) ? json_decode($value, true) : $value;
+
+        return is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+    }
+
+    /** A PostgreSQL boolean as the driver returns it. */
+    private static function bool(mixed $value): bool
+    {
+        return $value === true || $value === 't' || $value === 1 || $value === '1' || $value === 'true';
+    }
 }

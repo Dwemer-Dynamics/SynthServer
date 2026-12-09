@@ -487,6 +487,26 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
     return $action;
 }
 
+// The catalog sync verdict for an init that was granted the location catalog, judged against that init's own plugin list.
+// Null (and the init acknowledged without it) when no database is bound or the catalog state table is not installed; the
+// read never fails inside the admission transaction, because the table is checked first.
+function synth_location_sync_verdict(array $event): ?array
+{
+    if (!\Synth\Bootstrap::has('db') || !is_object(\Synth\Bootstrap::db())) return null;
+    $db = \Synth\Bootstrap::db();
+    try {
+        $installed = $db->fetchOne("SELECT to_regclass('public.core_location_catalog_state') IS NOT NULL AS ready");
+        if (!is_array($installed) || !in_array($installed['ready'] ?? null, [true, 't', 1, '1'], true)) return null;
+        $names = [];
+        foreach (is_array($event['payload']['plugins'] ?? null) ? $event['payload']['plugins'] : [] as $plugin) {
+            if (is_array($plugin) && is_string($plugin['plugin_name'] ?? null)) $names[] = $plugin['plugin_name'];
+        }
+        return (new \Synth\Managers\LocationManager\LocationStore($db))->syncStatus($names);
+    } catch (\Throwable) {
+        return null;
+    }
+}
+
 // Separate encoding allows admission to persist its acknowledgment atomically with durable work.
 function synth_protocol_encode_ack(string $status, array $detail = [], ?array $wire = null): string
 {
@@ -579,6 +599,11 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($socialTasks) $statusPayload['social_tasks'] = true;
     if ($locationAncestry) $statusPayload['location_ancestry'] = true;
     if ($locationCatalog) $statusPayload['location_catalog'] = true;
+    // With the catalog granted, the init also says whether the game should export now; the client never polls for it.
+    if ($locationCatalog) {
+        $locationSync = synth_location_sync_verdict($event);
+        if ($locationSync !== null) $statusPayload['location_sync'] = $locationSync;
+    }
     // The wake-up channel is acknowledged only to a v2 init that asked for it and only while it is running, so a
     // client never tries to connect to a channel that is not there.
     if (($event['type'] ?? '') === 'init' && ($event['protocol_version'] ?? 1) === 2
