@@ -255,10 +255,9 @@ final class MessageQueueTest extends DatabaseTestCase
     {
         $port = $this->freePort();
         $root = dirname(__DIR__, 2);
-        $environment = getenv();
+        $environment = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
         unset($environment['PHPUNIT_TEST']);
-        $environment += ['SYNTH_DB_HOST' => 'localhost', 'SYNTH_DB_NAME' => 'testdb', 'SYNTH_DB_USER' => 'dwemer',
-            'SYNTH_DB_PASSWORD' => 'dwemer', 'SYNTH_BACKGROUND_START_SCRIPT' => '/nonexistent-disposable-background-script',
+        $environment += ['SYNTH_BACKGROUND_START_SCRIPT' => '/nonexistent-disposable-background-script',
             'SYNTH_BACKGROUND_PORT' => '61999', 'SYNTH_MESSAGE_QUEUE' => '1', 'PHP_CLI_SERVER_WORKERS' => '24'];
         $environment = $extra + $environment;
         $this->serverLog = tempnam(sys_get_temp_dir(), 'synth-queue-http-');

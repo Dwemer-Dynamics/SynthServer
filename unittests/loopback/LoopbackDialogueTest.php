@@ -121,8 +121,7 @@ final class LoopbackDialogueTest extends DatabaseTestCase
                 'message'=>['role'=>'assistant','content'=>trim(strval(file_get_contents($dir.'/profile_prefix')))." $field."],'finish_reason'=>'stop']]]);
             PHP);
         $profile=$this->startServer($this->llmDir.'/profile_router.php',$environment+['SYNTH_LOOPBACK_LLM_DIR'=>$this->llmDir]);
-        $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb'])+$environment;unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $this->address=$this->startServer(dirname(__DIR__).'/fixtures/context_ack_router.php',$environment);

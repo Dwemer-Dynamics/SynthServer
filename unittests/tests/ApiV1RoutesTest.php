@@ -25,7 +25,7 @@ final class ApiV1RoutesTest extends TestCase
         fclose($socket);
         $root = dirname(__DIR__, 2);
         // The legacy entry points treat PHPUNIT_TEST as an in-process test run; the server must not inherit it.
-        $env = getenv();
+        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
         unset($env['PHPUNIT_TEST']);
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $this->server = proc_open(
