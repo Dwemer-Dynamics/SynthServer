@@ -8,9 +8,12 @@
  *
  * Usage:
  *   node tools/ui-browser-check.mjs --base http://127.0.0.1:8085/Synthserver [--out shots/] [--chrome <path>]
- *       [--widths 1920,390] [--settle 1200] /ui/?section=control&tab=health /ui/home.php ...
+ *       [--widths 1920,390] [--settle 1200] [--allow <text>]... /ui/?section=control&tab=health /ui/home.php ...
  *
- * Routes are appended to --base. --out writes one PNG per route and width. Run it against a local `php -S ...
+ * Routes are appended to --base. --out writes one PNG per route and width. Each --allow names text of a known,
+ * pre-existing problem (a URL, a message) that is reported as "allowed" instead of failing the page; keep that list
+ * short and name its follow-up. Menu positions are compared relative to the frame's gutter, so a page with or without
+ * a vertical scrollbar compares the same. Run it against a local `php -S ...
  * router.php` dev server on a test database, never the live dashboard. Exit code 0 when every page passes, 1 otherwise.
  */
 import {spawn} from 'node:child_process';
@@ -35,6 +38,8 @@ const chromePath = option('chrome', [
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
 ].find(path => path && existsSync(path)));
+const allowed = [];
+for (let index = args.indexOf('--allow'); index !== -1; index = args.indexOf('--allow')) allowed.push(args.splice(index, 2)[1]);
 const routes = args.filter(arg => !arg.startsWith('--'));
 if (!routes.length || !chromePath) {
     console.error('Usage: node tools/ui-browser-check.mjs --base <url> [--out dir] [--chrome path] <route>...');
@@ -98,8 +103,9 @@ const measure = () => {
         menusVisible: visible(menus),
         pagesMenuVisible: visible(all),
         activeMenu: document.querySelector('.synth-top-menu.is-current')?.dataset.menu ?? null,
+        // Relative to the gutter, so a scrollbar (which narrows the viewport and so the % gutter) is not a shift.
         menuRects: [...document.querySelectorAll('.synth-top-menus > li > .synth-top-menu > summary')]
-            .map(node => { const r = node.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); }),
+            .map(node => { const r = node.getBoundingClientRect(); const g = style ? parseFloat(style.paddingLeft) : 0; return [Math.round(r.left - g), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); }),
         pageHeads: document.querySelectorAll('.synth-page-head').length,
     };
 };
@@ -149,10 +155,11 @@ for (const width of widths) {
         listeners.delete(listener);
         await send('Target.closeTarget', {targetId});
         const gutters = facts.gutterLeft === null ? 'no frame' : `gutters ${facts.gutterLeft}px/${facts.gutterRight}px (${(100 * facts.gutterLeft / width).toFixed(1)}%)`;
-        console.log(`${problems.length ? 'FAIL' : 'ok  '} ${width}px ${route} — ${gutters}, menu ${facts.activeMenu ?? '-'}, ` +
+        const failed = problems.some(problem => !allowed.some(text => problem.includes(text)));
+        console.log(`${failed ? 'FAIL' : 'ok  '} ${width}px ${route} — ${gutters}, menu ${facts.activeMenu ?? '-'}, ` +
             `${facts.menusVisible ? 'menus shown' : 'menus folded'}, heads ${facts.pageHeads}`);
-        problems.forEach(problem => console.log('       ' + problem));
-        failures += problems.length ? 1 : 0;
+        problems.forEach(problem => console.log('       ' + (allowed.some(text => problem.includes(text)) ? '(allowed) ' : '') + problem));
+        failures += problems.some(problem => !allowed.some(text => problem.includes(text))) ? 1 : 0;
     }
 }
 
