@@ -1,6 +1,6 @@
 <?php
 
-// Reads core_memory_summary. Writes stay with the statements that own them, so this DAO only reads and holds no lock.
+// Reads core_memory_summary. Its writes are the job publication, the later embedding back-fill and the admin status change below.
 
 declare(strict_types=1);
 
@@ -94,5 +94,71 @@ final class MemorySummaryDao
     public function findAll(int $limit = 1000): array
     {
         return array_values($this->fresh()->getRepository(AbstractMemorySummary::class)->findBy([], ['id' => 'ASC'], max(1, $limit)));
+    }
+
+
+    // Embeddings added after publication by the memory-embedding worker. A summary corrected by a revision is recalled through the
+    // revision text, which has no vector, so only unrevised summaries are embedded.
+
+    private const MISSING_EMBEDDING = "FROM public.core_memory_summary s WHERE s.embedding IS NULL
+        AND NOT EXISTS (SELECT 1 FROM public.core_memory_summary_revision r WHERE r.summary_id=s.id)";
+
+    /** How many unrevised summaries have no embedding yet. */
+    public function countMissingEmbeddings(): int
+    {
+        return (int) $this->connection()->fetchOne('SELECT count(*) '.self::MISSING_EMBEDDING);
+    }
+
+    /**
+     * The oldest unrevised summaries without an embedding: id, summary and summary_sha256.
+     *
+     * @return list<array{id: int|string, summary: string, summary_sha256: string}>
+     */
+    public function missingEmbeddings(int $limit): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            "SELECT s.id,s.summary,encode(sha256(convert_to(s.summary,'UTF8')),'hex') AS summary_sha256 ".self::MISSING_EMBEDDING.' ORDER BY s.id LIMIT ?',
+            [max(1, $limit)]
+        );
+    }
+
+    /**
+     * Stores the embedding of one summary, only while it still has none, still has the text that was embedded and has no revision.
+     * Returns whether the row was written.
+     */
+    public function attachEmbedding(int $id, string $summarySha256, string $vectorJson): bool
+    {
+        return $this->connection()->executeStatement(
+            "UPDATE public.core_memory_summary s SET embedding=CAST(? AS public.vector)
+             WHERE s.id=? AND s.embedding IS NULL AND encode(sha256(convert_to(s.summary,'UTF8')),'hex')=?
+                AND NOT EXISTS (SELECT 1 FROM public.core_memory_summary_revision r WHERE r.summary_id=s.id)",
+            [$vectorJson, $id, $summarySha256]
+        ) === 1;
+    }
+
+    // Memory administration (managers/MemoryManager/MemoryEditor): forget and restore only. A native summary's text is edited
+    // through core_memory_summary_revision, which this slice does not write. They run inside the editor's management transaction.
+
+    /**
+     * Locks the given summaries and returns id, status and revision, in id order. Summaries that do not exist are absent.
+     *
+     * @param list<int> $ids
+     * @return list<array<string, mixed>>
+     */
+    public function lockEditable(array $ids): array
+    {
+        return $this->connection()->fetchAllAssociative(
+            'SELECT id,status,revision FROM public.core_memory_summary WHERE id = ANY(CAST(? AS bigint[])) ORDER BY id FOR UPDATE',
+            ['{' . implode(',', array_map('intval', $ids)) . '}']
+        );
+    }
+
+    /** Sets one summary's status and raises its revision, only while the revision is still $expectedRevision. */
+    public function writeStatus(int $id, int $expectedRevision, string $status): bool
+    {
+        return $this->connection()->executeStatement(
+            'UPDATE public.core_memory_summary SET status=?,revision=revision+1 WHERE id=? AND revision=?',
+            [$status, $id, $expectedRevision]
+        ) === 1;
     }
 }

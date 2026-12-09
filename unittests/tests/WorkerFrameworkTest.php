@@ -2,19 +2,22 @@
 
 use PHPUnit\Framework\TestCase;
 use Synth\Workers\Memory\MemoryWorker;
-use Synth\Workers\Memory\MiddleTermWorker;
+use Synth\Workers\MemoryContext\MemoryContextWorker;
+use Synth\Workers\Profiles\DynamicProfileWorker;
 use Synth\Workers\Profiles\ProfileAutofillWorker;
 use Synth\Workers\Relationships\RelationshipWorker;
 use Synth\Workers\Speech\SpeechWorker;
 use Synth\Workers\Supervisor\WorkerScheduler;
+use Synth\Workers\Supervisor\WorkerWake;
+use Synth\Workers\RuntimeWorker;
 use Synth\Workers\WorkerLimits;
 use Synth\Workers\WorkerRegistry;
 use Synth\Workers\WorkerReport;
 
 foreach (['WorkerInterface', 'WorkerLimits', 'WorkerReport', 'WorkerRegistry', 'Legacy/LegacyDispatchWorker', 'Legacy/LegacyTaskWorker',
-    'Memory/MemoryWorker', 'Memory/MiddleTermWorker', 'Profiles/DynamicProfileWorker', 'Profiles/ProfileAutofillWorker',
+    'RuntimeWorker', 'MemoryContext/MemoryContextWorker', 'Memory/MemoryWorker', 'Memory/MiddleTermWorker', 'Profiles/DynamicProfileWorker', 'Profiles/ProfileAutofillWorker',
     'Player2/Player2HealthWorker', 'Relationships/RelationshipWorker', 'ExtensionEvents/ExtensionEventsWorker', 'Speech/SpeechWorker',
-    'Supervisor/WorkerScheduler'] as $file) {
+    'Supervisor/WorkerScheduler', 'Supervisor/WorkerWake'] as $file) {
     require_once dirname(__DIR__, 2) . '/workers/' . $file . '.php';
 }
 
@@ -23,25 +26,33 @@ final class WorkerFrameworkTest extends TestCase
 {
     public function testRegistryListsAndCreatesWorkersAndRejectsUnknownNames(): void
     {
-        $this->assertSame(['memory', 'relationship', 'middleterm', 'dynamicprofile', 'player2health', 'tts', 'profile', 'extension-events'], WorkerRegistry::names());
-        $this->assertInstanceOf(MemoryWorker::class, WorkerRegistry::create('memory'));
+        $this->assertSame(['wait-diary', 'memory-context', 'memory-sources', 'memory-embedding', 'middleterm', 'relationship', 'dynamicprofile',
+            'player2health', 'tts', 'profile', 'extension-events', 'memory'], WorkerRegistry::names());
+        $this->assertInstanceOf(MemoryContextWorker::class, WorkerRegistry::create('memory'));
+        $this->assertSame('memory', WorkerRegistry::create('memory')->name());
+        $this->assertSame('memory-context', WorkerRegistry::create('memory-context')->name());
         $this->assertSame('relationship', WorkerRegistry::create('relationship')->name());
         $this->expectException(InvalidArgumentException::class);
         WorkerRegistry::create('nope');
     }
 
-    public function testEveryLaneWorkerIsRegisteredAndHasAFixedCadence(): void
+    public function testEveryLaneWorkerIsRegisteredAndTimerWorkersKeepAFixedCadence(): void
     {
         $this->assertSame(['general', 'speech'], array_keys(WorkerRegistry::LANES));
         $this->assertNull(WorkerRegistry::lane('nope'));
+        // The copy and embedding steps back off when idle and are woken by the chain or a wake signal instead.
+        $backOff = ['memory-sources', 'memory-embedding'];
         foreach (WorkerRegistry::LANES as $workers) {
             foreach ($workers as $name) {
                 $this->assertContains($name, WorkerRegistry::names());
-                $this->assertArrayHasKey($name, WorkerRegistry::FIXED_SECONDS);
+                if (!in_array($name, $backOff, true)) {
+                    $this->assertArrayHasKey($name, WorkerRegistry::FIXED_SECONDS);
+                }
             }
         }
-        // The on-demand profile worker is in no lane, so no supervisor polls it.
-        $this->assertSame([], array_intersect(['profile'], array_merge(...array_values(WorkerRegistry::LANES))));
+        $this->assertSame([], array_intersect($backOff, array_keys(WorkerRegistry::FIXED_SECONDS)));
+        // The on-demand profile worker and the former memory name are in no lane, so no supervisor polls them.
+        $this->assertSame([], array_intersect(['profile', 'memory'], array_merge(...array_values(WorkerRegistry::LANES))));
         $this->assertSame(1, WorkerRegistry::FIXED_SECONDS['tts']);
     }
 
@@ -63,12 +74,12 @@ final class WorkerFrameworkTest extends TestCase
     public function testTaskWorkerPassesItsTaskNameToTheTaskDispatcher(): void
     {
         $calls = [];
-        $worker = new MiddleTermWorker(function (string $script, array $arguments) use (&$calls): array {
+        $worker = new DynamicProfileWorker(function (string $script, array $arguments) use (&$calls): array {
             $calls[] = [basename($script), $arguments];
             return [0, "Legacy task completed.\n"];
         });
         $report = $worker->run(new WorkerLimits(1, 60));
-        $this->assertSame([['task_dispatch.php', ['middleterm']]], $calls);
+        $this->assertSame([['task_dispatch.php', ['dynamicprofile']]], $calls);
         $this->assertSame(1, $report->unitsDone);
     }
 
@@ -142,16 +153,16 @@ final class WorkerFrameworkTest extends TestCase
 
     public function testLegacyAdapterRunsPassesUntilTheQueueIsEmpty(): void
     {
-        $outputs = ["Native memory dispatch completed.\n", "Native memory dispatch completed.\n", ''];
+        $outputs = ["Native relationship dispatch completed.\n", "Native relationship dispatch completed.\n", ''];
         $calls = [];
-        $worker = new MemoryWorker(function (string $script) use (&$outputs, &$calls): array {
+        $worker = new RelationshipWorker(function (string $script) use (&$outputs, &$calls): array {
             $calls[] = basename($script);
             return [0, array_shift($outputs)];
         });
         $report = $worker->run(new WorkerLimits(10, 60));
         $this->assertSame(2, $report->unitsDone);
         $this->assertSame(WorkerReport::DONE, $report->status());
-        $this->assertSame(array_fill(0, 3, 'memory_dispatch.php'), $calls);
+        $this->assertSame(array_fill(0, 3, 'relationship_dispatch.php'), $calls);
     }
 
     public function testLegacyAdapterStopsAtTheUnitLimitWithWorkPending(): void
@@ -164,7 +175,7 @@ final class WorkerFrameworkTest extends TestCase
 
     public function testLegacyAdapterReportsAFailedPassWithoutRelayingItsOutput(): void
     {
-        $worker = new MemoryWorker(static fn (string $script): array => [1, 'secret provider body']);
+        $worker = new RelationshipWorker(static fn (string $script): array => [1, 'secret provider body']);
         $report = $worker->run(new WorkerLimits(3, 60));
         $this->assertSame(WorkerReport::FAILED, $report->status());
         $this->assertStringNotContainsString('secret', implode(' ', $report->errors));
@@ -242,5 +253,80 @@ final class WorkerFrameworkTest extends TestCase
         $scheduler->record('b', WorkerReport::DONE, 0, 100.0);
         $scheduler->record('a', WorkerReport::DONE, 1, 110.0);
         $this->assertSame(110.0, $scheduler->dueAt('b'));
+    }
+
+    public function testRuntimeWorkerCountsUnitsAndNeverRelaysAFailure(): void
+    {
+        $units = [2, 1, 0];
+        $worker = self::runtimeWorker(static function () use (&$units): int {
+            return array_shift($units);
+        });
+        $report = $worker->run(new WorkerLimits(10, 60));
+        $this->assertSame(3, $report->unitsDone);
+        $this->assertSame(WorkerReport::DONE, $report->status());
+        $this->assertSame(7, $worker->pendingUnits());
+
+        $limited = self::runtimeWorker(static fn (): int => 1)->run(new WorkerLimits(2, 60));
+        $this->assertSame(WorkerReport::MORE_PENDING, $limited->status());
+
+        $failed = self::runtimeWorker(static function (): int {
+            throw new RuntimeException('secret provider body');
+        })->run(new WorkerLimits(3, 60));
+        $this->assertSame(WorkerReport::FAILED, $failed->status());
+        $this->assertSame(['fake: RuntimeException'], $failed->errors);
+    }
+
+    public function testWakeSignalMakesAWorkerDueOnceAndRefusesUnsafeNames(): void
+    {
+        $directory = sys_get_temp_dir() . '/synth-worker-wake-' . bin2hex(random_bytes(4));
+        $wake = new WorkerWake($directory);
+        $this->assertFalse($wake->signal('../escape'));
+        $this->assertFalse($wake->signal('extension:worker'));
+        $this->assertFalse($wake->consume('memory-sources'));
+        $this->assertTrue($wake->signal('memory-sources'));
+        $this->assertTrue($wake->consume('memory-sources'));
+        $this->assertFalse($wake->consume('memory-sources'));
+        @rmdir($directory);
+
+        $scheduler = new WorkerScheduler(['a', 'b'], 2, 30, 120, ['a' => 5]);
+        $scheduler->record('a', WorkerReport::DONE, 0, 100.0);
+        $scheduler->record('b', WorkerReport::DONE, 0, 100.0);
+        $scheduler->wake('a', 101.0);
+        $scheduler->wake('b', 101.0);
+        $this->assertSame(101.0, $scheduler->dueAt('a'));
+        $this->assertSame(101.0, $scheduler->dueAt('b'));
+    }
+
+    /**
+     * A native worker whose runtime is a placeholder object and whose unit is the given callable.
+     */
+    private static function runtimeWorker(Closure $unit): RuntimeWorker
+    {
+        return new class ($unit) extends RuntimeWorker {
+            public function __construct(private readonly Closure $unit)
+            {
+                parent::__construct(static fn (): object => new stdClass());
+            }
+
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function description(): string
+            {
+                return 'Test worker.';
+            }
+
+            protected function countPending(object $db): int
+            {
+                return 7;
+            }
+
+            protected function runUnit(object $db): int
+            {
+                return ($this->unit)();
+            }
+        };
     }
 }

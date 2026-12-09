@@ -91,11 +91,12 @@ abstract class LegacyDispatchWorker implements WorkerInterface
 
     /**
      * Starts the script with the current PHP binary in a fresh process; its error output is discarded.
+     * Native workers that still hand part of their work to a legacy script use it too.
      *
      * @param list<string> $arguments
      * @return array{0: int, 1: string}
      */
-    private static function launchProcess(string $script, array $arguments = []): array
+    public static function launchProcess(string $script, array $arguments = []): array
     {
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $process = proc_open([PHP_BINARY, $script, ...$arguments], [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes);

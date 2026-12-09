@@ -66,6 +66,12 @@ class AbstractMemory
     #[ORM\Column(type: 'integer', nullable: true)]
     protected ?int $uid = null;
 
+    #[ORM\Column(type: 'text')]
+    protected string $status = 'active';
+
+    #[ORM\Column(type: 'bigint')]
+    protected int|string $revision = 0;
+
     /** The row as an array keyed by column name, for pages and tests. @return array<string, mixed> */
     public function toArray(): array
     {
@@ -87,6 +93,8 @@ class AbstractMemory
             'ts' => $this->ts,
             'sess' => $this->sess,
             'uid' => $this->uid,
+            'status' => $this->status,
+            'revision' => $this->revision,
         ];
     }
 }

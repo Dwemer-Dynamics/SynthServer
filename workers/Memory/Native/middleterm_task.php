@@ -2,10 +2,18 @@
 
 \Synth\Bootstrap::setAt('TASKS', "middleterm", []);
 \Synth\Bootstrap::setPath('TASKS', ["middleterm", "fn"], function() {
+    // The legacy manager runs both halves; the middleterm worker runs the native dispatch itself and only the legacy pass here.
+    synth_middleterm_task_prepare();
+    require_once __DIR__ . '/synth_middleterm_jobs.php';
+    synth_middleterm_dispatch(\Synth\Bootstrap::db());
+    synth_middleterm_legacy_pass();
+});
 
+// Loads what both halves of the task need: the shared database handle and the legacy prompt helpers.
+function synth_middleterm_task_prepare(): void
+{
     $enginePath = \Synth\Bootstrap::engineRoot();
     \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
-
 
 	if (!\Synth\Bootstrap::has('db')) { \Synth\Bootstrap::set('db', new sql()); }
 
@@ -13,11 +21,14 @@
     require_once($enginePath . "lib/chat_helper_functions.php");
     require_once($enginePath . "lib/data_functions.php");
     require_once($enginePath . "lib/utils_game_timestamp.php");
+}
 
-    
-// Native narratives use their own immutable journal and never enter the legacy row/name loop below.
-    require_once __DIR__ . '/synth_middleterm_jobs.php';
-    synth_middleterm_dispatch(\Synth\Bootstrap::db());
+// The legacy store's half: per-NPC legacy narratives and automatic compaction of core_memory. Native narratives use their own
+// immutable journal and never enter this row/name loop.
+function synth_middleterm_legacy_pass(): void
+{
+    synth_middleterm_task_prepare();
+    $enginePath = \Synth\Bootstrap::engineRoot();
 
     //$results = \Synth\Bootstrap::config("db")->fetchAll("select max(gamets_truncated) as gamets_truncated from core_memory where source_type='summary' AND summary is not null order by gamets_truncated desc limit 1"); //0.8ms
     $lastMemory = \Synth\Core\DbManager\Dao\MemoryDao::current(\Synth\Bootstrap::db())->maxSummaryGamets();
@@ -64,6 +75,4 @@
     }
 
     //unset(\Synth\Bootstrap::config("db"));
-
-});
-?>
+}

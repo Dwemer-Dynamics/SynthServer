@@ -5,8 +5,8 @@
  *
  * It applies the same boundary as Apache: the allowed paths and the version one API rewrite are read from
  * `.htaccess`, so the two cannot disagree. Returning false lets the built-in server serve the file (run a
- * script, send a static file); every other path ends in `index.php`, which answers 404 or sends the root
- * to the dashboard.
+ * script, send a static file); the Slim/Twig dashboard paths run `ui/public/index.php`; every other path ends in
+ * `index.php`, which answers 404 or sends the root to the dashboard.
  */
 declare(strict_types=1);
 
@@ -58,7 +58,8 @@ $synthAction = $synthMatchRule($synthRelativePath);
 
 // The dashboard and the data it shows answer a browser on this machine only; game and API paths are open.
 $synthDashboardPath = preg_match('~^(?:ui(?:/|$)|soundcache/|data/)~i', $synthRelativePath) === 1;
-if ($synthAction === '-' && $synthDashboardPath && PHP_SAPI === 'cli-server') {
+$synthServesDashboard = $synthAction === '-' || $synthAction === 'ui/public/index.php';
+if ($synthServesDashboard && $synthDashboardPath && PHP_SAPI === 'cli-server') {
     require_once __DIR__ . '/lib/LocalAccess.php';
     if (!\Synth\Lib\LocalAccess::allowsDevelopmentRouter($_SERVER)) {
         http_response_code(403);
@@ -73,6 +74,11 @@ if ($synthAction === '-') {
 }
 if ($synthAction === 'api/index.php') {
     require __DIR__ . '/api/index.php';
+    return true;
+}
+// The Slim/Twig dashboard; its own middleware applies the browser guard, whatever SCRIPT_FILENAME names here.
+if ($synthAction === 'ui/public/index.php') {
+    require __DIR__ . '/ui/public/index.php';
     return true;
 }
 
