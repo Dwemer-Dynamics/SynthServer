@@ -121,7 +121,6 @@ PHP;
         $fixture=sys_get_temp_dir().'/synth-stt-outcome-'.bin2hex(random_bytes(8));
         mkdir($fixture.'/lib',0700,true);mkdir($fixture.'/soundcache');
         mkdir($fixture.'/drivers/tts/Native',0700,true);mkdir($fixture.'/drivers/llm/Native',0700,true);
-        foreach (['drivers/stt/Native/synth_stt_pipeline.php'] as $file) copy($root.'/'.$file,$fixture.'/'.$file);
         $this->copyTree($root.'/drivers/stt',$fixture.'/drivers/stt');
         foreach (['drivers/tts/Native/media_store.php','drivers/llm/Native/provider_stream.php'] as $file) file_put_contents($fixture.'/'.$file,'<?php require_once '.var_export($root.'/'.$file,true).';');
         file_put_contents($fixture.'/lib/runtime_bootstrap.php','<?php function synthRuntimeBootstrapIfNeeded(...$args): void {}');
