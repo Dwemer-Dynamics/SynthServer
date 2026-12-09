@@ -41,4 +41,21 @@ final class MemorySummary extends AbstractMemorySummary
     {
         return MemorySummaryDao::current()->attachEmbedding($id, $summarySha256, $vectorJson);
     }
+
+    /**
+     * Locks native summaries for a status change and returns id, status and revision, in id order (MemoryEditor).
+     *
+     * @param list<int> $ids
+     * @return list<array<string, mixed>>
+     */
+    public static function lockEditable(array $ids): array
+    {
+        return MemorySummaryDao::current()->lockEditable($ids);
+    }
+
+    /** Sets one summary's status while its revision is still $expectedRevision; returns whether it was written. */
+    public static function writeStatus(int $id, int $expectedRevision, string $status): bool
+    {
+        return MemorySummaryDao::current()->writeStatus($id, $expectedRevision, $status);
+    }
 }

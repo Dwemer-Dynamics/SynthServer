@@ -12,6 +12,8 @@ stored row is unchanged.
 | `Native/synth_middleterm.php`, `_approval`, `_scope`, `_regeneration` | Middle-term narrative read model, approval and regeneration policy. | `lib/` |
 
 | `MiniMe/MiniMeClient.php` | The MiniMe `/embed` call (384 dimensions) used by the `memory-embedding` worker, outside any request. | new |
+| `MemoryEditor.php`, `MemoryEditRefused.php` | Forget, restore, edit and undo memories (`core_memory`, and forget/restore of `core_memory_summary`), each change compared by `revision` and recorded in `core_memory_edit_audit`. | new |
+| `MemorySync.php` | Sync now (wakes the memory workers), legacy digest rebuild, and review/approval of a native narrative's regeneration plan. | new |
 
 The worker side is split as chevo splits it, one registered worker per step (see [`workers/README.md`](../../workers/README.md)):
 `wait-diary` writes queued diaries, `memory-context` writes summaries, `memory-sources` copies published diaries into
@@ -20,3 +22,8 @@ summaries and diaries published without one, and `middleterm` writes the per-NPC
 longer call MiniMe themselves. The job, dispatch and diary functions stay in [`workers/Memory/Native/`](../../workers/Memory/Native/)
 and keep their `core_worker_job` leases, fencing tokens and save-visibility checks; the worker classes only bound and count.
 chevo's `memory-individual` worker is not ported yet: it needs an owner column on the memory store.
+
+Forgetting is soft. A forgotten row keeps its place: a forgotten native summary stays in its batch chain, so the batches
+after it remain valid, but recall and new middle-term digests leave it out. Legacy recall (`MemoryDao`) skips forgotten
+rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
+and the Memories page (`ui/events-memories.php`), where Forget and Restore replace Delete.
