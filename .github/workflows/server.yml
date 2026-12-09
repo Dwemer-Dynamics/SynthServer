@@ -13,9 +13,10 @@ env:
   TZ: UTC
   LANG: C.UTF-8
   LC_ALL: C.UTF-8
-  # The disposable test cluster. Tests and the sample configuration use port 5432.
+  # The disposable test cluster. The PHPUnit bootstraps refuse local port 5432 (the live server on a
+  # development machine), so CI uses 5433 like the shared local test cluster; tests read it from PGPORT.
   POSTGRESQL_MAJOR: '17'
-  PGPORT: '5432'
+  PGPORT: '5433'
 
 jobs:
   php-postgresql:

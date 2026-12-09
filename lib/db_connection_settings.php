@@ -29,10 +29,63 @@ if (!function_exists('synthPgConnectionValue')) {
     }
 }
 
+// Test runs only. The PHPUnit bootstraps set SYNTH_TEST_ENVIRONMENT=1 and pass it to every server, worker and CLI
+// child they spawn; production never sets it, so nothing below changes a production connection. The live cluster
+// (chevo, Dialectic and SYNTH share it) listens on local port 5432; the test cluster is a separate one (5433).
+if (!function_exists('synthDbLiveServerReason')) {
+    /** Why these settings would reach the live server or a live database, or null. An empty port is libpq's (PGPORT, then 5432). */
+    function synthDbLiveServerReason(array $settings): ?string
+    {
+        $host = strtolower(trim(strval($settings['host'] ?? '')));
+        $port = trim(strval($settings['port'] ?? ''));
+        if ($port === '') {
+            $libpqPort = getenv('PGPORT');
+            $port = ($libpqPort !== false && trim(strval($libpqPort)) !== '') ? trim(strval($libpqPort)) : '5432';
+        }
+        $local = $host === '' || str_starts_with($host, '/') || in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+        if ($local && $port === '5432') {
+            return "host {$host}, port 5432 is the live PostgreSQL server";
+        }
+        $database = strtolower(trim(strval($settings['dbname'] ?? '')));
+        if (in_array($database, ['dwemer', 'synth'], true)) {
+            return "database {$database} is a live database name";
+        }
+        return null;
+    }
+}
+
+if (!function_exists('synthDbUnderTest')) {
+    /** True inside a test run that has not opted into the live server (SYNTH_TEST_SHARE_LIVE_SERVER=1). */
+    function synthDbUnderTest(): bool
+    {
+        return getenv('SYNTH_TEST_ENVIRONMENT') === '1' && getenv('SYNTH_TEST_SHARE_LIVE_SERVER') !== '1';
+    }
+}
+
+if (!function_exists('synthDbRefuseLiveServerUnderTest')) {
+    /** Inside a test run, throws instead of letting a connection reach the live server. No effect outside tests. */
+    function synthDbRefuseLiveServerUnderTest(array $settings): void
+    {
+        if (!synthDbUnderTest()) {
+            return;
+        }
+        $reason = synthDbLiveServerReason($settings);
+        if ($reason !== null) {
+            throw new \RuntimeException("SYNTH test run refused a database connection: {$reason}. Point SYNTH_DB_* at the "
+                . "test cluster (port 5433, database testdb); see Tests in README.md.");
+        }
+    }
+}
+
 if (!function_exists('synthDbConnectionSettings')) {
     function synthDbConnectionSettings(string $defaultDatabase = 'synth'): array
     {
-        return [
+        // A test run never falls back to 5432: that default is the live server.
+        if (synthDbUnderTest() && synthDbSetting('SYNTH_DB_PORT', '') === '') {
+            throw new \RuntimeException('SYNTH test run: SYNTH_DB_PORT is not set and the 5432 fallback is the live '
+                . 'PostgreSQL server. Pass the full SYNTH_DB_* settings to this process; see Tests in README.md.');
+        }
+        $settings = [
             'host' => synthDbSetting('SYNTH_DB_HOST', '127.0.0.1'),
             'port' => synthDbSetting('SYNTH_DB_PORT', '5432'),
             'dbname' => synthDbSetting('SYNTH_DB_NAME', $defaultDatabase),
@@ -42,6 +95,8 @@ if (!function_exists('synthDbConnectionSettings')) {
             'username' => synthDbSetting('SYNTH_DB_USER', 'dwemer'),
             'password' => synthDbSetting('SYNTH_DB_PASSWORD', 'dwemer'),
         ];
+        synthDbRefuseLiveServerUnderTest($settings);
+        return $settings;
     }
 }
 

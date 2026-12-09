@@ -179,7 +179,7 @@ makes every inherited mount read-only. All later writes go to private tmpfs that
 the namespace exits:
 
 - `git archive` exports of both `HEAD` commits.
-- The PostgreSQL cluster on `127.0.0.1:5432`, with a disposable `dwemer` superuser. pgvector is
+- The PostgreSQL cluster on `127.0.0.1:5433`, with a disposable `dwemer` superuser. pgvector is
   not a trusted extension.
 - The server's `conf/`, `data/`, `log/` and `ui/tmp/`.
 - A no-op `service/tts_worker.php`.

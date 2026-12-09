@@ -9,7 +9,7 @@
 # The host step only checks tools and enters fresh private network, mount, IPC, UTS and PID namespaces. Inside, before
 # any application or database write, it proves the namespaces are private and only loopback exists, then makes every
 # inherited mount read-only. Everything written afterwards lives on private bounded tmpfs that disappears with the
-# namespace: the git-archive exports of both HEAD commits, the PostgreSQL cluster on 127.0.0.1:5432, runtime
+# namespace: the git-archive exports of both HEAD commits, the PostgreSQL cluster on 127.0.0.1:5433, runtime
 # conf/data/log/soundcache, a no-op TTS worker and the compiled driver. /var/www, /home/dwemer and /var/lib/postgresql are hidden,
 # so no deployed tree or host database can be reached. The fake provider and every server stay on loopback.
 set -euo pipefail
@@ -165,14 +165,14 @@ isolated_step() {
     runuser -u postgres -- "$pgbin/initdb" -D "$WORK/pg/data" --auth-local=peer --auth-host=scram-sha-256 \
         --encoding=UTF8 --no-sync >/dev/null
     runuser -u postgres -- "$pgbin/pg_ctl" -D "$WORK/pg/data" -l "$WORK/pg/server.log" -w -t 30 \
-        -o "-c listen_addresses=127.0.0.1 -p 5432 -k $WORK/pg -c fsync=off" start >/dev/null || die "PostgreSQL did not start"
-    runuser -u postgres -- "$pgbin/psql" -X -q -h "$WORK/pg" -d postgres -v ON_ERROR_STOP=1 \
+        -o "-c listen_addresses=127.0.0.1 -p 5433 -k $WORK/pg -c fsync=off" start >/dev/null || die "PostgreSQL did not start"
+    runuser -u postgres -- "$pgbin/psql" -X -q -h "$WORK/pg" -p 5433 -d postgres -v ON_ERROR_STOP=1 \
         -c "CREATE ROLE dwemer LOGIN SUPERUSER PASSWORD 'dwemer'" >/dev/null
-    echo "POSTGRESQL $version $(runuser -u postgres -- "$pgbin/psql" -X -tA -h "$WORK/pg" -d postgres -c 'SHOW server_version')"
+    echo "POSTGRESQL $version $(runuser -u postgres -- "$pgbin/psql" -X -tA -h "$WORK/pg" -p 5433 -d postgres -c 'SHOW server_version')"
 
     # 8. The PHPUnit check, unprivileged, with a minimal environment and a hard time limit.
     local status=0
-    (cd "$root/unittests" && runuser -u nobody -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$WORK/home" \
+    (cd "$root/unittests" && runuser -u nobody -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$WORK/home" PGHOST=localhost PGPORT=5433 \
         SYNTH_LOOPBACK_DRIVER="$WORK/bin/loopback_dialogue_driver" \
         timeout -k 10 "$TIMEOUT_SECONDS" php vendor/phpunit/phpunit/phpunit -c phpunit.xml --colors=never \
         --fail-on-skipped --fail-on-empty-test-suite loopback/LoopbackDialogueTest.php) || status=$?

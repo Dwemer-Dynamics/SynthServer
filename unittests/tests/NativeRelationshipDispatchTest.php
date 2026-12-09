@@ -810,9 +810,7 @@ foreach (explode(',',$argv[1] ?? '') as $i=>$item) { [$text,$gamets]=explode('@'
 echo json_encode(['results'=>$results,'idle'=>$db->isTransactionIdle()],JSON_THROW_ON_ERROR);
 PHP;
         $run=function (string $texts) use ($script,$event): array {
-            $environment=getenv();unset($environment['PHPUNIT_TEST']);
-            $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-            $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
+            $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
             $process=proc_open([PHP_BINARY,'-r',$script,'--',$texts],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,dirname(__DIR__,2),$environment);
             $this->assertIsResource($process);
             fwrite($pipes[0],$this->json($event));fclose($pipes[0]);
@@ -1133,10 +1131,8 @@ $profile=synth_rechat_load_profile($db,$event);
 echo json_encode(['actor'=>(int)$profile['character']['actor_identity_id'],'profile'=>(int)$profile['profile']['id'],
     'connector'=>(int)$profile['connector']['id'],'idle'=>$db->isTransactionIdle()],JSON_THROW_ON_ERROR);
 PHP;
-        $environment=getenv();
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);
         unset($environment['PHPUNIT_TEST']);
-        $environment['SYNTH_DB_HOST']='localhost';$environment['SYNTH_DB_NAME']='testdb';
-        $environment['SYNTH_DB_USER']='dwemer';$environment['SYNTH_DB_PASSWORD']='dwemer';
         $process=proc_open([PHP_BINARY,'-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],
             $pipes,dirname(__DIR__,2),$environment);
         $this->assertIsResource($process);

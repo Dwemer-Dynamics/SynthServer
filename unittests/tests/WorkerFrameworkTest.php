@@ -221,7 +221,7 @@ final class WorkerFrameworkTest extends TestCase
         }
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $run = static function (array $command) use ($null): array {
-            $process = proc_open($command, [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes);
+            $process = proc_open($command, [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']], $pipes, null, synthTestDatabaseEnvironment());
             $output = (string) stream_get_contents($pipes[1]);
             fclose($pipes[1]);
             return [proc_close($process), $output];
