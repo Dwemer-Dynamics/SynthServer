@@ -8,8 +8,8 @@ Model-named actions that the game applies. It holds `CompanionOrders` and the op
 `take_a_seat` actions. The server names the order and binds it to the NPC's own first reply line; the game
 applies it. See `docs/COMPANION-ORDERS.md` for the contract and `tests/ActionsManager/CompanionOrdersTest.php`.
 
-Legacy hooks (thin call-throughs): `functions/functions.php`, `lib/response.php`,
-`lib/synth_command_payload.php`, `lib/synth_protocol_state.php`.
+Legacy hooks (thin call-throughs): `functions/functions.php`, `managers/MessageHandler/Native/response.php`,
+`managers/ActionsManager/Native/synth_command_payload.php`, `managers/MessageHandler/Native/synth_protocol_state.php`.
 
 ## TwoStepActions
 

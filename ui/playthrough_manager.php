@@ -1,6 +1,6 @@
 <?php
 
-// Snapshot create, restore and delete are paused (lib/playthrough_schema.php). This page only lists and
+// Snapshot create, restore and delete are paused (managers/SaveState/Native/playthrough_schema.php). This page only lists and
 // inspects existing profiles. Any other request is refused before configuration or the database is loaded.
 if (!in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true)) {
  http_response_code(405);

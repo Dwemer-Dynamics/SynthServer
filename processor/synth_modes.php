@@ -33,7 +33,7 @@
 //
 // * Auto Chat (AUTOCHAT)
 //      Explicit native selection only: the typed or transcribed intent becomes one validated generated player line
-//      (lib/synth_autochat.php), which the selected NPC then answers. Legacy input never uses this mode.
+//      (managers/Conversation/Rechat/synth_autochat.php), which the selected NPC then answers. Legacy input never uses this mode.
 //
 // * Event Injection (INJECTION_LOG)
 //      (Whatever is typed/said is injected into event log as an roleplay instruction)
@@ -370,7 +370,7 @@ if ($EXECUTION_MODE=="STANDARD") {
     \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
     
 } else if ($EXECUTION_MODE=="AUTOCHAT") {
-    // Native only (see above): the bound structured input is kept and lib/synth_autochat.php replaces its derived
+    // Native only (see above): the bound structured input is kept and managers/Conversation/Rechat/synth_autochat.php replaces its derived
     // text in main_synth_pipeline.php. It never sets PLAYER_RESPEECH or a `**` wrapper.
 
 } else if ($EXECUTION_MODE=="INJECTION_LOG") {

@@ -7,7 +7,7 @@ require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'db_connection_s
 
 /**
  * Timeline Break autosnapshot helper.
- * Detects a large rollback. Snapshot creation is paused (see lib/playthrough_schema.php), so no
+ * Detects a large rollback. Snapshot creation is paused (see managers/SaveState/Native/playthrough_schema.php), so no
  * snapshot is taken and callers receive 0, the existing "no snapshot" result.
  */
 

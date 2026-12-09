@@ -7,7 +7,7 @@ require_once dirname(__DIR__, 2) . '/drivers/tts/Native/media_store.php';
 require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Speech storage: per-line status files under data/tmp/npc_tts_status and the media published for finished speech.
-// The lib/npc_tts_status.php functions are thin delegates to these methods.
+// The managers/TtsStudio/Native/npc_tts_status.php functions are thin delegates to these methods.
 final class SpeechStorage
 {
     public static function statusKey(string $cacheKey): string

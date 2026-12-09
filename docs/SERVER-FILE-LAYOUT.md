@@ -137,7 +137,7 @@ blanket approval (2026-12-08) for deleting a legacy file that a merged R package
 | --- | --- | --- |
 | Global-function files in `lib/` and the thin-hook shims there | classes in `managers/` and `lib/` | R02, R03, R07 |
 | Loose `managers/*.php` files | `managers/<Name>/` | R02 |
-| `connector/`, `tts/`, `stt/`, `itt/` and `ext/` shim roots | `drivers/<kind>/`, `extensions/` | R03 |
+| `connector/`, `tts/`, `stt/`, `itt/` and `ext/relationship_system` shim roots | `drivers/<kind>/`, `managers/Relationships/Legacy` (removed) | R03 |
 | `unittests/` (own `composer.json`, `phpunit.xml`, fixtures, loopback harness) | `tests/<Area>/` | R04 |
 | `main_synth_pipeline.php`, `functions/`, `processor/{request,comm,postrequest}.php`, `prompts/`, `prompt.includes.php` | `api/v2` classes and managers | R05, R14 |
 | Logic in the root game files (`itt.php`, `vsx.php`, `media.php`, `diary_status.php`, `tts_status.php`, `processor/npc_tts_play.php`) and the unreachable `gamedata.php` and `stt.php` | `api/v1` handlers and managers; the allowed roots become shims | R06 |

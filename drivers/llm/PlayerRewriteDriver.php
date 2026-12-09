@@ -16,7 +16,7 @@ namespace Synth\Drivers\Llm;
 final class PlayerRewriteDriver implements LlmDriverInterface
 {
     public const NAME = 'player-rewrite';
-    // SynthPlayerRewrite::MAX_OUTPUT_BYTES: the lib/response.php payload.text byte cut; longer text is refused, not shortened.
+    // SynthPlayerRewrite::MAX_OUTPUT_BYTES: the managers/MessageHandler/Native/response.php payload.text byte cut; longer text is refused, not shortened.
     public const MAX_TEXT_BYTES = 4096;
     public const DEFAULT_HTTP_TIMEOUT = 30;
     private const METADATA = ['quickstart_managed', 'quickstart_server_type', 'quickstart_scope', 'quickstart_timeout',

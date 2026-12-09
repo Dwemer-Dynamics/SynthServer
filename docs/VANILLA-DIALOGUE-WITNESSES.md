@@ -6,7 +6,7 @@ sampling, with canonical witnesses granted at the first observation. Policy
 semantics, limits and ABI provenance in its own `docs/design/VANILLA-DIALOGUE-WITNESSES.md`. Nothing
 here proves a voice start, audibility or that anyone listened.
 
-- Admission (`lib/observed_dialogue.php`, `lib/synth_ingress.php`) requires protocol v2, the
+- Admission (`managers/ContextManager/Native/observed_dialogue.php`, `managers/ListenerManager/Native/synth_ingress.php`) requires protocol v2, the
   `flat` runtime and the negotiated capability. The observation must bind to its own context:
   no target, the audience is the speaker followed by exactly the witnesses (at most 8), and the
   witness scene and clock are the published world's. Anything else is rejected. Display names

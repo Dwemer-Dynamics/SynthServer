@@ -180,9 +180,9 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 
 | chevo area | SYNTH today | Status |
 | --- | --- | --- |
-| `drivers/llm` | `LlmDriverInterface`, `LlmWrapper`, and one driver per provider in `Drivers/` (OpenAI, OpenRouter, Google OpenAI, Groq, KoboldCpp, Player2). The six `connector/*json.php` files are 8-line hooks that keep the legacy class names. `connector/templates/` holds prompt templates. `Logging/` records requests to `core_llm_request_log` (#165). | parity |
+| `drivers/llm` | `LlmDriverInterface`, `LlmWrapper`, and one driver per provider in `Drivers/` (OpenAI, OpenRouter, Google OpenAI, Groq, KoboldCpp, Player2). `LlmWrapper::PROVIDER_DRIVERS` maps each saved legacy `driver` name to its class (the `connector/` hooks were removed in R03). `resources/llm-templates/` holds prompt templates. `Logging/` records requests to `core_llm_request_log` (#165). | parity |
 | `drivers/tts` | `TtsDriverInterface`, `TtsWrapper`, and one driver per provider registered via `TtsProviderRegistry`, plus `SpeechAudio` and `SpeechStorage`. | parity (shape) |
-| `drivers/stt`, `drivers/itt` | Wrapper plus one driver per provider. `stt/`, `itt/` are thin hooks. | parity |
+| `drivers/stt`, `drivers/itt` | Wrapper plus one driver per provider. `Native/stt-*.php` and `Native/itt-*.php` are the legacy entry files picked by driver name. | parity |
 
 ## Workers and bin
 
@@ -208,7 +208,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | chevo item | SYNTH today | Status |
 | --- | --- | --- |
 | `config/config.inc.tmpl.php` | Read by `ConfigManager/ConfigFile`. `conf/conf.sample.php` stays as a compatibility shim. | parity |
-| `extensions/` | `extensions/talk-awareness` is the reference extension, with its page in Config Hub. `ext/relationship_system` stays as a thin hook over `managers/Relationships`. | parity |
+| `extensions/` | `extensions/talk-awareness` is the reference extension, with its page in Config Hub. The `ext/relationship_system` hooks were removed in R03; the relationship extension code is in `managers/Relationships/Legacy`. | parity |
 | `tests/` and root `phpunit.xml` | `tests/` and `unittests/` under one root `phpunit.xml`, run in CI. | parity |
 | `lib/Logger` | `Synth\Lib\Logger` (classifier, level, caller, redaction, file sinks, a single error handler). | parity |
 | Startup (one composition root, PSR-4) | `lib/autoload.php` is the single autoloader entry and `Synth\Bootstrap` is the composition root. Config, DB and engine-path access go through `Bootstrap` accessors (#150–#187); the legacy function files load through Composer `files` (#198). | partial (`require_once` remains) |
@@ -308,7 +308,7 @@ Constraints recorded for the residue:
 The method and the converter are in [GLOBALS-PASS.md](GLOBALS-PASS.md). Its per-slice tables use the older `71d3eb8` baseline.
 
 - **Remaining global uses (66):** `bootstrap.php` 49 (the `Bootstrap` store itself), literal `{$GLOBALS["SYNTH_NAME"]}`
-  and `PLAYER_NAME` prompt placeholders 11 (text to substitute, not accesses), `lib/classes/Logger.php` 2,
+  and `PLAYER_NAME` prompt placeholders 11 (text to substitute, not accesses), `lib/Logger.php` 2,
   `tools/globals-*.php` comments 2, and `global $wkArticleDao` twice in `ui/worldknowledge_upload.php` (from #196).
   GLOBALS-PASS.md records 64 at `e2e85c3`, but the same method gives 66 there and at `2bbe8c8`; its exception list does
   not name the `ui/worldknowledge_upload.php` uses.

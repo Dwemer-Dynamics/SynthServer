@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/synth_protoc
 require_once dirname(__DIR__, 2) . '/drivers/tts/Native/media_store.php';
 
 // Speech audio: WAV validation and the publication of cached speech into soundcache/.
-// The lib/speech_cache.php functions are thin delegates to these methods.
+// The managers/TtsStudio/Native/speech_cache.php functions are thin delegates to these methods.
 final class SpeechAudio
 {
     // Usable synthesized speech: a valid WAV that is not digital silence. Silent output is treated as no audio,

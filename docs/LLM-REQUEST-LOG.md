@@ -11,7 +11,7 @@ Every request the server sends to an LLM provider is stored in `public.core_llm_
 
 Each row also has the driver, model, connector id, turn or request id as `correlation_id`, `replay_of_id`, timing (`created_at`, `finished_at`, `duration_ms`), `status` (`running`, `completed`, `failed`, `cancelled`), the provider `url`, the exact provider JSON body (`request_body`), the HTTP status, the reply (`response_content`), `usage` and token counts, and `error_class` / `error_message`.
 
-The provider URL, body and status come from the one place every provider call passes through, `lib/provider_stream.php` (`LlmRequestScope`). Headers, which carry the key, are never captured. Calls outside a logged request, such as memory embeddings, are not captured.
+The provider URL, body and status come from the one place every provider call passes through, `drivers/llm/Native/provider_stream.php` (`LlmRequestScope`). Headers, which carry the key, are never captured. Calls outside a logged request, such as memory embeddings, are not captured.
 
 Token counts and `usage` are read from the provider body, so they are only filled for non-streamed requests. A streamed request's reply is the assembled text.
 

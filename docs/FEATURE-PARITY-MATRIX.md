@@ -1010,7 +1010,7 @@ AI/management/public APIs, paired deployment and manual flat/VR gates remain.
 
 COMPONENT SOURCE + ISOLATED POSTGRESQL VALIDATION / NOT WIRED INTO LIVE
 SPEECH / NOT DEPLOYED / FULL GOAL ACTIVE.
-Product 7fffed8 adds lib/synth_tts_jobs.php using the existing worker_jobs tts
+Product 7fffed8 adds managers/TtsStudio/Native/synth_tts_jobs.php using the existing worker_jobs tts
 type and lease columns; no schema migration or protocol/version change.
 
 Implemented primitives:

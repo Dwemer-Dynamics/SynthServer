@@ -1,7 +1,7 @@
 # Cartesia request prosody
 
 This change is a source candidate, not deployment or audible acceptance evidence.
-The Cartesia driver uses `lib/cartesia_generation.php` to build requests for Sonic 3,
+The Cartesia driver uses `managers/TtsStudio/Native/cartesia_generation.php` to build requests for Sonic 3,
 3.5, 3.6, dated Sonic 3 variants and `sonic-latest`. Earlier models keep their existing
 API version, authentication header, voice object and top-level speed field.
 

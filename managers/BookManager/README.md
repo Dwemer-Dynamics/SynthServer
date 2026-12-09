@@ -29,4 +29,4 @@ No table of its own. `ReadingHistory` holds the only SQL (the lookup of an earli
 event ID); it moves into a system entity class when the persistence redesign lands one. An optional
 read registry for dedup and full text is described in the notes filed with that work.
 
-Legacy hooks (thin, no logic): `lib/synth_ingress.php`, `lib/synth_protocol_state.php`, `lib/response.php`.
+Legacy hooks (thin, no logic): `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/synth_protocol_state.php`, `managers/MessageHandler/Native/response.php`.

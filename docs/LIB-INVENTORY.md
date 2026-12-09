@@ -1,5 +1,7 @@
 # lib/ inventory
 
+> Historical. R03 deleted every thin hook listed here as **hook (done)** at the `lib/` top level and repointed its callers to the target path; `lib/classes/Logger.php` is now `lib/Logger.php` and the global `Logger` compatibility class is `lib/legacy_logger.php`. The hooks under `lib/core/` remain.
+
 `lib/` should hold only a few small final classes (chevo keeps six). This lists every file under `lib/` and where it goes. The slices `L1` onward are the planned reviewable moves; each leaves a thin hook at the old path for legacy callers, and moved code that runs raw SQL on a table that has a DAO switches to the DAO. No tables are added by this work (the schema session owns migrations).
 
 Kinds: **keep**, **hook (done)** (already a thin hook over a moved file), **manager**, **entity / DAO**, **driver**, **Synth\Lib class**, **split**, **schema (owned elsewhere)**.
