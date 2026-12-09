@@ -89,6 +89,7 @@ use Synth\Core\DbManager\Dao\NpcRuntimeActorDao;
 use Synth\Core\DbManager\Dao\PlaythroughProfileDao;
 use Synth\Core\DbManager\Dao\PluginManifestRevisionDao;
 use Synth\Core\DbManager\Dao\PluginsDao;
+use Synth\Core\DbManager\Dao\PrivateThoughtDao;
 use Synth\Core\DbManager\Dao\ProfileDao;
 use Synth\Core\DbManager\Dao\PromptDao;
 use Synth\Core\DbManager\Dao\ProtocolEventDao;
@@ -195,6 +196,7 @@ final class Database
         MiddletermResultDao::class,
         MiddletermSourceDao::class,
         PlaythroughProfileDao::class,
+        PrivateThoughtDao::class,
         ActorIdentityDao::class,
         ActorActivationDao::class,
         ActorEventBatchDao::class,

@@ -25,6 +25,8 @@ class OpenAiJsonDriver
     protected $_fid;
     protected $_buffer;
     protected $_stopProc;
+    // The first finish reason the provider itself reported (never the stream's [DONE] marker), for managers/PrivateThoughts.
+    protected $_privateFinishReason;
     protected $_is_groq_com;
     protected $_is_nanogpt_com;
     protected $_is_openai_com;
@@ -482,6 +484,7 @@ class OpenAiJsonDriver
         $this->init_connector($customParms);
         $this->_saw_reasoning_content=false;
         $this->_stopProc=false;
+        $this->_privateFinishReason=null;
 
         $MAX_TOKENS=intval((isset(\Synth\Bootstrap::config('CONNECTOR')[$this->name]["max_tokens"]) ? \Synth\Bootstrap::config("CONNECTOR")[$this->name]["max_tokens"] : 48));
 
@@ -914,7 +917,7 @@ class OpenAiJsonDriver
 
         \Synth\Bootstrap::setAt('DEBUG_DATA', "full", ($data));
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $headers = ['Content-Type: application/json'];
         $apiKey = strval(\Synth\Bootstrap::config("CONNECTOR")[$this->name]["API_KEY"] ?? '');
@@ -1094,8 +1097,9 @@ class OpenAiJsonDriver
         $totalBuffer="";
         $finalData="";
         $mangledBuffer="";
+        $streamDone=false;
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", $line, FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::streamChunk((string)$line), FILE_APPEND);
 
         if (!$this->_is_streaming) { // --- not streaming, catch all
 
@@ -1147,6 +1151,9 @@ class OpenAiJsonDriver
         // process any remaining reasoning content on stream completion
         if (is_array($data) && isset($data["choices"][0]["finish_reason"]) && $data["choices"][0]["finish_reason"] !== null) {
             $this->_stopProc = true;
+            if (!$streamDone && $this->_privateFinishReason === null && is_string($data["choices"][0]["finish_reason"])) {
+                $this->_privateFinishReason = $data["choices"][0]["finish_reason"];
+            }
             if (!empty($this->_output_buffer)) {
                 $clean_remain = $this->removeChainOfThought("");
                 if (!empty($clean_remain)) {
@@ -1213,6 +1220,12 @@ class OpenAiJsonDriver
     }
 
     // Method to close the data processing operation
+    /** The first finish reason the provider reported for this call ("stop", "length", ...), or null when it sent none. */
+    public function privateFinishReason(): ?string
+    {
+        return is_string($this->_privateFinishReason) ? $this->_privateFinishReason : null;
+    }
+
     public function close($callName='')
     {
         $this->_stopProc = true;
@@ -1266,7 +1279,7 @@ class OpenAiJsonDriver
         }
 
         // Write the buffer to the log file without timestamp separators
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", $this->_buffer . "\n"."\n== ".date(DATE_ATOM)." END\n\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$this->_buffer) . "\n"."\n== ".date(DATE_ATOM)." END\n\n", FILE_APPEND);
         //file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log","\n== ".date(DATE_ATOM)." END\n\n", FILE_APPEND);
 
         return $this->_buffer;
@@ -1546,10 +1559,10 @@ class OpenAiJsonDriver
 
         $context = stream_context_create($options);
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $json_response=synth_provider_fetch($this->_url, $context);
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n{$json_response}\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$json_response)."\n=\n", FILE_APPEND);
 
         if ($json_response) {
             $text_response=json_decode($json_response,true);

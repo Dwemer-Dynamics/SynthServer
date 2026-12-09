@@ -3001,9 +3001,20 @@ if (!empty(\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT'))) {
     $knowledgeSection = "\n\n<fallout_context>\n<knowledge>\n" . \Synth\Bootstrap::config("WORLDKNOWLEDGE_HINT") . "\n</knowledge>\n</fallout_context>";
 }
 
+// The speaking NPC's own earlier private thoughts (managers/PrivateThoughts): only its own, only on lines its history shows.
+$privateThoughtsBlock = "";
+try {
+    $privateThoughtsBlock = \Synth\Managers\PrivateThoughts\PrivateThoughts::promptBlock();
+} catch (Throwable $privateThoughtsError) {
+    Logger::error("[private-thoughts] prompt block skipped (" . get_class($privateThoughtsError) . ")");
+}
+if ($privateThoughtsBlock !== "") {
+    $privateThoughtsBlock = "\n\n" . $privateThoughtsBlock;
+}
+
 $systemPromptRaw = "<roleplay_instructions>\n" . \Synth\Bootstrap::config("PROMPT_HEAD") .
     "\n</roleplay_instructions>" . $worldPrompt . ($visualContextPrompt !== '' ? "\n\n" . $visualContextPrompt : '') .
-    "\n\n<character>\n" . \Synth\Bootstrap::config("SYNTH_PERS") . $dynamicBiography . $latestDiaryContext . $characterBottomInjections .
+    "\n\n<character>\n" . \Synth\Bootstrap::config("SYNTH_PERS") . $dynamicBiography . $latestDiaryContext . $privateThoughtsBlock . $characterBottomInjections .
     "\n</character>" . $knowledgeSection .
     "\n\n<general_instructions>\n" . \Synth\Bootstrap::config("COMMAND_PROMPT") .
     "\n</general_instructions>" . $actionsList . $combatSection . $nearbySections . $promptBottomInjections . $paralinguisticTagsPrompt . "\n";
@@ -3012,7 +3023,7 @@ $promptCompositionSections = [
     'roleplay_instructions' => \Synth\Bootstrap::config('PROMPT_HEAD') ?? '',
     'world' => $worldPrompt ?? '',
     'visual_context' => $visualContextPrompt ?? '',
-    'character' => (\Synth\Bootstrap::config('SYNTH_PERS') ?? '') . ($dynamicBiography ?? '') . ($latestDiaryContext ?? '') . ($characterBottomInjections ?? ''),
+    'character' => (\Synth\Bootstrap::config('SYNTH_PERS') ?? '') . ($dynamicBiography ?? '') . ($latestDiaryContext ?? '') . ($privateThoughtsBlock ?? '') . ($characterBottomInjections ?? ''),
     'knowledge' => $knowledgeSection ?? '',
     'general_instructions' => \Synth\Bootstrap::config('COMMAND_PROMPT') ?? '',
     'actions' => $actionsList ?? '',
@@ -3327,6 +3338,16 @@ if (synth_json_response_enabled()) {
         "status" => "ok",
         "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
     ], "info");
+
+    // The speaker's private thought goes with its first emitted line (managers/PrivateThoughts); the text is never logged.
+    try {
+        $privateThoughtOutcome = \Synth\Managers\PrivateThoughts\PrivateThoughts::attachNoted();
+        if ($privateThoughtOutcome !== "off") {
+            Logger::info("[private-thoughts] " . $privateThoughtOutcome);
+        }
+    } catch (Throwable $privateThoughtsError) {
+        Logger::error("[private-thoughts] not attached (" . get_class($privateThoughtsError) . ")");
+    }
 
     if (function_exists("fastcgi_finish_request")) {
         Logger::debug("[plugin-response] Closing client response before deferred post-response work via fastcgi_finish_request");

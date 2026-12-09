@@ -592,7 +592,21 @@ function getTimeColor($time) {
  'localts' => 'Time (UTC)',
  ];
 
- $mappedResults = array_map(function ($row) use ($columnHeaders) {
+ // Chat lines that keep an NPC's private thought (managers/PrivateThoughts) get a reveal button; the text is fetched only on click.
+ $privateThoughtMarks = [];
+ try {
+ $privateThoughtRowids = [];
+ foreach ((is_array($results) ? $results : []) as $privateThoughtRow) {
+ if (empty($privateThoughtRow['virtual']) && ($privateThoughtRow['type'] ?? '') === 'chat' && intval($privateThoughtRow['rowid'] ?? 0) > 0) {
+ $privateThoughtRowids[] = intval($privateThoughtRow['rowid']);
+ }
+ }
+ $privateThoughtMarks = \Synth\Core\DbManager\Dao\PrivateThoughtDao::current()->markedRows($privateThoughtRowids);
+ } catch (Throwable $privateThoughtError) {
+ Logger::error('[private-thoughts] Event Log marks not read (' . get_class($privateThoughtError) . ')');
+ }
+
+ $mappedResults = array_map(function ($row) use ($columnHeaders, $privateThoughtMarks) {
  // Relationship rows are derived from NPC history snapshots: read-only, never deletable.
  if (!empty($row['virtual'])) {
  $relationshipPeople = array_merge([(string)($row['npc_name'] ?? '')], (array)($row['targets'] ?? []));
@@ -633,6 +647,13 @@ function getTimeColor($time) {
  }
 
  if ($key === 'data') {
+ $privateThoughtRowid = intval($row['rowid'] ?? 0);
+ if (isset($privateThoughtMarks[$privateThoughtRowid])) {
+ $value .= ' <button type="button" class="btn-base btn-secondary private-thought-reveal" data-rowid="' . $privateThoughtRowid
+ . '" data-playthrough="' . htmlspecialchars($privateThoughtMarks[$privateThoughtRowid], ENT_QUOTES)
+ . '" title="Show the private thought this NPC kept with this line">Private thought</button>'
+ . '<div class="private-thought-text" hidden></div>';
+ }
  // Assign Events value
  $mappedRow[$columnHeaders[$key] ?? $key] = $value;
  // Derive People Present from JSON in original data if available
@@ -665,6 +686,31 @@ function getTimeColor($time) {
  }
  return $mappedRow;
  }, $results);
+ if (!empty($privateThoughtMarks)) {
+ echo "<style>.private-thought-text{margin-top:6px;padding:6px 8px;border-left:3px solid #8b7cf6;font-style:italic;white-space:pre-wrap}.private-thought-reveal{padding:2px 8px;font-size:0.8em;margin-left:6px}</style>";
+ echo "<script>(function () {
+ const privateThoughtBase = " . json_encode($webRoot . '/api/index.php/v1/edit/context-event/', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";
+ document.addEventListener('click', async function (event) {
+ const button = event.target.closest('.private-thought-reveal');
+ if (!button) return;
+ const box = button.nextElementSibling;
+ if (!box) return;
+ if (!box.hidden) { box.hidden = true; button.textContent = 'Private thought'; return; }
+ button.disabled = true;
+ try {
+ const url = privateThoughtBase + encodeURIComponent(button.dataset.rowid) + '/private-thought?playthrough_id=' + encodeURIComponent(button.dataset.playthrough);
+ const response = await fetch(url, {method: 'GET', credentials: 'same-origin', cache: 'no-store'});
+ const body = await response.json().catch(function () { return {}; });
+ box.textContent = response.ok && body.ok ? String(body.text || '') : 'The private thought could not be shown.';
+ } catch (error) {
+ box.textContent = 'The private thought could not be shown.';
+ }
+ box.hidden = false;
+ button.textContent = 'Hide thought';
+ button.disabled = false;
+ });
+ })();</script>";
+ }
 
  // Set the table parameter for delete functionality
  $_GET["table"] = "eventlog";

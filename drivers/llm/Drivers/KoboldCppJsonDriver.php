@@ -311,7 +311,7 @@ class KoboldCppJsonDriver
         $context = stream_context_create($options);
 
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".var_export($postData,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($postData,true))."\n=\n", FILE_APPEND);
         $this->primary_handler = synth_provider_open($url, $context);
         if (!$this->primary_handler) {
             Logger::error("Unable to connect to koboldcpp backend!");
@@ -336,7 +336,7 @@ class KoboldCppJsonDriver
         $buffer="";
         $totalBuffer="";
         $mangledBuffer="";
-        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", $line, FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::streamChunk((string)$line), FILE_APPEND);
        
         
         if (!empty(\Synth\Bootstrap::config('PATCH')["PREAPPEND"])) {
@@ -417,7 +417,7 @@ class KoboldCppJsonDriver
         \Synth\Bootstrap::setAt('DEBUG_DATA', "RAW", $this->_jsonBuffer);
 
         //file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log",$this->_jsonBuffer, FILE_APPEND | LOCK_EX);
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log",date(DATE_ATOM)."\n=\n".$this->_jsonBuffer."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$this->_jsonBuffer)."\n=\n", FILE_APPEND);
         return $this->_jsonBuffer;
 
 

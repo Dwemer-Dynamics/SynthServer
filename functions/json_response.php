@@ -55,6 +55,13 @@ require_once __DIR__ . '/../lib/autoload.php';
             foreach (array_diff_key($schemaResult['fields'], $schemaFields) as $schemaName => $schemaDescription) {
                 \Synth\Bootstrap::setAt('responseTemplate', $schemaName, $schemaDescription);
             }
+            // NPC private thoughts (managers/PrivateThoughts): asks for internal_thought only when the setting is on.
+            require_once dirname(__DIR__).'/managers/PrivateThoughts/PrivateThoughts.php';
+            try {
+                \Synth\Managers\PrivateThoughts\PrivateThoughts::addToReplyFormat();
+            } catch (\Throwable $exception) {
+                \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'PrivateThoughts', 'Reply format not extended (' . $exception::class . ').');
+            }
         }
     }
 
