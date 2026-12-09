@@ -386,7 +386,7 @@ final class RequestStreamingTest extends TestCase
                     $bytes=json_encode($job,JSON_THROW_ON_ERROR);
                     file_put_contents($path,$bytes);
                     $process=proc_open([PHP_BINARY,dirname(__DIR__,2).'/processor/npc_tts_worker.php',$path],
-                        [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+                        [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
                     $this->assertIsResource($process);
                     fclose($pipes[0]);
                     $output=stream_get_contents($pipes[1]);$error=stream_get_contents($pipes[2]);
