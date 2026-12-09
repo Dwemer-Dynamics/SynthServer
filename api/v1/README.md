@@ -36,6 +36,7 @@ unchanged and the client does not call these routes yet.
 | `diary/wait-consent`, `/grant`, `/revoke` | POST | `api/v1/diary/wait-consent.php` (`Synth\Managers\Diary\DiaryConsent`) | none; loopback peer, management guard, `X-Synth-Request: wait-consent`; a grant needs `consent: true` and the reviewed `consent_fingerprint` |
 | `edit/context-event/{rowid}/private-thought?playthrough_id=` | GET | `api/v1/editing/private-thought.php` (`Synth\Managers\PrivateThoughts\PrivateThoughts`) | none; loopback peer and management guard (403 first), then 404 unknown row, 405 other methods, 400 unless exactly one `playthrough_id`; no-store |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
+| `edit/{llm,tts,stt,itt}-connector/{id}/key` | PUT | `ConnectorKeyBinding` | `{"key": "shared:<uuid>" \| "local:<id>" \| null}`; local access, management guard, `X-Synth-Request: edit-api`; a global key is share-locked while the reference is written |
 | `extensions` | GET | `ExtensionManager` | n/a (list) |
 | `extensions/{id}/enable`, `extensions/{id}/disable` | POST | `ExtensionManager` | n/a (id must be in the registry; same-origin guard) |
 

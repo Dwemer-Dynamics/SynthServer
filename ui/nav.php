@@ -40,12 +40,12 @@ $navigation = [
 $navigation['hub'] = [
     ['key' => 'settings', 'label' => 'Settings', 'items' => $navigation['settings']],
     ['key' => 'ai-voice', 'label' => 'AI & Voice', 'items' => [
-        ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/core/config_hub.php?tab=llm', 'page' => 'core/llm_connectors.php'],
-        ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/core/config_hub.php?tab=ttscfg', 'page' => 'core/tts_connectors.php'],
+        ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/configuration?tab=llm', 'page' => 'core/llm_connectors.php', 'route' => true],
+        ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/configuration?tab=ttscfg', 'page' => 'core/tts_connectors.php', 'route' => true],
         ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/core/config_hub.php?tab=xtts', 'page' => 'xtts_clone.php'],
-        ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/core/config_hub.php?tab=sttcfg', 'page' => 'stt_connectors.php'],
-        ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/core/config_hub.php?tab=pipvision', 'page' => 'itt_connectors.php'],
-        ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/core/config_hub.php?tab=keys', 'page' => 'core/api_badge.php'],
+        ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/configuration?tab=sttcfg', 'page' => 'stt_connectors.php', 'route' => true],
+        ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/configuration?tab=pipvision', 'page' => 'itt_connectors.php', 'route' => true],
+        ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'page' => 'core/api_badge.php', 'route' => true],
     ]],
     ['key' => 'world-behavior', 'label' => 'World & Behavior', 'items' => [
         ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/core/config_hub.php?tab=npcbio', 'page' => 'npc_upload.php'],

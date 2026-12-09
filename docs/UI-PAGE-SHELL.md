@@ -67,6 +67,11 @@ The first page on this pattern is System Health
 (`/ui/?section=control&tab=health`); `ui/system_health.php` and
 `control_panel.php?tab=health` answer 302 there.
 
+Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
+workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
+(`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
+old connector and key pages themselves stay reachable until the cutover (R13).
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

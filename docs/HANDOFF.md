@@ -1005,6 +1005,11 @@ rendering and key-test provider resolution are described under
 
 ## Write-only credential forms candidate
 
+The Slim API Keys page (`/ui/configuration?tab=keys`, `ui/assets/keys.js`, P36) keeps the same rules over the edit API
+entity `api-badge`: a key field is always empty, a blank field keeps the saved key, Clear (SYNTH-only keys only) is
+confirmed, and global changes carry the row's revision. It has no key Test yet; the legacy page below keeps it until
+the cutover. The connector workbench names a key by reference only (`PUT /api/v1/edit/<kind>-connector/<id>/key`).
+
 The API Keys page (`ui/core/api_badge.php`) and Quickstart never render a saved key into an input value or a
 browser script; they show only whether a key is saved. A blank field keeps the saved key. Only an explicit,
 confirmed Clear, carrying the page's session token, empties one key. The API Keys page trims submitted keys and

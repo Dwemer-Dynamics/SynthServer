@@ -412,7 +412,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | NPC Biographies, Descriptions | `ui/npc_upload.php`, `ui/description_upload.php` | parity (port) | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | WorldKnowledge audit, `relationship_logs.php`, `audit.php`, `response_queue.php`, `cache_browser.php` | parity (port) | P33 |
-| API Keys | `ui/core/api_badge.php` (shared store) | parity (port) | P36 |
+| API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
 | Home | `ui/home.php`: no health row, Test LLM, Browse saves or alerts | partial | P40 |
 | Player | `ui/core/player_management.php`: no active quests or books | partial | P40 |
 | Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
@@ -425,7 +425,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Oghma Infinium | WorldKnowledge pages: no source column, recovery or dynamic rules | partial | P38, P25 |
 | Action Catalog | `ui/function_editor.php`: a different model | partial | P42 (D3) |
 | Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
-| LLM, TTS, STT, ITT connectors | `ui/core/*_connectors.php`, `stt_connectors.php`, `itt_connectors.php`: no readiness or presets | partial | P36 |
+| LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
 | Server Logs | `ui/server_logs.php`: single-log tail | partial | P34 |
 | Request Logs | `ui/request_logs.php`: no purpose filter or explain | partial | P33 |
