@@ -156,6 +156,61 @@ class WorldknowledgeArticleDao
         );
     }
 
+    /**
+     * Inserts one active custom article (same keys as upsertCustom) and returns its entry_id. An active custom article with
+     * that canonical topic already present throws a unique-constraint violation instead of being overwritten.
+     * @param array<string, mixed> $f
+     */
+    public function insertCustom(array $f): int
+    {
+        return (int) $this->connection()->fetchOne(
+            "INSERT INTO public.core_worldknowledge_article (
+                topic, aliases, topic_desc, knowledge_class, topic_desc_basic, knowledge_class_basic, tags, category, canonical_topic, source_kind, is_active
+             )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'custom', TRUE)
+             RETURNING entry_id",
+            [$f['topic'], $f['aliases'], $f['topic_desc'], $f['knowledge_class'], $f['topic_desc_basic'], $f['knowledge_class_basic'], $f['tags'], $f['category'], $f['canonical_topic']]
+        );
+    }
+
+    /** Rewrites the active custom article $entryId with $f (same keys as upsertCustom). Returns the number of rows changed. @param array<string, mixed> $f */
+    public function updateActiveCustom(int $entryId, array $f): int
+    {
+        return (int) $this->connection()->executeStatement(
+            "UPDATE public.core_worldknowledge_article
+                SET topic = ?, aliases = ?, topic_desc = ?, knowledge_class = ?, topic_desc_basic = ?, knowledge_class_basic = ?, tags = ?,
+                    category = ?, canonical_topic = ?, updated_at = CURRENT_TIMESTAMP
+              WHERE entry_id = ? AND source_kind = 'custom' AND is_active",
+            [$f['topic'], $f['aliases'], $f['topic_desc'], $f['knowledge_class'], $f['topic_desc_basic'], $f['knowledge_class_basic'], $f['tags'], $f['category'], $f['canonical_topic'], $entryId]
+        );
+    }
+
+    /**
+     * Moves the custom article $entryId out of (false) or back into (true) use. An inactive custom article is kept, so it can be
+     * recovered; the effective view and retrieval skip it. Returns the number of rows changed (0 when it is not a custom article in
+     * the other state). Reactivating over another active custom article with that canonical topic throws a unique-constraint violation.
+     */
+    public function setCustomActive(int $entryId, bool $active): int
+    {
+        return (int) $this->connection()->executeStatement(
+            "UPDATE public.core_worldknowledge_article SET is_active = ?, updated_at = CURRENT_TIMESTAMP
+              WHERE entry_id = ? AND source_kind = 'custom' AND is_active = ?",
+            [$active, $entryId, !$active],
+            [\Doctrine\DBAL\ParameterType::BOOLEAN, \Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN]
+        );
+    }
+
+    /** The source_kind, is_active, topic and canonical_topic of one article, or null. @return array<string, mixed>|null */
+    public function ownership(int $entryId): ?array
+    {
+        $row = $this->connection()->fetchAssociative(
+            'SELECT entry_id, source_kind, is_active, topic, canonical_topic FROM public.core_worldknowledge_article WHERE entry_id = ?',
+            [$entryId]
+        );
+
+        return $row === false ? null : $row;
+    }
+
     /** Recomputes the search vector of the custom article with that canonical topic. Throws on a database error. */
     public function refreshCustomVector(string $canonicalTopic): void
     {

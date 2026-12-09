@@ -51,6 +51,10 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Home and the Player page (P40): their reads, and the player background save.
+    'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/background' => [['PATCH'], 'player/background.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
@@ -84,6 +88,12 @@ if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
 // build preview. They hold private notes, so they answer their own gates.
 if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1) {
     require __DIR__ . '/v1/editing/relationships.php';
+    return;
+}
+
+// The World Knowledge library page's article writes (save, recoverable remove, recover); they answer their own gates.
+if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/worldknowledge-library/')) {
+    require __DIR__ . '/v1/editing/worldknowledge-library.php';
     return;
 }
 

@@ -156,11 +156,18 @@ $configurationPages = [
     'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
     'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
     'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    // The library pages (P38): World > Characters and World > Places & Lore.
+    'npcbio' => ['template' => 'biographies.twig', 'menu' => 'world', 'tab' => 'npcbio', 'no_store' => true],
+    'worldknowledge' => ['template' => 'worldknowledge.twig', 'menu' => 'world', 'tab' => 'worldknowledge', 'no_store' => true],
+    'items' => ['template' => 'descriptions.twig', 'menu' => 'world', 'tab' => 'items', 'no_store' => true],
+    // P40: the Player page (background, diary, quests and reads). Its Settings tab is also the Playthrough menu's first.
+    'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
     // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
     'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
 ];
 $sectionPages = [
-    'home' => [],
+    // Home is the section's page with no tab (/?section=home, P40).
+    'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
     'roleplay' => [],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
@@ -250,8 +257,8 @@ $renderSection = static function (ServerRequestInterface $request, ResponseInter
         $where = is_string($section) && isset($sectionPages[$section]) ? $section : 'home';
         $pages = $sectionPages[$where];
     }
-    if ($tab !== null && isset($pages[$tab])) {
-        return $renderPage($request, $response, $pages[$tab]);
+    if (isset($pages[$tab ?? ''])) {
+        return $renderPage($request, $response, $pages[$tab ?? '']);
     }
 
     return $redirect($response, $legacyLocation($where, $tab));
