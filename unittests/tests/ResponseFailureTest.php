@@ -17,7 +17,7 @@ final class ResponseFailureTest extends TestCase
             .$after;
         $pipes = [];
         $process = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-r', $code],
-            [['pipe','r'],['pipe','w'],['pipe','w']], $pipes);
+            [['pipe','r'],['pipe','w'],['pipe','w']], $pipes, null, synthTestDatabaseEnvironment());
         $this->assertIsResource($process);
         fclose($pipes[0]);
         $body = stream_get_contents($pipes[1]); fclose($pipes[1]);

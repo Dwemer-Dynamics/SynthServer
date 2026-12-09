@@ -84,7 +84,7 @@ $p->setValue($m, [' . var_export($audio, true) . ']);
 set_time_limit(1);
 while (true) {}
 ');
-        $process = proc_open([PHP_BINARY, $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $process = proc_open([PHP_BINARY, $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, synthTestDatabaseEnvironment());
         stream_get_contents($pipes[1]);
         proc_close($process);
         $left = array_diff(scandir($dir), ['.', '..', 'run.php']);

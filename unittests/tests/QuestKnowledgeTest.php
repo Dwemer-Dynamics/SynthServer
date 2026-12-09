@@ -330,7 +330,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
             .'register_shutdown_function(static function(){fwrite(STDERR,"HTTP_STATUS:".(http_response_code() ?: 200));}); '
             .'$event='.var_export($event,true).'; $claim=synth_protocol_claim_request($db,$event); '
             .($emitReplay ? 'synth_protocol_emit_replay($claim);' : 'echo json_encode($claim,JSON_THROW_ON_ERROR);');
-        $process=proc_open([PHP_BINARY,'-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        $process=proc_open([PHP_BINARY,'-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
         $this->assertIsResource($process);fclose($pipes[0]);
         $stdout=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);
         fclose($pipes[1]);fclose($pipes[2]);$this->assertSame(0,proc_close($process),$stderr);
