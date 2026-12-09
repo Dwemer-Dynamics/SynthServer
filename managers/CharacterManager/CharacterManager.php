@@ -22,6 +22,13 @@ final class CharacterManager
     {
         $target = is_array($request->context['target'] ?? null) ? $request->context['target'] : null;
         if ($target === null || trim(strval($target['display_name'] ?? '')) === '') throw new TurnRejected('target_missing');
+        // identity.runtime_actors: a typed runtime-actor target is refused with the resolver's reason (unregistered, stale,
+        // invalid identity). A resolved one is still not a placed reference: runtime actors are not admitted to turns yet.
+        if (($target['reference_kind'] ?? null) === 'runtime_actor'
+            && \Synth\Managers\NpcRegistration\RuntimeActorWire::isSupported($request->event)) {
+            throw new TurnRejected($this->characters->runtimeTargetReason(strval($target['playthrough_id'] ?? ''), $target)
+                ?? 'target_not_placed_reference');
+        }
         $key = CharacterKey::of($target);
         if ($key === null) throw new TurnRejected('target_not_placed_reference');
         $row = $this->characters->registered(CharacterKey::runtimeFormId($target['form_id']),

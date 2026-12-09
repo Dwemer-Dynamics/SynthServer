@@ -38,8 +38,11 @@ function synth_relationship_evaluation_prompt(array $input): array
         || !is_array($input['response'] ?? null) || !is_array($input['recent_events'] ?? null)) {
         throw new InvalidArgumentException('Invalid native relationship prompt input');
     }
+    // The authored markers in a prior state are bookkeeping (synth_relationship_authored.php), not evidence for the model.
+    $subjects=array_map(static fn($subject)=>is_array($subject) && is_array($subject['relationship'] ?? null)
+        ? array_replace($subject,['relationship'=>synth_relationship_prompt_state($subject['relationship'])]) : $subject,$input['subjects']);
     $evidence=['speaker'=>$input['context']['target'],'player'=>$input['context']['player'],
-        'subjects'=>$input['subjects'],'recent_events'=>$input['recent_events'],'response'=>$input['response']];
+        'subjects'=>$subjects,'recent_events'=>$input['recent_events'],'response'=>$input['response']];
     if ($playerOnly) {
         $lines=synth_relationship_player_lines($input['context'],$input['response']);
         $giftOnly=($input['gift_only'] ?? null)===true;

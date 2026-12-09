@@ -7,6 +7,7 @@ require_once __DIR__.'/synth_relationship_result_state.php';
 require_once __DIR__.'/synth_relationship_policy.php';
 require_once __DIR__.'/synth_relationship_control.php';
 require_once __DIR__.'/synth_relationship_graph_scope.php';
+require_once __DIR__.'/synth_relationship_authored.php';
 
 // A directed pair is resolved only from the acknowledged context, never a global profile/name registry.
 function synth_relationship_pair($db, array $event, string $subject): ?array
@@ -198,9 +199,14 @@ function synth_relationship_publish($db, string $subject, int $delta, ?string $t
             if (($inputFact['gift_only'] ?? null)!==true || ($inputFact['source_ids'] ?? null)!==$sources)
                 throw new OutOfBoundsException('Native relationship evidence unavailable');
         }
-        $affinity=max(-100,min(100,intval($state['aff'] ?? 0)+$delta));
-        $newType=$type ?? $state['type'] ?? 'neutral';
+        // The author's baseline is a prior, a re-seed or a lock (docs/AUTHORED-RELATIONSHIPS.md#precedence); never a rewrite of history.
+        $authored=synth_relationship_authored_baseline($db,strval($pair['playthrough_id']),$pair['actor_id'],$pair['subject_id']);
+        $applied=synth_relationship_authored_apply($state,$authored,$delta,$type);
+        if ($applied===null) throw new LogicException('Authored relationship lock blocks this proposal');
+        $affinity=$applied['aff'];
+        $newType=$applied['type'];
         $storedDetails=$details ?? array_diff_key($state ?? [],array_flip(['revision','aff','type']));
+        if ($applied['markers']!==null) $storedDetails=array_merge($storedDetails,$applied['markers']);
         $detailsJson=json_encode((object)$storedDetails,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         $id=\Synth\Core\DbManager\Dao\RelationshipRevisionDao::current($db)->publish($pair['playthrough_id'],intval($pair['context']['world']['game_time_ticks'] ?? 0),time(),
             $event['session_id'],$event['generation'],$event['context_sequence'],$event['request_id'],
@@ -246,6 +252,8 @@ function synth_relationship_apply_inline_response($db): array
             if (!array_key_exists($subject,$pairs)) $pairs[$subject]=synth_relationship_pair($db,$event,$subject);
             $pair=$pairs[$subject]; if (!$pair) continue;
             $id=$pair['subject_id'];
+            // A pair the author locked takes no inline directive; the response's other subjects still publish.
+            if ((synth_relationship_authored_baseline($db,strval($pair['playthrough_id']),$pair['actor_id'],$id)['automatic_updates_locked'] ?? false)===true) continue;
             if (!isset($proposals[$id])) {
                 $base=synth_relationship_read($db,$subject)['relationship'] ?? ['revision'=>null,'aff'=>0,'type'=>'neutral'];
                 $proposals[$id]=['subject'=>$subject,'base'=>$base,'aff'=>$base['aff'],'type'=>$base['type']];

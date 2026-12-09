@@ -191,6 +191,8 @@ if (!function_exists('synthGetManagedGeneralSettingIds')) {
             'NEVER_CLEAR_RELATIONSHIP_DATA',
             'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM',
             'RELATIONSHIP_SYSTEM_ENABLED',
+            'RELATIONSHIPS_UPDATE_CHANCE',
+            'AUTHORED_RELATIONSHIPS_ENABLED',
             'PRIVATE_THOUGHTS_ENABLED',
             'SCENE_CLASSIFIER_ENABLED',
             'POWER_AWARENESS_ENABLED',
