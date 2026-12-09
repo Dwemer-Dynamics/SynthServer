@@ -65,12 +65,26 @@ The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
 
 The first page on this pattern is System Health
 (`/ui/?section=control&tab=health`); `ui/system_health.php` and
-`control_panel.php?tab=health` answer 302 there.
+`control_panel.php?tab=health` answer 302 there. P33a added the read-only
+Control Panel views on the same pattern: Request Logs, Response Queue, Cost
+Breakdown, Audio & Image Cache, Relationship Logs and World Knowledge Audit
+(`?section=control&tab=requests|responses|audit|cache|rellogs|worldknowledgeaudit`,
+styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
+API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
+still answer, because they hold clean-up actions not ported yet.
 
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
 old connector and key pages themselves stay reachable until the cutover (R13).
+
+Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
+no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
+footer) until R13. It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
+default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
+`assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there, and
+`ui/core/player_management.php` keeps voice, stats and inventory until R13. Data: `GET /api/v1/home/summary`,
+`GET /api/v1/player/summary`, `PATCH /api/v1/player/background` and the read-only edit API.
 
 ## Page shell: `ui/assets/page-shell.css`
 

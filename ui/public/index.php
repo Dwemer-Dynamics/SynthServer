@@ -156,12 +156,22 @@ $configurationPages = [
     'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
     'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
     'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    // P40: the Player page (background, diary, quests and reads). Its Settings tab is also the Playthrough menu's first.
+    'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
 ];
 $sectionPages = [
-    'home' => [],
+    // Home is the section's page with no tab (/?section=home, P40).
+    'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
     'roleplay' => [],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
+        // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).
+        'requests' => ['template' => 'control-request-logs.twig', 'menu' => 'control', 'tab' => 'requests', 'no_store' => true],
+        'responses' => ['template' => 'control-response-queue.twig', 'menu' => 'control', 'tab' => 'responses', 'no_store' => true],
+        'audit' => ['template' => 'control-cost-breakdown.twig', 'menu' => 'control', 'tab' => 'audit', 'no_store' => true],
+        'cache' => ['template' => 'control-cache.twig', 'menu' => 'control', 'tab' => 'cache', 'no_store' => true],
+        'rellogs' => ['template' => 'control-relationship-logs.twig', 'menu' => 'control', 'tab' => 'rellogs', 'no_store' => true],
+        'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
     ],
 ];
 // TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
@@ -241,8 +251,8 @@ $renderSection = static function (ServerRequestInterface $request, ResponseInter
         $where = is_string($section) && isset($sectionPages[$section]) ? $section : 'home';
         $pages = $sectionPages[$where];
     }
-    if ($tab !== null && isset($pages[$tab])) {
-        return $renderPage($request, $response, $pages[$tab]);
+    if (isset($pages[$tab ?? ''])) {
+        return $renderPage($request, $response, $pages[$tab ?? '']);
     }
 
     return $redirect($response, $legacyLocation($where, $tab));

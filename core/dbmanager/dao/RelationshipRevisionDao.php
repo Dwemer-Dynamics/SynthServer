@@ -69,6 +69,44 @@ final class RelationshipRevisionDao
         ) !== false;
     }
 
+    /**
+     * The Relationship Logs view: one page of revisions, newest first, each with the state it replaced (its prior revision)
+     * and both actors' names, plus the total and the count from the last hour. $kind 'npc' keeps NPC interaction
+     * perspectives, 'dialogue' the others, '' both. Every timeline is listed; a rolled-back branch is not hidden.
+     *
+     * @return array{total: int, last_hour: int, items: list<array<string, mixed>>}
+     */
+    public function changeLog(string $kind, int $limit, int $offset): array
+    {
+        $where = match ($kind) {
+            'npc' => ' WHERE r.interaction_result_history_event_id IS NOT NULL',
+            'dialogue' => ' WHERE r.interaction_result_history_event_id IS NULL',
+            default => '',
+        };
+        $connection = $this->connection();
+        $counts = $connection->fetchAssociative(
+            'SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE h.recorded_at > now() - interval \'1 hour\') AS last_hour
+             FROM public.core_relationship_revision r JOIN public.core_history_event h ON h.id = r.history_event_id'.$where
+        );
+        $items = $connection->fetchAllAssociative(
+            'SELECT r.history_event_id, to_char(h.recorded_at AT TIME ZONE \'UTC\', \'YYYY-MM-DD HH24:MI:SS\') AS recorded_at, h.playthrough_id,
+                    a.display_name AS actor_name, a.full_form_id AS actor_form_id,
+                    s.display_name AS subject_name, s.full_form_id AS subject_form_id,
+                    p.affinity AS before_affinity, p.relationship_type AS before_type,
+                    r.affinity AS after_affinity, r.relationship_type AS after_type, r.details,
+                    (r.interaction_result_history_event_id IS NOT NULL) AS npc_interaction
+             FROM public.core_relationship_revision r
+             JOIN public.core_history_event h ON h.id = r.history_event_id
+             JOIN public.core_actor_identity a ON a.id = r.actor_identity_id
+             JOIN public.core_actor_identity s ON s.id = r.subject_identity_id
+             LEFT JOIN public.core_relationship_revision p ON p.history_event_id = r.prior_history_event_id'.$where.'
+             ORDER BY r.history_event_id DESC LIMIT :limit OFFSET :offset',
+            ['limit' => max(1, min(200, $limit)), 'offset' => max(0, $offset)]
+        );
+
+        return ['total' => (int) ($counts['total'] ?? 0), 'last_hour' => (int) ($counts['last_hour'] ?? 0), 'items' => $items];
+    }
+
     /** Publishes a native relationship revision with its derived history event. Returns the new history event id. */
     public function publish(string $playthroughId, int $gameTime, int $now, string $sessionId, int $generation, int $contextSequence,
         string $requestId, int $actorId, int $subjectId, ?int $priorId, int $affinity, string $type, string $inputPayload,

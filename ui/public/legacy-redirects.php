@@ -23,6 +23,14 @@ return [
     ],
     'control_panel.php' => [
         ['tab' => 'health', 'to' => '/?section=control&tab=health'],
+        // P33a, the read-only Control Panel views. Their own scripts (request_logs.php, …) still answer until R13,
+        // because they also hold clean-up actions this port leaves out.
+        ['tab' => 'requests', 'to' => '/?section=control&tab=requests'],
+        ['tab' => 'responses', 'to' => '/?section=control&tab=responses'],
+        ['tab' => 'audit', 'to' => '/?section=control&tab=audit'],
+        ['tab' => 'cache', 'to' => '/?section=control&tab=cache'],
+        ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
+        ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
     ],
     // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
     // the cutover (R13); only their Configuration hub tabs move.
@@ -32,5 +40,7 @@ return [
         ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
         ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
         ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
+        // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
+        ['tab' => 'player', 'to' => '/configuration?tab=player'],
     ],
 ];

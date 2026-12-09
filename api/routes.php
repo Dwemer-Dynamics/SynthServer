@@ -42,6 +42,17 @@ $synthApiRoutes = [
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
     'tts/voice-samples' => [['POST'], 'tts/voice-samples.php'],
+    // The Control Panel's read-only views (P33a); one handler answers them all.
+    'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/response-queue' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Home and the Player page (P40): their reads, and the player background save.
+    'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/background' => [['PATCH'], 'player/background.php'],
 ];
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
