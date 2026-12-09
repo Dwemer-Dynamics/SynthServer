@@ -7,7 +7,7 @@
 
 function synthLogCsvImportAuditEvent($eventType, $message, $timestamp, $game_timestamp): void
 {
-    global $db;
+    $db = \Synth\Bootstrap::db();
 
     $normalizedEventType = strtolower(trim(strval($eventType)));
     $normalizedMessage = trim(strval($message));
@@ -15,7 +15,7 @@ function synthLogCsvImportAuditEvent($eventType, $message, $timestamp, $game_tim
         return;
     }
 
-    $db->insert('eventlog', [
+    $db->insert('core_context_event', [
         'ts' => $timestamp,
         'gamets' => $game_timestamp,
         'type' => 'status_msg',
@@ -63,7 +63,7 @@ if (!function_exists('synthNormalizeBiographyRelationshipSeed')) {
 
 function synthHandleBiographyImport($csvData, $timestamp, $game_timestamp): bool
 {
-    global $db;
+    $db = \Synth\Bootstrap::db();
 
     Logger::info("SYNTH Biography Import: STARTED - Processing CSV data upload");
 
@@ -160,8 +160,7 @@ function synthHandleBiographyImport($csvData, $timestamp, $game_timestamp): bool
                 continue;
             }
 
-            $ok = $db->upsertRowOnConflict(
-                'bio_templates_custom',
+            $ok = \Synth\Core\DbManager\Dao\NpcBiographyTemplateCustomDao::current($db)->upsertImported(
                 [
                     'npc_name' => $npc_name,
                     'core' => $core,
@@ -178,8 +177,7 @@ function synthHandleBiographyImport($csvData, $timestamp, $game_timestamp): bool
                     'gender' => $getValue('gender'),
                     'race' => $getValue('race'),
                     'refid' => $getValue('refid'),
-                ],
-                'npc_name'
+                ]
             );
 
             if ($ok === false) {

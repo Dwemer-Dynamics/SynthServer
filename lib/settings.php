@@ -3,7 +3,29 @@
 if (!function_exists('synthSettingsDb')) {
     function synthSettingsDb()
     {
-        return $GLOBALS["db"] ?? null;
+        return \Synth\Bootstrap::db() ?? null;
+    }
+}
+
+if (!function_exists('synthSettingsManagerUsable')) {
+    // ConfigManager needs the real legacy session (execQuery and a catalogue connection); lightweight stand-ins keep the SQL path.
+    function synthSettingsManagerUsable(): bool
+    {
+        $db = synthSettingsDb();
+        return is_object($db) && method_exists($db, 'execQuery') && method_exists($db, 'getCatalogueSqlConnection');
+    }
+}
+
+if (!function_exists('synthSettingsManager')) {
+    // The ConfigManager over the legacy session; the class itself loads this file, so it is required lazily.
+    function synthSettingsManager(): \Synth\Managers\ConfigManager\ConfigManager
+    {
+        require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
+        static $managers = null;
+        $managers ??= new \WeakMap();
+        $db = synthSettingsDb();
+        // One manager per session object, so a page that reads many settings builds one EntityManager.
+        return $managers[$db] ??= \Synth\Managers\ConfigManager\ConfigManager::forSession($db);
     }
 }
 
@@ -156,6 +178,13 @@ if (!function_exists('synthGetManagedGeneralSettingIds')) {
             'CORE_CONNECTOR_SUMMARY',
             'CORE_CONNECTOR_MEDIUMTERM',
             'CORE_CONNECTOR_SCENECLASSIFIER',
+            'JEV_ACTIONS_ENABLED',
+            'CORE_CONNECTOR_DECISION',
+            'JEV_ACTION_TIMEOUT_MS',
+            'JEV_ACTION_MIN_CONFIDENCE',
+            'TWO_STEP_ACTIONS_ENABLED',
+            'CORE_CONNECTOR_TWO_STEP',
+            'TWO_STEP_ACTION_TIMEOUT_MS',
             'CORE_CONNECTOR_PROFILES',
             'CORE_CONNECTOR_DIRECTOR',
             'RELLLM_CONNECTOR',
@@ -164,6 +193,7 @@ if (!function_exists('synthGetManagedGeneralSettingIds')) {
             'RELATIONSHIP_SYSTEM_ENABLED',
             'SCENE_CLASSIFIER_ENABLED',
             'POWER_AWARENESS_ENABLED',
+            'CONDITION_CONTEXT_ENABLED',
             'WORLDKNOWLEDGE_CUSTOM',
             'WORLDKNOWLEDGE_INFINIUM',
             'WORLDKNOWLEDGE_AMOUNT',
@@ -186,7 +216,7 @@ if (!function_exists('synthReadLegacyGlobalValue')) {
     function synthReadLegacyGlobalValue(string $flatId, $default = null)
     {
         if (strpos($flatId, '@') === false) {
-            return array_key_exists($flatId, $GLOBALS) ? $GLOBALS[$flatId] : $default;
+            return \Synth\Bootstrap::exists($flatId) ? \Synth\Bootstrap::config($flatId) : $default;
         }
 
         $parts = explode('@', $flatId);
@@ -236,7 +266,15 @@ if (!function_exists('synthPrettySettingLabel')) {
             'CORE_CONNECTOR_SUMMARY' => 'Summaries',
             'CORE_CONNECTOR_MEDIUMTERM' => 'Middle Term Memory',
             'CORE_CONNECTOR_SCENECLASSIFIER' => 'Scene Classifier',
+            'JEV_ACTIONS_ENABLED' => 'Jev Action Selection',
+            'CORE_CONNECTOR_DECISION' => 'Jev Decision Connector',
+            'JEV_ACTION_TIMEOUT_MS' => 'Jev Time Budget (ms)',
+            'JEV_ACTION_MIN_CONFIDENCE' => 'Jev Minimum Confidence',
+            'TWO_STEP_ACTIONS_ENABLED' => 'Two-Step Actions',
+            'CORE_CONNECTOR_TWO_STEP' => 'Two-Step Action Connector',
+            'TWO_STEP_ACTION_TIMEOUT_MS' => 'Two-Step Time Budget (ms)',
             'SCENE_CLASSIFIER_ENABLED' => 'Scene Classifier',
+            'CONDITION_CONTEXT_ENABLED' => 'Condition Awareness',
             'CORE_CONNECTOR_PROFILES' => 'Dynamic Profile',
             'CORE_CONNECTOR_DIRECTOR' => 'Director Mode',
             'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM' => 'World Knowledge Fallback Connector',
@@ -299,6 +337,8 @@ if (!function_exists('synthGetOverrideableGeneralSettingCategory')) {
             return 'Prompt';
         }
 
+        if (strpos($flatId, 'JEV_ACTION') === 0 || strpos($flatId, 'TWO_STEP_ACTION') === 0 || $flatId === 'CORE_CONNECTOR_TWO_STEP') return 'Global Connectors';
+
         if (strpos($flatId, 'RECHAT') === 0) {
             return 'Rechat';
         }
@@ -320,6 +360,7 @@ if (!function_exists('synthGetOverrideableGeneralSettingCategory')) {
                 'INVENTORY_ITEMS_DESCRIPTIONS_ONLY',
                 'HIDE_AMBIENT_COMBAT',
                 'POWER_AWARENESS_ENABLED',
+                'CONDITION_CONTEXT_ENABLED',
                 'SCENE_CLASSIFIER_ENABLED',
                 'RELATIONSHIP_SYSTEM_ENABLED',
             ], true)
@@ -339,27 +380,20 @@ if (!function_exists('synthGetSelectOptionsForOverrideSetting')) {
             return [];
         }
 
-        $definitions = [
-            'GLOBAL_STT_CONNECTOR_ID' => [
-                'query' => "SELECT id, COALESCE(NULLIF(label, ''), NULLIF(driver, ''), CAST(id AS text)) AS option_label FROM synth.core_stt_connector ORDER BY id ASC",
-            ],
-            'GLOBAL_ITT_CONNECTOR_ID' => [
-                'query' => "SELECT id, COALESCE(NULLIF(label, ''), NULLIF(driver, ''), CAST(id AS text)) AS option_label FROM synth.core_itt_connector ORDER BY id ASC",
-            ],
+        $connectorDaos = [
+            'GLOBAL_STT_CONNECTOR_ID' => \Synth\Core\DbManager\Dao\SttConnectorDao::class,
+            'GLOBAL_ITT_CONNECTOR_ID' => \Synth\Core\DbManager\Dao\IttConnectorDao::class,
         ];
-
         if (strpos($flatId, 'CORE_CONNECTOR_') === 0 || $flatId === 'RELLLM_CONNECTOR') {
-            $definitions[$flatId] = [
-                'query' => "SELECT id, COALESCE(NULLIF(label, ''), NULLIF(model, ''), CAST(id AS text)) AS option_label FROM synth.core_llm_connector ORDER BY LOWER(COALESCE(NULLIF(label, ''), model)) ASC",
-            ];
+            $connectorDaos[$flatId] = \Synth\Core\DbManager\Dao\LlmConnectorDao::class;
         }
 
-        if (!isset($definitions[$flatId])) {
+        if (!isset($connectorDaos[$flatId])) {
             return [];
         }
 
         try {
-            $rows = $db->fetchAll($definitions[$flatId]['query']);
+            $rows = $connectorDaos[$flatId]::current($db)->settingOptions();
         } catch (\Throwable $e) {
             return [];
         }
@@ -383,6 +417,80 @@ if (!function_exists('synthGetSelectOptionsForOverrideSetting')) {
     }
 }
 
+if (!function_exists('synthGetGlobalOnlySettingIds')) {
+    // Their consumers read the general scope of core_config_setting directly rather than the runtime globals, so a profile
+    // or NPC override would be stored but never applied. They are edited on the global pages only.
+    function synthGetGlobalOnlySettingIds(): array
+    {
+        return [
+            'GLOBAL_STT_CONNECTOR_ID',
+            'GLOBAL_ITT_CONNECTOR_ID',
+            'NEVER_CLEAR_RELATIONSHIP_DATA',
+            'PROMPT_CONTEXT_OPTIONS',
+            'PIPVISION_IMAGE_QUALITY',
+            'PIPVISION_REQUEST_TIMEOUT_SECONDS',
+            'VISUAL_CONTEXT_PROMPT_MAX_CHARS',
+            'VISUAL_CONTEXT_SCENE_TTL_MINUTES',
+        ];
+    }
+}
+
+if (!function_exists('synthDescribeInheritedSettings')) {
+    // What an override would replace for each catalog key, mirroring the runtime order: stored global row,
+    // then a profile metadata value that CoreProfile::setOldGlobals applies (not null or ''). With an NPC row,
+    // NpcMaster::setOldGlobalsFromCurrentNpcData then applies the emote_moods and prompt_head fields and the
+    // NPC metadata (not null, '' or []) before extended_data, so those replace the profile and global values.
+    function synthDescribeInheritedSettings(array $catalog, ?array $profileRow = null, ?array $npcRow = null): array
+    {
+        $profileMetadata = [];
+        if (is_array($profileRow)) {
+            $decoded = json_decode(strval($profileRow['metadata'] ?? '{}'), true);
+            $profileMetadata = is_array($decoded) ? $decoded : [];
+        }
+        $profileLabel = is_array($profileRow) ? trim(strval($profileRow['label'] ?? '')) : '';
+        if ($profileLabel === '' && is_array($profileRow)) {
+            $profileLabel = 'Profile ' . intval($profileRow['id'] ?? 0);
+        }
+
+        $npcMetadata = [];
+        $npcFields = [];
+        if (is_array($npcRow)) {
+            $decoded = json_decode(strval($npcRow['metadata'] ?? '{}'), true);
+            $npcMetadata = is_array($decoded) ? $decoded : [];
+            foreach (['REMOVE_ASTERISKS_FROM_PLAYER_INPUT', 'REMOVE_ASTERISKS_FROM_NPC_OUTPUT', 'INLINE_NARRATION_MODE',
+                'REMOVE_PLAYER_AUTOCHAT_ASTERISKS', 'PRESERVE_ASTERISKS_IN_CONTEXT'] as $narratorKey) {
+                unset($npcMetadata[$narratorKey]);
+            }
+            $moods = $npcRow['emote_moods'] ?? null;
+            if ($moods !== null && !empty(trim(strval($moods)))) {
+                $npcFields['EMOTEMOODS'] = ['NPC Emote Moods field', $moods];
+            }
+            $head = $npcRow['prompt_head'] ?? null;
+            if ($head !== null && trim(strval($head)) !== '') {
+                $npcFields['PROMPT_HEAD'] = ['NPC Prompt Head field', $head];
+            }
+        }
+
+        $inherited = [];
+        foreach ($catalog as $id => $entry) {
+            $value = $profileMetadata[$id] ?? null;
+            $npcValue = $npcMetadata[$id] ?? null;
+            if (array_key_exists($id, $npcMetadata) && (!empty($npcValue) || is_numeric($npcValue) || is_bool($npcValue))) {
+                $inherited[$id] = ['scope' => 'npc_metadata', 'source' => 'NPC metadata', 'value' => $npcValue];
+            } elseif (isset($npcFields[$id])) {
+                $inherited[$id] = ['scope' => 'npc_field', 'source' => $npcFields[$id][0], 'value' => $npcFields[$id][1]];
+            } elseif ($value !== null && $value !== '') {
+                $inherited[$id] = ['scope' => 'profile', 'source' => $profileLabel, 'value' => $value];
+            } elseif (($entry['global_value'] ?? null) !== null) {
+                $inherited[$id] = ['scope' => 'global', 'source' => 'Global', 'value' => $entry['global_value']];
+            } else {
+                $inherited[$id] = ['scope' => 'config', 'source' => 'Server config', 'value' => null];
+            }
+        }
+        return $inherited;
+    }
+}
+
 if (!function_exists('synthGetOverrideableGeneralSettingsCatalog')) {
     function synthGetOverrideableGeneralSettingsCatalog(): array
     {
@@ -397,7 +505,6 @@ if (!function_exists('synthGetOverrideableGeneralSettingsCatalog')) {
 
         $candidateIds = array_values(array_unique(array_merge(
             synthGetManagedGeneralSettingIds(),
-            ['GLOBAL_STT_CONNECTOR_ID', 'GLOBAL_ITT_CONNECTOR_ID'],
             array_keys($rowMap)
         )));
 
@@ -407,17 +514,16 @@ if (!function_exists('synthGetOverrideableGeneralSettingsCatalog')) {
             'RECHAT_ALLOW_ACTIONS',
         ];
         $managedIds = array_flip(synthGetManagedGeneralSettingIds());
-        $explicitOverrideIds = ['GLOBAL_STT_CONNECTOR_ID' => true, 'GLOBAL_ITT_CONNECTOR_ID' => true];
+        $globalOnlyIds = array_flip(synthGetGlobalOnlySettingIds());
 
         $catalog = [];
         foreach ($candidateIds as $id) {
-            if (in_array($id, $profileNativeIds, true)) {
+            if (in_array($id, $profileNativeIds, true) || isset($globalOnlyIds[$id])) {
                 continue;
             }
 
-            $isManagedOrExplicit = isset($managedIds[$id]) || isset($explicitOverrideIds[$id]);
             $definition = synthGetSchemaDefinition($id);
-            if (!$isManagedOrExplicit && empty($definition)) {
+            if (!isset($managedIds[$id]) && empty($definition)) {
                 continue;
             }
 
@@ -450,6 +556,8 @@ if (!function_exists('synthGetOverrideableGeneralSettingsCatalog')) {
                 'description' => trim(strval($rowMap[$id]['description'] ?? ($descriptions[$id] ?? synthGetSchemaDescription($id)))),
                 'category' => synthGetOverrideableGeneralSettingCategory($id),
                 'ui_label' => synthPrettySettingLabel($id),
+                // Stored global value, or null when no row exists and the server configuration applies.
+                'global_value' => isset($rowMap[$id]) ? strval($rowMap[$id]['value'] ?? '') : null,
             ];
 
             if (!empty($definition['values']) && is_array($definition['values'])) {
@@ -756,8 +864,8 @@ if (!function_exists('synthPromptContextOptionEnabled')) {
     }
 }
 
-if (!function_exists('synthGetGeneralSettingRow')) {
-    function synthGetGeneralSettingRow(string $id): array
+if (!function_exists('synthGetGeneralSettingRowLegacy')) {
+    function synthGetGeneralSettingRowLegacy(string $id): array
     {
         $db = synthSettingsDb();
         if (!$db) {
@@ -769,9 +877,30 @@ if (!function_exists('synthGetGeneralSettingRow')) {
             return [];
         }
 
-        $query = "SELECT id, value, description, updated_at FROM synth.general_settings WHERE id = " . $db->escapeLiteral($safeId) . " LIMIT 1";
+        $query = "SELECT config_key AS id, config_value AS value, description, updated_at FROM public.core_config_setting WHERE scope = 'general' AND config_key = " . $db->escapeLiteral($safeId) . " LIMIT 1";
         $row = $db->fetchOne($query);
         return is_array($row) ? $row : [];
+    }
+}
+
+if (!function_exists('synthGetGeneralSettingRow')) {
+    function synthGetGeneralSettingRow(string $id): array
+    {
+        if (!synthSettingsManagerUsable()) {
+            return synthGetGeneralSettingRowLegacy($id);
+        }
+
+        // Thin hook over ConfigManager (managers/ConfigManager); the row shape is the legacy one.
+        if (!synthSettingsDb() || trim($id) === '') {
+            return [];
+        }
+
+        foreach (synthSettingsManager()->all('general') as $row) {
+            if ($row['id'] === trim($id)) {
+                return $row;
+            }
+        }
+        return [];
     }
 }
 
@@ -811,8 +940,8 @@ if (!function_exists('synthGetGeneralSettingFloat')) {
     }
 }
 
-if (!function_exists('synthGetAllGeneralSettings')) {
-    function synthGetAllGeneralSettings(): array
+if (!function_exists('synthGetAllGeneralSettingsLegacy')) {
+    function synthGetAllGeneralSettingsLegacy(): array
     {
         $db = synthSettingsDb();
         if (!$db) {
@@ -820,7 +949,7 @@ if (!function_exists('synthGetAllGeneralSettings')) {
         }
 
         try {
-            $rows = $db->fetchAll("SELECT id, value, description, updated_at FROM synth.general_settings ORDER BY id ASC");
+            $rows = $db->fetchAll("SELECT config_key AS id, config_value AS value, description, updated_at FROM public.core_config_setting WHERE scope = 'general' ORDER BY config_key ASC");
         } catch (\Throwable $e) {
             return [];
         }
@@ -829,8 +958,27 @@ if (!function_exists('synthGetAllGeneralSettings')) {
     }
 }
 
-if (!function_exists('synthSetGeneralSetting')) {
-    function synthSetGeneralSetting(string $id, $value, ?string $description = null): bool
+if (!function_exists('synthGetAllGeneralSettings')) {
+    function synthGetAllGeneralSettings(): array
+    {
+        if (!synthSettingsManagerUsable()) {
+            return synthGetAllGeneralSettingsLegacy();
+        }
+
+        if (!synthSettingsDb()) {
+            return [];
+        }
+
+        try {
+            return synthSettingsManager()->all('general');
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+}
+
+if (!function_exists('synthSetGeneralSettingLegacy')) {
+    function synthSetGeneralSettingLegacy(string $id, $value, ?string $description = null): bool
     {
         $db = synthSettingsDb();
         if (!$db) {
@@ -848,15 +996,34 @@ if (!function_exists('synthSetGeneralSetting')) {
             : $db->escapeLiteral($description);
 
         $query = "
-            INSERT INTO synth.general_settings (id, value, description, updated_at)
-            VALUES (" . $db->escapeLiteral($safeId) . ", {$valueLiteral}, " . (($description === null) ? "''" : $descriptionSql) . ", CURRENT_TIMESTAMP)
-            ON CONFLICT (id) DO UPDATE SET
-                value = EXCLUDED.value,
-                description = " . (($description === null) ? "synth.general_settings.description" : "EXCLUDED.description") . ",
+            INSERT INTO public.core_config_setting (scope, config_key, config_value, description, updated_at)
+            VALUES ('general', " . $db->escapeLiteral($safeId) . ", {$valueLiteral}, " . (($description === null) ? "''" : $descriptionSql) . ", CURRENT_TIMESTAMP)
+            ON CONFLICT (scope, config_key) DO UPDATE SET
+                config_value = EXCLUDED.config_value,
+                description = " . (($description === null) ? "public.core_config_setting.description" : "EXCLUDED.description") . ",
                 updated_at = CURRENT_TIMESTAMP
         ";
 
         return $db->execQuery($query) !== false;
+    }
+}
+
+if (!function_exists('synthSetGeneralSetting')) {
+    function synthSetGeneralSetting(string $id, $value, ?string $description = null): bool
+    {
+        if (!synthSettingsManagerUsable()) {
+            return synthSetGeneralSettingLegacy($id, $value, $description);
+        }
+
+        if (!synthSettingsDb()) {
+            return false;
+        }
+
+        try {
+            return synthSettingsManager()->set('general', $id, $value, $description);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 }
 
@@ -874,9 +1041,9 @@ if (!function_exists('synthSetGeneralSettingDescription')) {
         }
 
         $query = "
-            INSERT INTO synth.general_settings (id, value, description, updated_at)
-            VALUES (" . $db->escapeLiteral($safeId) . ", '', " . $db->escapeLiteral($description) . ", CURRENT_TIMESTAMP)
-            ON CONFLICT (id) DO UPDATE SET
+            INSERT INTO public.core_config_setting (scope, config_key, config_value, description, updated_at)
+            VALUES ('general', " . $db->escapeLiteral($safeId) . ", '', " . $db->escapeLiteral($description) . ", CURRENT_TIMESTAMP)
+            ON CONFLICT (scope, config_key) DO UPDATE SET
                 description = EXCLUDED.description,
                 updated_at = CURRENT_TIMESTAMP
         ";
@@ -899,7 +1066,7 @@ if (!function_exists('synthGeneralSettingsToRuntimeGlobals')) {
             $normalizedValue = synthSettingsNormalizeScalar($rawValue, $definition);
 
             if (strpos($flatId, '@') === false) {
-                $GLOBALS[$flatId] = $normalizedValue;
+                \Synth\Bootstrap::set($flatId, $normalizedValue);
                 continue;
             }
 
@@ -922,15 +1089,15 @@ if (!function_exists('synthAssignNestedGlobalValueToGlobals')) {
         }
 
         if (empty($parts)) {
-            $GLOBALS[$rootKey] = $value;
+            \Synth\Bootstrap::set($rootKey, $value);
             return;
         }
 
-        if (!isset($GLOBALS[$rootKey]) || !is_array($GLOBALS[$rootKey])) {
-            $GLOBALS[$rootKey] = [];
+        if (!\Synth\Bootstrap::has($rootKey) || !is_array(\Synth\Bootstrap::config($rootKey))) {
+            \Synth\Bootstrap::set($rootKey, []);
         }
 
-        $cursor =& $GLOBALS[$rootKey];
+        $cursor =& \Synth\Bootstrap::ref($rootKey);
         $lastIndex = count($parts) - 1;
         foreach ($parts as $index => $part) {
             $part = strval($part);
@@ -981,7 +1148,7 @@ if (!function_exists('synthApplyOverrideValueToGlobals')) {
             return;
         }
 
-        $GLOBALS[$rawKey] = $value;
+        \Synth\Bootstrap::set($rawKey, $value);
     }
 }
 
@@ -1030,8 +1197,7 @@ if (!function_exists('synthLoadActiveSttConnectorIntoGlobals')) {
         }
 
         if (!class_exists('STTConnector')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "stt_connector.class.php");
-        }
+            }
 
         $connector = new STTConnector();
         try {
@@ -1054,8 +1220,7 @@ if (!function_exists('synthLoadActiveIttConnectorIntoGlobals')) {
         }
 
         if (!class_exists('ITTConnector')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'itt_connector.class.php');
-        }
+            }
 
         try {
             $row = (new ITTConnector())->getById($connectorId);
@@ -1072,8 +1237,7 @@ if (!function_exists('synthResolvePreferredTtsConnectorRow')) {
     function synthResolvePreferredTtsConnectorRow(string $driver = ''): ?array
     {
         if (!class_exists('TTSConnector')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
-        }
+            }
 
         $connector = new TTSConnector();
         $normalizedDriver = $driver !== '' ? $connector->normalizeDriverValue($driver) : '';
@@ -1093,7 +1257,7 @@ if (!function_exists('synthResolvePreferredTtsConnectorRow')) {
 
         $profileUsageMap = [];
         try {
-            $usageRows = $GLOBALS["db"]->fetchAll(
+            $usageRows = \Synth\Bootstrap::db()->fetchAll(
                 "SELECT tts_connector_id, COUNT(*) AS c
                  FROM core_profiles
                  WHERE tts_connector_id IS NOT NULL
@@ -1107,7 +1271,7 @@ if (!function_exists('synthResolvePreferredTtsConnectorRow')) {
 
         $playerConnectorId = 0;
         try {
-            $playerRow = $GLOBALS["db"]->fetchOne("SELECT value FROM core_player WHERE id = 'tts_connector_id' LIMIT 1");
+            $playerRow = \Synth\Bootstrap::db()->fetchOne("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'player' AND config_key = 'tts_connector_id' LIMIT 1");
             if (is_array($playerRow)) {
                 $playerConnectorId = intval($playerRow['value'] ?? 0);
             }
@@ -1147,8 +1311,7 @@ if (!function_exists('synthLoadPreferredTtsConnectorIntoGlobals')) {
     function synthLoadPreferredTtsConnectorIntoGlobals(string $driver = ''): void
     {
         if (!class_exists('TTSConnector')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
-        }
+            }
 
         $row = synthResolvePreferredTtsConnectorRow($driver);
         if (!$row) {
@@ -1164,8 +1327,7 @@ if (!function_exists('synthEnsureTtsConnectorGlobals')) {
     function synthEnsureTtsConnectorGlobals(string $driver): void
     {
         if (!class_exists('TTSConnector')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
-        }
+            }
 
         $connector = new TTSConnector();
         $normalizedDriver = $connector->normalizeDriverValue($driver);
@@ -1173,9 +1335,9 @@ if (!function_exists('synthEnsureTtsConnectorGlobals')) {
             return;
         }
 
-        $currentDriver = $connector->normalizeDriverValue($GLOBALS["TTSFUNCTION"] ?? '');
+        $currentDriver = $connector->normalizeDriverValue(\Synth\Bootstrap::config("TTSFUNCTION") ?? '');
         $providerKey = $connector->getProviderKeyFromDriver($normalizedDriver);
-        $hasProviderGlobals = ($providerKey !== '' && !empty($GLOBALS["TTS"][$providerKey]) && is_array($GLOBALS["TTS"][$providerKey]));
+        $hasProviderGlobals = ($providerKey !== '' && !empty(\Synth\Bootstrap::config('TTS')[$providerKey]) && is_array(\Synth\Bootstrap::config("TTS")[$providerKey]));
         if ($currentDriver === $normalizedDriver && $hasProviderGlobals) {
             return;
         }
@@ -1188,14 +1350,13 @@ if (!function_exists('synthLoadPlayerNameIntoGlobals')) {
     function synthLoadPlayerNameIntoGlobals(): void
     {
         if (!class_exists('Player')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-        }
+            }
 
         try {
             $player = new Player();
             $playerNameFromTable = $player->get('player_name');
             if ($playerNameFromTable !== null && $playerNameFromTable !== '') {
-                $GLOBALS["PLAYER_NAME"] = $playerNameFromTable;
+                \Synth\Bootstrap::set('PLAYER_NAME', $playerNameFromTable);
                 return;
             }
         } catch (\Throwable $e) {
@@ -1207,19 +1368,19 @@ if (!function_exists('synthLoadPlayerNameIntoGlobals')) {
         }
 
         try {
-            $playerNameFromDb = $db->fetchOne("SELECT value FROM conf_opts WHERE id='PLAYER_NAME'");
+            $playerNameFromDb = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'PLAYER_NAME')];
         } catch (\Throwable $e) {
             $playerNameFromDb = [];
         }
 
         if ($playerNameFromDb && !empty($playerNameFromDb['value'])) {
-            $GLOBALS["PLAYER_NAME"] = $playerNameFromDb['value'];
+            \Synth\Bootstrap::set('PLAYER_NAME', $playerNameFromDb['value']);
         }
     }
 }
 
 if (!function_exists('synthLoadNarratorSettingsIntoGlobals')) {
-    function synthLoadNarratorSettingsIntoGlobals(): void
+    function synthLoadNarratorSettingsIntoGlobals(bool $seedMissing = true): void
     {
         if (!class_exists('Narrator')) {
             require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
@@ -1227,7 +1388,7 @@ if (!function_exists('synthLoadNarratorSettingsIntoGlobals')) {
 
         try {
             $narrator = new Narrator();
-            $narrator->loadIntoGlobals();
+            $narrator->loadIntoGlobals($seedMissing);
         } catch (\Throwable $e) {
         }
     }
@@ -1401,22 +1562,22 @@ if (!function_exists('synthMaybeSyncPlayerName')) {
         $candidate = synthNormalizeDetectedPlayerName($candidateName);
         if ($candidate === null) return false;
 
-        $current = trim((string)($GLOBALS["PLAYER_NAME"] ?? ''));
+        $current = trim((string)(\Synth\Bootstrap::config("PLAYER_NAME") ?? ''));
         if ($current !== '' && strcasecmp($current, $candidate) === 0) return false;
 
         static $cache = [];
         $key = strtolower($candidate);
         if (array_key_exists($key, $cache)) return $cache[$key];
 
-        if (!isset($GLOBALS["db"]) || !is_object($GLOBALS["db"])) {
+        if (!\Synth\Bootstrap::has('db') || !is_object(\Synth\Bootstrap::db())) {
             $cache[$key] = false;
             return false;
         }
 
         try {
-            $escaped = $GLOBALS["db"]->escape($candidate);
-            $row = $GLOBALS["db"]->fetchOne(
-                "SELECT 1 FROM core_npc_master WHERE LOWER(npc_name) = LOWER('{$escaped}') LIMIT 1"
+            $escaped = \Synth\Bootstrap::db()->escape($candidate);
+            $row = \Synth\Bootstrap::db()->fetchOne(
+                "SELECT 1 FROM core_npc WHERE LOWER(npc_name) = LOWER('{$escaped}') LIMIT 1"
             );
             if ($row) {
                 $cache[$key] = false;
@@ -1428,13 +1589,12 @@ if (!function_exists('synthMaybeSyncPlayerName')) {
         }
 
         if (!class_exists('Player')) {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-        }
+            }
 
         try {
             $player = new Player();
             $player->set('player_name', $candidate);
-            $GLOBALS["PLAYER_NAME"] = $candidate;
+            \Synth\Bootstrap::set('PLAYER_NAME', $candidate);
             Logger::info("[SYNTH] Auto-synced player_name: '{$current}' -> '{$candidate}'");
             $cache[$key] = true;
             return true;

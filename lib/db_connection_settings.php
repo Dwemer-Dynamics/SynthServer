@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__.'/autoload.php';
+
 if (!function_exists('synthDbSetting')) {
     function synthDbSetting(string $key, string $default): string
     {
@@ -8,8 +10,8 @@ if (!function_exists('synthDbSetting')) {
             return trim(strval($envValue));
         }
 
-        if (isset($GLOBALS[$key]) && trim(strval($GLOBALS[$key])) !== '') {
-            return trim(strval($GLOBALS[$key]));
+        if (\Synth\Bootstrap::has($key) && trim(strval(\Synth\Bootstrap::config($key))) !== '') {
+            return trim(strval(\Synth\Bootstrap::config($key)));
         }
 
         return $default;
@@ -34,7 +36,9 @@ if (!function_exists('synthDbConnectionSettings')) {
             'host' => synthDbSetting('SYNTH_DB_HOST', '127.0.0.1'),
             'port' => synthDbSetting('SYNTH_DB_PORT', '5432'),
             'dbname' => synthDbSetting('SYNTH_DB_NAME', $defaultDatabase),
-            'schema' => 'public',
+            // Management pages qualify tables explicitly; match the application
+            // schema used by runtime connections and migrations.
+            'schema' => 'synth',
             'username' => synthDbSetting('SYNTH_DB_USER', 'dwemer'),
             'password' => synthDbSetting('SYNTH_DB_PASSWORD', 'dwemer'),
         ];

@@ -1,4 +1,6 @@
 <?php
+// Refuse cross-origin setup writes and MiniMe probes before anything else runs.
+require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
 
 header("Cache-Control: no-cache, no-store, must-revalidate"); // HTTP 1.1
 header("Pragma: no-cache"); // HTTP 1.0
@@ -17,6 +19,7 @@ require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "settings.php");
 // Load configuration files in the correct order
 require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.sample.php");  // Should contain defaults
+require_once($rootPath . 'lib/quickstart_service_choices.php');
 
 function synthQuickstartMiniMeDefaultUrl(): string {
     return 'http://127.0.0.1:8082/';
@@ -109,6 +112,40 @@ function synthQuickstartProbeUrl(string $rawUrl): array {
     return $result;
 }
 
+// GET with the database unreachable or not ready: a short HTTP 503 page with fixed guidance and no driver message.
+// It uses the page's stylesheets but not tmpl/head.html, whose navbar opens its own legacy connection.
+function synthQuickstartRenderUnavailable(string $webRoot): void {
+    if (ob_get_level() > 0) {
+        @ob_clean();
+    }
+    http_response_code(503);
+    header('Content-Type: text/html; charset=utf-8');
+    $root = htmlspecialchars($webRoot, ENT_QUOTES, 'UTF-8');
+    echo '<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNTH - Quickstart</title>
+<link rel="stylesheet" href="' . $root . '/ui/lib/ui/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="' . $root . '/ui/css/synth-theme.css">
+<link rel="stylesheet" href="' . $root . '/ui/css/main.css">
+</head>
+<body>
+<main class="container py-4"><div>
+<section class="qs-section">
+<h1>Quickstart Menu</h1>
+<div class="alert alert-danger" role="alert">
+<p>Quickstart cannot open because the SYNTH database is not reachable or not ready. Nothing was changed.</p>
+<p>Open <a href="../health.php">health.php</a>, follow its <code>error</code>, then reload this page.</p>
+</div>
+</section>
+</div></main>
+</body>
+</html>
+';
+}
+
 function synthQuickstartEnsureActiveSttConnectorId(STTConnector $connector): int {
     $activeId = synthGetGeneralSettingInt('GLOBAL_STT_CONNECTOR_ID', 0);
     if ($activeId > 0) {
@@ -150,13 +187,47 @@ function synthQuickstartEnsureActiveSttConnectorId(STTConnector $connector): int
         'driver' => $defaultDriver,
         'label' => ($defaultDriver === 'none') ? 'Disabled STT' : ('Global ' . $connector->getDisplayName($defaultDriver)),
         'metadata' => json_encode([], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        'api_badge_id' => $connector->getDefaultApiBadgeIdForDriver($defaultDriver),
+        'api_key_id' => $connector->getDefaultApiBadgeIdForDriver($defaultDriver),
         'url' => $connector->getDefaultUrlForDriver($defaultDriver),
     ]);
     if ($createdId > 0) {
         synthSetGeneralSetting('GLOBAL_STT_CONNECTOR_ID', $createdId, synthGetSchemaDescription('GLOBAL_STT_CONNECTOR_ID'));
     }
     return $createdId;
+}
+
+// Returns the STT connector id for the selected driver without changing any existing row: the active row when it
+// already uses that driver, else the lowest-id row with that driver, else a newly created default row (0 on failure).
+function synthQuickstartResolveSttConnectorIdForDriver(STTConnector $connector, int $activeId, string $selectedDriver): int {
+    $activeRow = $activeId > 0 ? $connector->getById($activeId) : null;
+    if (is_array($activeRow) && $connector->normalizeDriverValue($activeRow['driver'] ?? '') === $selectedDriver) {
+        return $activeId;
+    }
+
+    $matchId = 0;
+    foreach ((array)$connector->readAll() as $row) {
+        $rowId = intval($row['id'] ?? 0);
+        if ($rowId > 0 && $connector->normalizeDriverValue($row['driver'] ?? '') === $selectedDriver
+            && ($matchId === 0 || $rowId < $matchId)) {
+            $matchId = $rowId;
+        }
+    }
+    if ($matchId > 0) {
+        return $matchId;
+    }
+
+    $label = ($selectedDriver === 'none') ? 'Disabled STT' : ('Global ' . $connector->getDisplayName($selectedDriver));
+    return intval($connector->create([
+        'driver' => $selectedDriver,
+        'label' => $connector->uniqueLabel($label, 0),
+        'metadata' => json_encode([], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        'api_key_id' => $connector->driverUsesApiBadge($selectedDriver)
+            ? $connector->getDefaultApiBadgeIdForDriver($selectedDriver)
+            : null,
+        'url' => $connector->driverSupportsEditableUrl($selectedDriver)
+            ? $connector->getDefaultUrlForDriver($selectedDriver)
+            : null,
+    ]));
 }
 
 function synthQuickstartNormalizeTtsDriver(TTSConnector $connector, $driver): string {
@@ -180,7 +251,7 @@ function synthQuickstartEnsureTtsConnectorForDriver(TTSConnector $connector, str
         'driver' => $selectedDriver,
         'label' => ($selectedDriver === 'none') ? 'Disabled TTS' : ('Default ' . $connector->getDisplayName($selectedDriver)),
         'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        'api_badge_id' => $connector->driverUsesApiBadge($selectedDriver)
+        'api_key_id' => $connector->driverUsesApiBadge($selectedDriver)
             ? $connector->getDefaultApiBadgeIdForDriver($selectedDriver)
             : null,
         'url' => $connector->driverSupportsEditableUrl($selectedDriver)
@@ -209,13 +280,12 @@ function synthQuickstartApplyTtsSelection(TTSConnector $connector, $selectedDriv
     }
 
     if ($previousPreferredId > 0 && $previousPreferredId !== $selectedId) {
-        $GLOBALS['db']->query("UPDATE core_profiles SET tts_connector_id = {$selectedId} WHERE tts_connector_id = {$previousPreferredId}");
+        \Synth\Bootstrap::db()->query("UPDATE core_profiles SET tts_connector_id = {$selectedId} WHERE tts_connector_id = {$previousPreferredId}");
     }
-    $GLOBALS['db']->query("UPDATE core_profiles SET tts_connector_id = {$selectedId} WHERE tts_connector_id IS NULL OR default_narrator = '1' OR default_npc = '1'");
+    \Synth\Bootstrap::db()->query("UPDATE core_profiles SET tts_connector_id = {$selectedId} WHERE tts_connector_id IS NULL OR default_narrator = '1' OR default_npc = '1'");
 
     if (!class_exists('Player')) {
-        require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-    }
+        }
 
     try {
         $player = new Player();
@@ -234,11 +304,11 @@ function synthQuickstartGetLlmConnectorLabelById($db, int $id): string {
         return '';
     }
     try {
-        $row = $db->fetchOne("SELECT label FROM core_llm_connector WHERE id=" . intval($id) . " LIMIT 1");
+        $label = \Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->labelById($id);
     } catch (Throwable $_e) {
-        $row = [];
+        $label = null;
     }
-    return trim(strval($row['label'] ?? ''));
+    return trim(strval($label ?? ''));
 }
 
 function synthQuickstartGetGeneralLlmConnectorSummary($db): array {
@@ -270,6 +340,13 @@ function synthQuickstartGetGeneralLlmConnectorSummary($db): array {
 
 if (isset($_GET['minime_probe']) && strval($_GET['minime_probe']) === '1') {
     header('Content-Type: application/json; charset=utf-8');
+    // The probe reaches out to another service: GET only (the origin guard judges that GET as unsafe), never HEAD.
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        http_response_code(405);
+        header('Allow: GET');
+        echo json_encode(['ok' => false, 'message' => 'Use GET for the MiniMe probe.'], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     $rawUrl = trim(strval($_GET['url'] ?? synthQuickstartMiniMeDefaultUrl()));
     $result = [
         'ok' => false,
@@ -310,30 +387,67 @@ if (isset($_GET['minime_probe']) && strval($_GET['minime_probe']) === '1') {
 
 // Inline quicksave handlers
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['qs_action'])) {
-    try { require_once($rootPath . "lib" .DIRECTORY_SEPARATOR."{$GLOBALS["DBDRIVER"]}.class.php"); } catch (Throwable $_e) {}
-    try { if (!isset($GLOBALS['db']) || !$GLOBALS['db']) { $GLOBALS['db'] = new sql(); } } catch (Throwable $_e) {}
-    // Ensure database schema/tables exist before handling any quicksave actions
-    try { require_once($rootPath . "debug" . DIRECTORY_SEPARATOR . "db_updates.php"); } catch (Throwable $_e) {}
-    try { require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "llm_randomizer.php"); } catch (Throwable $_e) {}
     header('Content-Type: application/json');
+    // Connect, check the encoding, apply pending schema migrations and confirm the runtime gate before any quicksave
+    // write. A failure stops here with a fixed message: driver and migration errors can carry connection details.
+    // Output from this step stays in its own buffer.
+    $qsBufferLevel = ob_get_level();
+    ob_start();
+    try {
+        require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
+        synthRuntimeConnectDatabase($rootPath);
+        if (!synthRuntimeDatabaseEncodingIsSupported()) {
+            throw new RuntimeException("SYNTH database encoding is not supported.");
+        }
+        synthRuntimeApplySchemaMigrations($rootPath);
+        if (synthRuntimeNeedsDbUpdates()) {
+            throw new RuntimeException("SYNTH database is not ready.");
+        }
+        require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "llm_randomizer.php");
+        $qsReady = true;
+    } catch (Throwable $_e) {
+        $qsReady = false;
+    }
+    while (ob_get_level() > $qsBufferLevel) {
+        if (!@ob_end_clean()) { break; }
+    }
+    if (!$qsReady) {
+        http_response_code(503);
+        echo json_encode([
+            'ok' => false,
+            'error' => 'No settings were saved: the SYNTH database is unreachable, does not use UTF8, or its schema '
+                . 'migrations could not be applied. Open health.php and follow its error, then retry.',
+        ]);
+        exit;
+    }
 
     $action = (string)($_POST['qs_action'] ?? '');
 
     if ($action === 'api_badge_quicksave') {
-        $openrouter = isset($_POST['openrouter_api_key']) ? (string)$_POST['openrouter_api_key'] : '';
-        $deepgram = isset($_POST['deepgram_api_key']) ? (string)$_POST['deepgram_api_key'] : '';
-        $save = function($labelLower, $apiKey) {
-            if ($labelLower === '' || $apiKey === null) return;
-            $db = $GLOBALS['db'];
-            $row = $db->fetchOne("SELECT id FROM core_api_badge WHERE lower(label)='" . $db->escape($labelLower) . "' LIMIT 1");
-            if (isset($row['id']) && $row['id'] !== '' && $row['id'] !== null) {
-                $db->updateRow('core_api_badge', [ 'api_key' => (string)$apiKey ], "id=".intval($row['id']));
-            } else {
-                $db->insert('core_api_badge', [ 'label' => (string)$labelLower, 'api_key' => (string)$apiKey ]);
+        // Quickstart only sets keys: a blank field keeps the saved key. Clearing one is the confirmed Clear
+        // action on the API Keys page. Rows keep the preset label the API Keys page uses for the provider.
+        $presetLabels = [ 'openrouter' => 'OpenRouter', 'deepgram' => 'Deepgram' ];
+        $keys = [];
+        foreach ($presetLabels as $slug => $label) {
+            $raw = $_POST[$slug . '_api_key'] ?? '';
+            $apiKey = is_string($raw) ? trim($raw) : null;
+            if ($apiKey === null || strlen($apiKey) > 4096 || !preg_match('//u', $apiKey) || preg_match('/[\x00-\x1F\x7F]/', $apiKey)) {
+                echo json_encode([ 'ok' => false, 'error' => $label . ' API key must be one line of text without control characters.' ]);
+                exit;
             }
-        };
-        if ($openrouter !== '') { $save('openrouter', $openrouter); }
-        if ($deepgram !== '') { $save('deepgram', $deepgram); }
+            if ($apiKey !== '') $keys[$slug] = $apiKey;
+        }
+        $db = \Synth\Bootstrap::db();
+        require_once dirname(__DIR__) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
+        $apiBadges = new \Synth\Core\ApiBadgeRepository($db);
+        foreach ($keys as $slug => $apiKey) {
+            $saved = $apiBadges->saveKeyForLowerLabel($slug, $presetLabels[$slug], $apiKey);
+            if (!$saved) {
+                $storeMessage = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+                echo json_encode([ 'ok' => false, 'error' => $storeMessage !== '' ? $storeMessage : 'Could not save the ' . $presetLabels[$slug] . ' API key.' ]);
+                exit;
+            }
+        }
         echo json_encode([ 'ok' => true ]);
         exit;
     }
@@ -345,7 +459,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['qs_action'])) {
             if ($s === '') return null;
             return in_array($s, ['1','true','on','yes'], true);
         };
-        $rowPid = $GLOBALS['db']->fetchOne("SELECT id FROM core_profiles ORDER BY CASE WHEN lower(label)='default' THEN 0 WHEN default_narrator='1' THEN 1 WHEN default_npc='1' THEN 2 ELSE 3 END, id ASC LIMIT 1");
+        $rowPid = \Synth\Bootstrap::db()->fetchOne("SELECT id FROM core_profiles ORDER BY CASE WHEN lower(label)='default' THEN 0 WHEN default_narrator='1' THEN 1 WHEN default_npc='1' THEN 2 ELSE 3 END, id ASC LIMIT 1");
         $pid = isset($rowPid['id']) ? intval($rowPid['id']) : 0;
         if ($pid <= 0) { echo json_encode(['ok'=>false,'error'=>'No profile found']); exit; }
         $worldknowledge  = $truthy($_POST['worldknowledge_infinium'] ?? null);
@@ -367,54 +481,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['qs_action'])) {
         $result = false;
         try {
             require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "settings.php");
-            require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-            require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "stt_connector.class.php");
-            require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
+            
+// PLAYER_NAME is detected from the game and saved to core_player automatically.
 
-            // PLAYER_NAME is detected from the game and saved to core_player automatically.
-
-            $ttsConnector = new TTSConnector();
-            $selectedTtsDriver = synthQuickstartNormalizeTtsDriver($ttsConnector, $_POST['TTSFUNCTION'] ?? ($GLOBALS["TTSFUNCTION"] ?? 'none'));
-            $savedTtsId = synthQuickstartApplyTtsSelection($ttsConnector, $selectedTtsDriver);
-
+            // Validate the STT selection before any TTS or STT write: an unknown driver could otherwise create one
+            // new connector row per distinct submitted value. The value itself is never echoed back.
             $sttConnector = new STTConnector();
-            $activeSttId = synthQuickstartEnsureActiveSttConnectorId($sttConnector);
-            $selectedSttDriver = $sttConnector->normalizeDriverValue($_POST['STTFUNCTION'] ?? ($GLOBALS["STTFUNCTION"] ?? 'none'));
+            $selectedSttDriver = $sttConnector->normalizeDriverValue($_POST['STTFUNCTION'] ?? (\Synth\Bootstrap::config("STTFUNCTION") ?? 'none'));
             if ($selectedSttDriver === '') {
                 $selectedSttDriver = 'none';
             }
-            $existingStt = $activeSttId > 0 ? $sttConnector->getById($activeSttId) : null;
-            $existingSttDriver = $sttConnector->normalizeDriverValue($existingStt['driver'] ?? '');
-            $metadata = ($existingStt && $existingSttDriver === $selectedSttDriver)
-                ? $sttConnector->decodeMetadata($existingStt['metadata'] ?? '{}')
-                : [];
-            $url = null;
-            if ($sttConnector->driverSupportsEditableUrl($selectedSttDriver)) {
-                if ($existingStt && $existingSttDriver === $selectedSttDriver) {
-                    $url = trim(strval($existingStt['url'] ?? ''));
-                }
-                if ($url === '') {
-                    $url = $sttConnector->getDefaultUrlForDriver($selectedSttDriver);
-                }
+            $allowedSttDrivers = array_map([$sttConnector, 'normalizeDriverValue'], $sttConnector->getDriverOptions());
+            if (!in_array($selectedSttDriver, $allowedSttDrivers, true)) {
+                echo json_encode([ 'ok' => false, 'error' => 'No settings were saved: the selected STT service is not supported.' ]);
+                exit;
             }
-            $sttPayload = [
-                'driver' => $selectedSttDriver,
-                'label' => ($selectedSttDriver === 'none') ? 'Disabled STT' : ('Global ' . $sttConnector->getDisplayName($selectedSttDriver)),
-                'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                'api_badge_id' => $sttConnector->driverUsesApiBadge($selectedSttDriver)
-                    ? $sttConnector->getDefaultApiBadgeIdForDriver($selectedSttDriver)
-                    : null,
-                'url' => $url,
-            ];
-            if ($activeSttId > 0 && $existingStt) {
-                $sttConnector->update($activeSttId, $sttPayload);
-                synthSetGeneralSetting('GLOBAL_STT_CONNECTOR_ID', $activeSttId, synthGetSchemaDescription('GLOBAL_STT_CONNECTOR_ID'));
-                $savedSttId = $activeSttId;
-            } else {
-                $savedSttId = $sttConnector->create($sttPayload);
-                if ($savedSttId > 0) {
-                    synthSetGeneralSetting('GLOBAL_STT_CONNECTOR_ID', $savedSttId, synthGetSchemaDescription('GLOBAL_STT_CONNECTOR_ID'));
-                }
+
+            $ttsConnector = new TTSConnector();
+            $selectedTtsDriver = synthQuickstartNormalizeTtsDriver($ttsConnector, $_POST['TTSFUNCTION'] ?? (\Synth\Bootstrap::config("TTSFUNCTION") ?? 'none'));
+            $savedTtsId = synthQuickstartApplyTtsSelection($ttsConnector, $selectedTtsDriver);
+
+            $activeSttId = synthQuickstartEnsureActiveSttConnectorId($sttConnector);
+            // STT rows carry no Quickstart ownership marker, so Quickstart never rewrites one: it reuses the
+            // active row, else an existing row with the selected driver, else creates a default row.
+            $savedSttId = synthQuickstartResolveSttConnectorIdForDriver($sttConnector, $activeSttId, $selectedSttDriver);
+            if ($savedSttId > 0) {
+                synthSetGeneralSetting('GLOBAL_STT_CONNECTOR_ID', $savedSttId, synthGetSchemaDescription('GLOBAL_STT_CONNECTOR_ID'));
             }
 
             $result = ($savedTtsId > 0) && (intval($savedSttId ?? 0) > 0);
@@ -442,13 +534,39 @@ $webRoot = rtrim($webRoot, '/');
 $TITLE = "SYNTH - Quickstart";
 
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-synthRuntimeBootstrapIfNeeded($rootPath, [
-    'load_general_settings' => true,
-    'load_stt_connector' => true,
-    'load_tts_connector' => true,
-    'load_player_name' => true,
-    'load_narrator' => true,
-]);
+// One bootstrap reads conf.php once and connects through the exception path (never the legacy plaintext exit). The
+// page renders only when the database uses UTF8, the runtime gate passes and the migration ledger is current; then
+// the existing settings loads run. No migrations, no provider calls and no narrator load: its seeding is unused here.
+// Any failure, including missing vendor dependencies, gets the same fixed 503 page.
+Logger::suspendFileWrites();
+$quickstartDatabaseReady = false;
+try {
+    synthRuntimeBootstrap($rootPath, [
+        'throw_db_connection_errors' => true,
+        'load_general_settings' => false,
+        'load_stt_connector' => false,
+    ]);
+    if (!is_file($rootPath . "vendor" . DIRECTORY_SEPARATOR . "autoload.php")) {
+        throw new RuntimeException("vendor");
+    }
+    $quickstartDatabaseReady = synthRuntimeDatabaseEncodingIsSupported() && !synthRuntimeNeedsDbUpdates()
+        && strval(synthRuntimeSchemaMigrationStatus($rootPath)['state'] ?? '') === 'current';
+    if ($quickstartDatabaseReady) {
+        synthRuntimeApplyBootstrapOptions($rootPath, [
+            'load_general_settings' => true,
+            'load_stt_connector' => true,
+            'load_tts_connector' => true,
+            'load_player_name' => true,
+            'load_narrator' => false,
+        ]);
+    }
+} catch (Throwable $_e) {
+    $quickstartDatabaseReady = false;
+}
+if (!$quickstartDatabaseReady) {
+    synthQuickstartRenderUnavailable($webRoot);
+    exit;
+}
 
 include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
 
@@ -459,21 +577,21 @@ $configFilepath = realpath($configFilepath) . DIRECTORY_SEPARATOR;
 
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "llm_randomizer.php");
 require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . 'conf_loader.php');
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "stt_connector.class.php");
-$db = $GLOBALS['db'];
+$db = \Synth\Bootstrap::db();
 
 // Load current configurations
 $currentConf = conf_loader_load();
 $currentConfTitles = conf_loader_load_titles();
 
 $quickstartSttConnector = new STTConnector();
-$quickstartActiveSttId = synthQuickstartEnsureActiveSttConnectorId($quickstartSttConnector);
-$quickstartActiveSttRow = $quickstartActiveSttId > 0 ? $quickstartSttConnector->getById($quickstartActiveSttId) : [];
-$quickstartActiveSttDriver = $quickstartSttConnector->normalizeDriverValue($quickstartActiveSttRow['driver'] ?? ($GLOBALS["STTFUNCTION"] ?? ''));
+// Read-only: without a valid GLOBAL_STT_CONNECTOR_ID the configured STTFUNCTION is shown, and Save records it.
+$quickstartActiveSttId = synthGetGeneralSettingInt('GLOBAL_STT_CONNECTOR_ID', 0);
+$quickstartActiveSttRow = $quickstartActiveSttId > 0 ? $quickstartSttConnector->getById($quickstartActiveSttId) : null;
+$quickstartActiveSttRow = is_array($quickstartActiveSttRow) ? $quickstartActiveSttRow : [];
+$quickstartActiveSttDriver = $quickstartSttConnector->normalizeDriverValue($quickstartActiveSttRow['driver'] ?? (\Synth\Bootstrap::config("STTFUNCTION") ?? ''));
 $quickstartTtsConnector = new TTSConnector();
 $quickstartActiveTtsRow = synthResolvePreferredTtsConnectorRow();
-$quickstartActiveTtsDriver = synthQuickstartNormalizeTtsDriver($quickstartTtsConnector, $quickstartActiveTtsRow['driver'] ?? ($GLOBALS["TTSFUNCTION"] ?? ''));
+$quickstartActiveTtsDriver = synthQuickstartNormalizeTtsDriver($quickstartTtsConnector, $quickstartActiveTtsRow['driver'] ?? (\Synth\Bootstrap::config("TTSFUNCTION") ?? ''));
 
 if (isset($currentConf['TTSFUNCTION']) && in_array($quickstartActiveTtsDriver, $quickstartTtsConnector->getDriverOptions(), true)) {
     $currentConf['TTSFUNCTION']['currentValue'] = $quickstartActiveTtsDriver;
@@ -504,8 +622,23 @@ echo '<section class="qs-section qs-header-card">
       </section>';
 
 // API Keys section (OpenRouter only here; Deepgram rendered under STT)
-try { $openrouterRow = $db->fetchOne("SELECT api_key FROM core_api_badge WHERE lower(label)='openrouter' LIMIT 1"); } catch (Throwable $_e) { $openrouterRow = []; }
-$openrouterKey = isset($openrouterRow["api_key"]) ? $openrouterRow["api_key"] : "";
+// Only whether a key is saved reaches the page; the field is always blank and blank keeps the saved key.
+// The saved state is the provider's lowest-id entry, the one Quickstart and the API Keys page write; a
+// whitespace-only key counts as not saved.
+function synthQuickstartPresetKeyConfigured($db, string $slug): bool {
+    try {
+        require_once dirname(__DIR__) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
+        $row = (new \Synth\Core\ApiBadgeRepository($db))->keyByLowerLabel($slug, true);
+        return is_array($row) && trim(strval($row['api_key'] ?? '')) !== '';
+    } catch (Throwable $_e) {
+        return false;
+    }
+}
+$openrouterConfigured = synthQuickstartPresetKeyConfigured($db, 'openrouter');
+$quickstartSavedKeyPlaceholder = 'Key saved - leave blank to keep';
+// Keys live in the shared dwemer store; without it nothing can be saved or read (one fixed sentence, never a value).
+$keyStoreMessage = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+$keyStoreNotice = $keyStoreMessage === '' ? '' : '<div class="qs-key-store-notice" role="alert" style="margin:8px 0;padding:8px 10px;border:1px solid #b36b00;border-radius:6px;color:#ffcf8a;">' . htmlspecialchars($keyStoreMessage) . '</div>';
 $player2ForceAllLlm = false;
 try { $player2ForceAllLlm = LLMRandomizer::isPlayer2ForceEnabled(); } catch (Throwable $_e) { $player2ForceAllLlm = false; }
 $player2ForceChecked = $player2ForceAllLlm ? " checked" : "";
@@ -526,15 +659,16 @@ if (!empty($generalLlmConnectorSummary)) {
 
 echo '<section class="qs-section" id="qs_openrouter_section"' . ($player2ForceAllLlm ? ' style="display:none;"' : '') . '>
         <h2 class="qs-section-title">OpenRouter</h2>
+        ' . $keyStoreNotice . '
         <div class="form-group qs-field">
             <label for="qs_openrouter_api_key">OpenRouter API Key</label>
             <div class="input-group">
-                <input type="password" class="form-control" id="qs_openrouter_api_key" value="' . htmlspecialchars($openrouterKey) . '" style="filter: blur(3px);">
+                <input type="password" class="form-control" id="qs_openrouter_api_key" value="" placeholder="' . ($openrouterConfigured ? $quickstartSavedKeyPlaceholder : 'Paste API key') . '" autocomplete="off" style="filter: blur(3px);">
                 <div class="input-group-append">
                     <button class="btn-primary" type="button" onclick="document.getElementById(\'qs_openrouter_api_key\').style.filter=\'blur(0px)\'; document.getElementById(\'qs_openrouter_api_key\').setAttribute(\'type\', \'text\');">Unhide</button>
                 </div>
             </div>
-            <small class="form-text">Paste your OpenRouter API key. <a href="https://openrouter.ai/keys" target="_blank">Create key</a></small>
+            <small class="form-text">Paste your OpenRouter API key. <a href="https://openrouter.ai/keys" target="_blank">Create key</a>' . ($openrouterConfigured ? ' A saved key is kept; to remove it, use Clear on the <a href="core/api_badge.php">API Keys</a> page.' : '') . '</small>
         </div>
       </section>';
 
@@ -625,18 +759,22 @@ foreach ($quickstartConf as $pname => $parms) {
             'gemini'       => 'Gemini',
             'azure'        => 'Azure',
             'inworld'      => 'Inworld',
+            'cartesia'     => 'Cartesia',
             'none'         => 'Disabled',
         ];
         $recommendedValues = [];
         if ($pname == "TTSFUNCTION") {
-            $parms["values"] = ["omnivoice","pockettts","chatterbox","xtts-fastapi","inworld"];
+            $parms["values"] = synth_quickstart_service_choices(
+                ["omnivoice","pockettts","chatterbox","xtts-fastapi","inworld"],
+                $quickstartActiveTtsDriver, $quickstartTtsConnector->getDriverOptions());
             if (in_array($quickstartActiveTtsDriver, $parms["values"], true)) {
                 $parms["currentValue"] = $quickstartActiveTtsDriver;
             }
             $recommendedValues = ["omnivoice", "pockettts", "chatterbox"];
             $parms["description"] = "Select the TTS service you wish to use. Recommended: OmniVoice, PocketTTS or Chatterbox. <br>You can install OmniVoice, PocketTTS, Chatterbox, XTTS and configure Inworld in SYNTH. For provider-specific settings and advanced endpoint editing, use the <a href='" . $webRoot . "/ui/core/tts_connectors.php' target='_blank'>TTS Connectors</a> page.";
         } else if ($pname == "STTFUNCTION") {
-            $parms["values"] = ["parakeet", "deepgram"];
+            $parms["values"] = synth_quickstart_service_choices(
+                ["parakeet", "deepgram"], $quickstartActiveSttDriver, $quickstartSttConnector->getDriverOptions());
             if (in_array($quickstartActiveSttDriver, $parms["values"], true)) {
                 $parms["currentValue"] = $quickstartActiveSttDriver;
             } else {
@@ -685,17 +823,16 @@ foreach ($quickstartConf as $pname => $parms) {
         echo "</select>";
 
         if ($pname == "STTFUNCTION") {
-            try { $deepgramRow = $db->fetchOne("SELECT api_key FROM core_api_badge WHERE lower(label)='deepgram' LIMIT 1"); } catch (Throwable $_e) { $deepgramRow = []; }
-            $deepgramKey = isset($deepgramRow["api_key"]) ? $deepgramRow["api_key"] : "";
+            $deepgramConfigured = synthQuickstartPresetKeyConfigured($db, 'deepgram');
             $showDG = ($parms["currentValue"] === "deepgram") ? "" : " style=\"display:none\"";
             echo "<div class='form-group' id='dg_api_wrap'".$showDG.">";
             echo "<label for='qs_deepgram_api_key'>Deepgram API Key</label>";
             echo "<div class='input-group'>";
-            echo "<input type='password' class='form-control' id='qs_deepgram_api_key' value='" . htmlspecialchars($deepgramKey) . "' style='filter: blur(3px);'>";
+            echo "<input type='password' class='form-control' id='qs_deepgram_api_key' value='' placeholder='" . ($deepgramConfigured ? $quickstartSavedKeyPlaceholder : 'Paste API key') . "' autocomplete='off' style='filter: blur(3px);'>";
             echo "<div class='input-group-append'>";
             echo "<button class='btn-primary' type='button' onclick=\"document.getElementById('qs_deepgram_api_key').style.filter='blur(0px)'; document.getElementById('qs_deepgram_api_key').setAttribute('type','text');\">Unhide</button>";
             echo "</div></div>";
-            echo "<small class='form-text'>Paste your Deepgram API key. <a href='https://console.deepgram.com/' target='_blank'>Create key</a></small>";
+            echo "<small class='form-text'>Paste your Deepgram API key. <a href='https://console.deepgram.com/' target='_blank'>Create key</a>" . ($deepgramConfigured ? " A saved key is kept; to remove it, use Clear on the <a href='core/api_badge.php'>API Keys</a> page." : "") . "</small>";
             echo "</div>";
             echo "<script>(function(){try{var s=document.getElementById('STTFUNCTION'); if(!s) return; var w=document.getElementById('dg_api_wrap'); var f=function(){ if(!w) return; w.style.display = (s.value==='deepgram') ? '' : 'none'; }; s.addEventListener('change', f); f();}catch(_e){}})();</script>";
         }
@@ -1238,8 +1375,9 @@ async function saveQuickstartAndDB(){
     const orKey = document.getElementById("qs_openrouter_api_key");
     const dgKey = document.getElementById("qs_deepgram_api_key");
     fd.append("qs_action", "api_badge_quicksave");
-    fd.append("openrouter_api_key", orKey ? orKey.value : "");
-    fd.append("deepgram_api_key", dgKey ? dgKey.value : "");
+    // Blank fields keep the saved keys.
+    fd.append("openrouter_api_key", orKey ? orKey.value.trim() : "");
+    fd.append("deepgram_api_key", dgKey ? dgKey.value.trim() : "");
     await postQuickstart(fd, "API key setup");
 
     // 2) Save profile metadata flags

@@ -36,6 +36,11 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
             $template = synth_fetch_bio_template($this->db(), $name, '', $baseid);
             self::assertSame($expected, $template['npc_name'] ?? null, $name);
             self::assertTrue(boolval($template['is_nonverbal_creature'] ?? false), $name);
+            require_once dirname(__DIR__,2).'/managers/PromptManager.php';
+            $character=new \Synth\Core\PlacedCharacter('creature-test',['display_name'=>$name],1,$template,[],[]);
+            $prompt=(new \Synth\Managers\PromptManager())->messages($character,[],[],'Hello.')[0]['content'];
+            self::assertStringContainsString($template['speechstyle'],$prompt,$name);
+            self::assertStringContainsString('Respect nonverbal speech restrictions.',$prompt,$name);
         }
     }
 
@@ -44,6 +49,44 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
         self::assertNull(synth_fetch_bio_template($this->db(), 'Deathclaw'));
         self::assertNull(synth_fetch_bio_template($this->db(), 'Dogmeat'));
         self::assertNull(synth_fetch_bio_template($this->db(), 'Protectron'));
+    }
+
+    public function testUnreadableTemplateLookupsFallThroughToTheNextAndThenToNoTemplate(): void
+    {
+        // Every lookup fails with a DBAL error except, once $prefixRow is set, the codename-prefix lookup (the last one tried).
+        $failure = new class('catalogue unavailable') extends RuntimeException implements \Doctrine\DBAL\Exception {};
+        $prefixRow = ['npc_name' => 'failsoft_probe_variant', 'is_nonverbal_creature' => false];
+        $connection = $this->createMock(\Doctrine\DBAL\Connection::class);
+        $connection->method('fetchAssociative')->willReturnCallback(static function (string $sql) use (&$prefixRow, $failure): array {
+            if ($prefixRow !== null && str_contains($sql, "\_%")) {
+                return $prefixRow;
+            }
+            throw $failure;
+        });
+        $entities = $this->createMock(\Doctrine\ORM\EntityManagerInterface::class);
+        $entities->method('getConnection')->willReturn($connection);
+        \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::inject(\Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::using($entities));
+        try {
+            // Reference and base mappings, refid and codename-or-name lookups all fail before the prefix lookup answers.
+            $template = synth_fetch_bio_template($this->db(), 'Failsoft Probe', 'Fallout4.esm|00F0FA11', 'Fallout4.esm|00F0FA12');
+            self::assertSame('failsoft_probe_variant', $template['npc_name'] ?? null);
+            $prefixRow = null;
+            self::assertNull(synth_fetch_bio_template($this->db(), 'Failsoft Probe', 'Fallout4.esm|00F0FA11', 'Fallout4.esm|00F0FA12'));
+
+            $broken = $this->createMock(\Doctrine\DBAL\Connection::class);
+            $broken->method('fetchAssociative')->willThrowException(new LogicException('programmer error'));
+            $brokenEntities = $this->createMock(\Doctrine\ORM\EntityManagerInterface::class);
+            $brokenEntities->method('getConnection')->willReturn($broken);
+            \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::inject(\Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::using($brokenEntities));
+            try {
+                synth_fetch_bio_template($this->db(), 'Failsoft Probe');
+                self::fail('A non-database error must not be swallowed as a missing template.');
+            } catch (LogicException $error) {
+                self::assertSame('programmer error', $error->getMessage());
+            }
+        } finally {
+            \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::inject(null);
+        }
     }
 
     public function testRuntimeBaseIdAndPluginResolveThroughLoadOrderIdentity(): void
@@ -66,12 +109,12 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
             'baseid' => 'Fallout4.esm|0001DB4C',
             'voice' => 'CreatureDeathclaw',
         ]);
-        $created = $db->fetchOne("SELECT * FROM synth.core_npc_master WHERE npc_name='Runtime Deathclaw'");
+        $created = $db->fetchOne("SELECT * FROM public.core_npc WHERE npc_name='Runtime Deathclaw'");
         self::assertSame('Fallout4.esm|0001DB4C', $created['base'] ?? null);
         self::assertNotSame('CreatureDeathclaw', $created['voiceid'] ?? null);
 
         $db->execQuery("
-            UPDATE synth.core_npc_master
+            UPDATE public.core_npc
             SET voiceid='manual_test_voice', npc_static_bio='Manual biography.', lock_profile=1,
                 extended_data=jsonb_build_object('voice_metadata', jsonb_build_object('source', 'manual'))
             WHERE npc_name='Runtime Deathclaw'
@@ -82,7 +125,7 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
         ]);
         $preserved = $db->fetchOne("
             SELECT voiceid, npc_static_bio, lock_profile, extended_data
-            FROM synth.core_npc_master WHERE npc_name='Runtime Deathclaw'
+            FROM public.core_npc WHERE npc_name='Runtime Deathclaw'
         ");
         self::assertSame('manual_test_voice', $preserved['voiceid'] ?? null);
         self::assertSame('Manual biography.', $preserved['npc_static_bio'] ?? null);
@@ -110,8 +153,8 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
                     md5(string_agg(npc_name || COALESCE(core, ''), '|' ORDER BY npc_name)
                         FILTER (WHERE npc_name NOT LIKE 'creature\\_%')) AS ordinary_hash,
                     count(*) FILTER (WHERE npc_name LIKE 'creature\\_%') AS creature_count,
-                    (SELECT count(*) FROM synth.bio_template_actor_map) AS mapping_count
-                FROM synth.bio_templates
+                    (SELECT count(*) FROM public.core_npc_biography_template_actor) AS mapping_count
+                FROM public.core_npc_biography_template
             ");
             return pg_fetch_assoc($result);
         };
@@ -125,19 +168,19 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
         self::assertGreaterThanOrEqual(70, intval($after['mapping_count']));
 
         $beforeCore = pg_fetch_result(
-            pg_query($connection, "SELECT core FROM synth.bio_templates WHERE npc_name='creature_deathclaw'"),
+            pg_query($connection, "SELECT core FROM public.core_npc_biography_template WHERE npc_name='creature_deathclaw'"),
             0,
             0
         );
         $failingSeed = str_replace(
             'COMMIT;',
-            "UPDATE synth.bio_templates SET core='rollback marker' WHERE npc_name='creature_deathclaw';\nSELECT 1/0;\nCOMMIT;",
+            "UPDATE public.core_npc_biography_template SET core='rollback marker' WHERE npc_name='creature_deathclaw';\nSELECT 1/0;\nCOMMIT;",
             $seed
         );
         self::assertFalse(@pg_query($connection, $failingSeed));
         pg_query($connection, 'ROLLBACK');
         $afterCore = pg_fetch_result(
-            pg_query($connection, "SELECT core FROM synth.bio_templates WHERE npc_name='creature_deathclaw'"),
+            pg_query($connection, "SELECT core FROM public.core_npc_biography_template WHERE npc_name='creature_deathclaw'"),
             0,
             0
         );

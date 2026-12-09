@@ -1,12 +1,16 @@
 <?php
+require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
 session_start();
 
 date_default_timezone_set('UTC');
 error_reporting(E_ALL);
-ini_set('display_errors', '1');
 
 $rootPath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
-require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
+// conf/conf.php is an optional operator override of the tracked sample (and the environment for the database).
+require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.sample.php");
+if (is_file($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php")) {
+    require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
+}
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
 
@@ -23,12 +27,7 @@ $webRoot = dirname(dirname($scriptPath));
 if ($webRoot == '/') $webRoot = '';
 $webRoot = rtrim($webRoot, '/');
 
-$conn = pg_connect(synthPgConnectionString($dbSettings));
-if (!$conn) {
-    http_response_code(500);
-    echo "<p>DB connection failed.</p>";
-    exit;
-}
+require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 
 $person = isset($_GET['person']) ? trim(urldecode($_GET['person'])) : '';
 if ($person === '') {
@@ -36,15 +35,13 @@ if ($person === '') {
     exit;
 }
 
-$result = pg_query_params($conn, "SELECT rowid, content, people, location, localts, gamets FROM {$schema}.diarylog WHERE people LIKE $1", ['%'.$person.'%']);
-$entries = [];
-if ($result) {
-    while ($row = pg_fetch_assoc($result)) { $entries[] = $row; }
+try {
+    $entries = \Synth\Core\DbManager\Dao\MemoryDao::current()->diaryBookEntries($person);
+} catch (\Throwable $error) {
+    $entries = [];
 }
 
 usort($entries, function($a, $b) { return ((int)$a['localts']) - ((int)$b['localts']); });
-
-pg_close($conn);
 
 $safeTitle = htmlspecialchars($person);
 $TITLE = 'The Diary of ' . $person;

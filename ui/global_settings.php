@@ -61,6 +61,13 @@ $gsSections = [
  [ 'name' => 'FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARY_INTERVAL', 'type' => 'integer' ],
  ],
  'Global Connectors' => [
+ [ 'name' => 'JEV_ACTIONS_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'CORE_CONNECTOR_DECISION', 'type' => 'foreign:core_llm_connector:id:label' ],
+ [ 'name' => 'JEV_ACTION_TIMEOUT_MS', 'type' => 'integer', 'min' => 50, 'max' => 750 ],
+ [ 'name' => 'JEV_ACTION_MIN_CONFIDENCE', 'type' => 'number' ],
+ [ 'name' => 'TWO_STEP_ACTIONS_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'CORE_CONNECTOR_TWO_STEP', 'type' => 'foreign:core_llm_connector:id:label' ],
+ [ 'name' => 'TWO_STEP_ACTION_TIMEOUT_MS', 'type' => 'integer', 'min' => 500, 'max' => 10000 ],
  [ 'name' => 'CORE_CONNECTOR_PLAYER', 'type' => 'foreign:core_llm_connector:id:label' ],
  [ 'name' => 'CORE_CONNECTOR_SUMMARY', 'type' => 'foreign:core_llm_connector:id:label' ],
  [ 'name' => 'CORE_CONNECTOR_MEDIUMTERM', 'type' => 'foreign:core_llm_connector:id:label' ],
@@ -76,6 +83,7 @@ $gsSections = [
  [ 'name' => 'INVENTORY_ITEMS_DESCRIPTIONS_ONLY', 'type' => 'boolean' ],
  [ 'name' => 'HIDE_AMBIENT_COMBAT', 'type' => 'boolean' ],
  [ 'name' => 'POWER_AWARENESS_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'CONDITION_CONTEXT_ENABLED', 'type' => 'boolean' ],
  [ 'name' => 'PROMPT_TIMESTAMP', 'type' => 'boolean' ],
  ],
  'Filters & Blacklists' => [
@@ -133,6 +141,13 @@ function pretty_label(string $flatName): string
  'CORE_CONNECTOR_SUMMARY' => 'Summaries',
  'CORE_CONNECTOR_MEDIUMTERM' => 'Middle Term Memory',
  'CORE_CONNECTOR_SCENECLASSIFIER' => 'Scene Classifier',
+ 'JEV_ACTIONS_ENABLED' => 'Jev Action Selection',
+ 'CORE_CONNECTOR_DECISION' => 'Jev Decision Connector',
+ 'JEV_ACTION_TIMEOUT_MS' => 'Jev Time Budget (ms)',
+ 'JEV_ACTION_MIN_CONFIDENCE' => 'Jev Minimum Confidence',
+ 'TWO_STEP_ACTIONS_ENABLED' => 'Two-Step Actions',
+ 'CORE_CONNECTOR_TWO_STEP' => 'Two-Step Action Connector',
+ 'TWO_STEP_ACTION_TIMEOUT_MS' => 'Two-Step Time Budget (ms)',
  'SCENE_CLASSIFIER_ENABLED' => 'Scene Classifier',
  'CORE_CONNECTOR_PROFILES' => 'Dynamic Profile',
  'CORE_CONNECTOR_DIRECTOR' => 'Director Mode',
@@ -204,6 +219,7 @@ function icon_for_field(string $flatName): string
  'INVENTORY_ITEMS_DESCRIPTIONS_ONLY' => '&#127890;',
  'HIDE_AMBIENT_COMBAT' => '&#128330;&#65039;',
  'POWER_AWARENESS_ENABLED' => '&#9876;&#65039;',
+ 'CONDITION_CONTEXT_ENABLED' => '&#129657;',
  'PROMPT_TIMESTAMP' => '&#128336;',
  'COMPACT_NPC_CONTEXT_HISTORY' => '&#128476;&#65039;',
  'SHORT_TERM_MEMORY_IN_COMPACT_CHAT' => '&#128450;&#65039;',
@@ -303,7 +319,7 @@ function current_value(string $flatName, array $rowMap = [])
   $default = $definition['default'] ?? '';
  }
  if (empty($rowMap)) {
-  global $generalSettingRowMap;
+  $generalSettingRowMap = &\Synth\Bootstrap::ref('generalSettingRowMap');
   if (isset($generalSettingRowMap) && is_array($generalSettingRowMap)) {
   $rowMap = $generalSettingRowMap;
   }
@@ -347,7 +363,14 @@ function normalize_posted_value(string $type, $posted)
  return trim(strval($posted));
 }
 
-$generalSettingRows = synthGetAllGeneralSettings();
+// Settings are read and written through ConfigManager; the posted names come from the page's own field list.
+require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
+$gsConfig = \Synth\Managers\ConfigManager\ConfigManager::forSession(\Synth\Bootstrap::db());
+try {
+ $generalSettingRows = $gsConfig->all('general');
+} catch (\Throwable $e) {
+ $generalSettingRows = [];
+}
 $generalSettingRowMap = [];
 foreach ($generalSettingRows as $row) {
  if (is_array($row) && isset($row['id'])) {
@@ -361,7 +384,7 @@ $filterBrowseFieldConfigs = filter_browse_field_configs();
 
 $foreignOptions = [];
 try {
- $foreignOptions['core_llm_connector:id:label'] = $GLOBALS["db"]->fetchAll("SELECT id, label FROM core_llm_connector ORDER BY LOWER(label) ASC, id ASC");
+ $foreignOptions['core_llm_connector:id:label'] = \Synth\Core\DbManager\Dao\LlmConnectorDao::current(\Synth\Bootstrap::db())->labelOptions();
 } catch (\Throwable $e) {
  $foreignOptions['core_llm_connector:id:label'] = [];
 }
@@ -386,7 +409,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  }
 
  $description = current_description($name, $generalSettingRowMap);
- if (!synthSetGeneralSetting($name, $value, $description)) {
+ if (!$gsConfig->set('general', $name, $value, $description)) {
  $didSave = false;
  }
  $savedValues[$name] = $value;
@@ -401,7 +424,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  foreach ($specialBooleans as $name) {
  $value = normalize_posted_value('boolean', $_POST[$name] ?? 'false');
  $description = current_description($name, $generalSettingRowMap);
- if (!synthSetGeneralSetting($name, $value, $description)) {
+ if (!$gsConfig->set('general', $name, $value, $description)) {
  $didSave = false;
  }
  $savedValues[$name] = $value;
@@ -415,12 +438,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  'enabled_nearby_actor_subsections' => array_values(array_map('strval', $_POST['prompt_context_enabled_nearby_actor_subsections'] ?? [])),
  ]);
  $promptContextDescription = current_description('PROMPT_CONTEXT_OPTIONS', $generalSettingRowMap);
- if (!synthSetGeneralSetting('PROMPT_CONTEXT_OPTIONS', $postedPromptContextOptions, $promptContextDescription)) {
+ if (!$gsConfig->set('general', 'PROMPT_CONTEXT_OPTIONS', $postedPromptContextOptions, $promptContextDescription)) {
  $didSave = false;
  }
 
  $memoryCompatDescription = current_description('FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', $generalSettingRowMap);
- if (!synthSetGeneralSetting('FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', true, $memoryCompatDescription)) {
+ if (!$gsConfig->set('general', 'FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', true, $memoryCompatDescription)) {
  $didSave = false;
  }
 
@@ -1281,6 +1304,8 @@ body .settings-tabs .settings-tab.is-active {
  grid-template-columns: 1fr;
  }
 }
+.gs-scope-tag { display:inline-block; margin-left:6px; padding:0 6px; border-radius:999px; border:1px solid #4a4a4a; color:#9fb1c9; font-size:11px; font-weight:400; line-height:17px; vertical-align:middle; white-space:nowrap; }
+.gs-scope-tag.is-global { border-color:#7a6a4a; color:#d8c08a; }
 </style><main><div class="page-header"><div class="page-header-row"><h1 class="gs-title">Global Settings</h1><div class="page-header-actions"><button type="button" id="global_connector_test_btn" class="btn-action-blue">Test Global Connectors</button><button type="submit" class="btn-save-green" name="save_all" value="1" form="gs_form">Save All</button></div></div></div><div class="gs-presets" id="gs-presets" data-endpoint="<?php echo htmlspecialchars($webRoot); ?>/ui/api/global_settings_presets.php"><div class="gs-presets-row"><label class="gs-presets-label" for="gs-preset-select">Preset</label><select class="gs-presets-select" id="gs-preset-select" aria-describedby="gs-preset-desc" disabled><option value="">Loading presets...</option></select><div class="gs-presets-actions"><button type="button" class="btn-primary gs-presets-btn" id="gs-preset-apply" disabled>Apply</button><button type="button" class="gs-presets-btn" id="gs-preset-save" disabled>Save New</button><button type="button" class="gs-presets-btn" id="gs-preset-overwrite" disabled>Overwrite</button><button type="button" class="gs-presets-btn" id="gs-preset-retry" hidden>Retry</button><button type="button" class="gs-presets-help" id="gs-preset-help" aria-expanded="false" aria-controls="gs-preset-help-text" title="How presets work">?<span class="gs-presets-sr">How presets work</span></button></div></div><p class="gs-presets-desc" id="gs-preset-desc"></p><p class="gs-presets-help-text" id="gs-preset-help-text" hidden>Presets store global toggles, limits and context selections. Prompts, service URLs, connectors and profiles stay unchanged. Save New and Overwrite only save the preset; Apply updates active settings and reloads the page.</p><p class="gs-presets-status" id="gs-preset-status" role="status" aria-live="polite"></p><p class="gs-presets-error" id="gs-preset-error" role="alert" hidden></p></div><?php if ($saveSuccess): ?><div class="result-ok" style="margin-bottom: 16px;">Global settings saved to the database.</div><?php endif; ?><div class="settings-tabs" role="tablist" aria-label="Global settings categories"><?php foreach ($settingsTabs as $tabId => $tabLabel): ?><button type="button" class="settings-tab<?php echo $tabId === 'prompt-rechat' ? ' is-active' : ''; ?>" id="settings-tab-<?php echo htmlspecialchars($tabId); ?>" role="tab" aria-selected="<?php echo $tabId === 'prompt-rechat' ? 'true' : 'false'; ?>" aria-controls="<?php echo htmlspecialchars($tabControlPanels[$tabId]); ?>" data-settings-tab="<?php echo htmlspecialchars($tabId); ?>"><?php echo htmlspecialchars($tabLabel); ?></button><?php endforeach; ?></div><form method="post" action="" id="gs_form"><div class="content-grid"><?php foreach ($gsSections as $sectionTitle => $fields): ?><?php $sectionTab = $sectionTabs[$sectionTitle] ?? 'general'; $isInitialTab = $sectionTab === 'prompt-rechat'; $sectionClasses = 'content-section' . ($sectionTitle === 'Global Connectors' ? ' connector-section' : ''); ?><div class="<?php echo htmlspecialchars($sectionClasses); ?>" id="settings-panel-<?php echo htmlspecialchars($sectionTab); ?>-<?php echo htmlspecialchars(preg_replace('/[^a-z0-9]+/i', '-', strtolower($sectionTitle))); ?>" role="tabpanel" aria-labelledby="settings-tab-<?php echo htmlspecialchars($sectionTab); ?>" data-settings-panel="<?php echo htmlspecialchars($sectionTab); ?>" <?php echo $isInitialTab ? '' : 'hidden'; ?>><h2><?php echo htmlspecialchars($sectionTitle); ?></h2><div class="provider-grid"><?php if ($sectionTitle === $promptContextSectionTitle): ?><div class="prompt-context-wrap"><?php foreach ($promptContextCatalog as $bucket => $options): ?><div class="prompt-context-group"><h3><?php echo htmlspecialchars(prompt_context_bucket_title($bucket)); ?></h3><div class="prompt-context-grid"><?php foreach ($options as $optionId => $meta): ?><?php
  $checked = in_array($optionId, $currentPromptContextOptions[$bucket] ?? [], true);
  $inputName = 'prompt_context_' . $bucket . '[]';
@@ -1305,7 +1330,12 @@ body .settings-tabs .settings-tab.is-active {
  $schemaDefinition = synthGetSchemaDefinition($fieldName);
  $isReadonly = isset($schemaDefinition['readonly']) && $schemaDefinition['readonly'] === true;
  $readonlyAttr = $isReadonly ? 'readonly' : '';
- ?><div class="provider-card<?php echo isset($filterBrowseFieldConfigs[$fieldName]) ? ' filter-setting-card' : ''; ?>"><div class="provider-head"><div class="provider-title"><div class="provider-icon"><?php echo icon_for_field($fieldName); ?></div><div><?php echo htmlspecialchars($label); ?></div><?php if ($fieldType === 'boolean'): ?><div class="provider-toggle"><input type="hidden" name="<?php echo htmlspecialchars($fieldName); ?>" value="false"><input type="checkbox" name="<?php echo htmlspecialchars($fieldName); ?>" value="true" <?php echo ($current ? 'checked' : ''); ?><?php echo $isReadonly ? 'disabled' : ''; ?>></div><?php endif; ?><?php if ($fieldName === 'RELLLM_CONNECTOR'): ?><div class="provider-toggle"><input type="hidden" name="RELATIONSHIP_SYSTEM_ENABLED" value="false"><input type="checkbox" name="RELATIONSHIP_SYSTEM_ENABLED" value="true" <?php echo (current_value('RELATIONSHIP_SYSTEM_ENABLED') ? 'checked' : ''); ?> title="Enable/Disable Relationship System"></div><?php endif; ?><?php if ($fieldName === 'CORE_CONNECTOR_SCENECLASSIFIER'): ?><div class="provider-toggle"><input type="hidden" name="SCENE_CLASSIFIER_ENABLED" value="false"><input type="checkbox" name="SCENE_CLASSIFIER_ENABLED" value="true" <?php echo (current_value('SCENE_CLASSIFIER_ENABLED') ? 'checked' : ''); ?> title="Enable/Disable Scene Classifier"></div><?php endif; ?><?php if ($fieldName === 'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM'): ?><div class="provider-toggle"><input type="hidden" name="WORLDKNOWLEDGE_CUSTOM" value="false"><input type="checkbox" name="WORLDKNOWLEDGE_CUSTOM" value="true" <?php echo (current_value('WORLDKNOWLEDGE_CUSTOM') ? 'checked' : ''); ?> title="Enable/Disable Custom WorldKnowledge LLM"></div><?php endif; ?></div></div><div class="provider-body"><?php if ($fieldType === 'boolean'): ?><?php elseif ($fieldType === 'integer'): ?><?php $min = isset($field['min']) ? intval($field['min']) : null; $max = isset($field['max']) ? intval($field['max']) : null; ?><input type="number" name="<?php echo htmlspecialchars($fieldName); ?>" value="<?php echo htmlspecialchars(strval($current)); ?>" <?php echo ($min !== null ? 'min="' . $min . '"' : ''); ?><?php echo ($max !== null ? 'max="' . $max . '"' : ''); ?> step="1" <?php echo $readonlyAttr; ?>><?php elseif ($fieldType === 'number'): ?><input type="number" step="0.01" name="<?php echo htmlspecialchars($fieldName); ?>" value="<?php echo htmlspecialchars(strval($current)); ?>" <?php echo $readonlyAttr; ?>><?php elseif ($fieldType === 'longstring'): ?><?php if (isset($filterBrowseFieldConfigs[$fieldName])): ?><?php $browseConfig = $filterBrowseFieldConfigs[$fieldName]; ?><div class="filter-browse-wrap"><textarea name="<?php echo htmlspecialchars($fieldName); ?>" rows="4" <?php echo $readonlyAttr; ?>><?php echo htmlspecialchars(strval($current)); ?></textarea><?php if (!$isReadonly): ?><button
+ if (!isset($gsOverridableIds)) {
+  $gsOverridableIds = array_flip(array_keys(synthGetOverrideableGeneralSettingsCatalog()));
+  $gsGlobalOnlyIds = array_flip(synthGetGlobalOnlySettingIds());
+ }
+ $scopeTag = isset($gsOverridableIds[$fieldName]) ? 'Profile/NPC can override' : (isset($gsGlobalOnlyIds[$fieldName]) ? 'Global only' : '');
+ ?><div class="provider-card<?php echo isset($filterBrowseFieldConfigs[$fieldName]) ? ' filter-setting-card' : ''; ?>"><div class="provider-head"><div class="provider-title"><div class="provider-icon"><?php echo icon_for_field($fieldName); ?></div><div><?php echo htmlspecialchars($label); ?><?php if ($scopeTag !== ''): ?> <span class="gs-scope-tag<?php echo $scopeTag === 'Global only' ? ' is-global' : ''; ?>" title="<?php echo $scopeTag === 'Global only' ? 'Read from the global settings only; profile and NPC overrides do not apply.' : 'Profiles and NPCs may replace this value; clearing their override inherits it again.'; ?>"><?php echo htmlspecialchars($scopeTag); ?></span><?php endif; ?></div><?php if ($fieldType === 'boolean'): ?><div class="provider-toggle"><input type="hidden" name="<?php echo htmlspecialchars($fieldName); ?>" value="false"><input type="checkbox" name="<?php echo htmlspecialchars($fieldName); ?>" value="true" <?php echo ($current ? 'checked' : ''); ?><?php echo $isReadonly ? 'disabled' : ''; ?>></div><?php endif; ?><?php if ($fieldName === 'RELLLM_CONNECTOR'): ?><div class="provider-toggle"><input type="hidden" name="RELATIONSHIP_SYSTEM_ENABLED" value="false"><input type="checkbox" name="RELATIONSHIP_SYSTEM_ENABLED" value="true" <?php echo (current_value('RELATIONSHIP_SYSTEM_ENABLED') ? 'checked' : ''); ?> title="Enable/Disable Relationship System"></div><?php endif; ?><?php if ($fieldName === 'CORE_CONNECTOR_SCENECLASSIFIER'): ?><div class="provider-toggle"><input type="hidden" name="SCENE_CLASSIFIER_ENABLED" value="false"><input type="checkbox" name="SCENE_CLASSIFIER_ENABLED" value="true" <?php echo (current_value('SCENE_CLASSIFIER_ENABLED') ? 'checked' : ''); ?> title="Enable/Disable Scene Classifier"></div><?php endif; ?><?php if ($fieldName === 'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM'): ?><div class="provider-toggle"><input type="hidden" name="WORLDKNOWLEDGE_CUSTOM" value="false"><input type="checkbox" name="WORLDKNOWLEDGE_CUSTOM" value="true" <?php echo (current_value('WORLDKNOWLEDGE_CUSTOM') ? 'checked' : ''); ?> title="Enable/Disable Custom WorldKnowledge LLM"></div><?php endif; ?></div></div><div class="provider-body"><?php if ($fieldType === 'boolean'): ?><?php elseif ($fieldType === 'integer'): ?><?php $min = isset($field['min']) ? intval($field['min']) : null; $max = isset($field['max']) ? intval($field['max']) : null; ?><input type="number" name="<?php echo htmlspecialchars($fieldName); ?>" value="<?php echo htmlspecialchars(strval($current)); ?>" <?php echo ($min !== null ? 'min="' . $min . '"' : ''); ?><?php echo ($max !== null ? 'max="' . $max . '"' : ''); ?> step="1" <?php echo $readonlyAttr; ?>><?php elseif ($fieldType === 'number'): ?><input type="number" step="0.01" name="<?php echo htmlspecialchars($fieldName); ?>" value="<?php echo htmlspecialchars(strval($current)); ?>" <?php echo $readonlyAttr; ?>><?php elseif ($fieldType === 'longstring'): ?><?php if (isset($filterBrowseFieldConfigs[$fieldName])): ?><?php $browseConfig = $filterBrowseFieldConfigs[$fieldName]; ?><div class="filter-browse-wrap"><textarea name="<?php echo htmlspecialchars($fieldName); ?>" rows="4" <?php echo $readonlyAttr; ?>><?php echo htmlspecialchars(strval($current)); ?></textarea><?php if (!$isReadonly): ?><button
  type="button"
  class="btn-filter-browse js-filter-browse"
  data-field="<?php echo htmlspecialchars($fieldName); ?>"

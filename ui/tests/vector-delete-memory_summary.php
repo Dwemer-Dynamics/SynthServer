@@ -1,5 +1,10 @@
 <?php
 
+// Deletes every memory summary: only a confirmed same-origin POST carrying the dashboard form token, refused
+// before bootstrap otherwise.
+require_once(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+synthManagementRequirePostToken("Use Delete All Memory Summaries on the Memories page and confirm it.");
+
 require_once(__DIR__.DIRECTORY_SEPARATOR."../profile_loader.php");
 
 $TITLE = "Delete Memory Summaries";
@@ -29,7 +34,7 @@ echo '<link rel="stylesheet" type="text/css" href="../css/main.css">';
 echo '<main style="padding-top: 20px; padding-left: 20px; padding-right: 20px;">';
 
 try {
- $GLOBALS["db"]->execQuery("DELETE FROM synth.memory_summary");
+ \Synth\Bootstrap::db()->execQuery("DELETE FROM public.core_memory WHERE source_type='summary'");
  echo "<h1>All entries in the memory summary table have been deleted successfully.</h1>";
 } catch (Throwable $e) {
  echo "<h1>Error deleting entries from memory summary: " . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . "</h1>";

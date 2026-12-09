@@ -14,10 +14,6 @@ require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "data_function
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php";
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "dynamic_update_util.php";
-require_once $aiProfileEnginePath . "lib/core/npc_master.class.php";
-require_once $aiProfileEnginePath . "lib/core/core_profiles.class.php";
-require_once $aiProfileEnginePath . "lib/core/api_badge.class.php";
-require_once $aiProfileEnginePath . "lib/core/llm_connector.class.php";
 require_once $aiProfileEnginePath . "lib" . DIRECTORY_SEPARATOR . "lazy_xml.php";
 require_once __DIR__ . DIRECTORY_SEPARATOR . "ai_profile_generation_helper.php";
 
@@ -99,7 +95,7 @@ function aiProfileShouldAttemptAutofill(array $currentNpcData, NpcMaster $npcMas
 function aiProfileGetAutofillTrigger(array $currentNpcData, NpcMaster $npcMaster): int
 {
     $extended = $npcMaster->getExtendedData($currentNpcData);
-    $trigger = intval($extended['auto_profile_trigger'] ?? ($GLOBALS['AUTOFILL_CUSTOM_PROFILES_TRIGGER'] ?? 20));
+    $trigger = intval($extended['auto_profile_trigger'] ?? (\Synth\Bootstrap::config('AUTOFILL_CUSTOM_PROFILES_TRIGGER') ?? 20));
     return max(10, min(100, $trigger));
 }
 
@@ -107,7 +103,7 @@ function aiProfileLoadPromptTemplate($db): string
 {
     $profilePrompt = null;
     try {
-        $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'character_profile_generation'");
+        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('character_profile_generation');
         if ($promptData) {
             $profilePrompt = !empty($promptData['custom_prompt']) ? $promptData['custom_prompt'] : $promptData['default_prompt'];
         }
@@ -253,12 +249,12 @@ function aiProfileGenerate(array $options): array
     if (isset($options['connector_id']) && trim((string)$options['connector_id']) !== '') {
         $connectorId = intval($options['connector_id']);
     } elseif ($source === 'auto') {
-        $connectorId = intval($GLOBALS['CORE_CONNECTOR_DIARY'] ?? 0);
+        $connectorId = intval(\Synth\Bootstrap::config('CORE_CONNECTOR_DIARY') ?? 0);
         if ($connectorId <= 0) {
-            $connectorId = intval($GLOBALS['CORE_CONNECTOR_PROFILES'] ?? 0);
+            $connectorId = intval(\Synth\Bootstrap::config('CORE_CONNECTOR_PROFILES') ?? 0);
         }
     } else {
-        $connectorId = intval($GLOBALS['CORE_CONNECTOR_PROFILES'] ?? 0);
+        $connectorId = intval(\Synth\Bootstrap::config('CORE_CONNECTOR_PROFILES') ?? 0);
     }
     $currentConnectorData = $connector->getById($connectorId);
     if (!$currentConnectorData) {
@@ -274,17 +270,16 @@ function aiProfileGenerate(array $options): array
     $connector->setOldGlobals($currentConnectorData);
     $npcMaster->setOldGlobalsFromCurrentNpcData($currentNpcData);
 
-    $GLOBALS['SYNTH_NAME'] = $name;
-    $GLOBALS["SCRIPTLINE_EXPRESSION"] = "";
-    $GLOBALS["SCRIPTLINE_LISTENER"] = "";
-    $GLOBALS["SCRIPTLINE_ANIMATION"] = "";
+    \Synth\Bootstrap::set('SYNTH_NAME', $name);
+    \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', "");
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', "");
+    \Synth\Bootstrap::set('SCRIPTLINE_ANIMATION', "");
 
-    $res = $db->fetchAll("select max(gamets) as last_gamets from eventlog");
-    $res2 = $db->fetchAll("select max(ts) as ts from eventlog where gamets='{$res[0]["last_gamets"]}'");
-    $last_gamets = $res[0]["last_gamets"] + 1;
+    $latestPosition = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestPosition();
+    $last_gamets = $latestPosition["last_gamets"] + 1;
     $gameRequest = ["inputtext", "0", $last_gamets, $name];
-    $last_ts = $res2[0]["ts"] ?? time();
-    $GLOBALS['gameRequest'] = $gameRequest;
+    $last_ts = $latestPosition["ts"] ?? time();
+    \Synth\Bootstrap::set('gameRequest', $gameRequest);
 
     $dynamicBiography = buildDynamicBiography($GLOBALS);
     $extendedData = $npcMaster->getExtendedData($currentNpcData);
@@ -324,7 +319,7 @@ function aiProfileGenerate(array $options): array
     if (empty($buffer)) {
         $lastError = '';
         try {
-            $auditResult = $db->fetchOne("SELECT result, url, connector FROM audit_request ORDER BY id DESC LIMIT 1");
+            $auditResult = \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->latest();
             if ($auditResult && strpos($auditResult['result'], 'ERROR') === 0) {
                 $lastError = $auditResult['result'];
             }

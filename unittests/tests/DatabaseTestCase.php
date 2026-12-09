@@ -10,7 +10,7 @@ abstract class DatabaseTestCase extends TestCase
     protected static string $testDatabaseBkpName = "testdb_bkp";
     protected string $testNPCName = "Unit Test";
 
-    private static function connectToAdminDatabase()
+    protected static function connectToAdminDatabase()
     {
         $connection = pg_connect(
             "host=localhost dbname=postgres user=dwemer password=dwemer",
@@ -23,7 +23,7 @@ abstract class DatabaseTestCase extends TestCase
     }
 
     // Prevent DROP DATABASE from terminating a stale process-shared fixture handle.
-    private static function resetSharedTestConnection(): void
+    protected static function resetSharedTestConnection(): void
     {
         if (class_exists('sql') && method_exists('sql', 'resetConnection')) {
             sql::resetConnection();
@@ -54,6 +54,8 @@ abstract class DatabaseTestCase extends TestCase
 
     public function setUp(): void
     {
+        require_once __DIR__ . '/DaoTestDoubles.php';
+        DaoTestDoubles::forgetBooted();
         $this->copyTestDB();
         $GLOBALS['SEMAPHORES_TIMEOUT'] = 1;
         // main.php is required from test-method scope, so initialize the stream
@@ -87,20 +89,103 @@ abstract class DatabaseTestCase extends TestCase
         $this->tearDownConfFile();
     }
 
+    // API keys live in the shared dwemer store, which has no place in the unit database. The fixture is a disposable
+    // PostgreSQL database holding just the columns of api_keys SYNTH uses (the real schema is the CHIM 4 server's shared
+    // migrations), emptied for every test and holding the one OpenRouter test key the connector tests expect.
+    private function useSharedKeyStoreFixture($db): void
+    {
+        require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/ApiBadgeRepository.php';
+        $admin = pg_connect('host=localhost dbname=postgres user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        if (!pg_fetch_row(pg_query($admin, "SELECT 1 FROM pg_database WHERE datname = 'dwemer_unit_keys'"))) {
+            pg_query($admin, 'CREATE DATABASE dwemer_unit_keys');
+        }
+        pg_close($admin);
+        $shared = pg_connect('host=localhost dbname=dwemer_unit_keys user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        pg_query($shared, "CREATE TABLE IF NOT EXISTS public.api_keys (key_id uuid PRIMARY KEY, provider varchar(32) NOT NULL, label varchar(64) NOT NULL,
+            origin varchar(300) NOT NULL, status varchar(8) NOT NULL DEFAULT 'active', nonce bytea, ciphertext bytea, revision bigint NOT NULL DEFAULT 1,
+            created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), deleted_at timestamptz, secret text)");
+        pg_query($shared, 'TRUNCATE public.api_keys');
+        pg_close($shared);
+        \Synth\Core\ApiBadgeRepository::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
+            ['host' => 'localhost', 'port' => '5432', 'dbname' => 'dwemer_unit_keys', 'user' => 'dwemer', 'password' => 'dwemer']));
+        (new \Synth\Core\ApiBadgeRepository($db))->add('OpenRouter', 'openrouterjson_key');
+    }
+
     private function setUpDatabaseDefaults(): void
     {
         $db = new sql();
-        $db->updateRow('core_api_badge', ['api_key' => 'openrouterjson_key'], 'id=1');
-        $db->execQuery('UPDATE synth.core_profiles SET tts_connector_id = NULL');
-        $db->upsertRowOnConflict('general_settings', [
-            'id' => 'SCENE_CLASSIFIER_ENABLED',
-            'value' => 'false',
+        $this->useSharedKeyStoreFixture($db);
+        $db->execQuery('UPDATE public.core_profiles SET tts_connector_id = NULL');
+        $db->upsertRowOnConflict('core_config_setting', [
+            'scope' => 'general', 'config_key' => 'SCENE_CLASSIFIER_ENABLED',
+            'config_value' => 'false',
             'description' => 'Disabled in automated tests to prevent external LLM requests.',
-        ], 'id');
+        ], 'scope, config_key');
         $db->close();
     }
 
+    // The shared fixture is the install a new deployment gets: an empty database installed by the baseline migration
+    // through the real tools/bootstrap-database.php, run in a child process so no per-process cache hides a step.
     public static function createTestDB(): void
+    {
+        self::recreateEmptyTestDatabase();
+        self::resetSharedTestConnection();
+        self::bootstrapTestDatabase();
+        self::loadTestRuntime();
+        self::snapshotTestDatabaseAsFixture();
+    }
+
+    // Runs tools/bootstrap-database.php against testdb (and nothing else) and fails the test on any error.
+    protected static function bootstrapTestDatabase(): void
+    {
+        $process = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/tools/bootstrap-database.php'],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
+            array_merge(getenv(), ['SYNTH_DB_HOST' => 'localhost', 'SYNTH_DB_PORT' => '5432', 'SYNTH_DB_NAME' => self::$testDatabaseName,
+                'SYNTH_DB_USER' => 'dwemer', 'SYNTH_DB_PASSWORD' => 'dwemer']));
+        if (!is_resource($process)) {
+            self::fail('Failed to start the test database bootstrap.');
+        }
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $exit = proc_close($process);
+        if ($exit !== 0 || str_contains($output, '[error]')) {
+            self::fail("The test database bootstrap failed (exit {$exit}): {$output}");
+        }
+    }
+
+    // The test sql adapter and the sample configuration the tests run with.
+    protected static function loadTestRuntime(): void
+    {
+        $path = __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..";
+        require_once($path.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."runtime_bootstrap.php");
+        require_once($path.DIRECTORY_SEPARATOR."tests".DIRECTORY_SEPARATOR."Fixtures".DIRECTORY_SEPARATOR."phpunit.class.php");
+
+        // Mirror runtime bootstrap: load and import defaults before managed-setting seeds run.
+        require($path.DIRECTORY_SEPARATOR."conf".DIRECTORY_SEPARATOR."conf.sample.php");
+        synthRuntimeImportConfigVariables(get_defined_vars());
+    }
+
+    // Replaces the per-test fixture with a clone of testdb.
+    protected static function snapshotTestDatabaseAsFixture(): void
+    {
+        self::resetSharedTestConnection();
+        // Clone from an administrative connection. PostgreSQL cannot clone the
+        // database used by the current connection.
+        $mainConnection = self::connectToAdminDatabase();
+        $dropResult = pg_query($mainConnection, "DROP DATABASE IF EXISTS ".self::$testDatabaseBkpName." WITH (FORCE)");
+        if (!$dropResult) {
+            self::fail("Failed to drop test database: " . pg_last_error($mainConnection));
+        }
+        $createResult = pg_query($mainConnection, "CREATE DATABASE ".self::$testDatabaseBkpName." WITH TEMPLATE ".self::$testDatabaseName);
+        if (!$createResult) {
+            self::fail("Failed to create test database fixture: " . pg_last_error($mainConnection));
+        }
+        self::configureTestDatabase($mainConnection, self::$testDatabaseBkpName);
+        pg_close($mainConnection);
+    }
+
+    // A new, empty UTF-8 testdb: no schema besides public, no extension, no object.
+    protected static function recreateEmptyTestDatabase(): void
     {
         self::resetSharedTestConnection();
         // Connect to the main database
@@ -108,10 +193,6 @@ abstract class DatabaseTestCase extends TestCase
 
         // Drop the test database if it already exists
         $dropResult = pg_query($mainConnection, "DROP DATABASE IF EXISTS ".self::$testDatabaseName." WITH (FORCE)");
-        if (!$dropResult) {
-            self::fail("Failed to drop test database: " . pg_last_error($mainConnection));
-        }
-        $dropResult = pg_query($mainConnection, "DROP DATABASE IF EXISTS ".self::$testDatabaseBkpName." WITH (FORCE)");
         if (!$dropResult) {
             self::fail("Failed to drop test database: " . pg_last_error($mainConnection));
         }
@@ -127,63 +208,8 @@ abstract class DatabaseTestCase extends TestCase
         self::configureTestDatabase($mainConnection, self::$testDatabaseName);
 
         pg_close($mainConnection);
-
-        // Connect to the new test database
-        $connString = "host=localhost dbname=".self::$testDatabaseName." user=dwemer password=dwemer";
-        $testConnection = pg_connect($connString, PGSQL_CONNECT_FORCE_NEW);
-        if (!$testConnection) {
-            self::fail("Failed to connect to the newly created test database.");
-        }
-        // Drop and recreate database
-        $Q[]="DROP SCHEMA IF EXISTS public CASCADE";
-        $Q[]="DROP EXTENSION IF EXISTS vector CASCADE";
-        $Q[]="CREATE SCHEMA public";
-        $Q[]="CREATE EXTENSION vector";
-        foreach ($Q as $QS) {
-            $r = pg_query($testConnection, $QS);
-            if (!$r) {
-                self::fail("Failed to initialize test database schema: " . pg_last_error($testConnection));
-            }
-        }
-
-        // Import the base SQL through the active PostgreSQL connection so tests do not
-        // depend on a platform-specific psql executable being available on PATH.
-        $path = __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..";
-        $sqlFile = $path.DIRECTORY_SEPARATOR."data".DIRECTORY_SEPARATOR."database_default.sql";
-        $sql = file_get_contents($sqlFile);
-        if ($sql === false) {
-            self::fail("Failed to read base SQL file: $sqlFile");
-        }
-        $importResult = pg_query($testConnection, $sql);
-        if (!$importResult) {
-            self::fail("Failed to import base SQL file: " . pg_last_error($testConnection));
-        }
-        pg_close($testConnection);
-
-        require_once($path.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."runtime_bootstrap.php");
-        require_once($path.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."phpunit.class.php");
-
-        // Mirror runtime bootstrap: load and import defaults before managed-setting seeds run.
-        require($path.DIRECTORY_SEPARATOR."conf".DIRECTORY_SEPARATOR."conf.sample.php");
-        synthRuntimeImportConfigVariables(get_defined_vars());
-        $db = new sql();
-        $GLOBALS["db"] = $db;
-        require($path.DIRECTORY_SEPARATOR."debug".DIRECTORY_SEPARATOR."db_updates.php");
-
-        $db->close();
-        unset($db);
-        unset($GLOBALS["db"]);
-
-        // Clone from an administrative connection. PostgreSQL cannot clone the
-        // database used by the current connection.
-        $mainConnection = self::connectToAdminDatabase();
-        $createResult = pg_query($mainConnection, "CREATE DATABASE ".self::$testDatabaseBkpName." WITH TEMPLATE ".self::$testDatabaseName);
-        if (!$createResult) {
-            self::fail("Failed to create test database fixture: " . pg_last_error($mainConnection));
-        }
-        self::configureTestDatabase($mainConnection, self::$testDatabaseBkpName);
-        pg_close($mainConnection);
     }
+
 
     public function copyTestDB(): void
     {

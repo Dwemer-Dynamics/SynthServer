@@ -3,13 +3,16 @@
 require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "player_tts_helpers.php");
 
 $cleaned_dialogue = synthExtractPlayerTtsDialogueLine($gameRequest[3] ?? '');
+// Auto Chat publishes its exact accepted line, never a re-extraction of the derived payload.
+$autoChatLine = synth_autochat_line();
+if ($autoChatLine !== null) $cleaned_dialogue = $autoChatLine['text'];
 
 if (!function_exists('emitPlayerTextOnlySpeechLine')) {
     function emitPlayerTextOnlySpeechLine($line)
     {
         $subtitle = (string)$line;
         if (function_exists('formatPlayerSubtitleText')) {
-            $subtitle = formatPlayerSubtitleText($subtitle, $GLOBALS["PLAYER_NAME"] ?? null);
+            $subtitle = formatPlayerSubtitleText($subtitle, \Synth\Bootstrap::config("PLAYER_NAME") ?? null);
         } else {
             $subtitle = str_replace(["\r", "\n", "|"], " ", $subtitle);
             $subtitle = trim(preg_replace('/\s+/', ' ', $subtitle));
@@ -29,7 +32,7 @@ if (!function_exists('emitPlayerTextOnlySpeechLine')) {
                 "volume" => 1.0,
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL;
-        $GLOBALS["DEBUG_DATA"]["OUTPUT_LOG"] = $outputLine;
+        \Synth\Bootstrap::setAt('DEBUG_DATA', "OUTPUT_LOG", $outputLine);
         $outputToPluginLog = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "log" . DIRECTORY_SEPARATOR . "output_to_plugin.log";
         Logger::rotateLogIfTooLarge($outputToPluginLog);
         Logger::debug("[plugin-output] queued player text-only line" . Logger::formatContext([
@@ -43,7 +46,7 @@ if (!function_exists('generatePlayerTtsCacheOnly')) {
     function generatePlayerTtsCacheOnly($line)
     {
         $subtitle = function_exists('formatPlayerSubtitleText')
-            ? formatPlayerSubtitleText($line, $GLOBALS["PLAYER_NAME"] ?? null)
+            ? formatPlayerSubtitleText($line, \Synth\Bootstrap::config("PLAYER_NAME") ?? null)
             : trim(preg_replace('/\s+/', ' ', str_replace(["\r", "\n", "|"], " ", (string)$line)));
 
         if ($subtitle === '') {
@@ -59,17 +62,17 @@ if (!function_exists('generatePlayerTtsCacheOnly')) {
             : false;
 
         if ($ttsOutput) {
-            $GLOBALS["TRACK"]["FILES_GENERATED"][] = $ttsOutput;
+            \Synth\Bootstrap::appendPath('TRACK', ["FILES_GENERATED"], $ttsOutput);
             Logger::info("[Player TTS] Generated cache-only player speech: {$ttsOutput}");
         } else {
             Logger::warn("[Player TTS] Cache-only player speech generation returned no output.");
         }
 
         if (function_exists('synth_tts_soundcache_path')) {
-            $GLOBALS["PLAYER_TTS_LAST_CACHE_PATH"] = synth_tts_soundcache_path(dirname(__DIR__), "Player", $subtitle);
+            \Synth\Bootstrap::set('PLAYER_TTS_LAST_CACHE_PATH', synth_tts_soundcache_path(dirname(__DIR__), "Player", $subtitle));
         }
 
-        $expectedCachePath = trim(strval($GLOBALS["PLAYER_TTS_EXPECTED_CACHE_PATH"] ?? ''));
+        $expectedCachePath = trim(strval(\Synth\Bootstrap::config("PLAYER_TTS_EXPECTED_CACHE_PATH") ?? ''));
         $resolvedTtsOutput = is_string($ttsOutput) ? trim($ttsOutput) : '';
         if ($resolvedTtsOutput !== '' && !preg_match('/^[A-Za-z]:[\\\\\\/]/', $resolvedTtsOutput) && !str_starts_with($resolvedTtsOutput, DIRECTORY_SEPARATOR)) {
             $resolvedTtsOutput = dirname(__DIR__) . DIRECTORY_SEPARATOR . ltrim($resolvedTtsOutput, "\\/");
@@ -83,7 +86,7 @@ if (!function_exists('generatePlayerTtsCacheOnly')) {
                     @mkdir($expectedDir, 0775, true);
                 }
                 if (@copy($resolvedTtsOutput, $expectedCachePath)) {
-                    $GLOBALS["PLAYER_TTS_LAST_CACHE_PATH"] = $expectedCachePath;
+                    \Synth\Bootstrap::set('PLAYER_TTS_LAST_CACHE_PATH', $expectedCachePath);
                     Logger::info("[Player TTS] Copied generated player speech to expected cache path" . Logger::formatContext([
                         "generated" => $resolvedTtsOutput,
                         "expected" => $expectedCachePath,
@@ -106,38 +109,53 @@ $playerTtsPhase = "player_tts:" . substr(md5((string)$cleaned_dialogue), 0, 8);
 $playerTtsStatus = "started";
 Logger::phaseStart($playerTtsPhase, [
     "chars" => strlen((string)$cleaned_dialogue),
-    "write_output" => isset($GLOBALS["PLAYER_TTS_WRITE_OUTPUT"]) ? ((bool)$GLOBALS["PLAYER_TTS_WRITE_OUTPUT"] ? "true" : "false") : "default",
+    "write_output" => \Synth\Bootstrap::has('PLAYER_TTS_WRITE_OUTPUT') ? ((bool)\Synth\Bootstrap::config("PLAYER_TTS_WRITE_OUTPUT") ? "true" : "false") : "default",
 ]);
 
 if (!class_exists('Player')) {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-}
+    }
 if (!class_exists('TTSConnector')) {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
-}
+    }
 
-$origTTS = $GLOBALS["TTSFUNCTION"] ?? '';
+$origTTS = \Synth\Bootstrap::config("TTSFUNCTION") ?? '';
 $hadTtsFunctionAlias = array_key_exists("TTS_FUNCTION", $GLOBALS);
-$origTtsFunctionAlias = $GLOBALS["TTS_FUNCTION"] ?? null;
+$origTtsFunctionAlias = \Synth\Bootstrap::config("TTS_FUNCTION") ?? null;
 $hadCurrentTtsConnectorId = array_key_exists("SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID", $GLOBALS);
-$origCurrentTtsConnectorId = $GLOBALS["SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID"] ?? null;
-$origName = $GLOBALS["SYNTH_NAME"] ?? '';
+$origCurrentTtsConnectorId = \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID") ?? null;
+$origName = \Synth\Bootstrap::config("SYNTH_NAME") ?? '';
 $hadSpeechRole = array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS);
-$origSpeechRole = $GLOBALS['SYNTH_SPEECH_ROLE'] ?? null;
+$origSpeechRole = \Synth\Bootstrap::config('SYNTH_SPEECH_ROLE') ?? null;
 $hadPatchOverrideVoice = array_key_exists("PATCH_OVERRIDE_VOICE", $GLOBALS);
 $hadPatchOverrideVoiceId = array_key_exists("PATCH_OVERRIDE_VOICE_ID", $GLOBALS);
 $hadPatchOverrideLanguage = array_key_exists("PATCH_OVERRIDE_TTS_LANGUAGE", $GLOBALS);
 $hadPatchOverrideTtsOptions = array_key_exists("PATCH_OVERRIDE_TTS_OPTIONS", $GLOBALS);
-$oldPatchOverrideVoice = $GLOBALS["PATCH_OVERRIDE_VOICE"] ?? null;
-$oldPatchOverrideVoiceId = $GLOBALS["PATCH_OVERRIDE_VOICE_ID"] ?? null;
-$oldPatchOverrideLanguage = $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"] ?? null;
-$oldPatchOverrideTtsOptions = $GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"] ?? null;
+$oldPatchOverrideVoice = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE") ?? null;
+$oldPatchOverrideVoiceId = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE_ID") ?? null;
+$oldPatchOverrideLanguage = \Synth\Bootstrap::config("PATCH_OVERRIDE_TTS_LANGUAGE") ?? null;
+$oldPatchOverrideTtsOptions = \Synth\Bootstrap::config("PATCH_OVERRIDE_TTS_OPTIONS") ?? null;
 
 try {
-    $GLOBALS['SYNTH_SPEECH_ROLE'] = 'player';
+    \Synth\Bootstrap::set('SYNTH_SPEECH_ROLE', 'player');
+    $writeOutput = \Synth\Bootstrap::has('PLAYER_TTS_WRITE_OUTPUT') ? (bool)\Synth\Bootstrap::config("PLAYER_TTS_WRITE_OUTPUT") : true;
+    $requestEvent = \Synth\Bootstrap::requestEvent()['json'] ?? [];
+    if ($writeOutput && !empty(\Synth\Bootstrap::claimedRequest())
+        && synth_protocol_owns_dialogue_turn($requestEvent)
+        && in_array($requestEvent['type'] ?? '', ['input_text', 'input_audio'], true)) {
+        if (synthShouldSkipPlayerTtsForRequest($gameRequest[0] ?? '', $gameRequest[3] ?? '')) {
+            $playerTtsStatus = "skipped";
+            return;
+        }
+        // The native input is already the player's speech; retain its transcript without revoicing it. Auto Chat's
+        // generated line is new player speech, so only it continues to the configured player TTS preference below.
+        if ($autoChatLine === null) {
+            synth_emit_native_player_transcript($gameRequest);
+            $playerTtsStatus = "text_only";
+            return;
+        }
+    }
+
     $player = new Player();
     $ttsConnector = new TTSConnector();
-    $writeOutput = isset($GLOBALS["PLAYER_TTS_WRITE_OUTPUT"]) ? (bool)$GLOBALS["PLAYER_TTS_WRITE_OUTPUT"] : true;
 
     $connectorId = intval($player->get('tts_connector_id') ?? 0);
     $currentConnector = $connectorId > 0 ? $ttsConnector->getById($connectorId) : null;
@@ -145,35 +163,35 @@ try {
 
     if ($hasPlayerTtsConnector) {
         $ttsConnector->setOldGlobals($currentConnector);
-        $GLOBALS["TTSFUNCTION_PLAYER"] = strval($currentConnector['driver'] ?? '');
+        \Synth\Bootstrap::set('TTSFUNCTION_PLAYER', strval($currentConnector['driver'] ?? ''));
         $playerDriver = strtolower(trim(strval($currentConnector['driver'] ?? '')));
-        $GLOBALS["TTSFUNCTION"] = $playerDriver;
-        $GLOBALS["TTS_FUNCTION"] = $playerDriver;
+        \Synth\Bootstrap::set('TTSFUNCTION', $playerDriver);
+        \Synth\Bootstrap::set('TTS_FUNCTION', $playerDriver);
 
         $playerVoiceId = trim(strval($player->get('tts_voice_override') ?? ''));
         $voiceIdOverride = trim(strval($player->get('tts_voice_id_override') ?? ''));
         $languageOverride = trim(strval($player->get('tts_language_override') ?? ''));
 
-        $GLOBALS["TTSFUNCTION_PLAYER_VOICE"] = $playerVoiceId;
-        $GLOBALS["TTSFUNCTION_PLAYER_VOICE_ID"] = $voiceIdOverride;
-        $GLOBALS["TTSFUNCTION_PLAYER_LANGUAGE"] = $languageOverride;
+        \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_VOICE', $playerVoiceId);
+        \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_VOICE_ID', $voiceIdOverride);
+        \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_LANGUAGE', $languageOverride);
 
         if ($playerVoiceId !== '') {
-            $GLOBALS["PATCH_OVERRIDE_VOICE"] = $playerVoiceId;
+            \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $playerVoiceId);
         } else {
-            unset($GLOBALS["PATCH_OVERRIDE_VOICE"]);
+            \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE');
         }
 
         if ($voiceIdOverride !== '') {
-            $GLOBALS["PATCH_OVERRIDE_VOICE_ID"] = $voiceIdOverride;
+            \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE_ID', $voiceIdOverride);
         } else {
-            unset($GLOBALS["PATCH_OVERRIDE_VOICE_ID"]);
+            \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE_ID');
         }
 
         if ($languageOverride !== '') {
-            $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"] = $languageOverride;
+            \Synth\Bootstrap::set('PATCH_OVERRIDE_TTS_LANGUAGE', $languageOverride);
         } else {
-            unset($GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"]);
+            \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_LANGUAGE');
         }
 
         if ($playerDriver === '11labs') {
@@ -198,20 +216,20 @@ try {
             }
 
             if (!empty($playerElevenLabsOverrides)) {
-                $GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"] = [
+                \Synth\Bootstrap::set('PATCH_OVERRIDE_TTS_OPTIONS', [
                     'driver' => $playerDriver,
                     'metadata' => $playerElevenLabsOverrides,
-                ];
+                ]);
             } else {
-                unset($GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"]);
+                \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_OPTIONS');
             }
         } else {
-            unset($GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"]);
+            \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_OPTIONS');
         }
     }
 
-    $GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"] = true;
-    $GLOBALS["SYNTH_NAME"] = "Player";
+    \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+    \Synth\Bootstrap::set('SYNTH_NAME', "Player");
 
     if ($cleaned_dialogue === '') {
         Logger::info("[Player TTS] Skipping empty player dialogue after normalization.");
@@ -224,42 +242,45 @@ try {
         $playerTtsStatus = "generating";
         $hadScriptlineListener = array_key_exists("SCRIPTLINE_LISTENER", $GLOBALS);
         $hadScriptlineListenerAtomic = array_key_exists("SCRIPTLINE_LISTENER_ATOMIC", $GLOBALS);
-        $oldScriptlineListener = $GLOBALS["SCRIPTLINE_LISTENER"] ?? null;
-        $oldScriptlineListenerAtomic = $GLOBALS["SCRIPTLINE_LISTENER_ATOMIC"] ?? null;
+        $oldScriptlineListener = \Synth\Bootstrap::config("SCRIPTLINE_LISTENER") ?? null;
+        $oldScriptlineListenerAtomic = \Synth\Bootstrap::config("SCRIPTLINE_LISTENER_ATOMIC") ?? null;
 
         try {
-            if (trim(strval($GLOBALS["SCRIPTLINE_LISTENER"] ?? '')) === '') {
-                $GLOBALS["SCRIPTLINE_LISTENER"] = "__player_tts";
+            if (trim(strval(\Synth\Bootstrap::config("SCRIPTLINE_LISTENER") ?? '')) === '') {
+                \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', "__player_tts");
             }
-            if (trim(strval($GLOBALS["SCRIPTLINE_LISTENER_ATOMIC"] ?? '')) === '') {
-                $GLOBALS["SCRIPTLINE_LISTENER_ATOMIC"] = "__player_tts";
+            if (trim(strval(\Synth\Bootstrap::config("SCRIPTLINE_LISTENER_ATOMIC") ?? '')) === '') {
+                \Synth\Bootstrap::set('SCRIPTLINE_LISTENER_ATOMIC', "__player_tts");
             }
 
-            if ($writeOutput) {
+            if ($writeOutput && $autoChatLine !== null) {
+                synth_autochat_emit_player_line(true);
+            } elseif ($writeOutput) {
                 $ownspeech = returnlines([$cleaned_dialogue], true);
             } else {
                 generatePlayerTtsCacheOnly($cleaned_dialogue);
             }
 
             if ($writeOutput && function_exists('formatPlayerSubtitleText') && function_exists('synth_tts_soundcache_path')) {
-                $subtitle = formatPlayerSubtitleText($cleaned_dialogue, $GLOBALS["PLAYER_NAME"] ?? null);
-                $GLOBALS["PLAYER_TTS_LAST_CACHE_PATH"] = synth_tts_soundcache_path(dirname(__DIR__), "Player", $subtitle);
+                $subtitle = formatPlayerSubtitleText($cleaned_dialogue, \Synth\Bootstrap::config("PLAYER_NAME") ?? null);
+                \Synth\Bootstrap::set('PLAYER_TTS_LAST_CACHE_PATH', synth_tts_soundcache_path(dirname(__DIR__), "Player", $subtitle));
             }
         } finally {
             if ($hadScriptlineListener) {
-                $GLOBALS["SCRIPTLINE_LISTENER"] = $oldScriptlineListener;
+                \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', $oldScriptlineListener);
             } else {
-                unset($GLOBALS["SCRIPTLINE_LISTENER"]);
+                \Synth\Bootstrap::forget('SCRIPTLINE_LISTENER');
             }
             if ($hadScriptlineListenerAtomic) {
-                $GLOBALS["SCRIPTLINE_LISTENER_ATOMIC"] = $oldScriptlineListenerAtomic;
+                \Synth\Bootstrap::set('SCRIPTLINE_LISTENER_ATOMIC', $oldScriptlineListenerAtomic);
             } else {
-                unset($GLOBALS["SCRIPTLINE_LISTENER_ATOMIC"]);
+                \Synth\Bootstrap::forget('SCRIPTLINE_LISTENER_ATOMIC');
             }
         }
     } elseif ($writeOutput) {
         Logger::info("[Player TTS] No player TTS connector configured; emitting text-only player line.");
-        emitPlayerTextOnlySpeechLine($cleaned_dialogue);
+        if ($autoChatLine !== null) synth_autochat_emit_player_line(false);
+        else emitPlayerTextOnlySpeechLine($cleaned_dialogue);
         $playerTtsStatus = "text_only";
     }
 
@@ -267,50 +288,50 @@ try {
         $playerTtsStatus = "ok";
     }
 } finally {
-    if ($hadSpeechRole) $GLOBALS['SYNTH_SPEECH_ROLE']=$origSpeechRole;
-    else unset($GLOBALS['SYNTH_SPEECH_ROLE']);
+    if ($hadSpeechRole) \Synth\Bootstrap::set('SYNTH_SPEECH_ROLE', $origSpeechRole);
+    else \Synth\Bootstrap::forget('SYNTH_SPEECH_ROLE');
     if ($hadPatchOverrideVoice) {
-        $GLOBALS["PATCH_OVERRIDE_VOICE"] = $oldPatchOverrideVoice;
+        \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $oldPatchOverrideVoice);
     } else {
-        unset($GLOBALS["PATCH_OVERRIDE_VOICE"]);
+        \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE');
     }
 
     if ($hadPatchOverrideVoiceId) {
-        $GLOBALS["PATCH_OVERRIDE_VOICE_ID"] = $oldPatchOverrideVoiceId;
+        \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE_ID', $oldPatchOverrideVoiceId);
     } else {
-        unset($GLOBALS["PATCH_OVERRIDE_VOICE_ID"]);
+        \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE_ID');
     }
 
     if ($hadPatchOverrideLanguage) {
-        $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"] = $oldPatchOverrideLanguage;
+        \Synth\Bootstrap::set('PATCH_OVERRIDE_TTS_LANGUAGE', $oldPatchOverrideLanguage);
     } else {
-        unset($GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"]);
+        \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_LANGUAGE');
     }
 
     if ($hadPatchOverrideTtsOptions) {
-        $GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"] = $oldPatchOverrideTtsOptions;
+        \Synth\Bootstrap::set('PATCH_OVERRIDE_TTS_OPTIONS', $oldPatchOverrideTtsOptions);
     } else {
-        unset($GLOBALS["PATCH_OVERRIDE_TTS_OPTIONS"]);
+        \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_OPTIONS');
     }
 
-    $GLOBALS["TTSFUNCTION"] = $origTTS;
+    \Synth\Bootstrap::set('TTSFUNCTION', $origTTS);
     if ($hadTtsFunctionAlias) {
-        $GLOBALS["TTS_FUNCTION"] = $origTtsFunctionAlias;
+        \Synth\Bootstrap::set('TTS_FUNCTION', $origTtsFunctionAlias);
     } else {
-        unset($GLOBALS["TTS_FUNCTION"]);
+        \Synth\Bootstrap::forget('TTS_FUNCTION');
     }
     if ($hadCurrentTtsConnectorId) {
-        $GLOBALS["SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID"] = $origCurrentTtsConnectorId;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID', $origCurrentTtsConnectorId);
     } else {
-        unset($GLOBALS["SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID"]);
+        \Synth\Bootstrap::forget('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID');
     }
-    unset($GLOBALS["SCRIPTLINE_ANIMATION_SENT"]);
-    $GLOBALS["SYNTH_NAME"] = $origName;
-    unset($GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"]);
+    \Synth\Bootstrap::forget('SCRIPTLINE_ANIMATION_SENT');
+    \Synth\Bootstrap::set('SYNTH_NAME', $origName);
+    \Synth\Bootstrap::forget('PATCH_DONT_STORE_SPEECH_ON_DB');
     Logger::phaseEnd($playerTtsPhase, [
         "status" => $playerTtsStatus,
-        "cache_path" => $GLOBALS["PLAYER_TTS_LAST_CACHE_PATH"] ?? "",
-    ], $playerTtsStatus === "ok" || $playerTtsStatus === "text_only" || $playerTtsStatus === "empty" ? "info" : "warn");
+        "cache_path" => \Synth\Bootstrap::config("PLAYER_TTS_LAST_CACHE_PATH") ?? "",
+    ], in_array($playerTtsStatus, ["ok", "text_only", "empty", "skipped"], true) ? "info" : "warn");
 }
 
 audit_log(__FILE__ . " " . __LINE__);

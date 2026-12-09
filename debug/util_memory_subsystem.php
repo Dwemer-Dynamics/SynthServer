@@ -5,8 +5,8 @@ ini_set('display_errors', 1);
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 
-$GLOBALS["ENGINE_ROOT"] = $enginePath;
-$GLOBALS["ENGINE_PATH"] = $GLOBALS["ENGINE_ROOT"]; // Todo, make this uniform
+\Synth\Bootstrap::set('ENGINE_ROOT', $enginePath);
+\Synth\Bootstrap::set('ENGINE_PATH', \Synth\Bootstrap::engineRoot()); // Todo, make this uniform
 
 require_once $enginePath . "lib/runtime_bootstrap.php";
 synthRuntimeBootstrap($enginePath, [
@@ -22,15 +22,12 @@ require_once $enginePath . "lib/memory_helper_vectordb.php";
 require_once $enginePath . "lib/data_functions.php";
 require_once $enginePath . "lib/minimet5_service.php";
 
-require_once $enginePath . "lib/core/api_badge.class.php";
 require_once $enginePath . "lib/core/llm_connector.class.php";
-require_once $enginePath . "lib/core/tts_connector.class.php";
 require_once $enginePath . "lib/core/npc_master.class.php";
-require_once $enginePath . "lib/core/core_profiles.class.php";
 
 function synthResolveSummaryConnectorRuntime(): ?array
 {
-    $connectorId = intval($GLOBALS["CORE_CONNECTOR_SUMMARY"] ?? 0);
+    $connectorId = intval(\Synth\Bootstrap::config("CORE_CONNECTOR_SUMMARY") ?? 0);
     if ($connectorId <= 0) {
         return null;
     }
@@ -42,8 +39,8 @@ function synthResolveSummaryConnectorRuntime(): ?array
     }
 
     $connector->setOldGlobals($currentConnectorData);
-    $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
-    $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData["driver"];
+    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
+    \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData["driver"]);
 
     return [$connector, $currentConnectorData];
 }
@@ -54,16 +51,8 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
     $processed_counter=0;
     // Determine query based on whether we're syncing all or just missing vectors
     if ($onlyFix == false) {
-        if ($forceAll) {
-            $countQuery = "SELECT COUNT(*) AS n FROM memory_summary WHERE summary IS NOT NULL";
-            $fetchQuery = "SELECT summary AS content, uid, classifier, rowid, companions FROM memory_summary WHERE summary IS NOT NULL";
-        } else {
-            $countQuery = "SELECT COUNT(*) AS count FROM memory_summary WHERE summary IS NOT NULL AND (embedding IS NULL OR native_vec IS NULL)";
-            $fetchQuery = "SELECT summary AS content, uid, classifier, rowid, companions FROM memory_summary WHERE summary IS NOT NULL AND (embedding IS NULL OR native_vec IS NULL)";
-        }
-
-        $results                = $db->fetchOne($countQuery);
-        $memories_to_sync_count = isset($results['n']) ? (int) $results['n'] : (isset($results['count']) ? (int) $results['count'] : 0);
+        $memoryDao              = \Synth\Core\DbManager\Dao\MemoryDao::current($db);
+        $memories_to_sync_count = $memoryDao->summarySyncCount((bool) $forceAll);
 
         if ($memories_to_sync_count == 0) {
             echo "No memories found requiring synchronization." . PHP_EOL;
@@ -72,7 +61,7 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
 
         echo "Found {$memories_to_sync_count} memories to sync. Starting process..." . PHP_EOL;
 
-        $results           = $db->fetchAll($fetchQuery);
+        $results           = $memoryDao->summarySyncRows((bool) $forceAll);
         $processed_counter = 0;
 
         foreach ($results as $row) {
@@ -96,14 +85,12 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
             }
 
             // Update embedding using storeMemory
-            if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
+            if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
                 storeMemory($TEST_TEXT, $TEST_TEXT, $row["rowid"], $row["classifier"], $row["companions"]);
             }
 
             // Save extracted tags and update native_vec (FTS vector)
-            $db->update("memory_summary", "tags='" . $db->escape($tagsCol) . "'", "rowid={$row["rowid"]}");
-            $db->execQuery("UPDATE memory_summary SET scope='global' WHERE rowid={$row["rowid"]} AND scope IS NULL");
-            $db->execQuery("UPDATE memory_summary SET native_vec = setweight(to_tsvector(coalesce(tags, '')), 'A') || setweight(to_tsvector(coalesce(summary, '')), 'B') WHERE rowid={$row["rowid"]}");
+            $memoryDao->saveTagsAndVector((int) $row["rowid"], $tagsCol);
 
             $processed_counter++;
             echo "Updated vector for memory ID {$row["rowid"]}. (Processed {$processed_counter} of {$memories_to_sync_count})" . PHP_EOL;
@@ -115,14 +102,15 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
     }
     // --- Fix companions field (first method) ---
     echo "Completing companions field (method 1)..." . PHP_EOL;
-    $pfi      = ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["AUTO_CREATE_SUMMARY_INTERVAL"] + 0) * 100000;
+    $pfi      = (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["AUTO_CREATE_SUMMARY_INTERVAL"] + 0) * 100000;
 
-    $db->execQuery("UPDATE memory_summary SET companions=NULL WHERE btrim(COALESCE(companions, ''), '|, ') = ''");
+    $memoryDao = \Synth\Core\DbManager\Dao\MemoryDao::current($db);
+    $memoryDao->clearBlankCompanions();
 
-    $missingCompanions = $db->fetchAll("SELECT * FROM memory_summary WHERE (companions IS NULL OR companions = '') and classifier<>'diary' ORDER BY gamets_truncated ASC");
+    $missingCompanions = $memoryDao->summariesMissingCompanions();
     $n=0;
     foreach ($missingCompanions as $row) {
-        $peopleRows = $db->fetchAll("SELECT people FROM eventlog WHERE gamets > {$row["gamets_truncated"]} - $pfi AND gamets <= {$row["gamets_truncated"]} + $pfi");
+        $peopleRows = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->peopleBetween((int) ($row["gamets_truncated"] - $pfi), (int) ($row["gamets_truncated"] + $pfi));
         $npcs       = [];
         foreach ($peopleRows as $p) {
             if (! empty($p["people"])) {
@@ -148,8 +136,8 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
         }
 
         if (!empty($npcInMemory)) {
-            $peopleFmt = $db->escape("|" . implode("|", array_values(array_unique($npcInMemory))) . "|");
-            $db->query("UPDATE memory_summary SET companions='$peopleFmt' WHERE rowid={$row["rowid"]}");
+            $peopleFmt = "|" . implode("|", array_values(array_unique($npcInMemory))) . "|";
+            $memoryDao->setCompanions((int) $row["rowid"], $peopleFmt);
         }
         if ($n++ % 100 == 0) {
             echo "Completed $n/".sizeof($missingCompanions).PHP_EOL;
@@ -159,9 +147,9 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
     // --- Fix companions field (second method) ---
     echo "Completing companions field (method 2)..." . PHP_EOL;
     $n=0;
-    $missingCompanions2 = $db->fetchAll("SELECT * FROM memory_summary WHERE (companions IS NULL OR companions = '') and classifier<>'diary' ORDER BY gamets_truncated ASC");
+    $missingCompanions2 = $memoryDao->summariesMissingCompanions();
     foreach ($missingCompanions2 as $row) {
-        $peopleRow = $db->fetchOne("SELECT STRING_AGG(DISTINCT person, '|') AS people FROM synth.memory_v CROSS JOIN LATERAL unnest(array[speaker, listener]) AS participant(person) WHERE gamets > {$row["gamets_truncated"]} - $pfi AND gamets <= {$row["gamets_truncated"]} + $pfi");
+        $peopleRow = ["people" => $memoryDao->participantsInWindow((int) ($row["gamets_truncated"] - $pfi), (int) ($row["gamets_truncated"] + $pfi))];
         $npcs      = [];
         if (! empty($peopleRow["people"])) {
             foreach (explode("|", $peopleRow["people"]) as $npc) {
@@ -181,8 +169,8 @@ function resyncMemorySummaries($db, $forceAll = false, $onlyFix = false)
         }
 
         if (!empty($npcInMemory)) {
-            $peopleFmt = $db->escape("|" . implode("|", array_values(array_unique($npcInMemory))) . "|");
-            $db->query("UPDATE memory_summary SET companions='$peopleFmt' WHERE rowid={$row["rowid"]}");
+            $peopleFmt = "|" . implode("|", array_values(array_unique($npcInMemory))) . "|";
+            $memoryDao->setCompanions((int) $row["rowid"], $peopleFmt);
         }
         if ($n++ % 100 == 0) {
             echo "Completed $n/".sizeof($missingCompanions2).PHP_EOL;
@@ -250,16 +238,17 @@ function extractMemoryTagsColumn($text)
 
 function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatchesPerNpc = 3)
 {
-    $threshold = intval($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["INDIVIDUAL_MEMORY_SUMMARY_THRESHOLD"] ?? 3);
+    $threshold = intval(\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["INDIVIDUAL_MEMORY_SUMMARY_THRESHOLD"] ?? 3);
     if ($threshold < 2) {
         $threshold = 2;
     }
-    $pfi = intval($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["AUTO_CREATE_SUMMARY_INTERVAL"] ?? 10) * 100000;
+    $pfi = intval(\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["AUTO_CREATE_SUMMARY_INTERVAL"] ?? 10) * 100000;
     if ($pfi < 1000) {
         $pfi = 100000;
     }
 
-    $allNpcs = $db->fetchAll("SELECT id, npc_name, core, npc_static_bio, personality, goals, speechstyle, extended_data FROM core_npc_master WHERE npc_name IS NOT NULL ORDER BY npc_name ASC");
+    $memoryDao = \Synth\Core\DbManager\Dao\MemoryDao::current($db);
+    $allNpcs = \Synth\Core\DbManager\Dao\NpcDao::current($db)->namedProfiles();
     $enabledNpcs = [];
     foreach ($allNpcs as $npcRow) {
         if (($npcRow["npc_name"] ?? '') === "The Narrator") {
@@ -288,7 +277,7 @@ function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatch
 
     $summaryPromptValue = '';
     try {
-        $summaryPromptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'summary_prompt'");
+        $summaryPromptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('summary_prompt');
         if ($summaryPromptData) {
             $summaryPromptValue = (!empty($summaryPromptData['custom_prompt'])) ? $summaryPromptData['custom_prompt'] : $summaryPromptData['default_prompt'];
         }
@@ -296,12 +285,12 @@ function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatch
         // keep fallback
     }
     if ($summaryPromptValue === '') {
-        $summaryPromptValue = $GLOBALS["SUMMARY_PROMPT"] ?? '';
+        $summaryPromptValue = \Synth\Bootstrap::config("SUMMARY_PROMPT") ?? '';
     }
 
     $individualPromptTemplate = null;
     try {
-        $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'memory_subsystem_summary_individual'");
+        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('memory_subsystem_summary_individual');
         if ($promptData) {
             $individualPromptTemplate = (!empty($promptData['custom_prompt'])) ? $promptData['custom_prompt'] : $promptData['default_prompt'];
         }
@@ -325,50 +314,11 @@ function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatch
             continue;
         }
 
-        $npcEsc = $db->escape($npcName);
-        $lastScoped = $db->fetchOne("SELECT COALESCE(MAX(gamets_truncated), 0) AS max_gamets FROM memory_summary WHERE scope='$npcEsc'");
-        $lastScopedGamets = intval($lastScoped["max_gamets"] ?? 0);
+        $lastScopedGamets = $memoryDao->lastScopedGamets($npcName);
 
         // Individual summaries are selected by NPC presence in source events/dialogue windows,
         // not by text mention checks in global packed summaries.
-        $pendingRows = $db->fetchAll("
-            SELECT ms.rowid, ms.uid, ms.gamets_truncated, ms.summary, ms.packed_message
-            FROM memory_summary ms
-            WHERE ms.summary IS NOT NULL
-              AND (ms.scope IS NULL OR ms.scope='global')
-              AND ms.gamets_truncated > $lastScopedGamets
-              AND (
-                    EXISTS (
-                        SELECT 1
-                        FROM eventlog ev
-                        WHERE ev.gamets > ms.gamets_truncated - $pfi
-                          AND ev.gamets <= ms.gamets_truncated + $pfi
-                          AND (
-                                (CASE
-                                    WHEN COALESCE(ev.party, '[]') = '[]' THEN COALESCE(ev.people, '')
-                                    ELSE COALESCE(ev.people, ev.party)
-                                 END) ILIKE '%|$npcEsc|%'
-                                OR
-                                (CASE
-                                    WHEN COALESCE(ev.party, '[]') = '[]' THEN COALESCE(ev.people, '')
-                                    ELSE COALESCE(ev.people, ev.party)
-                                 END) ILIKE '%$npcEsc%'
-                              )
-                    )
-                    OR EXISTS (
-                        SELECT 1
-                        FROM memory_v mv
-                        WHERE mv.gamets > ms.gamets_truncated - $pfi
-                          AND mv.gamets <= ms.gamets_truncated + $pfi
-                          AND (
-                                LOWER(COALESCE(mv.speaker, '')) = LOWER('$npcEsc')
-                                OR LOWER(COALESCE(mv.listener, '')) = LOWER('$npcEsc')
-                              )
-                    )
-                  )
-            ORDER BY ms.gamets_truncated ASC, ms.rowid ASC
-            LIMIT 500
-        ");
+        $pendingRows = $memoryDao->pendingIndividualSummaries($npcName, $lastScopedGamets, $pfi);
 
         if (sizeof($pendingRows) < $threshold) {
             continue;
@@ -418,8 +368,7 @@ function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatch
                 break;
             }
 
-            $previousMemoryReq = $db->fetchOne("SELECT summary FROM memory_summary WHERE scope='$npcEsc' AND summary IS NOT NULL ORDER BY gamets_truncated DESC, rowid DESC LIMIT 1");
-            $previousMemory = trim((string)($previousMemoryReq["summary"] ?? ''));
+            $previousMemory = trim((string) $memoryDao->latestScopedSummary($npcName));
 
             $prompt = [];
             $prompt[] = ['role' => 'system', 'content' => $systemPrompt];
@@ -441,20 +390,7 @@ function syncIndividualMemorySummaries($db, $connectionHandler = null, $maxBatch
             $tagsCol = extractMemoryTagsColumn($summaryText);
             $uidToUse = $maxUid > 0 ? $maxUid : intval($batch[sizeof($batch) - 1]["rowid"] ?? 1);
 
-            $db->insert(
-                'memory_summary',
-                array(
-                    'gamets_truncated' => $maxGamets,
-                    'n' => sizeof($batch),
-                    'packed_message' => $history,
-                    'summary' => $summaryText,
-                    'classifier' => 'individual',
-                    'uid' => $uidToUse,
-                    'companions' => "|{$npcName}|",
-                    'scope' => $npcName,
-                    'tags' => $tagsCol
-                )
-            );
+            $memoryDao->insertIndividualSummary((int) $maxGamets, sizeof($batch), $history, $summaryText, (int) $uidToUse, $npcName, (string) $tagsCol);
 
             $createdCount++;
             $batchCounter++;
@@ -498,7 +434,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
         echo "Get memory {$argv[2]}" . PHP_EOL;
         $data = getElement($argv[2]);
         print_r($data);
-        print_r($GLOBALS["DEBUG_DATA"]);
+        print_r(\Synth\Bootstrap::config("DEBUG_DATA"));
 
     } elseif ($argv[1] == "query") {
         echo "Query memory for '{$argv[2]}'" . PHP_EOL;
@@ -522,11 +458,11 @@ Note: Memories are stored in memory_summary table, which holds info from events/
             $profile->setOldGlobals($currentProfileData);
             $npcMaster->setOldGlobalsFromCurrentNpcData($currentNpcData);
         } else {
-            $GLOBALS["MINIME_T5"]   = true;
-            $GLOBALS["SYNTH_NAME"] = "%";
+            \Synth\Bootstrap::set('MINIME_T5', true);
+            \Synth\Bootstrap::set('SYNTH_NAME', "%");
         }
 
-        if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
+        if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
             echo "Using pgvector search (text2vec) DataSearchMemoryByVector({$argv[2]}, {$argv[3]}, true,{$argv[4]}" . PHP_EOL;
 
             error_log("[DataSearchMemoryByVector calling]  : " . (microtime(true) - $localStartTime) . " seconds");
@@ -579,7 +515,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
 
         $db             = new sql();
         $localStartTime = microtime(true);
-        $url            = $GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["TXTAI_URL"] . '/embed';
+        $url            = \Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["TXTAI_URL"] . '/embed';
 
         $data = [
 
@@ -626,13 +562,13 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                          ts_rank(native_vec, to_tsquery('$kwStringAny')) AS rank_any_fts,
                          ts_rank(native_vec, to_tsquery('$kwStringAll')) AS rank_all_fts,
                          (embedding <-> $vectorString) - ts_rank(native_vec, to_tsquery('$kwStringAny')) AS mixed_distance
-                    FROM synth.memory_summary
-                    WHERE embedding IS NOT NULL
+                    FROM public.core_memory
+                    WHERE source_type='summary' AND embedding IS NOT NULL
                     ORDER BY
                         embedding <-> $vectorString ASC
                     LIMIT 5 OFFSET 0
                 ";
-            $memory = $GLOBALS["db"]->fetchAll($finalQuery);
+            $memory = \Synth\Bootstrap::db()->fetchAll($finalQuery);
         }
         print_r(array_reverse($memory));
 
@@ -641,15 +577,15 @@ Note: Memories are stored in memory_summary table, which holds info from events/
 
         $db = new sql();
 
-        if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
+        if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
             echo "Using pgvector search" . PHP_EOL;
 
-            $currentWorldKnowledgeTopic_req = $db->fetchOne("SELECT value FROM conf_opts WHERE id='current_worldknowledge_topic'");
+            $currentWorldKnowledgeTopic_req = ["value" => \Synth\Core\DbManager\Dao\ConfigSettingDao::using(\Synth\Core\Doctrine\EntityManagerFactory::forSharedSession($db))->value('conf', 'current_worldknowledge_topic')];
             $currentWorldKnowledgeTopic     = getArrayKey($currentWorldKnowledgeTopic_req, "value");
 
             // Get location and context keywords
             $locationCtx     = DataLastKnownLocationHuman(false);
-            $contextKeywords = implode(" ", lastKeyWordsContext(5, $GLOBALS["SYNTH_NAME"]));
+            $contextKeywords = implode(" ", lastKeyWordsContext(5, \Synth\Bootstrap::config("SYNTH_NAME")));
             error_log("DataSearchWorldKnowledgeByVector Expanded keywords: <$currentWorldKnowledgeTopic> <$locationCtx> <$contextKeywords>");
 
             $res = DataSearchWorldKnowledgeByVector($argv[2], $currentWorldKnowledgeTopic, $locationCtx, $contextKeywords);
@@ -672,7 +608,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
 
         echo "Starting fixing..." . PHP_EOL;
         $db = new sql();
-        $db->execQuery("update memory_summary set companions=null where classifier='dialogue'");
+        \Synth\Core\DbManager\Dao\MemoryDao::current($db)->clearDialogueCompanions();
 
         resyncMemorySummaries($db, false,true);
 
@@ -685,11 +621,11 @@ Note: Memories are stored in memory_summary table, which holds info from events/
         echo "Full resync completed." . PHP_EOL;
 
     } elseif ($argv[1] == "sync_worldknowledge") {
-        if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
+        if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["USE_TEXT2VEC"]) {
             echo "Creating vectors for memories" . PHP_EOL;
 
             $db      = new sql();
-            $results = $db->fetchAll("select topic,topic_desc from worldknowledge where vector384 is null");
+            $results = \Synth\Core\DbManager\Dao\WorldknowledgeArticleDao::current($db)->withoutVector384();
             $counter = 0;
             foreach ($results as $row) {
 
@@ -716,10 +652,8 @@ Note: Memories are stored in memory_summary table, which holds info from events/
         echo "Packing complete. Max gamets_truncated row ID from existing summaries: {$maxRow}" . PHP_EOL;
 
         echo "Checking for new entries to summarize and compact..." . PHP_EOL;
-        $count_query              = "select COUNT(*) as count from memory_summary where (gamets_truncated>{$maxRow} or summary is null)  ";
-        $count_result_res_compact = $db->query($count_query);
-        $count_result_arr         = $db->fetchArray($count_result_res_compact);
-        $entries_to_process_count = $count_result_arr ? (int) $count_result_arr['count'] : 0;
+        $memoryDao                = \Synth\Core\DbManager\Dao\MemoryDao::current($db);
+        $entries_to_process_count = $memoryDao->compactionCount((int) $maxRow);
 
         $processed_in_loop_counter = 0;
         $connectionHandler = null;
@@ -738,12 +672,11 @@ Note: Memories are stored in memory_summary table, which holds info from events/
 
                 error_log("Using connector {$currentConnectorData["driver"]}/{$currentConnectorData["model"]}");
 
-                $results_query = "select gamets_truncated,packed_message,uid,classifier,rowid,companions from memory_summary where (gamets_truncated>{$maxRow} or summary is null)  order by gamets_truncated asc ";
-                $results       = $db->query($results_query);
+                $results       = $memoryDao->compactionRows((int) $maxRow);
 
                 $toUpdate = [];
 
-                while ($row = $db->fetchArray($results)) {
+                foreach ($results as $row) {
 
                 if (isset($argv[3])) { // User-defined limit for number of entries to process
                     if ($processed_in_loop_counter >= ($argv[3] + 0)) {
@@ -752,12 +685,12 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     }
                 }
 
-                $prevMemory = $db->fetchOne("SELECT gamets_truncated, packed_message,  uid, classifier, rowid,companions,summary FROM memory_summary WHERE gamets_truncated < {$row["gamets_truncated"]} ORDER BY gamets_truncated DESC LIMIT 1");
+                $prevMemory = $memoryDao->previousSummaryBefore((int) $row["gamets_truncated"]) ?? [];
                 // Summarization logic begins
                 if ($row["classifier"] == "diary") {
                     $TEST_TEXT = $row["packed_message"];
                 } else {
-                    $GLOBALS["COMMAND_PROMPT"] = "";
+                    \Synth\Bootstrap::set('COMMAND_PROMPT', "");
                     $gameRequest               = ["summary"];
                     $CLFORMAT                  = "#Summary: {summary of events and dialogues}\n\n#Tags: {list of relevant twitter-like hashtags, include location names, enemies names, other NPC names}";
                     // Database Prompt (Memory Compaction)
@@ -766,7 +699,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     // Load memory subsystem summary prompt from database with fallback to hardcoded default
                     $memoryPrompt = null;
                     try {
-                        $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'memory_subsystem_summary'");
+                        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('memory_subsystem_summary');
                         if ($promptData) {
                             // Use custom_prompt if set, otherwise use default_prompt
                             $memoryPrompt = (!empty($promptData['custom_prompt'])) ? $promptData['custom_prompt'] : $promptData['default_prompt'];
@@ -788,7 +721,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     // Load SUMMARY_PROMPT from database with fallback to $GLOBALS
                     $summaryPromptValue = null;
                     try {
-                        $summaryPromptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'summary_prompt'");
+                        $summaryPromptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('summary_prompt');
                         if ($summaryPromptData) {
                             $summaryPromptValue = (!empty($summaryPromptData['custom_prompt'])) ? $summaryPromptData['custom_prompt'] : $summaryPromptData['default_prompt'];
                         }
@@ -798,13 +731,13 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     
                     // Fallback to $GLOBALS if database load failed
                     if (empty($summaryPromptValue)) {
-                        $summaryPromptValue = $GLOBALS["SUMMARY_PROMPT"] ?? '';
+                        $summaryPromptValue = \Synth\Bootstrap::config("SUMMARY_PROMPT") ?? '';
                     }
                     
                     // Replace placeholders with actual values
                     $memoryPromptProcessed = str_replace(
                         ['{PLAYER_NAME}', '{COMPANIONS_LINE}', '{SUMMARY_PROMPT}'],
-                        [$GLOBALS["PLAYER_NAME"], $companionsLine, $summaryPromptValue],
+                        [\Synth\Bootstrap::config("PLAYER_NAME"), $companionsLine, $summaryPromptValue],
                         $memoryPrompt
                     );
 
@@ -819,7 +752,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     $prompt[] = ['role' => 'user',
                         'content'           => "Read #CHAT HISTORY# and write a extensive memory record about events and conversations. Use this format:\n$CLFORMAT"];
 
-                    $GLOBALS["FORCE_MAX_TOKENS"] = $GLOBALS["CONNECTOR"][$GLOBALS["CURRENT_CONNECTOR"]]["MAX_TOKENS_MEMORY"];
+                    \Synth\Bootstrap::set('FORCE_MAX_TOKENS', \Synth\Bootstrap::config("CONNECTOR")[\Synth\Bootstrap::config("CURRENT_CONNECTOR")]["MAX_TOKENS_MEMORY"]);
 
                     $buffer = $connectionHandler->fast_request($prompt, [], "summary");
 
@@ -890,11 +823,10 @@ Note: Memories are stored in memory_summary table, which holds info from events/
                     }
                 }
                 if ($current_summary_to_save) {
-                    $db->execQuery("update memory_summary set summary='" . $db->escape($current_summary_to_save) . "',tags='" . $db->escape($tagsCol) . "',scope=COALESCE(scope,'global') where rowid={$row["rowid"]}");
-                    $db->execQuery("update memory_summary SET native_vec = setweight(to_tsvector(coalesce(tags, '')),'A')||setweight(to_tsvector(coalesce(summary, '')),'B') where rowid={$row["rowid"]}");
+                    $memoryDao->saveCompactedSummary((int) $row["rowid"], (string) $current_summary_to_save, (string) $tagsCol);
                 }
 
-                // Original embedding call within loop (conditionally for $GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"])
+                // Original embedding call within loop (conditionally for \Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["USE_TEXT2VEC"])
                 // This was outside the 'noembed' check but was also within the $toUpdate loop which processed one item.
                 // Given the outer "Run a sync later" and the `&& false` on explicit embedding, this part might be redundant or only for `native_vec`.
                 // The `native_vec` is already updated above. Explicit `storeMemory` for full embedding is best left to the `sync` command.
@@ -929,7 +861,7 @@ Note: Memories are stored in memory_summary table, which holds info from events/
         echo "Deleting memory_summary" . PHP_EOL;
 
         $db      = new sql();
-        $results = $db->query("delete from memory_summary");
+        \Synth\Core\DbManager\Dao\MemoryDao::current($db)->deleteSummaries();
 
         $maxRow = PackIntoSummary();
 

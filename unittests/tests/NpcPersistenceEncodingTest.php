@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'DatabaseTestCase.php';
+require_once __DIR__ . '/DaoTestDoubles.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'npc_master.class.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'eventlog_helper.php';
@@ -29,8 +30,8 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             'playthrough_id'=>'test.middleterm.boundary','display_name'=>'Middleterm Same Name'];
         $actor=synth_protocol_actor_identity_id($db,$identity);
         synth_upsert_npc_profile($db,$identity['display_name'],'',[],$actor);
-        $native=$db->fetchOne('SELECT id FROM core_npc_master WHERE actor_identity_id='.$actor);
-        $legacy=$db->fetchOne("INSERT INTO core_npc_master(npc_name,md5,extended_data)
+        $native=$db->fetchOne('SELECT id FROM core_npc WHERE actor_identity_id='.$actor);
+        $legacy=$db->fetchOne("INSERT INTO core_npc(npc_name,md5,extended_data)
             VALUES ('Middleterm Same Name','".md5('middleterm-legacy-fixture')."','{}') RETURNING id");
         $keys=['SELECTED_NPC','SELECTED_NPC_ID','ONCE_PER_RUN','SYNTH_NAME','SYNTH_PROTOCOL_REQUEST_CLAIMED','SYNTH_REQUEST_EVENT'];
         $saved=array_intersect_key($GLOBALS,array_flip($keys));
@@ -68,7 +69,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             // Native identities are unique; reuse the explicit fixture row for the second policy through another actor.
             if ($label==='native-inherited') $actorId=synth_protocol_actor_identity_id($db,[
                 'form_id'=>'0x0002F025','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'test.middleterm.scheduler','display_name'=>'Scheduler fixture']);
-            $row=$db->fetchOne("INSERT INTO core_npc_master(npc_name,md5,profile_id,actor_identity_id,extended_data) VALUES ("
+            $row=$db->fetchOne("INSERT INTO core_npc(npc_name,md5,profile_id,actor_identity_id,extended_data) VALUES ("
                 .$db->escapeLiteral('Middleterm '.$label).','.$db->escapeLiteral(md5('middleterm-'.$label)).','.$profile['id'].','
                 .($actorId ?? 'NULL').','.$db->escapeLiteral($extended).') RETURNING id');
             if (in_array($label,['explicit','inherited'],true)) $expected[]=intval($row['id']);
@@ -82,10 +83,14 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
                 if (str_contains($query,"job_type='middleterm'")) return [];
                 return $this->inner->fetchOne($query);
             }
-            public function execQuery($query): mixed {
+            public function execQuery($query,array $params=[]): mixed {
                 if (str_contains($query,'WITH candidate AS (')) return $this->inner->execQuery('SELECT 1 WHERE FALSE');
-                if (str_contains($query,'UPDATE synth_meta.worker_jobs')) return true;
-                return $this->inner->execQuery($query);
+                if (str_contains($query,'UPDATE public.core_worker_job')) return true;
+                if (str_contains($query,'SELECT n.*') && str_contains($query,'middle_term_enabled')) {
+                    $this->selected=pg_fetch_all($this->inner->execQuery($query,$params)) ?: [];
+                    return $this->inner->execQuery('SELECT 1 WHERE FALSE'); // Exercise real selection SQL without generating any provider work.
+                }
+                return $this->inner->execQuery($query,$params);
             }
             public function __call(string $name,array $args): mixed {return $this->inner->$name(...$args);}
             public function fetchAll($query): array {
@@ -98,6 +103,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         };
         $keys=['db','ENGINE_ROOT','ENGINE_PATH','FEATURES','TASKS'];$saved=array_intersect_key($GLOBALS,array_flip($keys));
         try {
+            DaoTestDoubles::middletermDispatchFrom($observed);
             $GLOBALS['db']=$observed;$GLOBALS['ENGINE_ROOT']=dirname(__DIR__,2).'/';
             $GLOBALS['FEATURES']['MEMORY_EMBEDDING']['AUTO_CREATE_SUMMARYS']=false;
             require dirname(__DIR__,2).'/service/processors/middleterm/entrypoint.php';
@@ -109,6 +115,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             }
             sort($expected);sort($selected);$this->assertSame($expected,$selected);
         } finally {
+            DaoTestDoubles::reset();
             foreach ($keys as $key) unset($GLOBALS[$key]);
             foreach ($saved as $key=>$value) $GLOBALS[$key]=$value;
         }
@@ -127,7 +134,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
                 'voice'=>$voice,'reference_origin_plugin'=>'Fallout4.esm'
             ],$actor);
         }
-        $rows=$db->fetchAll("SELECT * FROM synth.core_npc_master WHERE npc_name='Same Name Test' ORDER BY id");
+        $rows=$db->fetchAll("SELECT * FROM public.core_npc WHERE npc_name='Same Name Test' ORDER BY id");
         $this->assertCount(3,$rows);
         $this->assertCount(3,array_unique(array_column($rows,'md5')));
         $this->assertSame(['first_voice','second_voice','other_voice'],array_column($rows,'voiceid'));
@@ -157,12 +164,12 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         $this->assertSame($customSlot['id'],$fresh['profile_id']);
         $this->assertFalse($this->npcMaster->update(-1,['voiceid'=>'missing'],$rows[1]));
         $this->assertTrue($this->npcMaster->backupNpcById($firstRow['id'],'manual_identity_test'));
-        $history=$db->fetchOne('SELECT npc_id,md5 FROM core_npc_master_history WHERE npc_id='.intval($firstRow['id']).' ORDER BY history_id DESC LIMIT 1');
+        $history=$db->fetchOne('SELECT npc_id,md5 FROM core_npc_history WHERE npc_id='.intval($firstRow['id']).' ORDER BY history_id DESC LIMIT 1');
         $this->assertSame($firstRow['id'],$history['npc_id']);
         $this->assertSame($firstRow['md5'],$history['md5']);
         $this->npcMaster->backupAllNpcs(99);
         $this->assertSame($fresh['gamets_last_updated'],$this->npcMaster->getById($firstRow['id'])['gamets_last_updated']);
-        $this->assertSame('1',$db->fetchOne('SELECT count(*) AS n FROM core_npc_master_history WHERE npc_id='.intval($firstRow['id']))['n']);
+        $this->assertSame('1',$db->fetchOne('SELECT count(*) AS n FROM core_npc_history WHERE npc_id='.intval($firstRow['id']))['n']);
         synth_ensure_npc($db,'Same Name Test','',['voice'=>'legacy_voice']);
         $legacy=$this->npcMaster->getByName('Same Name Test');
         $this->assertNull($legacy['actor_identity_id']);
@@ -186,6 +193,65 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         ], false);
 
         $this->assertSame('community:sanctuary,domain:medicine', $GLOBALS['WORLDKNOWLEDGE']);
+    }
+
+    // Request order: stored globals, then the profile, then the NPC. Profile metadata is stored as the
+    // profile page posts it (strings); omission and '' inherit, Off and 0 are explicit.
+    public function testProfileAndNpcOverridesResolveOverGlobalSettings(): void
+    {
+        require_once dirname(__DIR__, 2) . '/lib/core/core_profiles.class.php';
+        require_once dirname(__DIR__, 2) . '/lib/core/tts_connector.class.php';
+        $saved = $GLOBALS;
+        unset($saved['GLOBALS'], $saved['db']);
+        try {
+            $this->assertTrue(synthSetGeneralSetting('HIDE_AMBIENT_COMBAT', true));
+            $this->assertTrue(synthSetGeneralSetting('WORLDKNOWLEDGE_RESULT_LIMIT', 3));
+            $inheriting = ['id' => 1, 'label' => 'Inherits', 'metadata' => '{}'];
+            $explicit = ['id' => 2, 'label' => 'Explicit', 'metadata' => json_encode(
+                ['HIDE_AMBIENT_COMBAT' => 'false', 'WORLDKNOWLEDGE_RESULT_LIMIT' => '0'])];
+            $resolve = function (array $profile, array $npc = []): array {
+                synthLoadGeneralSettingsIntoGlobals();
+                (new CoreProfile())->setOldGlobals($profile);
+                $this->npcMaster->setOldGlobalsFromCurrentNpcData(['npc_name' => 'Override Test'] + $npc, false);
+                return [$GLOBALS['HIDE_AMBIENT_COMBAT'], $GLOBALS['WORLDKNOWLEDGE_RESULT_LIMIT']];
+            };
+
+            $this->assertSame([true, 3], $resolve($inheriting));
+            $this->assertSame([false, 0], $resolve($explicit));
+            $this->assertSame([true, 0], $resolve($explicit, ['extended_data' => json_encode(
+                ['HIDE_AMBIENT_COMBAT' => true, 'WORLDKNOWLEDGE_RESULT_LIMIT' => ''])]));
+            $this->assertSame([false, 3], $resolve($inheriting, ['extended_data' => json_encode(
+                ['HIDE_AMBIENT_COMBAT' => false])]));
+
+            // A cleared override (key removed) follows later global changes.
+            $this->assertTrue(synthSetGeneralSetting('WORLDKNOWLEDGE_RESULT_LIMIT', 5));
+            $this->assertSame([true, 5], $resolve($inheriting));
+
+            $catalog = synthGetOverrideableGeneralSettingsCatalog();
+            $this->assertSame('true', $catalog['HIDE_AMBIENT_COMBAT']['global_value']);
+            foreach (synthGetGlobalOnlySettingIds() as $id) {
+                $this->assertArrayNotHasKey($id, $catalog);
+            }
+            $inherited = synthDescribeInheritedSettings($catalog, $explicit);
+            $this->assertSame(['scope' => 'profile', 'source' => 'Explicit', 'value' => '0'], $inherited['WORLDKNOWLEDGE_RESULT_LIMIT']);
+            $this->assertSame(['scope' => 'global', 'source' => 'Global', 'value' => 'true'],
+                synthDescribeInheritedSettings($catalog, $inheriting)['HIDE_AMBIENT_COMBAT']);
+
+            // NPC metadata applies after the profile and before extended_data, so clearing the NPC override
+            // reveals it; an empty metadata value is skipped and the profile value shows instead.
+            $npcMetadata = ['metadata' => json_encode(['HIDE_AMBIENT_COMBAT' => true, 'WORLDKNOWLEDGE_RESULT_LIMIT' => ''])];
+            $this->assertSame([true, 0], $resolve($explicit, $npcMetadata));
+            $preview = synthDescribeInheritedSettings($catalog, $explicit, $npcMetadata);
+            $this->assertSame(['scope' => 'npc_metadata', 'source' => 'NPC metadata', 'value' => true], $preview['HIDE_AMBIENT_COMBAT']);
+            $this->assertSame('profile', $preview['WORLDKNOWLEDGE_RESULT_LIMIT']['scope']);
+        } finally {
+            foreach (array_diff_key($GLOBALS, $saved, ['GLOBALS' => 1, 'db' => 1]) as $key => $_) {
+                unset($GLOBALS[$key]);
+            }
+            foreach ($saved as $key => $value) {
+                $GLOBALS[$key] = $value;
+            }
+        }
     }
 
     public function testNpcMetadataRoundTripsUnicode(): void
@@ -253,7 +319,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             'extended_data' => [],
         ]));
         $row = $this->npcMaster->getByName('Piper Voice Persistence Test');
-        $GLOBALS['db']->execQuery("UPDATE synth.core_npc_master SET extended_data = '\"legacy malformed value\"'::jsonb WHERE id = " . (int)$row['id']);
+        $GLOBALS['db']->execQuery("UPDATE public.core_npc SET extended_data = '\"legacy malformed value\"'::jsonb WHERE id = " . (int)$row['id']);
 
         $metadata = [
             'voiceid' => 'femaleyoungeager',
@@ -338,6 +404,27 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         $extended = json_decode((string)$row['extended_data'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(1, $extended['individual_memory_enabled']);
         $this->assertSame(['Varmint rifle'], $extended['inventory']);
+    }
+
+    public function testCreateAndCreateProfileMoveLegacyExpertiseIntoBackgroundOnce(): void
+    {
+        $this->assertTrue($this->npcMaster->create(['npc_name' => 'Expertise Create Test',
+            'npc_static_bio' => 'Rebuilt the bridge.', 'skills' => 'Bridge repair.']));
+        $row = $this->npcMaster->getByName('Expertise Create Test');
+        $this->assertSame(["Rebuilt the bridge.
+
+Expertise: Bridge repair.", null], [$row['npc_static_bio'], $row['skills']]);
+
+        $this->npcMaster->createProfile('Expertise Profile Test', ['npc_static_bio' => 'Ran the diner.', 'skills' => 'Cooking.']);
+        $merged = "Ran the diner.
+
+Expertise: Cooking.";
+        $row = $this->npcMaster->getByName('Expertise Profile Test');
+        $this->assertSame([$merged, null], [$row['npc_static_bio'], $row['skills']]);
+        // An overwrite carrying an already merged background keeps the expertise exactly once.
+        $this->npcMaster->createProfile('Expertise Profile Test', ['npc_static_bio' => $merged, 'skills' => 'Cooking.'], true);
+        $row = $this->npcMaster->getByName('Expertise Profile Test');
+        $this->assertSame([$merged, null], [$row['npc_static_bio'], $row['skills']]);
     }
 
     public function testExplicitIndividualMemoryDisableRemovesSetting(): void
@@ -440,7 +527,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         }
 
         $snapshotCount = $GLOBALS['db']->fetchOne(
-            "SELECT COUNT(*)::int AS count FROM core_npc_master_history
+            "SELECT COUNT(*)::int AS count FROM core_npc_history
              WHERE npc_id = " . (int)$row['id'] . "
                AND extended_data->>'_synth_history_source' = 'relationship_evaluation'"
         );
@@ -486,7 +573,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             'relationships_last_eval' => 200,
             'relationships_model' => null,
         ];
-        $this->assertTrue($GLOBALS['db']->updateRow('core_npc_master', [
+        $this->assertTrue($GLOBALS['db']->updateRow('core_npc', [
             'personality' => 'After save',
             'gamets_last_updated' => 200,
             'extended_data' => json_encode($current, JSON_THROW_ON_ERROR),
@@ -495,9 +582,9 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         $hadGlobal = array_key_exists('NEVER_CLEAR_RELATIONSHIP_DATA', $GLOBALS);
         $savedGlobal = $GLOBALS['NEVER_CLEAR_RELATIONSHIP_DATA'] ?? null;
         try {
-            $GLOBALS['db']->upsertRowOnConflict('general_settings', [
-                'id' => 'NEVER_CLEAR_RELATIONSHIP_DATA', 'value' => 'true',
-            ], 'id');
+            $GLOBALS['db']->upsertRowOnConflict('core_config_setting', [
+                'scope' => 'general', 'config_key' => 'NEVER_CLEAR_RELATIONSHIP_DATA', 'config_value' => 'true',
+            ], 'scope, config_key');
             $GLOBALS['NEVER_CLEAR_RELATIONSHIP_DATA'] = false;
             $this->assertTrue($this->npcMaster->restoreNPC(100));
             $restored = $this->npcMaster->getByName($name);
@@ -506,7 +593,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
             $this->assertSame('Before save', $restored['personality']);
             $this->assertEquals($expected, $this->npcMaster->getExtendedData($restored));
 
-            $GLOBALS['db']->updateRow('general_settings', ['value' => 'false'], "id = 'NEVER_CLEAR_RELATIONSHIP_DATA'");
+            $GLOBALS['db']->updateRow('core_config_setting', ['config_value' => 'false'], "scope = 'general' AND config_key = 'NEVER_CLEAR_RELATIONSHIP_DATA'");
             $GLOBALS['NEVER_CLEAR_RELATIONSHIP_DATA'] = true;
             $this->assertTrue($this->npcMaster->restoreNPC(100));
             $rolledBack = $this->npcMaster->getExtendedData($this->npcMaster->getByName($name));
@@ -525,7 +612,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
     {
         $index = $GLOBALS['db']->fetchOne(
             "SELECT indexname FROM pg_indexes
-             WHERE schemaname = 'synth' AND indexname = 'idx_core_npc_master_history_restore'"
+             WHERE schemaname = 'public' AND indexname = 'idx_core_npc_master_history_restore'"
         );
         $this->assertSame('idx_core_npc_master_history_restore', $index['indexname'] ?? null);
     }
@@ -567,7 +654,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         $this->assertNotEmpty($row);
 
         $this->assertNotFalse($GLOBALS['db']->execQuery(
-            "UPDATE core_npc_master SET extended_data='\"legacy scalar\"'::jsonb WHERE id=" . intval($row['id'])
+            "UPDATE core_npc SET extended_data='\"legacy scalar\"'::jsonb WHERE id=" . intval($row['id'])
         ));
         $corruptRow = $this->npcMaster->getById((int)$row['id']);
 
@@ -575,7 +662,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
         $repairedRow = $this->npcMaster->getById((int)$row['id']);
         $this->assertSame([], json_decode((string)$repairedRow['extended_data'], true, 512, JSON_THROW_ON_ERROR));
         $this->assertSame('object', $GLOBALS['db']->fetchOne(
-            "SELECT jsonb_typeof(extended_data) AS value_type FROM core_npc_master WHERE id=" . intval($row['id'])
+            "SELECT jsonb_typeof(extended_data) AS value_type FROM core_npc WHERE id=" . intval($row['id'])
         )['value_type']);
     }
 
@@ -603,7 +690,7 @@ final class NpcPersistenceEncodingTest extends DatabaseTestCase
     public function testDatabaseUpdateFailureIsReturnedToCaller(): void
     {
         $result = $GLOBALS['db']->updateRow(
-            'core_npc_master',
+            'core_npc',
             ['column_that_does_not_exist' => 'value'],
             'id = 1'
         );

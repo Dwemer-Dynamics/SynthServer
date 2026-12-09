@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
 // Get the relative web path from document root to our application
 $scriptPath = $_SERVER['SCRIPT_NAME'];
 $webRoot = dirname(dirname($scriptPath)); // Go up two levels from the script location
@@ -12,7 +13,6 @@ require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
 require_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf_loader.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_studio_provider_detection.php");
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "tts_pronunciation.php");
@@ -77,7 +77,7 @@ if (!function_exists('synthTtsStudioSanitizeOghmaTag')) {
 if (!function_exists('synthTtsStudioResolveConnectorRow')) {
     function synthTtsStudioResolveConnectorRow(string $driver): ?array
     {
-        if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             return null;
         }
 
@@ -95,18 +95,13 @@ if (!function_exists('synthTtsStudioResolveConnectorRow')) {
         }
 
         $profileUsageMap = [];
-        $usageRows = $GLOBALS["db"]->fetchAll(
-            "SELECT tts_connector_id, COUNT(*) AS c FROM core_profiles WHERE tts_connector_id IS NOT NULL GROUP BY tts_connector_id"
-        );
+        $usageRows = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->ttsConnectorUsage();
         foreach ($usageRows as $usageRow) {
             $profileUsageMap[intval($usageRow['tts_connector_id'] ?? 0)] = intval($usageRow['c'] ?? 0);
         }
 
         $playerConnectorId = 0;
-        $playerRow = $GLOBALS["db"]->fetchOne("SELECT value FROM core_player WHERE id = 'tts_connector_id' LIMIT 1");
-        if (is_array($playerRow)) {
-            $playerConnectorId = intval($playerRow['value'] ?? 0);
-        }
+        $playerConnectorId = \Synth\Managers\ConfigManager\ConfigManager::shared()->getInt('player', 'tts_connector_id', 0);
 
         usort($rows, function ($a, $b) use ($profileUsageMap, $playerConnectorId) {
             $aId = intval($a['id'] ?? 0);
@@ -257,12 +252,12 @@ if (!function_exists('synthTtsStudioApplyConnectorGlobals')) {
 
         $providerKey = $ttsConnector->getProviderKeyFromDriver($driver);
         $endpoint = synthTtsStudioResolveEndpointForDriver($driver);
-        $GLOBALS["TTSFUNCTION"] = $driver;
-        $GLOBALS["TTS_FUNCTION"] = $driver;
+        \Synth\Bootstrap::set('TTSFUNCTION', $driver);
+        \Synth\Bootstrap::set('TTS_FUNCTION', $driver);
         if ($providerKey !== '' && $endpoint !== '') {
-            $GLOBALS["TTS"][$providerKey]['endpoint'] = $endpoint;
-            $GLOBALS["TTS"][$providerKey]['url'] = $endpoint;
-            $GLOBALS["TTS"][$providerKey]['URL'] = $endpoint;
+            \Synth\Bootstrap::setPath('TTS', [$providerKey, 'endpoint'], $endpoint);
+            \Synth\Bootstrap::setPath('TTS', [$providerKey, 'url'], $endpoint);
+            \Synth\Bootstrap::setPath('TTS', [$providerKey, 'URL'], $endpoint);
         }
     }
 }
@@ -618,37 +613,37 @@ if (!function_exists('synthTtsStudioConfigureCompatibleTestGlobals')) {
     function synthTtsStudioConfigureCompatibleTestGlobals(string $driver, string $ttsFunction, string $voice, string $language = ''): void
     {
         synthTtsStudioApplyConnectorGlobals($driver);
-        $GLOBALS["TTSFUNCTION"] = $ttsFunction;
-        $GLOBALS["SYNTH_NAME"] = "The Narrator";
-        $GLOBALS["AVOID_TTS_CACHE"] = true;
-        $GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-        $GLOBALS["HERIKA_ANIMATIONS"] = false;
-        $GLOBALS["SCRIPTLINE_LISTENER"] = '';
-        $GLOBALS["SCRIPTLINE_EXPRESSION"] = '';
-        $GLOBALS["DEBUG_DATA"] = [];
-        if (!isset($GLOBALS["HTTP_TIMEOUT"]) || (int)$GLOBALS["HTTP_TIMEOUT"] <= 0) {
-            $GLOBALS["HTTP_TIMEOUT"] = 20;
+        \Synth\Bootstrap::set('TTSFUNCTION', $ttsFunction);
+        \Synth\Bootstrap::set('SYNTH_NAME', "The Narrator");
+        \Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
+        \Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+        \Synth\Bootstrap::set('HERIKA_ANIMATIONS', false);
+        \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', '');
+        \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', '');
+        \Synth\Bootstrap::set('DEBUG_DATA', []);
+        if (!\Synth\Bootstrap::has('HTTP_TIMEOUT') || (int)\Synth\Bootstrap::config("HTTP_TIMEOUT") <= 0) {
+            \Synth\Bootstrap::set('HTTP_TIMEOUT', 20);
         }
-        $GLOBALS["FEATURES"] = $GLOBALS["FEATURES"] ?? [];
-        if (!isset($GLOBALS["FEATURES"]["MISC"])) {
-            $GLOBALS["FEATURES"]["MISC"] = [];
+        \Synth\Bootstrap::set('FEATURES', \Synth\Bootstrap::config("FEATURES") ?? []);
+        if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"])) {
+            \Synth\Bootstrap::setAt('FEATURES', "MISC", []);
         }
-        if (!isset($GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"])) {
-            $GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"] = false;
+        if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"]["TTS_RANDOM_PITCH"])) {
+            \Synth\Bootstrap::setPath('FEATURES', ["MISC", "TTS_RANDOM_PITCH"], false);
         }
-        if (!isset($GLOBALS["PLAYER_NAME"])) {
-            $GLOBALS["PLAYER_NAME"] = 'Player';
+        if (!\Synth\Bootstrap::has('PLAYER_NAME')) {
+            \Synth\Bootstrap::set('PLAYER_NAME', 'Player');
         }
-        $GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"] = true;
-        $GLOBALS["PATCH_OVERRIDE_VOICE"] = $voice;
+        \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+        \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $voice);
         $language = synthTtsStudioSanitizeLanguage($language);
         if ($language !== '') {
-            $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"] = $language;
+            \Synth\Bootstrap::set('PATCH_OVERRIDE_TTS_LANGUAGE', $language);
         }
-        if (!isset($GLOBALS["TRACK"]) || !is_array($GLOBALS["TRACK"])) {
-            $GLOBALS["TRACK"] = [];
+        if (!\Synth\Bootstrap::has('TRACK') || !is_array(\Synth\Bootstrap::config("TRACK"))) {
+            \Synth\Bootstrap::set('TRACK', []);
         }
-        $GLOBALS["TRACK"]["FILES_GENERATED"] = [];
+        \Synth\Bootstrap::setAt('TRACK', "FILES_GENERATED", []);
     }
 }
 
@@ -660,7 +655,7 @@ if (!function_exists('synthTtsStudioRunReturnLinesTest')) {
             return ['file' => '', 'error' => 'returnLines function not available'];
         }
 
-        $GLOBALS["TRACK"]["FILES_GENERATED"] = [];
+        \Synth\Bootstrap::setAt('TRACK', "FILES_GENERATED", []);
         $bufferLevel = ob_get_level();
         ob_start();
 
@@ -672,8 +667,8 @@ if (!function_exists('synthTtsStudioRunReturnLinesTest')) {
                 @file_put_contents($logFile, "Captured output from returnLines: " . $capturedOutput . "\n", FILE_APPEND);
             }
 
-            $file = isset($GLOBALS["TRACK"]["FILES_GENERATED"][0])
-                ? basename((string)$GLOBALS["TRACK"]["FILES_GENERATED"][0])
+            $file = isset(\Synth\Bootstrap::config('TRACK')["FILES_GENERATED"][0])
+                ? basename((string)\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"][0])
                 : '';
             @file_put_contents($logFile, "Generated file: " . ($file ?: 'NONE') . "\n", FILE_APPEND);
 
@@ -708,33 +703,33 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_xtts' && isset($_GET['vo
 
     // Initialize database if needed
     try {
-        if (!isset($GLOBALS['db']) || !$GLOBALS['db']) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             @include_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
-            if (isset($GLOBALS["DBDRIVER"])) {
-                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . $GLOBALS["DBDRIVER"] . ".class.php");
+            if (\Synth\Bootstrap::has('DBDRIVER')) {
+                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . \Synth\Bootstrap::config("DBDRIVER") . ".class.php");
             }
-            $GLOBALS['db'] = new sql();
+            \Synth\Bootstrap::set('db', new sql());
         }
         @file_put_contents($logFile, "Database initialized\n", FILE_APPEND);
     } catch (Throwable $e) {
         @file_put_contents($logFile, "Database init error: " . $e->getMessage() . "\n", FILE_APPEND);
     }
     synthTtsStudioApplyConnectorGlobals('xtts-fastapi');
-    $GLOBALS["TTSFUNCTION"] = 'xtts-fastapi';
-    $GLOBALS["SYNTH_NAME"] = "The Narrator";
-    $GLOBALS["AVOID_TTS_CACHE"] = true;
-    $GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-    $GLOBALS["HERIKA_ANIMATIONS"] = false;
-    $GLOBALS["SCRIPTLINE_LISTENER"] = '';
-    $GLOBALS["SCRIPTLINE_EXPRESSION"] = '';
-    $GLOBALS["DEBUG_DATA"] = [];
-    if (!isset($GLOBALS["HTTP_TIMEOUT"]) || (int)$GLOBALS["HTTP_TIMEOUT"] <= 0) { $GLOBALS["HTTP_TIMEOUT"] = 20; }
-    $GLOBALS["FEATURES"] = $GLOBALS["FEATURES"] ?? [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"])) $GLOBALS["FEATURES"]["MISC"] = [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"])) $GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"] = false;
-    if (!isset($GLOBALS["PLAYER_NAME"])) $GLOBALS["PLAYER_NAME"] = 'Player';
-    $GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"] = true;
-    $GLOBALS["PATCH_OVERRIDE_VOICE"] = $voice;
+    \Synth\Bootstrap::set('TTSFUNCTION', 'xtts-fastapi');
+    \Synth\Bootstrap::set('SYNTH_NAME', "The Narrator");
+    \Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
+    \Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+    \Synth\Bootstrap::set('HERIKA_ANIMATIONS', false);
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', '');
+    \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', '');
+    \Synth\Bootstrap::set('DEBUG_DATA', []);
+    if (!\Synth\Bootstrap::has('HTTP_TIMEOUT') || (int)\Synth\Bootstrap::config("HTTP_TIMEOUT") <= 0) { \Synth\Bootstrap::set('HTTP_TIMEOUT', 20); }
+    \Synth\Bootstrap::set('FEATURES', \Synth\Bootstrap::config("FEATURES") ?? []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"])) \Synth\Bootstrap::setAt('FEATURES', "MISC", []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"]["TTS_RANDOM_PITCH"])) \Synth\Bootstrap::setPath('FEATURES', ["MISC", "TTS_RANDOM_PITCH"], false);
+    if (!\Synth\Bootstrap::has('PLAYER_NAME')) \Synth\Bootstrap::set('PLAYER_NAME', 'Player');
+    \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+    \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $voice);
 
     @file_put_contents($logFile, "Globals configured\n", FILE_APPEND);
 
@@ -765,7 +760,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_xtts' && isset($_GET['vo
             @file_put_contents($logFile, "Captured output from returnLines: " . $capturedOutput . "\n", FILE_APPEND);
         }
 
-        $file = isset($GLOBALS["TRACK"]["FILES_GENERATED"][0]) ? basename((string)$GLOBALS["TRACK"]["FILES_GENERATED"][0]) : '';
+        $file = isset(\Synth\Bootstrap::config('TRACK')["FILES_GENERATED"][0]) ? basename((string)\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"][0]) : '';
         @file_put_contents($logFile, "Generated file: " . ($file ?: 'NONE') . "\n", FILE_APPEND);
         $testError = 'Failed to generate audio file';
 
@@ -808,7 +803,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_xtts' && isset($_GET['vo
     }
 
     @file_put_contents($logFile, "=== Test Handler Complete ===\n\n", FILE_APPEND);
-    unset($GLOBALS["PATCH_OVERRIDE_VOICE"]);
+    \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE');
     exit;
 }
 
@@ -825,32 +820,32 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_chatterbox' && isset($_G
     try { @ini_set('default_socket_timeout', '20'); } catch (Throwable $_) {}
 
     try {
-        if (!isset($GLOBALS['db']) || !$GLOBALS['db']) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             @include_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
-            if (isset($GLOBALS["DBDRIVER"])) {
-                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . $GLOBALS["DBDRIVER"] . ".class.php");
+            if (\Synth\Bootstrap::has('DBDRIVER')) {
+                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . \Synth\Bootstrap::config("DBDRIVER") . ".class.php");
             }
-            $GLOBALS['db'] = new sql();
+            \Synth\Bootstrap::set('db', new sql());
         }
     } catch (Throwable $e) {
         @file_put_contents($logFile, "Database init error: " . $e->getMessage() . "\n", FILE_APPEND);
     }
     synthTtsStudioApplyConnectorGlobals('chatterbox');
-    $GLOBALS["TTSFUNCTION"] = 'chatterbox';
-    $GLOBALS["SYNTH_NAME"] = "The Narrator";
-    $GLOBALS["AVOID_TTS_CACHE"] = true;
-    $GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-    $GLOBALS["HERIKA_ANIMATIONS"] = false;
-    $GLOBALS["SCRIPTLINE_LISTENER"] = '';
-    $GLOBALS["SCRIPTLINE_EXPRESSION"] = '';
-    $GLOBALS["DEBUG_DATA"] = [];
-    if (!isset($GLOBALS["HTTP_TIMEOUT"]) || (int)$GLOBALS["HTTP_TIMEOUT"] <= 0) { $GLOBALS["HTTP_TIMEOUT"] = 20; }
-    $GLOBALS["FEATURES"] = $GLOBALS["FEATURES"] ?? [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"])) $GLOBALS["FEATURES"]["MISC"] = [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"])) $GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"] = false;
-    if (!isset($GLOBALS["PLAYER_NAME"])) $GLOBALS["PLAYER_NAME"] = 'Player';
-    $GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"] = true;
-    $GLOBALS["PATCH_OVERRIDE_VOICE"] = $voice;
+    \Synth\Bootstrap::set('TTSFUNCTION', 'chatterbox');
+    \Synth\Bootstrap::set('SYNTH_NAME', "The Narrator");
+    \Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
+    \Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+    \Synth\Bootstrap::set('HERIKA_ANIMATIONS', false);
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', '');
+    \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', '');
+    \Synth\Bootstrap::set('DEBUG_DATA', []);
+    if (!\Synth\Bootstrap::has('HTTP_TIMEOUT') || (int)\Synth\Bootstrap::config("HTTP_TIMEOUT") <= 0) { \Synth\Bootstrap::set('HTTP_TIMEOUT', 20); }
+    \Synth\Bootstrap::set('FEATURES', \Synth\Bootstrap::config("FEATURES") ?? []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"])) \Synth\Bootstrap::setAt('FEATURES', "MISC", []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"]["TTS_RANDOM_PITCH"])) \Synth\Bootstrap::setPath('FEATURES', ["MISC", "TTS_RANDOM_PITCH"], false);
+    if (!\Synth\Bootstrap::has('PLAYER_NAME')) \Synth\Bootstrap::set('PLAYER_NAME', 'Player');
+    \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+    \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $voice);
 
     $testText = "Patrolling the Commonwealth almost makes you wish for a Nuclear Winter.";
 
@@ -872,7 +867,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_chatterbox' && isset($_G
             @file_put_contents($logFile, "Captured output: " . $capturedOutput . "\n", FILE_APPEND);
         }
 
-        $file = isset($GLOBALS["TRACK"]["FILES_GENERATED"][0]) ? basename((string)$GLOBALS["TRACK"]["FILES_GENERATED"][0]) : '';
+        $file = isset(\Synth\Bootstrap::config('TRACK')["FILES_GENERATED"][0]) ? basename((string)\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"][0]) : '';
         $testError = 'Failed to generate audio file';
 
         if ($file === '') {
@@ -908,7 +903,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_chatterbox' && isset($_G
         echo json_encode(['error' => $e->getMessage()]);
     }
 
-    unset($GLOBALS["PATCH_OVERRIDE_VOICE"]);
+    \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE');
     exit;
 }
 
@@ -926,33 +921,33 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_pockettts' && isset($_GE
     try { @ini_set('default_socket_timeout', '20'); } catch (Throwable $_) {}
 
     try {
-        if (!isset($GLOBALS['db']) || !$GLOBALS['db']) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             @include_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
-            if (isset($GLOBALS["DBDRIVER"])) {
-                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . $GLOBALS["DBDRIVER"] . ".class.php");
+            if (\Synth\Bootstrap::has('DBDRIVER')) {
+                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . \Synth\Bootstrap::config("DBDRIVER") . ".class.php");
             }
-            $GLOBALS['db'] = new sql();
+            \Synth\Bootstrap::set('db', new sql());
         }
     } catch (Throwable $e) {
         @file_put_contents($logFile, "Database init error: " . $e->getMessage() . "\n", FILE_APPEND);
     }
     synthTtsStudioApplyConnectorGlobals('pockettts');
-    $GLOBALS["TTSFUNCTION"] = 'pockettts';
+    \Synth\Bootstrap::set('TTSFUNCTION', 'pockettts');
     @file_put_contents($logFile, "TTSFUNCTION set to: pockettts\n", FILE_APPEND);
-    $GLOBALS["SYNTH_NAME"] = "The Narrator";
-    $GLOBALS["AVOID_TTS_CACHE"] = true;
-    $GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-    $GLOBALS["HERIKA_ANIMATIONS"] = false;
-    $GLOBALS["SCRIPTLINE_LISTENER"] = '';
-    $GLOBALS["SCRIPTLINE_EXPRESSION"] = '';
-    $GLOBALS["DEBUG_DATA"] = [];
-    if (!isset($GLOBALS["HTTP_TIMEOUT"]) || (int)$GLOBALS["HTTP_TIMEOUT"] <= 0) { $GLOBALS["HTTP_TIMEOUT"] = 20; }
-    $GLOBALS["FEATURES"] = $GLOBALS["FEATURES"] ?? [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"])) $GLOBALS["FEATURES"]["MISC"] = [];
-    if (!isset($GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"])) $GLOBALS["FEATURES"]["MISC"]["TTS_RANDOM_PITCH"] = false;
-    if (!isset($GLOBALS["PLAYER_NAME"])) $GLOBALS["PLAYER_NAME"] = 'Player';
-    $GLOBALS["PATCH_DONT_STORE_SPEECH_ON_DB"] = true;
-    $GLOBALS["PATCH_OVERRIDE_VOICE"] = $voice;
+    \Synth\Bootstrap::set('SYNTH_NAME', "The Narrator");
+    \Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
+    \Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+    \Synth\Bootstrap::set('HERIKA_ANIMATIONS', false);
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', '');
+    \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', '');
+    \Synth\Bootstrap::set('DEBUG_DATA', []);
+    if (!\Synth\Bootstrap::has('HTTP_TIMEOUT') || (int)\Synth\Bootstrap::config("HTTP_TIMEOUT") <= 0) { \Synth\Bootstrap::set('HTTP_TIMEOUT', 20); }
+    \Synth\Bootstrap::set('FEATURES', \Synth\Bootstrap::config("FEATURES") ?? []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"])) \Synth\Bootstrap::setAt('FEATURES', "MISC", []);
+    if (!isset(\Synth\Bootstrap::config('FEATURES')["MISC"]["TTS_RANDOM_PITCH"])) \Synth\Bootstrap::setPath('FEATURES', ["MISC", "TTS_RANDOM_PITCH"], false);
+    if (!\Synth\Bootstrap::has('PLAYER_NAME')) \Synth\Bootstrap::set('PLAYER_NAME', 'Player');
+    \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+    \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', $voice);
 
     $testText = "Patrolling the Commonwealth almost makes you wish for a Nuclear Winter.";
 
@@ -974,7 +969,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_pockettts' && isset($_GE
             @file_put_contents($logFile, "Captured output: " . $capturedOutput . "\n", FILE_APPEND);
         }
 
-        $file = isset($GLOBALS["TRACK"]["FILES_GENERATED"][0]) ? basename((string)$GLOBALS["TRACK"]["FILES_GENERATED"][0]) : '';
+        $file = isset(\Synth\Bootstrap::config('TRACK')["FILES_GENERATED"][0]) ? basename((string)\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"][0]) : '';
         $testError = 'Failed to generate audio file';
 
         if ($file === '') {
@@ -1010,7 +1005,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_pockettts' && isset($_GE
         echo json_encode(['error' => $e->getMessage()]);
     }
 
-    unset($GLOBALS["PATCH_OVERRIDE_VOICE"]);
+    \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE');
     exit;
 }
 
@@ -1028,12 +1023,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_omnivoice' && isset($_GE
     try { @ini_set('default_socket_timeout', '45'); } catch (Throwable $_) {}
 
     try {
-        if (!isset($GLOBALS['db']) || !$GLOBALS['db']) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             @include_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
-            if (isset($GLOBALS["DBDRIVER"])) {
-                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . $GLOBALS["DBDRIVER"] . ".class.php");
+            if (\Synth\Bootstrap::has('DBDRIVER')) {
+                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . \Synth\Bootstrap::config("DBDRIVER") . ".class.php");
             }
-            $GLOBALS['db'] = new sql();
+            \Synth\Bootstrap::set('db', new sql());
         }
     } catch (Throwable $e) {
         @file_put_contents($logFile, "Database init error: " . $e->getMessage() . "\n", FILE_APPEND);
@@ -1070,24 +1065,24 @@ if (isset($_GET['action']) && $_GET['action'] === 'test_omnivoice' && isset($_GE
         echo json_encode(['error' => $testError]);
     }
 
-    unset($GLOBALS["PATCH_OVERRIDE_VOICE"], $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"]);
+    \Synth\Bootstrap::forget('PATCH_OVERRIDE_VOICE'); \Synth\Bootstrap::forget('PATCH_OVERRIDE_TTS_LANGUAGE');
     exit;
 }
 
 // Handle test voice requests (GET) - MUST be before any output buffering
 if (isset($_GET['action']) && ($_GET['action'] === 'test_cartesia' || $_GET['action'] === 'test_inworld') && isset($_GET['voice'])) {
     // Initialize database connection for test handlers
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
-        require_once(__DIR__ . "/../lib/{$GLOBALS["DBDRIVER"]}.class.php");
+    if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
+        require_once(__DIR__ . ("/../lib/" . \Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
     }
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
-        $GLOBALS["db"] = new sql();
+    if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
+        \Synth\Bootstrap::set('db', new sql());
     }
 
     // Helper function for test handlers
     function getClonedVoicesForTest($provider) {
-        global $db;
-        if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+        $db = \Synth\Bootstrap::db();
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             return [];
         }
         if ($provider === 'cartesia') {
@@ -1100,10 +1095,8 @@ if (isset($_GET['action']) && ($_GET['action'] === 'test_cartesia' || $_GET['act
             require_once(__DIR__ . '/../tts/tts-inworld.php');
             return getInworldCachedVoicesMap();
         }
-        $db = $GLOBALS["db"];
         $prefix = $provider . '_voice_id_';
-        $prefixEscaped = $db->escape($prefix);
-        $rows = $db->fetchAll("SELECT id, value FROM conf_opts WHERE id LIKE '{$prefixEscaped}%'");
+        $rows = \Synth\Managers\ConfigManager\ConfigManager::shared()->getByPrefix('conf', $prefix);
         $cloned = [];
         foreach ($rows as $row) {
             $voiceName = str_replace($prefix, '', $row['id']);
@@ -1301,12 +1294,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'batch_process' && isset($_GET
 
     try {
         // Initialize database if needed
-        if (!isset($GLOBALS['db']) || !$GLOBALS['db']) {
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
             @include_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
-            if (isset($GLOBALS["DBDRIVER"])) {
-                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . $GLOBALS["DBDRIVER"] . ".class.php");
+            if (\Synth\Bootstrap::has('DBDRIVER')) {
+                @require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . \Synth\Bootstrap::config("DBDRIVER") . ".class.php");
             }
-            $GLOBALS['db'] = new sql();
+            \Synth\Bootstrap::set('db', new sql());
         }
 
         $voicePath = $enginePath . 'data' . DIRECTORY_SEPARATOR . 'voices' . DIRECTORY_SEPARATOR . $voiceName;
@@ -1436,30 +1429,28 @@ ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."tmpl/head.html");
 
 // Add meta tag for API endpoint
-echo '<meta name="api-endpoint" content="' . htmlspecialchars($GLOBALS["TTS"]["XTTSFASTAPI"]["endpoint"]) . '">';
+echo '<meta name="api-endpoint" content="' . htmlspecialchars(\Synth\Bootstrap::config("TTS")["XTTSFASTAPI"]["endpoint"]) . '">';
 
 $isEmbed = (isset($_GET['embed']) && $_GET['embed'] == '1');
 
 $debugPaneLink = false;
 
 // Enable error reporting (for development purposes)
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 // Tab state from URL parameter
 $activeTab = $_GET['tab'] ?? 'xtts';
-$validTabs = ['xtts', 'chatterbox', 'pockettts', 'omnivoice', 'cartesia', 'inworld', 'pronunciations'];
+$validTabs = ['xtts', 'chatterbox', 'pockettts', 'omnivoice', 'cartesia', 'inworld', 'pronunciations', 'samples'];
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'xtts';
 }
 
 // Initialize database connection
-if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
-    require_once(__DIR__ . "/../lib/{$GLOBALS["DBDRIVER"]}.class.php");
+if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
+    require_once(__DIR__ . ("/../lib/" . \Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
 }
-if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
-    $GLOBALS["db"] = new sql();
+if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
+    \Synth\Bootstrap::set('db', new sql());
 }
 
 // The pronunciation dictionary manager needs the database connection resolved above.
@@ -1542,8 +1533,8 @@ function resolveLocalVoiceName($voiceName): string {
 }
 
 function getClonedVoices($provider) {
-    global $db;
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+    $db = \Synth\Bootstrap::db();
+    if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
         return [];
     }
     if ($provider === 'cartesia') {
@@ -1556,10 +1547,8 @@ function getClonedVoices($provider) {
         require_once(__DIR__ . '/../tts/tts-inworld.php');
         return getInworldCachedVoicesMap();
     }
-    $db = $GLOBALS["db"];
     $prefix = $provider . '_voice_id_';
-    $prefixEscaped = $db->escape($prefix);
-    $rows = $db->fetchAll("SELECT id, value FROM conf_opts WHERE id LIKE '{$prefixEscaped}%'");
+    $rows = \Synth\Managers\ConfigManager\ConfigManager::shared()->getByPrefix('conf', $prefix);
     $cloned = [];
     foreach ($rows as $row) {
         $voiceName = str_replace($prefix, '', $row['id']);
@@ -1569,13 +1558,14 @@ function getClonedVoices($provider) {
 }
 
 function isProviderConfigured($provider) {
-    global $db;
-    if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) {
+    $db = \Synth\Bootstrap::db();
+    if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) {
         return false;
     }
-    $db = $GLOBALS["db"];
+    $db = \Synth\Bootstrap::db();
     $providerLower = strtolower($provider);
-    $row = $db->fetchOne("SELECT api_key FROM core_api_badge WHERE lower(label)='{$providerLower}' LIMIT 1");
+    require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+    $row = (new \Synth\Core\ApiBadgeRepository($db))->keyByLowerLabel($providerLower);
     return (is_array($row) && !empty($row['api_key']));
 }
 
@@ -1585,9 +1575,10 @@ function getCartesiaConfigurationStatus(): array
     $hasConnector = is_array($row);
 
     $hasApiCredential = false;
-    $apiBadgeId = intval($row['api_badge_id'] ?? 0);
-    if ($apiBadgeId > 0 && isset($GLOBALS["db"]) && $GLOBALS["db"]) {
-        $badgeRow = $GLOBALS["db"]->fetchOne("SELECT api_key FROM core_api_badge WHERE id = {$apiBadgeId} LIMIT 1");
+    $apiBadgeId = \Synth\Core\Contracts\ApiKeyRef::normalize($row['api_key_id'] ?? null);
+    if ($apiBadgeId !== null && \Synth\Bootstrap::has('db') && \Synth\Bootstrap::db()) {
+        require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+        $badgeRow = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyById($apiBadgeId);
         $hasApiCredential = is_array($badgeRow) && !empty($badgeRow['api_key']);
     }
     if (!$hasApiCredential) {
@@ -1635,16 +1626,17 @@ function getInworldConfigurationStatus(): array
     $hasConnector = is_array($row);
 
     $hasApiCredential = false;
-    $apiBadgeId = intval($row['api_badge_id'] ?? 0);
-    if ($apiBadgeId > 0 && isset($GLOBALS["db"]) && $GLOBALS["db"]) {
-        $badgeRow = $GLOBALS["db"]->fetchOne("SELECT api_key FROM core_api_badge WHERE id = {$apiBadgeId} LIMIT 1");
+    $apiBadgeId = \Synth\Core\Contracts\ApiKeyRef::normalize($row['api_key_id'] ?? null);
+    if ($apiBadgeId !== null && \Synth\Bootstrap::has('db') && \Synth\Bootstrap::db()) {
+        require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+        $badgeRow = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyById($apiBadgeId);
         $hasApiCredential = is_array($badgeRow) && !empty($badgeRow['api_key']);
     }
     if (!$hasApiCredential) {
         $hasApiCredential = isProviderConfigured('inworld');
     }
 
-    $workspace = trim(strval($metadata['workspace'] ?? ($GLOBALS["TTS"]["INWORLD"]["workspace"] ?? '')));
+    $workspace = trim(strval($metadata['workspace'] ?? (\Synth\Bootstrap::config("TTS")["INWORLD"]["workspace"] ?? '')));
     $hasWorkspace = ($workspace !== '');
 
     if ($hasConnector && $hasApiCredential && $hasWorkspace) {
@@ -2166,11 +2158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Cartesia clear cache handler
     if (isset($_POST['action']) && $_POST['action'] === 'clear_cartesia_cache') {
-        $db = $GLOBALS["db"];
-        $legacyPrefixEscaped = $db->escape('cartesia_voice_id_');
-        $scopedPrefixEscaped = $db->escape('cartesia_voice_scope_');
-        $metadataPrefixEscaped = $db->escape('cartesia_voice_meta_');
-        $db->execQuery("DELETE FROM conf_opts WHERE id LIKE '{$legacyPrefixEscaped}%' OR id LIKE '{$scopedPrefixEscaped}%' OR id LIKE '{$metadataPrefixEscaped}%'");
+        \Synth\Managers\ConfigManager\ConfigManager::shared()->deleteByPrefixes('conf', ['cartesia_voice_id_', 'cartesia_voice_scope_', 'cartesia_voice_meta_']);
         $cartesiaMessage .= "<p style='color:rgb(247, 231, 16);'><strong>Cartesia voice cache cleared.</strong></p>";
     }
 
@@ -2375,11 +2363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Inworld clear cache handler
     if (isset($_POST['action']) && $_POST['action'] === 'clear_inworld_cache') {
-        $db = $GLOBALS["db"];
-        $legacyPrefixEscaped = $db->escape('inworld_voice_id_');
-        $scopedPrefixEscaped = $db->escape('inworld_voice_scope_');
-        $metadataPrefixEscaped = $db->escape('inworld_voice_meta_');
-        $db->execQuery("DELETE FROM conf_opts WHERE id LIKE '{$legacyPrefixEscaped}%' OR id LIKE '{$scopedPrefixEscaped}%' OR id LIKE '{$metadataPrefixEscaped}%'");
+        \Synth\Managers\ConfigManager\ConfigManager::shared()->deleteByPrefixes('conf', ['inworld_voice_id_', 'inworld_voice_scope_', 'inworld_voice_meta_']);
         $inworldMessage .= "<p style='color:rgb(247, 231, 16);'><strong>Inworld voice cache cleared.</strong></p>";
     }
 
@@ -2612,8 +2596,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Handle individual WAV files
             $fileType = mime_content_type($fileTmpPath);
 
+            require_once($enginePath . "managers" . DIRECTORY_SEPARATOR . "TtsStudio" . DIRECTORY_SEPARATOR . "VoiceSampleStore.php");
             if ($fileExtension !== 'wav' || ($fileType !== 'audio/wav' && $fileType !== 'audio/x-wav')) {
                 $message .= "<p style='color:red;'>Error: Please upload a valid .wav file. (" . htmlspecialchars($fileName) . ")</p>";
+            } elseif (\Synth\Managers\TtsStudio\VoiceSampleStore::isSilentWav($fileTmpPath) === true) {
+                $message .= "<p style='color:red;'>Error: " . htmlspecialchars($fileName) . " is silent (the audio contains no sound), so it was not saved.</p>";
             } else {
                 $destinationPath = $saveDir . $fileName;
                 if (move_uploaded_file($fileTmpPath, $destinationPath)) {
@@ -2794,6 +2781,18 @@ $ttsPronunciationRows = [];
 $ttsPronunciationEditRow = null;
 
 // Load dictionary rows only while rendering their tab; provider tabs should not query this table.
+// Voice Samples tab state: stored sample metadata, NPCs with a saved voice, and the dashboard session token the
+// preview needs. The token is minted here, before any page output.
+if ($activeTab === 'samples') {
+    $voiceSampleManagerPath = $enginePath . "managers" . DIRECTORY_SEPARATOR . "TtsStudio" . DIRECTORY_SEPARATOR;
+    require_once($voiceSampleManagerPath . "VoiceSampleStore.php");
+    require_once($voiceSampleManagerPath . "VoicePreviewException.php");
+    require_once($voiceSampleManagerPath . "VoicePreviewManager.php");
+    $voiceSamplesCsrf = synthManagementCsrfToken();
+    $voiceSamplesList = \Synth\Managers\TtsStudio\VoiceSampleStore::listSamples($enginePath . 'data' . DIRECTORY_SEPARATOR . 'voices');
+    $voiceSamplesNpcs = (new \Synth\Managers\TtsStudio\VoicePreviewManager($enginePath))->listNpcsWithVoice();
+}
+
 if ($activeTab === 'pronunciations') {
     $ttsPronunciationAvailable = $ttsPronunciationManager->isAvailable();
     $ttsPronunciationTags = $ttsPronunciationManager->getAvailableTags();
@@ -3922,6 +3921,9 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
         <button class="tab-btn <?php echo $activeTab === 'pronunciations' ? 'active' : ''; ?>"
                 title="Rewrite how words are spoken by TTS. Subtitles and saved dialogue keep the original spelling."
                 onclick="switchTab('pronunciations')"><span class="tab-label">Pronunciations</span><span class="tab-status configured">Global</span></button>
+        <button class="tab-btn <?php echo $activeTab === 'samples' ? 'active' : ''; ?>"
+                title="Stored voice samples, and a preview of an NPC's saved voice."
+                onclick="switchTab('samples')"><span class="tab-label">Voice Samples</span><span class="tab-status configured">Preview</span></button>
     </div>
 
     <?php if (!empty($message)): ?>
@@ -4082,7 +4084,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
                 <p>Sync just needs to be ran ONE TIME after initial setup of a new instance.</p>
                 <p>Empty voice cache is acceptable - new NPC voices will be cached automatically.</p>
                 <p>For cloud setup instructions, see our <a href="https://dwemerdynamics.com/synth/remote-hosting-guide.html" style="color: yellow;" target="_blank" rel="noopener noreferrer">Cloud XTTS Guide</a>.</p>
-                <p>Cached voices are stored in <code>data/voices</code>. <a href="<?php echo $webRoot; ?>/data/voices" style="color: yellow;" target="_blank">View Cache Directory</a></p>
+                <p>Cached voices are stored in <code>data/voices</code>.</p>
                 <div class="button-group">
                     <input type="submit" name="upload_all" value="Sync Voice Cache" class="action-button edit">
                 </div>
@@ -4234,7 +4236,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
                 <p>Sync just needs to be ran ONE TIME after initial setup of a new instance.</p>
                 <p>Empty voice cache is acceptable - new NPC voices will be cached automatically.</p>
                 <p>For cloud setup instructions, see our <a href="https://dwemerdynamics.com/synth/remote-hosting-guide.html" style="color: yellow;" target="_blank" rel="noopener noreferrer">Cloud XTTS Guide</a>.</p>
-                <p>Cached voices are stored in <code>data/voices</code>. <a href="<?php echo $webRoot; ?>/data/voices" style="color: yellow;" target="_blank">View Cache Directory</a></p>
+                <p>Cached voices are stored in <code>data/voices</code>.</p>
                 <div class="button-group">
                     <input type="submit" name="upload_all" value="Sync Voice Cache" class="action-button edit">
                 </div>
@@ -4375,7 +4377,7 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
                 <p>Sync just needs to be ran ONE TIME after initial setup of a new instance.</p>
                 <p>Empty voice cache is acceptable - new NPC voices will be cached automatically.</p>
                 <p>For cloud setup instructions, see our <a href="https://dwemerdynamics.com/synth/remote-hosting-guide.html" style="color: yellow;" target="_blank" rel="noopener noreferrer">Cloud XTTS Guide</a>.</p>
-                <p>Cached voices are stored in <code>data/voices</code>. <a href="<?php echo $webRoot; ?>/data/voices" style="color: yellow;" target="_blank">View Cache Directory</a></p>
+                <p>Cached voices are stored in <code>data/voices</code>.</p>
                 <div class="button-group">
                     <input type="submit" name="upload_all" value="Sync Voice Cache" class="action-button edit">
                 </div>
@@ -4865,6 +4867,10 @@ $ttsPronunciationNotice = $ttsPronunciationNotices[strval($_GET['pron'] ?? '')] 
     </div>
 
     <!-- Pronunciations Tab Content -->
+    <div class="tab-content <?php echo $activeTab === 'samples' ? 'active' : ''; ?>" data-tab-type="samples">
+        <?php if ($activeTab === 'samples') { include(__DIR__.DIRECTORY_SEPARATOR."tmpl/tts_voice_samples.php"); } ?>
+    </div>
+
     <div class="tab-content <?php echo $activeTab === 'pronunciations' ? 'active' : ''; ?>">
         <?php include(__DIR__.DIRECTORY_SEPARATOR."tmpl/tts_pronunciations.php"); ?>
     </div>

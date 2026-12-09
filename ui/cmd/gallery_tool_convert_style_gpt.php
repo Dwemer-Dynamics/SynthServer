@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../lib/autoload.php';
     $method = $_SERVER['REQUEST_METHOD'];
 
     if ($method === 'POST') {
@@ -25,16 +26,12 @@
         require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
         require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
 
-        $GLOBALS["ENGINE_PATH"] = $enginePath;
+        \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
-        $db = $GLOBALS["db"];
+        $db = \Synth\Bootstrap::db();
 
-        require_once $enginePath . "lib/core/npc_master.class.php";
-        require_once $enginePath . "lib/core/api_badge.class.php";
-        require_once $enginePath . "lib/core/core_profiles.class.php";
-        require_once $enginePath . "lib/core/llm_connector.class.php";
-
-        $api_key = getenv("OPENAI_API_KEY");
+        
+$api_key = getenv("OPENAI_API_KEY");
 
         $apiBadge   = new ApiBadge();
         $apiKeyData = $apiBadge->getByLabel("openai");
@@ -57,7 +54,7 @@
         if (preg_match('/^[0-9A-F]{8}$/i', $filename)) {
             $refid = strtoupper($filename); // Normalize to uppercase if needed
 
-            $npcData = $db->fetchOne("SELECT gender, race FROM core_npc_master WHERE refid = '$refid'");
+            $npcData = \Synth\Core\DbManager\Dao\NpcDao::current($db)->genderAndRaceByRefid($refid);
 
             if ($npcData) {
                 $gender = $npcData['gender'];
@@ -77,7 +74,7 @@
             "prompt"         => "Convert image-0 to a semi-realistic style, like a high-quality CGI render. Reimagine the whole picture, while preserving concepts like tattos, eye color, hair style, hair color, clothing, make-up and environment. $extra. $hints. $userHint",
         ];
 
-        error_log(print_r($fields["prompt"],true));
+        \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_convert_style_gpt', print_r($fields["prompt"],true));
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);

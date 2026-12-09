@@ -13,6 +13,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         $root = dirname(__DIR__, 2);
         $sourcesPath = $root.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'fallout_worldknowledge_sources.jsonl';
         $catalog = synthWorldKnowledgeLoadFactoryCatalog($root);
+        $vocabulary = json_decode(file_get_contents($root.'/data/fallout_worldknowledge_vocabulary.json'), true, 512, JSON_THROW_ON_ERROR);
         $topics = [];
         $aliasCount = 0;
         $categoryCounts = [];
@@ -33,15 +34,25 @@ final class WorldKnowledgeTest extends DatabaseTestCase
                 $nameOwners[$aliasKey] = $topic;
             }
             $this->assertNotEmpty($data['topic_desc']);
+            foreach (['knowledge_class', 'knowledge_class_basic'] as $field) {
+                foreach (array_filter(array_map('trim', explode(',', $data[$field]))) as $class) {
+                    $this->assertContains(ltrim($class, '!'), $vocabulary['knowledge_classes'], $topic.' '.$field);
+                }
+            }
             $this->assertGreaterThanOrEqual(4, count(array_filter(array_map('trim', explode(',', $data['tags'])))));
             $category = strval($data['category']);
             $categoryCounts[$category] = intval($categoryCounts[$category] ?? 0) + 1;
         }
 
-        $this->assertCount(15, $topics);
-        $this->assertGreaterThanOrEqual(5, $aliasCount);
+        $this->assertCount(125, $topics);
+        $this->assertSame(125, $catalog['manifest']['row_count']);
+        $this->assertGreaterThanOrEqual(125, $aliasCount);
+        ksort($categoryCounts);
         $this->assertSame(
-            ['location' => 5, 'person' => 2, 'faction' => 5, 'creature' => 3],
+            ['concept' => 10, 'creature' => 14, 'culture' => 3, 'faction' => 9,
+                'flora' => 4, 'food_drink' => 4, 'history' => 1, 'item' => 2,
+                'location' => 38, 'medicine' => 10, 'organization' => 11,
+                'person' => 2, 'robot' => 6, 'technology' => 11],
             $categoryCounts
         );
         $this->assertSame('approved', $catalog['manifest']['editorial_review']['status'] ?? null);
@@ -51,9 +62,22 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         foreach (file($sourcesPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
             $source = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
             $sourceTopics[synthWorldKnowledgeCanonicalTopic($source['topic'] ?? '')] = true;
-            $this->assertNotEmpty($source['source_url'] ?? '');
-            $this->assertNotEmpty($source['revision_id'] ?? '');
+            $this->assertMatchesRegularExpression('~^https://[^\\s]+$~', $source['source_url'] ?? '');
+            $this->assertContains($source['source_url'], $source['source_urls'] ?? []);
+            $this->assertNotEmpty($source['evidence'] ?? '');
+            $this->assertMatchesRegularExpression('~^https://[^\\s]+$~', $source['license_url'] ?? '');
+            $this->assertArrayHasKey('revision_id', $source);
+            // Unverified source revisions are deliberately null, never fabricated receipts.
+            if ($source['revision_id'] !== null) {
+                $this->assertIsString($source['revision_id']);
+                $this->assertNotEmpty($source['revision_id']);
+            }
+            if (isset($source['authored_content_sha256'])) {
+                $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $source['authored_content_sha256']);
+            }
         }
+        $this->assertSame(125, $catalog['manifest']['source_snapshot']['row_count']);
+        $this->assertSame($catalog['manifest']['source_snapshot']['checksum_sha256'], hash_file('sha256', $sourcesPath));
         $this->assertSame(array_keys($topics), array_keys($sourceTopics));
     }
 
@@ -63,25 +87,25 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         $column = $testDb->fetchOne("
             SELECT is_nullable
               FROM information_schema.columns
-             WHERE table_schema = 'synth'
-               AND table_name = 'worldknowledge'
+             WHERE table_schema = 'public'
+               AND table_name = 'core_worldknowledge_article'
                AND column_name = 'topic_desc'
         ");
         $uniqueIndex = $testDb->fetchOne("
             SELECT COUNT(*) AS total
               FROM pg_indexes
-             WHERE schemaname = 'synth'
-               AND tablename = 'worldknowledge'
+             WHERE schemaname = 'public'
+               AND tablename = 'core_worldknowledge_article'
                AND indexname = 'worldknowledge_custom_topic_unique_idx'
         ");
         $legacyUniqueIndexes = $testDb->fetchOne("
             SELECT COUNT(*) AS total FROM pg_indexes
-             WHERE schemaname = 'synth'
+             WHERE schemaname IN ('synth', 'public')
                AND indexname IN ('worldknowledge_topic_unique_idx', 'worldknowledge_canonical_topic_unique_idx')
         ");
-        $factoryBefore = $testDb->fetchOne("SELECT COUNT(*) AS total FROM worldknowledge WHERE source_kind='factory'");
+        $factoryBefore = $testDb->fetchOne("SELECT COUNT(*) AS total FROM core_worldknowledge_article WHERE source_kind='factory'");
         $firstImport = $testDb->execQuery("
-            INSERT INTO worldknowledge (topic, aliases, canonical_topic, topic_desc_basic, category, source_kind, is_active)
+            INSERT INTO core_worldknowledge_article (topic, aliases, canonical_topic, topic_desc_basic, category, source_kind, is_active)
             VALUES ('diamond_city', 'The Great Green Jewel', 'diamond_city', 'Diamond City is a fortified Commonwealth settlement.', 'location', 'custom', TRUE)
             ON CONFLICT (canonical_topic) WHERE source_kind='custom' AND is_active DO UPDATE
                 SET topic = EXCLUDED.topic,
@@ -89,7 +113,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
                     category = EXCLUDED.category
         ");
         $secondImport = $testDb->execQuery("
-            INSERT INTO worldknowledge (topic, aliases, canonical_topic, topic_desc_basic, category, source_kind, is_active)
+            INSERT INTO core_worldknowledge_article (topic, aliases, canonical_topic, topic_desc_basic, category, source_kind, is_active)
             VALUES ('diamond_city', 'The Stadium', 'diamond_city', 'Diamond City occupies Boston''s old baseball stadium.', 'location', 'custom', TRUE)
             ON CONFLICT (canonical_topic) WHERE source_kind='custom' AND is_active DO UPDATE
                 SET topic_desc_basic = EXCLUDED.topic_desc_basic,
@@ -102,7 +126,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
                    MAX(topic_desc_basic) AS topic_desc_basic, MAX(source_kind) AS source_kind
               FROM worldknowledge_effective WHERE canonical_topic = 'diamond_city'
         ");
-        $factoryAfter = $testDb->fetchOne("SELECT COUNT(*) AS total FROM worldknowledge WHERE source_kind='factory'");
+        $factoryAfter = $testDb->fetchOne("SELECT COUNT(*) AS total FROM core_worldknowledge_article WHERE source_kind='factory'");
         $testDb->close();
 
         $this->assertSame('YES', $column['is_nullable'] ?? null);
@@ -189,9 +213,9 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         require("conf.php");
 
         $testDb = new sql();
-        $testDb->execQuery("DELETE FROM worldknowledge WHERE canonical_topic = 'the_minutemen' AND source_kind = 'custom'");
+        $testDb->execQuery("DELETE FROM core_worldknowledge_article WHERE canonical_topic = 'the_minutemen' AND source_kind = 'custom'");
         $testDb->insert(
-            'worldknowledge',
+            'core_worldknowledge_article',
             array(
                 'topic' => 'the_minutemen',
                 'aliases' => 'Minutemen',
@@ -202,7 +226,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
             )
         );
         $testDb->execQuery("
-            UPDATE worldknowledge
+            UPDATE core_worldknowledge_article
                SET native_vector =
                      setweight(to_tsvector(coalesce(topic, '')), 'A')
                   || setweight(to_tsvector(coalesce(topic_desc, '')), 'B')
@@ -255,11 +279,12 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         $this->insertStimpackLore();
 
         $testDb = new sql();
-        $testDb->insert(
-            'conf_opts',
+        $this->assertNotFalse($testDb->execQuery("UPDATE public.core_worldknowledge_article SET knowledge_class='medicine',knowledge_class_basic='commonwealth' WHERE canonical_topic='stimpack_seller' AND source_kind='custom'"));
+        $this->assertNotFalse($testDb->execQuery("INSERT INTO public.core_config_setting(scope,config_key,config_value) VALUES('narrator','worldknowledge','medicine') ON CONFLICT(scope,config_key) DO UPDATE SET config_value=EXCLUDED.config_value"));
+        $testDb->insert('public.core_config_setting',
             array(
-                'id' => 'current_worldknowledge_topic',
-                'value' => 'Stimpack Vendor'
+                'scope' => 'conf', 'config_key' => 'current_worldknowledge_topic',
+                'config_value' => 'Stimpack Vendor'
             )
         );
         $testDb->close();
@@ -281,9 +306,12 @@ final class WorldKnowledgeTest extends DatabaseTestCase
             $capturedContent = stream_context_get_options($context)['http']['content'] ?? '';
             return $this->defaultConnectorResponse($url, $context);
         });
-        $this->setJsonRequest('inputtext', 100, 200, 'I carried a fusion core. Surely I must know something.');
+        // Keep the input topic-free: a directly mentioned fusion core now resolves
+        // to its shipped article and correctly takes precedence over this fallback.
+        $this->setJsonRequest('inputtext', 100, 200, 'Surely I must know something.');
         require(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."main.php");
         $this->assertStringContainsString("- Access: advanced", $capturedContent);
+        $this->assertStringContainsString('- Topic: stimpack_seller', $capturedContent);
         $this->assertStringContainsString("The stimpack vendor is a wasteland medic who buys and sells stimpaks", $capturedContent);
     }
 
@@ -295,11 +323,10 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         $this->insertStimpackLore();
 
         $testDb = new sql();
-        $testDb->insert(
-            'conf_opts',
+        $testDb->insert('public.core_config_setting',
             array(
-                'id' => 'current_worldknowledge_topic',
-                'value' => 'Alchemist'
+                'scope' => 'conf', 'config_key' => 'current_worldknowledge_topic',
+                'config_value' => 'Alchemist'
             )
         );
         $testDb->close();
@@ -335,15 +362,14 @@ final class WorldKnowledgeTest extends DatabaseTestCase
 
         $this->insertStimpackLore();
         $testDb = new sql();
-        $testDb->insert(
-            'conf_opts',
+        $testDb->insert('public.core_config_setting',
             array(
-                'id' => 'current_worldknowledge_topic',
-                'value' => 'Stimpack'
+                'scope' => 'conf', 'config_key' => 'current_worldknowledge_topic',
+                'config_value' => 'Stimpack'
             )
         );
         $testDb->insert(
-            'eventlog',
+            'core_context_event',
             array(
                 'ts' => "0",
                 'gamets' => "0",
@@ -387,15 +413,14 @@ final class WorldKnowledgeTest extends DatabaseTestCase
 
         $this->insertStimpackLore();
         $testDb = new sql();
-        $testDb->insert(
-            'conf_opts',
+        $testDb->insert('public.core_config_setting',
             array(
-                'id' => 'current_worldknowledge_topic',
-                'value' => 'Doctor'
+                'scope' => 'conf', 'config_key' => 'current_worldknowledge_topic',
+                'config_value' => 'Doctor'
             )
         );
         $testDb->insert(
-            'eventlog',
+            'core_context_event',
             array(
                 'ts' => "0",
                 'gamets' => "0",
@@ -408,7 +433,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
             )
         );
         $testDb->insert(
-            'speech',
+            'core_speech',
             array(
                 'sess' => 'pending',
                 'speaker' => 'Sole Survivor',
@@ -420,7 +445,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
             )
         );
         $testDb->insert(
-            'speech',
+            'core_speech',
             array(
                 'sess' => 'pending',
                 'speaker' => 'The Narrator',
@@ -459,6 +484,63 @@ final class WorldKnowledgeTest extends DatabaseTestCase
         require(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."main.php");
         $this->assertStringContainsString("- Access: advanced", $capturedContent);
         $this->assertStringContainsString("The stimpack vendor is a wasteland medic who buys and sells stimpaks", $capturedContent);
+    }
+
+    // Native WorldKnowledgeManager uses only its explicit NPC/profile inputs, even with conflicting request globals set.
+    public function testNativeWorldKnowledgeManagerUsesExplicitInputsNotRequestGlobals(): void
+    {
+        require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager.php';
+        $advanced = 'laser musket a recognizable symbol';
+        $basic = 'name and symbols recall the militia of the Revolutionary era';
+        // Fixture-only: actor_identity_id matches the PlacedCharacter identityId (1) below, as an admitted NPC row would.
+        $npc = static fn(string $tags, array $metadata = [], string $base = '0x00002F1E') => ['npc_name' => 'Unit Test',
+            'actor_identity_id' => 1, 'worldknowledge_tags' => $tags, 'race' => 'HumanRace', 'metadata' => json_encode($metadata, JSON_FORCE_OBJECT),
+            'extended_data' => json_encode(['baseid' => $base, 'base_origin_plugin' => 'Fallout4.esm'])];
+        $context = static fn($manager, array $row, bool $enabled) => $manager->context(
+            new \Synth\Core\TurnRequest(['protocol_version' => 2, 'session_id' => 'wk-native', 'request_id' => 'wk-native',
+                'payload' => ['text' => 'What do you know about the Minutemen?', 'intent' => 'conversation']], ['payload' => []]),
+            new \Synth\Core\PlacedCharacter('k1', ['display_name' => 'Unit Test'], 1, $row,
+                ['metadata' => json_encode(['WORLDKNOWLEDGE_INFINIUM' => $enabled])], []),
+            []
+        );
+        $poison = ['WORLDKNOWLEDGE' => 'knowall', 'SYNTH_NAME' => 'Poison Name', 'WORLDKNOWLEDGE_INFINIUM' => true,
+            'SYNTH_CORE_CURRENT_NPC_DATA' => $npc('knowall'),
+            'SYNTH_CORE_CURRENT_PROFILE_DATA' => ['metadata' => ['WORLDKNOWLEDGE_INFINIUM' => true]]];
+        $saved = array_intersect_key($GLOBALS, $poison);
+        $db = new sql();
+        try {
+            foreach ($poison as $key => $value) $GLOBALS[$key] = $value;
+            $manager = new \Synth\Managers\WorldKnowledgeManager($db, ['WORLDKNOWLEDGE_INFINIUM' => false],
+                new \Synth\Core\SettingsRepository($db));
+            $db->execQuery('DELETE FROM public.core_worldknowledge_audit');
+
+            $advancedBlock = $context($manager, $npc('commonwealth,minutemen'), true);
+            $this->assertStringContainsString($advanced, $advancedBlock);
+            $this->assertStringNotContainsString($basic, $advancedBlock);
+
+            // Profile false, NPC metadata "true": the NPC layer wins, and its commonwealth-only tags give basic text.
+            $basicBlock = $context($manager, $npc('commonwealth', ['WORLDKNOWLEDGE_INFINIUM' => 'true']), false);
+            $this->assertStringContainsString($basic, $basicBlock);
+            $this->assertStringNotContainsString($advanced, $basicBlock);
+
+            $this->assertSame('', $context($manager, $npc('commonwealth,minutemen'), false));
+
+            // Prewar base (000AA763) denies the topic despite postwar tags.
+            $prewarBlock = $context($manager, $npc('commonwealth,minutemen', [], '0x000AA763'), true);
+            $this->assertStringContainsString('era_not_authorized', $prewarBlock);
+            $this->assertStringNotContainsString($advanced, $prewarBlock);
+            $this->assertStringNotContainsString($basic, $prewarBlock);
+
+            foreach ($poison as $key => $value) $this->assertSame($value, $GLOBALS[$key] ?? null, $key);
+            $audit = $db->fetchAll("SELECT status, settings->'sources'->>'enabled' AS source
+                FROM public.core_worldknowledge_audit ORDER BY audit_id");
+            $this->assertSame(['grounded', 'grounded', 'disabled', 'grounded'], array_column($audit, 'status'));
+            $this->assertSame(['core_profile', 'npc', 'core_profile', 'core_profile'], array_column($audit, 'source'));
+        } finally {
+            foreach ($poison as $key => $value) unset($GLOBALS[$key]);
+            foreach ($saved as $key => $value) $GLOBALS[$key] = $value;
+            $db->close();
+        }
     }
 
     private function expectPromptInContext($streamContext, $expectedPrompt) {
@@ -500,7 +582,7 @@ final class WorldKnowledgeTest extends DatabaseTestCase
     private function insertStimpackLore() {
         $testDb = new sql();
         $testDb->insert(
-            'worldknowledge',
+            'core_worldknowledge_article',
             array(
                 'topic' => 'stimpack_seller',
                 'aliases' => 'stimpack vendor,Lair of the Stimpack Vendor',

@@ -19,30 +19,31 @@ if (!function_exists('mb_scrub')) {
     }
 }
 
-$GLOBALS["AVOID_TTS_CACHE"]=true;
-$GLOBALS["SYNTH_NO_EXAMPLES"]=true; // Keep prompt examples disabled for the SYNTH runtime.
-$GLOBALS["MEMORY_THRESHOLD_MODIFIER"]=0;    // POST MEMORY
-$GLOBALS["fallout_start_date"] = '2287-10-23 00:00:00'; // Fallout 4 start period used for in-game date conversion.
-$GLOBALS["SYNTH_GAME_ID"] = "fo4";
-$GLOBALS["SYNTH_WORLD_NAME"] = "Commonwealth";
-$GLOBALS["WORLDKNOWLEDGE_HINT"] = "";
-$GLOBALS["WORLDKNOWLEDGE_INJECTED_TOPICS"] = [];
-unset($GLOBALS["_JSON_BUFFER"]);
-$GLOBALS["SEMAPHORES_TIMEOUT"] = 300;
-$GLOBALS["TTS_INJECT_NONVERBAL_VOCALIZATION"] = true; // Spice the TTS with non-verbal vocalization when expressing strong emotion.
-$GLOBALS['use_emotions_expression'] = true;
+\Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
+\Synth\Bootstrap::set('SYNTH_NO_EXAMPLES', true); // Keep prompt examples disabled for the SYNTH runtime.
+\Synth\Bootstrap::set('MEMORY_THRESHOLD_MODIFIER', 0);    // POST MEMORY
+\Synth\Bootstrap::set('fallout_start_date', '2287-10-23 00:00:00'); // Fallout 4 start period used for in-game date conversion.
+\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
+\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', "");
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_INJECTED_TOPICS', []);
+\Synth\Bootstrap::forget('_JSON_BUFFER');
+\Synth\Bootstrap::set('SEMAPHORES_TIMEOUT', 300);
+\Synth\Bootstrap::set('TTS_INJECT_NONVERBAL_VOCALIZATION', true); // Spice the TTS with non-verbal vocalization when expressing strong emotion.
+\Synth\Bootstrap::set('use_emotions_expression', true);
 
 
 // Cooldown for some actions
 $COOLDOWNMAP=[];
 
 $path = dirname((__FILE__)) . DIRECTORY_SEPARATOR;
-$GLOBALS["ENGINE_PATH"]=$path;
+\Synth\Bootstrap::set('ENGINE_PATH', $path);
 
 require_once($path . "lib/runtime_bootstrap.php");
 require_once($path . "lib/request.php");
 require_once($path . "lib/response.php");
 require_once($path . "lib/synth_protocol_state.php");
+require_once($path . "lib/synth_equipment_prompt.php");
 require_once($path . "lib/synth_npc_identity.php");
 require_once($path . "lib/player_tts_helpers.php");
 synthRuntimeBootstrap($path, [
@@ -67,11 +68,6 @@ require_once($path . "lib/save_rollback.php");
 require_once($path . "processor/captured_dialogue.php");
 
 // New profile system
-require_once($path . "lib/core/api_badge.class.php");
-require_once($path . "lib/core/llm_connector.class.php");
-require_once($path . "lib/core/tts_connector.class.php");
-require_once($path . "lib/core/npc_master.class.php");
-require_once($path . "lib/core/core_profiles.class.php");
 require_once($path . "lib/semaphore_manager.class.php");
 
 // Normalize the structured JSON request into the internal $gameRequest tuple.
@@ -80,13 +76,11 @@ $cooldownPeriod = 600;
 
 if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
     // You can run this script directly with php: main.php "Player text"
-    $GLOBALS["db"] = new sql();
-    $db = $GLOBALS["db"];
+    \Synth\Bootstrap::set('db', new sql());
+    $db = \Synth\Bootstrap::db();
 
-    $latsRid=$db->fetchAll("select * from eventlog order by rowid desc LIMIT 1 OFFSET 0");
-    $res=$db->fetchAll("select max(gamets)+1 as gamets,max(ts)+1 as ts  from eventlog where rowid={$latsRid[0]["rowid"]}");
-    $res[0]["ts"]=$res[0]["ts"]+1;
-    $res[0]["gamets"]=$res[0]["gamets"]+1;
+    $newestTimes=\Synth\Core\DbManager\Dao\ContextEventDao::current($db)->newestTimes();
+    $res=[["ts"=>$newestTimes["ts"]+2,"gamets"=>$newestTimes["gamets"]+2]];
 
 
 
@@ -96,24 +90,24 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
         "ts" => $res[0]["ts"],
         "gamets" => $res[0]["gamets"],
         "player" => [
-            "name" => $GLOBALS["PLAYER_NAME"] ?? "Player",
+            "name" => \Synth\Bootstrap::config("PLAYER_NAME") ?? "Player",
         ],
         "target" => [
-            "name" => $GLOBALS["SYNTH_NAME"] ?? "The Narrator",
+            "name" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "The Narrator",
         ],
         "text" => $argv[1] ?? "",
         "game" => "fo4",
         "response_format" => "json",
     ]);
     $receivedData = synth_event_to_received_data($synthRequestEvent);
-    $GLOBALS["SYNTH_REQUEST_EVENT"] = $synthRequestEvent;
-    $GLOBALS["SYNTH_RESPONSE_FORMAT"] = "json";
+    \Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', $synthRequestEvent);
+    \Synth\Bootstrap::set('SYNTH_RESPONSE_FORMAT', "json");
     synthRuntimeSetActiveProfile($argv[2] ?? '');
-    $GLOBALS["FUNCTIONS_ARE_ENABLED"]=true;
+    \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
 
-    unset($GLOBALS["db"]);
+    \Synth\Bootstrap::forget('db');
 } else {
-    $synthRequestEvent = synth_decode_event_from_request();
+    $synthRequestEvent = synth_decode_event_from_request($synthIngressEvent ?? null);
     if (!empty($synthRequestEvent["request_id"])) {
         Logger::setRequestId((string)$synthRequestEvent["request_id"]);
     } elseif (!empty($synthRequestEvent["payload"]["request_id"])) {
@@ -122,15 +116,15 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
         Logger::bootstrapRequestId("main");
     }
     $receivedData = mb_scrub(synth_event_to_received_data($synthRequestEvent));
-    $GLOBALS["SYNTH_REQUEST_EVENT"] = $synthRequestEvent;
-    $GLOBALS["SYNTH_RESPONSE_FORMAT"] = "json";
+    \Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', $synthRequestEvent);
+    \Synth\Bootstrap::set('SYNTH_RESPONSE_FORMAT', "json");
     $acceptHeader = strtolower((string)($_SERVER["HTTP_ACCEPT"] ?? ""));
     $streamHeader = strtolower((string)($_SERVER["HTTP_X_SYNTH_STREAM"] ?? ""));
-    $GLOBALS["SYNTH_RESPONSE_STREAMING"] = synth_should_stream_json_response(
+    \Synth\Bootstrap::set('SYNTH_RESPONSE_STREAMING', synth_should_stream_json_response(
         $synthRequestEvent,
         $acceptHeader,
         $streamHeader
-    );
+    ));
 
     // Runtime profile is resolved from JSON payload data later in the pipeline.
 
@@ -154,7 +148,7 @@ function synthSummarizePlayerConsumedPayload(string $rawPayload): string
         return $text;
     }
 
-    $playerName = trim((string)($payload["player"] ?? ($GLOBALS["PLAYER_NAME"] ?? "The Sole Survivor")));
+    $playerName = trim((string)($payload["player"] ?? (\Synth\Bootstrap::config("PLAYER_NAME") ?? "The Sole Survivor")));
     $itemNames = [];
     foreach (($payload["items"] ?? []) as $item) {
         if (!is_array($item)) {
@@ -197,7 +191,7 @@ ignore_user_abort(true);
 set_time_limit(1200);
 
 $momentum=time();
-$GLOBALS["runid"]=uniqid("run_",false);
+\Synth\Bootstrap::set('runid', uniqid("run_",false));
 // Array with sentences talked so far
 $talkedSoFar = array();
 
@@ -212,29 +206,29 @@ $ERROR_TRIGGERED=false;
 $LAST_ROLE="user";
 
 // SCRIPT LINE QUEUE
-$GLOBALS["SCRIPTLINE_EXPRESSION"]="";
-$GLOBALS["SCRIPTLINE_LISTENER"]="";
-$GLOBALS["SCRIPTLINE_ANIMATION"]="";
+\Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', "");
+\Synth\Bootstrap::set('SCRIPTLINE_LISTENER', "");
+\Synth\Bootstrap::set('SCRIPTLINE_ANIMATION', "");
 
-$GLOBALS["TTS_FFMPEG_FILTERS"]=[];
+\Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
 
 /**********************
 MAIN FLOW
 ***********************/
 
-if (isset($GLOBALS["SYNTH_REQUEST_EVENT"]) && is_array($GLOBALS["SYNTH_REQUEST_EVENT"])) {
-    $gameRequest = synth_event_to_game_request($GLOBALS["SYNTH_REQUEST_EVENT"]);
+if (\Synth\Bootstrap::has('SYNTH_REQUEST_EVENT') && is_array(\Synth\Bootstrap::requestEvent())) {
+    $gameRequest = synth_event_to_game_request(\Synth\Bootstrap::requestEvent());
 } else {
     $gameRequest = ["", "", "", ""];
 }
-$GLOBALS["gameRequest"] = &$gameRequest;
-unset($GLOBALS["SYNTH_TURN_PEOPLE_SNAPSHOT"]);
+\Synth\Bootstrap::bind('gameRequest', $gameRequest);
+\Synth\Bootstrap::forget('SYNTH_TURN_PEOPLE_SNAPSHOT');
 
 
 $startTime = microtime(true);
-$GLOBALS["SYNTH_TURN_START_TIME"] = $startTime;
-//error_log("Audit run ID: " . $GLOBALS["AUDIT_RUNID"]. " ({$gameRequest[0]}) started: ".$startTime);
-$GLOBALS["AUDIT_RUNID_REQUEST"]=$gameRequest[0];
+\Synth\Bootstrap::set('SYNTH_TURN_START_TIME', $startTime);
+//error_log("Audit run ID: " . \Synth\Bootstrap::config("AUDIT_RUNID"). " ({$gameRequest[0]}) started: ".$startTime);
+\Synth\Bootstrap::set('AUDIT_RUNID_REQUEST', $gameRequest[0]);
 
 $gameRequest[0] = strtolower($gameRequest[0]); // Who put 'diary' uppercase?
 if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST') && $gameRequest[0] !== 'request') {
@@ -249,7 +243,7 @@ Logger::info("[main] Request start" . Logger::formatContext([
     "type" => $gameRequest[0],
     "ts" => $gameRequest[1] ?? "",
     "gamets" => $gameRequest[2] ?? "",
-    "streaming" => !empty($GLOBALS["SYNTH_RESPONSE_STREAMING"]),
+    "streaming" => !empty(\Synth\Bootstrap::config('SYNTH_RESPONSE_STREAMING')),
 ]));
 
 // Native timestamps do not authorize pruning shared legacy history. Save/timeline
@@ -275,13 +269,16 @@ if (in_array($gameRequest[0], ["conversation_start", "conversation_end"], true))
 }
 
 // Database Connection
-$db = $GLOBALS["db"] ?? new sql();
-$GLOBALS["db"] = $db;
+$db = \Synth\Bootstrap::db() ?? new sql();
+\Synth\Bootstrap::set('db', $db);
+\Synth\Bootstrap::forget('SYNTH_AMBIENT_NPC_EXCHANGE');
+\Synth\Bootstrap::forget('SYNTH_AUTOCHAT');
 $inventoryPromptText = '';
+$synthAutoChat = false;
 
 if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
-    $wireEvent = is_array($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? null)
-        ? $GLOBALS['SYNTH_REQUEST_EVENT']['json']
+    $wireEvent = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
+        ? \Synth\Bootstrap::requestEvent()['json']
         : [];
     $claim = synth_protocol_claim_request($db, $wireEvent);
     if (($claim['status'] ?? '') === 'replay') {
@@ -294,22 +291,66 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             'retryable' => true,
         ]);
     }
+    // Claim admission has committed. Early context ACK work and terminal error reporting
+    // need the same durable owner marker as dialogue; keep the canonical event unchanged.
+    \Synth\Bootstrap::set('SYNTH_PROTOCOL_REQUEST_CLAIMED', true);
     if (in_array($wireEvent['type'] ?? '', ['init', 'context', 'activate', 'cancel', 'halt'], true)) {
-        synth_protocol_emit_ack(($wireEvent['type'] ?? 'event') . '_accepted');
+        if (($wireEvent['type'] ?? '')==='context' && in_array('social.tasks.v1',$wireEvent['capabilities'] ?? [],true)) {
+            require_once $path.'lib/synth_social_tasks.php';
+            \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', synth_social_offers($db,$wireEvent));
+        }
+        // The negotiated init ACK reports the audience reset it committed; its stored body is what replays return.
+        synth_protocol_emit_ack(($wireEvent['type'] ?? 'event') . '_accepted',
+            is_array(\Synth\Bootstrap::config('SYNTH_AUDIENCE_INIT_ACK') ?? null) ? ['control_audience'=>\Synth\Bootstrap::config('SYNTH_AUDIENCE_INIT_ACK')] : []);
         exit;
     }
-    $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] = true;
     synth_protocol_assert_request_active();
+    if (in_array($wireEvent['type'] ?? '',['social_task_request','social_task_progress'],true)) {
+        require_once $path.'lib/synth_social_tasks.php';
+        try {
+            $task=$wireEvent['type']==='social_task_request'
+                ? synth_social_admit($db,$wireEvent) : synth_social_progress($db,$wireEvent);
+            if ($wireEvent['type']==='social_task_progress' && ($wireEvent['payload']['phase'] ?? '')==='arrived') {
+                require_once $path.'lib/synth_social_response.php';
+                synth_social_emit_arrival($db,$wireEvent,$task,rtrim($path,DIRECTORY_SEPARATOR));
+            } else {
+                \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', [$task]);
+                synth_protocol_emit_ack($wireEvent['type']==='social_task_request'
+                    ? 'social_task_accepted' : 'social_task_progress_accepted');
+            }
+        } catch (SYNTHProtocolCancelled $error) { throw $error; }
+        catch (DomainException $error) {
+            $code=preg_match('/^social_[a-z0-9_]{1,56}$/D',$error->getMessage())===1
+                ? $error->getMessage() : 'social_request_invalid';
+            synth_protocol_emit_terminal_error('social_task_rejected',$code);
+        }
+        exit;
+    }
+    // Speech receipts and explicit conversation intent (/talk) never reach this pipeline: main.php dispatches
+    // them to api/v2. Unmarked typed text keeps the existing action-capable route unchanged.
     if (($wireEvent['type'] ?? '') === 'control') {
         require_once $path.'lib/synth_control.php';
-        synth_protocol_emit_ack('control_state', ['detail'=>synth_control_status($db)]);
+        $controlState = ['detail'=>synth_control_status($db)];
+        try {
+            $controlAudience = synth_control_audience_status($db, $wireEvent);
+            if ($controlAudience !== null) $controlState['control_audience'] = $controlAudience;
+        } catch (Throwable $error) {
+            // The control itself committed. Without a readable audience the client disables Everyone; it never
+            // assumes a directed fallback.
+            Logger::warn('Control audience status unavailable'.Logger::formatContext(['reason'=>$error->getMessage()]));
+        }
+        synth_protocol_emit_ack('control_state', $controlState);
         exit;
     }
-    $pipelineEvent = $wireEvent;
+    $transcript = null;
     if (($wireEvent['type'] ?? '') === 'input_audio') {
         require_once($path . 'lib/synth_stt_pipeline.php');
         try {
-            $pipelineEvent['payload']['text'] = synth_protocol_transcribe_media($wireEvent['payload']['media']);
+            $transcript = synth_protocol_transcribe_media($wireEvent['payload']['media']);
+        } catch (SYNTHSpeechNotRecognized $error) {
+            synth_protocol_assert_request_active();
+            synth_protocol_emit_ack('speech_not_recognized');
+            exit;
         } catch (Throwable $error) {
             if ($error instanceof SYNTHProtocolCancelled) throw $error;
             synth_protocol_emit_terminal_error('stt_failed', $error->getMessage());
@@ -319,10 +360,38 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     }
     if (in_array($wireEvent['type'] ?? '', ['input_text', 'input_audio'], true)) {
         try {
-            $inventoryPromptText = synth_protocol_bind_dialogue_context($db, $pipelineEvent, $gameRequest);
+            $inventoryPromptText = synth_protocol_bind_dialogue_context($db, $wireEvent, $gameRequest, $transcript);
         } catch (Throwable $error) {
+            if ($error instanceof SYNTHProtocolCancelled) throw $error;
             synth_protocol_emit_terminal_error('context_required', $error->getMessage());
             exit;
+        }
+        // Explicit Auto Chat intent is an instruction for the player's line, never a command: no raw-intent shortcut.
+        require_once $path.'lib/synth_autochat.php';
+        $synthAutoChat = synth_autochat_selected($wireEvent);
+        if (!$synthAutoChat && in_array('social.tasks.v1',$wireEvent['capabilities'] ?? [],true)) {
+            require_once $path.'lib/synth_social_tasks.php';
+            $taskText=$wireEvent['type']==='input_audio' ? $transcript : ($wireEvent['payload']['text'] ?? '');
+            if (is_string($taskText) && synth_social_parse_directive($taskText,strval(\Synth\Bootstrap::config('SYNTH_INPUT_TARGET') ?? ''))!==null) {
+                try {
+                    require_once $path.'lib/synth_dialogue_policy.php';
+                    synth_dialogue_capture_origin_policy($db,$wireEvent,$GLOBALS,
+                        strval($wireEvent['payload']['control']['mode'] ?? 'STANDARD'),$transcript);
+                    $task=synth_social_admit_from_input($db,$wireEvent,$transcript);
+                    if ($task!==null) {
+                        \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', [$task]);
+                        \Synth\Bootstrap::set('SYNTH_SOCIAL_INPUT_TEXT', $taskText);
+                        synth_protocol_emit_ack('social_task_accepted');
+                        exit;
+                    }
+                } catch (SYNTHProtocolCancelled $error) { throw $error; }
+                catch (DomainException $error) {
+                    $code=preg_match('/^social_[a-z0-9_]{1,56}$/D',$error->getMessage())===1
+                        ? $error->getMessage() : 'social_request_invalid';
+                    synth_protocol_emit_terminal_error('social_task_rejected',$code);
+                    exit;
+                }
+            }
         }
     }
     if (($wireEvent['type'] ?? '') === 'trigger') {
@@ -331,7 +400,9 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             if (!synth_protocol_bind_trigger_context($db, $wireEvent, $gameRequest, $triggerStopReason)) {
                 synth_protocol_emit_ack(match($wireEvent['payload']['kind'] ?? '') {
                     'player_reaction'=>'player_reaction_suppressed',
+                    'companion_combat_comment'=>'companion_combat_comment_suppressed',
                     'rechat'=>'rechat_complete',
+                    'bored'=>'ambient_exchange_suppressed',
                     'quest_updated'=>'quest_reaction_suppressed', default=>'auto_greeting_suppressed'},
                     $triggerStopReason===null ? [] : ['detail'=>$triggerStopReason]);
                 exit;
@@ -348,7 +419,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             $body=synth_diary_admit_request($db);
             header('Content-Type: application/x-ndjson; charset=utf-8');
             header('Cache-Control: no-store');
-            $GLOBALS['SYNTH_PROTOCOL_RESPONSE_BODY']=$body;
+            \Synth\Bootstrap::set('SYNTH_PROTOCOL_RESPONSE_BODY', $body);
             echo $body;
         } catch (SYNTHProtocolCancelled $error) { throw $error; }
         catch (Throwable $error) {
@@ -403,15 +474,29 @@ if ($gameRequest[0] === "captured_dialogue") {
 require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
 
 // Capture settings before any target profile overrides; rechat inherits the original owned mode, not today's global mode.
-if (!empty($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'])) {
+if (!empty(\Synth\Bootstrap::claimedRequest())) {
     require_once $path.'lib/synth_dialogue_policy.php';
     try {
-        synth_dialogue_capture_origin_policy($db,$GLOBALS['SYNTH_REQUEST_EVENT']['json'],$GLOBALS,
-            strval($GLOBALS['SYNTH_EXECUTION_MODE'] ?? 'STANDARD'),
-            ($wireEvent['type'] ?? '')==='input_audio' ? ($pipelineEvent['payload']['text'] ?? null) : null);
+        synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],$GLOBALS,
+            strval(\Synth\Bootstrap::config('SYNTH_EXECUTION_MODE') ?? 'STANDARD'),
+            $transcript ?? null);
     } catch (SYNTHProtocolCancelled $error) { throw $error; }
     catch (Throwable $error) {
         synth_protocol_emit_terminal_error('dialogue_policy_unavailable','The original dialogue policy could not be captured.');
+        exit;
+    }
+}
+
+// Auto Chat: the raw intent is frozen above; one rewrite call replaces only the derived structured text before any
+// echo, shortcut, history row or NPC prompt reads it. A failed or uncertain rewrite ends the turn here with no NPC
+// provider call, no echo and no history; it is not retried (the request claim replays the stored failure).
+if ($synthAutoChat) {
+    try {
+        synth_autochat_prepare($db, \Synth\Bootstrap::requestEvent()['json'], $gameRequest, $transcript ?? null);
+        $inventoryPromptText = synth_autochat_line()['text'];
+    } catch (SYNTHProtocolCancelled $error) { throw $error; }
+    catch (Throwable $error) {
+        synth_protocol_emit_terminal_error('provider_failed', synth_autochat_failure($error));
         exit;
     }
 }
@@ -427,6 +512,13 @@ if (function_exists("synth_adapt_json_input_payload_for_pipeline")) {
         ]));
     }
 }
+// History, the NPC prompt and the published player line must all carry the exact accepted line; the adapter's exact
+// derived text for the bound player and target is frozen here for the history row.
+if ($synthAutoChat) synth_autochat_freeze_input($normalizedInputPayload ?? [], $gameRequest);
+
+// Echo admitted native input before semaphore waits, memory lookup and NPC prompt construction.
+// This uses the same generation/turn ownership checks as later streamed speech, with no TTS work.
+synth_emit_native_player_transcript($gameRequest);
 
 if (function_exists("synth_adapt_json_vision_payload_for_pipeline")) {
     $normalizedVisionPayload = synth_adapt_json_vision_payload_for_pipeline($gameRequest);
@@ -440,7 +532,7 @@ if (function_exists("synth_adapt_json_vision_payload_for_pipeline")) {
 
 // In directed SYNTH modes, normalize incoming dialogue tags so logs/prompts stay aligned
 // with the active speaking style.
-$synthExecutionMode = strtoupper((string)($GLOBALS["SYNTH_EXECUTION_MODE"] ?? ""));
+$synthExecutionMode = strtoupper((string)(\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") ?? ""));
 if (isset($gameRequest[3]) && is_string($gameRequest[3]) &&
     in_array($gameRequest[0], ["inputtext", "inputtext_s", "narrator_inputtext", "chat", "prechat", "rechat", "continue"], true)) {
     if ($synthExecutionMode === "WHISPER") {
@@ -457,7 +549,7 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
     // if user has made input after initial request, so we can abort it.
     // $db = new sql();
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -479,12 +571,12 @@ $fast_commands = ["updateprofile","updateprofile_narrator","diary","diary_narrat
     "updateprofiles_batch_async","core_profile_assign","switchrace","combatbark",
     "region"];
 
-$GLOBALS["all_fast_commands"] = $fast_commands;
+\Synth\Bootstrap::set('all_fast_commands', $fast_commands);
 
-$semaphore_timeout = $GLOBALS["SEMAPHORES_TIMEOUT"] ?? 300;
+$semaphore_timeout = \Synth\Bootstrap::config("SEMAPHORES_TIMEOUT") ?? 300;
 
 
-// Use logical id "MAIN" so other code can still find $GLOBALS["SEMAPHORES"]["MAIN"]
+// Use logical id "MAIN" so other code can still find \Synth\Bootstrap::config("SEMAPHORES")["MAIN"]
 if (!in_array($gameRequest[0],$fast_commands)) {
     if (!SemaphoreWait("MAIN", $semaphore_timeout, 1003, null)) {
         Logger::warn("[main] main semaphore wait failed for {$gameRequest[0]}");
@@ -507,7 +599,7 @@ require(__DIR__."/processor/misc.php");
 // Will change  $gameRequest[3] with the rewritten LLM request.
 
 $player_rewrite_speech = "";
-if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"]) && isset($GLOBALS["PLAYER_RESPEECH"]) && $GLOBALS["PLAYER_RESPEECH"]) {
+if (!$synthAutoChat && in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"]) && \Synth\Bootstrap::has('PLAYER_RESPEECH') && \Synth\Bootstrap::config("PLAYER_RESPEECH")) {
     // Use preg_replace to remove the name and colon before the dialogue
     $cleaned_player_dialogue = addcslashes(preg_replace('/^[^:]+:/', '', $gameRequest[3]),'"');
     error_log($cleaned_player_dialogue);
@@ -519,24 +611,27 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"]) &
         $npcTarget = '';
         $activeProfileForRewrite = synthRuntimeGetActiveProfile();
         if ($activeProfileForRewrite !== null && $activeProfileForRewrite !== md5('The Narrator')) {
-            $npcRow = $db->fetchOne("SELECT npc_name FROM core_npc_master WHERE md5='" . $db->escape($activeProfileForRewrite) . "' LIMIT 1");
-            if ($npcRow && !empty($npcRow['npc_name'])) {
-                $npcTarget = $npcRow['npc_name'];
+            $npcRowName = \Synth\Core\DbManager\Dao\NpcDao::current($db)->nameByMd5($activeProfileForRewrite);
+            if (!empty($npcRowName)) {
+                $npcTarget = $npcRowName;
             }
         }
         $escapedDialogue = escapeshellarg($cleaned_player_dialogue);
         $escapedNpc = escapeshellarg($npcTarget);
         $player_rewrite_speech=`php player_rewrite.php $escapedDialogue $escapedNpc`;
         $player_rewrite_speech=cleanResponse($player_rewrite_speech);
-        $player_rewrite_speech=sanitizePlayerRespeechText($player_rewrite_speech, $GLOBALS["PLAYER_NAME"] ?? null);
-        $gameRequest[3]="{$GLOBALS["PLAYER_NAME"]}:$player_rewrite_speech";
-        $GLOBALS["SYNTH_EXECUTION_MODE"] = "AUTOCHAT"; //required when using STANDARD/WHISPER and ** prefix triggers speech database fix
+        $player_rewrite_speech=sanitizePlayerRespeechText($player_rewrite_speech, \Synth\Bootstrap::config("PLAYER_NAME") ?? null);
+        $gameRequest[3]=(\Synth\Bootstrap::config('PLAYER_NAME') . ":$player_rewrite_speech");
+        \Synth\Bootstrap::set('SYNTH_EXECUTION_MODE', "AUTOCHAT"); //required when using STANDARD/WHISPER and ** prefix triggers speech database fix
     }
 }
 
 
 // Narrator inititalization
 // Note: We should check if we need to load Narrator profile in all type of requests.
+if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')['profile_token'])) {
+    synthRuntimeSetActiveProfile(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')['profile_token']);
+}
 require(__DIR__."/processor/narrator_init.php");
 
 // maybeQueueNpcVoiceRefresh function moved to misc.php.
@@ -544,8 +639,8 @@ require(__DIR__."/processor/narrator_init.php");
 // Also, we must not declare functions on this file (main.php).
 
 // Profile loading
-if (!isset($GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"])) {
-    $GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"] = false;
+if (!\Synth\Bootstrap::has('NARRATOR_BORED_EVENT_ACTIVE')) {
+    \Synth\Bootstrap::set('NARRATOR_BORED_EVENT_ACTIVE', false);
 }
 
 if (in_array(($gameRequest[0] ?? ''), ['bored', 'auto_greeting'], true) && synthRuntimeGetActiveProfile() === null) {
@@ -591,10 +686,10 @@ if (in_array($inputRequestType, ["inputtext", "inputtext_s", "cheatmode", "visio
         "type" => $inputRequestType,
     ]);
     $inputTarget = ($gameRequest[0] ?? '') === "cheatmode"
-        ? trim((string)($GLOBALS["SYNTH_CHEATMODE_TARGET"] ?? ""))
+        ? trim((string)(\Synth\Bootstrap::config("SYNTH_CHEATMODE_TARGET") ?? ""))
         : "";
     if ($inputTarget === "") {
-        $inputTarget = trim((string)($GLOBALS["SYNTH_INPUT_TARGET"] ?? ""));
+        $inputTarget = trim((string)(\Synth\Bootstrap::config("SYNTH_INPUT_TARGET") ?? ""));
     }
     if ($inputTarget === "") {
         $inputTarget = function_exists('synth_extract_conversation_target')
@@ -607,25 +702,25 @@ if (in_array($inputRequestType, ["inputtext", "inputtext_s", "cheatmode", "visio
         $inputProfileFields = function_exists('synth_extract_npc_profile_fields')
             ? synth_extract_npc_profile_fields((string)($gameRequest[3] ?? ""))
             : [];
-        if (empty($inputProfileFields) && isset($GLOBALS["SYNTH_REQUEST_EVENT"]["payload"])) {
+        if (empty($inputProfileFields) && isset(\Synth\Bootstrap::requestEvent()["payload"])) {
             $inputProfileFields = function_exists('synth_extract_npc_profile_fields')
-                ? synth_extract_npc_profile_fields((string)$GLOBALS["SYNTH_REQUEST_EVENT"]["payload"])
+                ? synth_extract_npc_profile_fields((string)\Synth\Bootstrap::requestEvent()["payload"])
                 : [];
         }
         $inputRefid = function_exists('synth_extract_npc_refid')
             ? synth_extract_npc_refid((string)($gameRequest[3] ?? ""), $inputProfileFields)
             : "";
-        if ($inputRefid === "" && isset($GLOBALS["SYNTH_REQUEST_EVENT"]["payload"])) {
+        if ($inputRefid === "" && isset(\Synth\Bootstrap::requestEvent()["payload"])) {
             $inputRefid = function_exists('synth_extract_npc_refid')
-                ? synth_extract_npc_refid((string)$GLOBALS["SYNTH_REQUEST_EVENT"]["payload"], $inputProfileFields)
+                ? synth_extract_npc_refid((string)\Synth\Bootstrap::requestEvent()["payload"], $inputProfileFields)
                 : "";
         }
-        $inputIdentity = is_array($GLOBALS['SYNTH_INPUT_TARGET_IDENTITY'] ?? null)
-            ? $GLOBALS['SYNTH_INPUT_TARGET_IDENTITY']
+        $inputIdentity = is_array(\Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY') ?? null)
+            ? \Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY')
             : null;
         $inputTurnState = null;
-        $turnStates = is_array($GLOBALS['SYNTH_TURN_ACTOR_STATES'] ?? null)
-            ? $GLOBALS['SYNTH_TURN_ACTOR_STATES'] : [];
+        $turnStates = is_array(\Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES') ?? null)
+            ? \Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES') : [];
         if ($inputIdentity) {
             foreach ($turnStates as $turnState) {
                 $stateIdentity = is_array($turnState['actor'] ?? null) ? $turnState['actor'] : [];
@@ -666,15 +761,14 @@ if (in_array($inputRequestType, ["inputtext", "inputtext_s", "cheatmode", "visio
 
 
 // Bored
-if (($gameRequest[0] ?? '') === 'bored') {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
+if (($gameRequest[0] ?? '') === 'bored' && empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
     $narratorSettings = new Narrator();
     if ($narratorSettings->getBool('bored_enabled', false)) {
         $boredChance = max(1, min(100, $narratorSettings->getInt('bored_chance', 25)));
         $boredRoll = random_int(1, 100);
         if ($boredRoll <= $boredChance) {
             synthRuntimeSetActiveProfile(md5('The Narrator'));
-            $GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"] = true;
+            \Synth\Bootstrap::set('NARRATOR_BORED_EVENT_ACTIVE', true);
             Logger::info("[NARRATOR_BORED] Routing bored event through The Narrator runtime (roll {$boredRoll}/{$boredChance})");
         } else {
             Logger::info("[NARRATOR_BORED] Keeping bored event on NPC runtime (roll {$boredRoll}/{$boredChance})");
@@ -682,10 +776,18 @@ if (($gameRequest[0] ?? '') === 'bored') {
     }
 }
 
-if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
+if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
+    require_once $path.'lib/synth_ambient_npc.php';
+    try {
+        $loadedAmbientProfile=synth_ambient_npc_load_profile($db,\Synth\Bootstrap::requestEvent()['json']);
+        $currentNpcData=$loadedAmbientProfile['character'];$currentProfileData=$loadedAmbientProfile['profile'];
+        $currentConnectorData=$loadedAmbientProfile['connector'];
+    } catch (SYNTHProtocolCancelled $error) {throw $error;}
+    catch (Throwable $error) {synth_protocol_emit_terminal_error('ambient_profile_unavailable','The captured ambient speaker is unavailable.');exit;}
+} elseif (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
     require_once $path.'lib/synth_rechat_profile.php';
     try {
-        $loadedRechatProfile=synth_rechat_load_profile($db,$GLOBALS['SYNTH_REQUEST_EVENT']['json']);
+        $loadedRechatProfile=synth_rechat_load_profile($db,\Synth\Bootstrap::requestEvent()['json']);
         $currentNpcData=$loadedRechatProfile['character'];
         $currentProfileData=$loadedRechatProfile['profile'];
         $currentConnectorData=$loadedRechatProfile['connector'];
@@ -701,12 +803,12 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
     ]);
 
     // Initialize OVERRIDES array for all profile types
-$OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] : false;
-    $OVERRIDES["STTFUNCTION"] = isset($GLOBALS["STTFUNCTION"]) ? $GLOBALS["STTFUNCTION"] : "";
-    $OVERRIDES["TTSFUNCTION_PLAYER"] = isset($GLOBALS["TTSFUNCTION_PLAYER"]) ? $GLOBALS["TTSFUNCTION_PLAYER"] : "";
-    $OVERRIDES["TTSFUNCTION_PLAYER_VOICE"] = isset($GLOBALS["TTSFUNCTION_PLAYER_VOICE"]) ? $GLOBALS["TTSFUNCTION_PLAYER_VOICE"] : "";
-    $OVERRIDES["TTSFUNCTION_PLAYER_VOICE_ID"] = isset($GLOBALS["TTSFUNCTION_PLAYER_VOICE_ID"]) ? $GLOBALS["TTSFUNCTION_PLAYER_VOICE_ID"] : "";
-    $OVERRIDES["TTSFUNCTION_PLAYER_LANGUAGE"] = isset($GLOBALS["TTSFUNCTION_PLAYER_LANGUAGE"]) ? $GLOBALS["TTSFUNCTION_PLAYER_LANGUAGE"] : "";
+$OVERRIDES["MINIME_T5"] = \Synth\Bootstrap::has('MINIME_T5') ? \Synth\Bootstrap::config("MINIME_T5") : false;
+    $OVERRIDES["STTFUNCTION"] = \Synth\Bootstrap::has('STTFUNCTION') ? \Synth\Bootstrap::config("STTFUNCTION") : "";
+    $OVERRIDES["TTSFUNCTION_PLAYER"] = \Synth\Bootstrap::has('TTSFUNCTION_PLAYER') ? \Synth\Bootstrap::config("TTSFUNCTION_PLAYER") : "";
+    $OVERRIDES["TTSFUNCTION_PLAYER_VOICE"] = \Synth\Bootstrap::has('TTSFUNCTION_PLAYER_VOICE') ? \Synth\Bootstrap::config("TTSFUNCTION_PLAYER_VOICE") : "";
+    $OVERRIDES["TTSFUNCTION_PLAYER_VOICE_ID"] = \Synth\Bootstrap::has('TTSFUNCTION_PLAYER_VOICE_ID') ? \Synth\Bootstrap::config("TTSFUNCTION_PLAYER_VOICE_ID") : "";
+    $OVERRIDES["TTSFUNCTION_PLAYER_LANGUAGE"] = \Synth\Bootstrap::has('TTSFUNCTION_PLAYER_LANGUAGE') ? \Synth\Bootstrap::config("TTSFUNCTION_PLAYER_LANGUAGE") : "";
 
     // Direct narrator requests must load the narrator runtime profile even if the
     // inbound request still carries the current NPC profile hash.
@@ -722,7 +824,6 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
 
     // If this is The Narrator, use Narrator class instead of NpcMaster
     if ($isNarratorProfile) {
-        require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
         $narrator = new Narrator();
         $narratorData = $narrator->getNarratorData();
 
@@ -733,7 +834,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
             $profile = new CoreProfile();
             $currentProfileData = $profile->getById($narratorData["profile_id"]);
 
-            $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
             $connector = new LLMConnector();
             $npcMaster = new NpcMaster(); // LLMRandomizer persists connector state through NPC metadata
@@ -747,7 +848,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
             // Load narrator character data into GLOBALS (this sets PROMPT_HEAD and all character fields)
             $narrator->loadCharacterIntoGlobals();
 
-            $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
             error_log("[CORE SYSTEM] Using Narrator profile from core_narrator table, profile: {$currentProfileData["label"]}");
         } else {
@@ -755,7 +856,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
         }
     } else {
         // Regular NPC profile loading
-        //$OVERRIDES["PROMPT_HEAD"]=$GLOBALS["PROMPT_HEAD"];
+        //$OVERRIDES["PROMPT_HEAD"]=\Synth\Bootstrap::config("PROMPT_HEAD");
 
         $npcMaster=new NpcMaster();
         Logger::phaseStart("profile_npc_lookup", [
@@ -795,11 +896,10 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
                 || ($fallbackNpcName !== null && strcasecmp($fallbackNpcName, "The Narrator") === 0);
 
             if ($fallbackNpcName !== null && strcasecmp($fallbackNpcName, "The Narrator") !== 0) {
-                $escapedNpcName = $db->escape($fallbackNpcName);
-                $fallbackNpcData = $db->fetchOne("SELECT * FROM core_npc_master WHERE lower(npc_name)=lower('{$escapedNpcName}') LIMIT 1");
+                $fallbackNpcData = \Synth\Core\DbManager\Dao\NpcDao::current($db)->rowByNameIgnoreCase($fallbackNpcName);
                 if ($fallbackNpcData) {
                     $npcMaster->setOldGlobalsFromCurrentNpcData($fallbackNpcData, false);
-                    $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] = $fallbackNpcData;
+                    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $fallbackNpcData);
                     error_log("[CORE SYSTEM] Resolved unknown profile hash to NPC '{$fallbackNpcData["npc_name"]}' from request payload");
                 } else {
                     error_log("[CORE SYSTEM] Could not resolve NPC '{$fallbackNpcName}' for unknown profile hash");
@@ -840,7 +940,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
             }
 
             if ($currentProfileData) {
-                $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
                 Logger::phaseStart("profile_connector_select", [
                     "npc" => $fallbackNpcData["npc_name"] ?? "",
@@ -848,9 +948,9 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
                 ]);
                 $connector = new LLMConnector();
                 // Respect current in-game mode when selecting active connector slot.
-                $result = isset($GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot'])
-                    ? ['value'=>$GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot']]
-                    : $GLOBALS["db"]->fetchOne("SELECT value FROM conf_opts WHERE id='synth_profile_model'");
+                $result = isset(\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot'])
+                    ? ['value'=>\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot']]
+                    : ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_profile_model')];
                 $connectorSlot = (isset($result['value']) && $result['value'] >= 1 && $result['value'] <= 4)
                     ? (int)$result['value']
                     : 1;
@@ -866,7 +966,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
                 if ($currentConnectorData) {
                     $connector->setOldGlobals($currentConnectorData);
                     $profile->setOldGlobals($currentProfileData);
-                    $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+                    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
                     if ($fallbackNpcData) {
                         $npcMaster->setOldGlobalsFromCurrentNpcData($fallbackNpcData, false);
                         error_log("[CORE SYSTEM] Loaded fallback NPC profile '{$currentProfileData["label"]}' for '{$fallbackNpcData["npc_name"]}'");
@@ -886,7 +986,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
 
             // Profile has been migrated
             $npcMaster->setOldGlobalsFromCurrentNpcData($currentNpcData, false);
-            $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] = $currentNpcData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $currentNpcData);
 
             $profile=new CoreProfile();
 
@@ -902,9 +1002,9 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
 
             $currentProfileData=$profile->getById($currentNpcData["profile_id"]);
 
-            $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"]=$currentProfileData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
-            if (!empty($GLOBALS['AUTOFILL_CUSTOM_PROFILES'])) {
+            if (!empty(\Synth\Bootstrap::config('AUTOFILL_CUSTOM_PROFILES'))) {
                 require_once __DIR__ . DIRECTORY_SEPARATOR . "ui" . DIRECTORY_SEPARATOR . "cmd" . DIRECTORY_SEPARATOR . "ai_profile_generation_service.php";
                 require_once __DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "profile_autofill_async.php";
                 if (aiProfileShouldAttemptAutofill($currentNpcData, $npcMaster)) {
@@ -945,31 +1045,31 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
             $connector->setOldGlobals($currentConnectorData);
             $profile->setOldGlobals($currentProfileData);
             $npcMaster->setOldGlobalsFromCurrentNpcData($currentNpcData, false);
-                $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] = $currentNpcData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $currentNpcData);
 
-            $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"]=$currentConnectorData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
-            $debugLang = $GLOBALS["LLM_LANG"] ?? "unset";
-            $debugOverrideTtsLang = $GLOBALS["PATCH_OVERRIDE_TTS_LANGUAGE"] ?? "unset";
+            $debugLang = \Synth\Bootstrap::config("LLM_LANG") ?? "unset";
+            $debugOverrideTtsLang = \Synth\Bootstrap::config("PATCH_OVERRIDE_TTS_LANGUAGE") ?? "unset";
             error_log("[CORE SYSTEM] Using new profile system , GLOBALS['LLM_LANG']:{$debugLang} profile: {$currentProfileData["label"]}");
             error_log("[CORE SYSTEM] GLOBALS['LLM_LANG']:{$debugLang} GLOBALS['PATCH_OVERRIDE_TTS_LANGUAGE']:{$debugOverrideTtsLang}");
         }
     }
     Logger::phaseEnd("profile_runtime_load", [
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
         "profile_label" => $currentProfileData["label"] ?? "",
         "connector" => $currentConnectorData["driver"] ?? "",
         "model" => $currentConnectorData["model"] ?? "",
     ], "info");
 
-//$GLOBALS["MINIME_T5"]=$OVERRIDES["MINIME_T5"];
-    $GLOBALS["STTFUNCTION"]=$OVERRIDES["STTFUNCTION"];
-    $GLOBALS["TTSFUNCTION_PLAYER"]=$OVERRIDES["TTSFUNCTION_PLAYER"];
-    $GLOBALS["TTSFUNCTION_PLAYER_VOICE"]=$OVERRIDES["TTSFUNCTION_PLAYER_VOICE"];
-    $GLOBALS["TTSFUNCTION_PLAYER_VOICE_ID"]=$OVERRIDES["TTSFUNCTION_PLAYER_VOICE_ID"];
-    $GLOBALS["TTSFUNCTION_PLAYER_LANGUAGE"]=$OVERRIDES["TTSFUNCTION_PLAYER_LANGUAGE"];
+//\Synth\Bootstrap::config("MINIME_T5")=$OVERRIDES["MINIME_T5"];
+    \Synth\Bootstrap::set('STTFUNCTION', $OVERRIDES["STTFUNCTION"]);
+    \Synth\Bootstrap::set('TTSFUNCTION_PLAYER', $OVERRIDES["TTSFUNCTION_PLAYER"]);
+    \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_VOICE', $OVERRIDES["TTSFUNCTION_PLAYER_VOICE"]);
+    \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_VOICE_ID', $OVERRIDES["TTSFUNCTION_PLAYER_VOICE_ID"]);
+    \Synth\Bootstrap::set('TTSFUNCTION_PLAYER_LANGUAGE', $OVERRIDES["TTSFUNCTION_PLAYER_LANGUAGE"]);
 
-    // $GLOBALS["PROMPT_HEAD"]=$OVERRIDES["PROMPT_HEAD"];
+    // \Synth\Bootstrap::config("PROMPT_HEAD")=$OVERRIDES["PROMPT_HEAD"];
 
 } else {
     $isNarratorRequestWithoutProfile = in_array($gameRequest[0], [
@@ -980,7 +1080,6 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
     ], true);
 
     if ($isNarratorRequestWithoutProfile) {
-        require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
         $narrator = new Narrator();
         $narratorData = $narrator->getNarratorData();
 
@@ -989,7 +1088,7 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
             $currentProfileData = $profile->getById($narratorData["profile_id"]);
 
             if ($currentProfileData) {
-                $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
                 $connector = new LLMConnector();
                 $npcMaster = new NpcMaster(); // LLMRandomizer persists connector state through NPC metadata
@@ -1001,43 +1100,66 @@ $OVERRIDES["MINIME_T5"] = isset($GLOBALS["MINIME_T5"]) ? $GLOBALS["MINIME_T5"] :
                     $connector->setOldGlobals($currentConnectorData);
                     $profile->setOldGlobals($currentProfileData);
                     $narrator->loadCharacterIntoGlobals();
-                    $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+                    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
                     error_log("[CORE SYSTEM] Using Narrator profile without explicit profile hash, profile: {$currentProfileData["label"]}");
                 } else {
                     Logger::error("[CORE SYSTEM] Narrator request without profile hash could not resolve connector");
-                    $GLOBALS["USING_DEFAULT_PROFILE"] = true;
+                    \Synth\Bootstrap::set('USING_DEFAULT_PROFILE', true);
                 }
             } else {
                 Logger::error("[CORE SYSTEM] Narrator request without profile hash could not resolve profile");
-                $GLOBALS["USING_DEFAULT_PROFILE"] = true;
+                \Synth\Bootstrap::set('USING_DEFAULT_PROFILE', true);
             }
         } else {
             Logger::error("[CORE SYSTEM] Narrator request without profile hash has no narrator profile configured");
-            $GLOBALS["USING_DEFAULT_PROFILE"] = true;
+            \Synth\Bootstrap::set('USING_DEFAULT_PROFILE', true);
         }
     } else {
         //error_log(__FILE__.". Using default profile because no active profile was resolved");
-        $GLOBALS["USING_DEFAULT_PROFILE"]=true;
+        \Synth\Bootstrap::set('USING_DEFAULT_PROFILE', true);
     }
 }
 
-if (isset($GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"]) && $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] && !synth_protocol_response_is_narrator()) {
+// A request-scoped model slot that the selected profile leaves empty is refused here, while that profile still owns the
+// turn. The later default-profile recovery would answer with another profile's connector and speaker. A stored
+// preference (no payload.control) keeps the first-configured-connector fallback in LLMRandomizer.
+// The admitted player transcript is echoed before the MAIN lock, so a streamed response may already be open: close that
+// same stream (as synth_emit_failed_json_response does) and keep the delivered bytes as the replayable failed outcome.
+$requestModelSlot = \Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot'] ?? null;
+if ($requestModelSlot !== null && !empty($currentProfileData) && empty($currentConnectorData)
+    && intval($connectorSlot ?? 0) === intval($requestModelSlot)) {
+    $bufferLevel = intval(\Synth\Bootstrap::config('SYNTH_JSON_RESPONSE_BUFFER_LEVEL') ?? 0);
+    if ($bufferLevel > 0) {
+        while (ob_get_level() >= $bufferLevel) @ob_end_clean();
+    }
+    synth_protocol_ensure_response_started();
+    synth_protocol_write_response_line('status', ['code'=>'model_slot_unconfigured',
+        'detail'=>'Model slot '.intval($requestModelSlot).' has no connector on the responding profile.'],
+        synth_protocol_next_line_suffix('status'));
+    synth_protocol_write_response_line('response_end', ['status'=>'error'], 'end');
+    \Synth\Bootstrap::set('SYNTH_JSON_RESPONSE_STREAM_FINAL_EMITTED', true);
+    synth_protocol_complete_request($db, 'failed', 'application/x-ndjson',
+        strval(\Synth\Bootstrap::config('SYNTH_PROTOCOL_RESPONSE_BODY') ?? ''), 'model_slot_unconfigured');
+    exit;
+}
+
+if (\Synth\Bootstrap::has('SYNTH_CORE_CURRENT_NPC_DATA') && \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA") && !synth_protocol_response_is_narrator()) {
     $npcMasterForVoiceRefresh = isset($npcMaster) && ($npcMaster instanceof NpcMaster)
         ? $npcMaster
         : new NpcMaster();
 
     Logger::phaseStart("profile_voice_refresh_check", [
-        "npc" => $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"]["npc_name"] ?? "",
-        "voiceid" => $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"]["voiceid"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA")["npc_name"] ?? "",
+        "voiceid" => \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA")["voiceid"] ?? "",
     ]);
-    $refreshedNpcData = maybeQueueNpcVoiceRefresh($GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"], $npcMasterForVoiceRefresh);
+    $refreshedNpcData = maybeQueueNpcVoiceRefresh(\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA"), $npcMasterForVoiceRefresh);
     Logger::phaseEnd("profile_voice_refresh_check", [
         "npc" => $refreshedNpcData["npc_name"] ?? "",
         "voiceid" => $refreshedNpcData["voiceid"] ?? "",
     ], "info");
     if ($refreshedNpcData) {
-                $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] = $refreshedNpcData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $refreshedNpcData);
     }
 }
 
@@ -1045,7 +1167,7 @@ if (isset($GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"]) && $GLOBALS["SYNTH_CORE_CURRE
 
 if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode"]) ) {
     // Empty request
-    if (empty($gameRequest[3]) || trim($gameRequest[3])=="{$GLOBALS["PLAYER_NAME"]}:") {
+    if (empty($gameRequest[3]) || trim($gameRequest[3])==(\Synth\Bootstrap::config('PLAYER_NAME') . ":")) {
         error_log("[MAIN] Empty request... aborting");
         terminate();
     } else {
@@ -1055,11 +1177,11 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
 }
 
 if (synth_npc_native_request() && !synth_protocol_response_is_narrator()) {
-    $ownedProfile=(new NpcMaster())->getByName($GLOBALS['SYNTH_NAME']);
+    $ownedProfile=(new NpcMaster())->getByName(\Synth\Bootstrap::config('SYNTH_NAME'));
     if (!$ownedProfile || empty($ownedProfile['md5'])) throw new RuntimeException('Native active profile owner unavailable.');
     synthRuntimeSetActiveProfile($ownedProfile['md5']);
 } else {
-    synthRuntimeSetActiveProfile(md5($GLOBALS["SYNTH_NAME"]));
+    synthRuntimeSetActiveProfile(md5(\Synth\Bootstrap::config("SYNTH_NAME")));
 }
 
 
@@ -1068,7 +1190,7 @@ if (synth_npc_native_request() && !synth_protocol_response_is_narrator()) {
 foreach ($gameRequest as $i => $ele) {
     $gameRequest[$i] = trim(preg_replace('/\s\s+/', ' ', preg_replace('/\'/m', "'", $ele)));
     //$gameRequest[$i] = trim(preg_replace('/\s\s+/', ' ', preg_replace('/\'/m', "''", $ele)));
-    $gameRequest[$i]=strtr($gameRequest[$i],["#SYNTH_NPC1#"=>$GLOBALS["SYNTH_NAME"]]);
+    $gameRequest[$i]=strtr($gameRequest[$i],["#SYNTH_NPC1#"=>\Synth\Bootstrap::config("SYNTH_NAME")]);
 }
 
 
@@ -1079,20 +1201,20 @@ foreach ($gameRequest as $i => $ele) {
 if ($gameRequest[0]=="diary") {
     $resolvedDiaryConnector = function_exists('synthResolveDiaryConnectorName')
         ? synthResolveDiaryConnectorName()
-        : ($GLOBALS["CONNECTORS_DIARY"] ?? '');
+        : (\Synth\Bootstrap::config("CONNECTORS_DIARY") ?? '');
     if (!empty($resolvedDiaryConnector)) {
-        $GLOBALS["CURRENT_CONNECTOR"] = $resolvedDiaryConnector;
+        \Synth\Bootstrap::set('CURRENT_CONNECTOR', $resolvedDiaryConnector);
     }
 
     // Add configurable cooldown for diary events to prevent spam (per NPC)
-    $diaryCooldownPeriod = isset($GLOBALS["DIARY_COOLDOWN"]) ? intval($GLOBALS["DIARY_COOLDOWN"]) : 30;
+    $diaryCooldownPeriod = \Synth\Bootstrap::has('DIARY_COOLDOWN') ? intval(\Synth\Bootstrap::config("DIARY_COOLDOWN")) : 30;
 
     // Create a per-NPC cooldown key using the current NPC's name
-    $npcName = preg_replace('/[^a-zA-Z0-9_]/', '_', $GLOBALS["SYNTH_NAME"]);
+    $npcName = preg_replace('/[^a-zA-Z0-9_]/', '_', \Synth\Bootstrap::config("SYNTH_NAME"));
     $cooldownKey = "DIARY_LAST_TIMESTAMP_" . $npcName;
 
     // Fetch the last diary trigger timestamp for this specific NPC
-    $diaryRecord = $GLOBALS["db"]->fetchAll("SELECT value FROM conf_opts WHERE id='" . $GLOBALS["db"]->escape($cooldownKey) . "'");
+    $diaryRecord = (static function ($stored) { return $stored === null ? [] : [['value' => $stored]]; })(\Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', $cooldownKey));
 
     // Check if the timestamp exists in the database
     if (!empty($diaryRecord)) {
@@ -1101,21 +1223,14 @@ if ($gameRequest[0]=="diary") {
 
         if ($timeElapsed < $diaryCooldownPeriod) {
             // Cooldown is still active for this NPC, exit
-            Logger::info("DIARY is on cooldown for {$GLOBALS["SYNTH_NAME"]}. Try again in " . ($diaryCooldownPeriod - $timeElapsed) . " seconds.");
+            Logger::info(("DIARY is on cooldown for " . \Synth\Bootstrap::config('SYNTH_NAME') . ". Try again in ") . ($diaryCooldownPeriod - $timeElapsed) . " seconds.");
             terminate();
         }
     }
 
     // Update the timestamp in the database for this specific NPC
     $currentTimestamp = time();
-    $GLOBALS["db"]->upsertRowOnConflict(
-        "conf_opts",
-        array(
-            "id"    => $cooldownKey,
-            "value" => $currentTimestamp
-        ),
-        'id'
-    );
+    \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', $cooldownKey, $currentTimestamp);
 }
 
 
@@ -1152,9 +1267,11 @@ if (in_array($gameRequest[0],["bored"])) {
         logEvent($localGameRequest);
     }
 
-    if (!empty($GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"])) {
+    if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
+        // The owned native origin stays in this request and uses its captured NPC pair.
+    } elseif (!empty(\Synth\Bootstrap::config('NARRATOR_BORED_EVENT_ACTIVE'))) {
         Logger::info("[NARRATOR_BORED] Using narrator bored flow");
-    } elseif ((isset($GLOBALS["BORED_EVENT_SERVERSIDE"])&&($GLOBALS["BORED_EVENT_SERVERSIDE"]))) {
+    } elseif ((\Synth\Bootstrap::has('BORED_EVENT_SERVERSIDE')&&(\Synth\Bootstrap::config("BORED_EVENT_SERVERSIDE")))) {
         $boredPayload = json_decode((string)($gameRequest[3] ?? ''), true);
         $boredPayload = is_array($boredPayload) ? $boredPayload : [];
         $boredSeedActor = trim((string)($boredPayload['actor_name'] ?? $boredPayload['speaker'] ?? ''));
@@ -1190,13 +1307,13 @@ if (in_array($gameRequest[0],["bored"])) {
 // Combat bark event - log as infoaction and apply cooldown
 if (in_array($gameRequest[0],["combatbark"])) {
     // Add configurable cooldown for combat barks to prevent spam (global across all NPCs)
-    $combatBarkCooldownPeriod = isset($GLOBALS["COMBAT_BARK_COOLDOWN"]) ? intval($GLOBALS["COMBAT_BARK_COOLDOWN"]) : 30;
+    $combatBarkCooldownPeriod = \Synth\Bootstrap::has('COMBAT_BARK_COOLDOWN') ? intval(\Synth\Bootstrap::config("COMBAT_BARK_COOLDOWN")) : 30;
 
     // Use a global cooldown key (shared across all NPCs)
     $cooldownKey = "COMBAT_BARK_LAST_TIMESTAMP";
 
     // Fetch the last combat bark trigger timestamp
-    $combatBarkRecord = $GLOBALS["db"]->fetchAll("SELECT value FROM conf_opts WHERE id='" . $GLOBALS["db"]->escape($cooldownKey) . "'");
+    $combatBarkRecord = (static function ($stored) { return $stored === null ? [] : [['value' => $stored]]; })(\Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', $cooldownKey));
 
     // Check if the timestamp exists in the database
     if (!empty($combatBarkRecord)) {
@@ -1212,18 +1329,11 @@ if (in_array($gameRequest[0],["combatbark"])) {
 
     // Update the timestamp in the database to the current time
     $currentTimestamp = time();
-    $GLOBALS["db"]->upsertRowOnConflict(
-        "conf_opts",
-        array(
-            "id"    => $cooldownKey,
-            "value" => $currentTimestamp
-        ),
-        'id'
-    );
+    \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', $cooldownKey, $currentTimestamp);
 
     $localGameRequest=$gameRequest;
     $localGameRequest[0]="infoaction";
-    $localGameRequest[3].=" ({$GLOBALS["SYNTH_NAME"]} shouts during combat)";
+    $localGameRequest[3].=(" (" . \Synth\Bootstrap::config('SYNTH_NAME') . " shouts during combat)");
     logEvent($localGameRequest);
 }
 
@@ -1231,7 +1341,7 @@ if (in_array($gameRequest[0],["combatbark"])) {
 // Only allow actions for explicit action-capable requests. Normal NPC chat is
 // explicit player input, so it must opt in before prompt/includes build the
 // JSON action schema and available action list.
-$rechatAllowsActionsForPrompt = filter_var($GLOBALS["RECHAT_ALLOW_ACTIONS"] ?? false, FILTER_VALIDATE_BOOLEAN);
+$rechatAllowsActionsForPrompt = filter_var(\Synth\Bootstrap::config("RECHAT_ALLOW_ACTIONS") ?? false, FILTER_VALIDATE_BOOLEAN);
 $actionCapableRequestTypes = ["inputtext","inputtext_s","narrator_inputtext","instruction","welcome","cheatmode"];
 if ($rechatAllowsActionsForPrompt) {
     $actionCapableRequestTypes[] = "rechat";
@@ -1239,10 +1349,10 @@ if ($rechatAllowsActionsForPrompt) {
 }
 if (in_array($gameRequest[0], $actionCapableRequestTypes, true)) {
     $FUNCTIONS_ARE_ENABLED=true;
-    $GLOBALS["FUNCTIONS_ARE_ENABLED"]=true;
+    \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
 } else {
     $FUNCTIONS_ARE_ENABLED=false;
-    $GLOBALS["FUNCTIONS_ARE_ENABLED"]=false;
+    \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', false);
 }
 
 // Direct narrator dialogue is an explicit action-capable request path.
@@ -1267,22 +1377,22 @@ if (in_array($gameRequest[0],["suggestion"])) {
 
 Logger::phaseStart("party_context_prepare", [
     "type" => $gameRequest[0] ?? "",
-    "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
-$GLOBALS["CACHE_PARTY"]=DataGetCurrentPartyConf();
-$currentParty=json_decode($GLOBALS["CACHE_PARTY"],true);
+\Synth\Bootstrap::set('CACHE_PARTY', DataGetCurrentPartyConf());
+$currentParty=json_decode(\Synth\Bootstrap::config("CACHE_PARTY"),true);
 if (is_array($currentParty)) {
-    if (in_array($GLOBALS["SYNTH_NAME"],array_keys($currentParty))) {
-        $GLOBALS["IS_NPC"]=false;
+    if (in_array(\Synth\Bootstrap::config("SYNTH_NAME"),array_keys($currentParty))) {
+        \Synth\Bootstrap::set('IS_NPC', false);
     } else
-        $GLOBALS["IS_NPC"]=true;
+        \Synth\Bootstrap::set('IS_NPC', true);
 } else
-    $GLOBALS["IS_NPC"]=false;
+    \Synth\Bootstrap::set('IS_NPC', false);
 Logger::phaseEnd("party_context_prepare", [
     "type" => $gameRequest[0] ?? "",
-    "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "party_count" => is_array($currentParty) ? count($currentParty) : 0,
-    "is_npc" => !empty($GLOBALS["IS_NPC"]) ? 1 : 0,
+    "is_npc" => !empty(\Synth\Bootstrap::config('IS_NPC')) ? 1 : 0,
 ], "info");
 
 // RECHAT PRE MANAGMENT
@@ -1304,32 +1414,32 @@ Logger::phaseEnd("processor_comm", [
 ], "info");
 
 
-if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
+if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
     // Consume the admitted round once; do not rerun the legacy selector, temp-file budget, wait or narrator roll.
     try {
-        $ownedRound=synth_rechat_prepared_selection($db,$GLOBALS['SYNTH_REQUEST_EVENT']['json']);
+        $ownedRound=synth_rechat_prepared_selection($db,\Synth\Bootstrap::requestEvent()['json']);
         if ($ownedRound['role']==='terminal') throw new LogicException('rechat_round_terminal');
-        $GLOBALS['RECHAT_PREVIOUS_SPEAKER']=$ownedRound['previous_speaker']['display_name'];
-        $GLOBALS['RECHAT_REQUEST_PAYLOAD']=['speaker'=>$GLOBALS['RECHAT_PREVIOUS_SPEAKER'],
-            'speaker_formid'=>$ownedRound['previous_speaker']['form_id']];
-        $GLOBALS['RECHAT_RESOLVED_TARGET']=['selected'=>$GLOBALS['SYNTH_NAME'],'mode'=>$ownedRound['policy']['mode'],
-            'chain_id'=>strval($ownedRound['chain_id']),'people_pipe'=>strval($gameRequest[4] ?? '')];
+        \Synth\Bootstrap::set('RECHAT_PREVIOUS_SPEAKER', $ownedRound['previous_speaker']['display_name']);
+        \Synth\Bootstrap::set('RECHAT_REQUEST_PAYLOAD', ['speaker'=>\Synth\Bootstrap::config('RECHAT_PREVIOUS_SPEAKER'),
+            'speaker_formid'=>$ownedRound['previous_speaker']['form_id']]);
+        \Synth\Bootstrap::set('RECHAT_RESOLVED_TARGET', ['selected'=>\Synth\Bootstrap::config('SYNTH_NAME'),'mode'=>$ownedRound['policy']['mode'],
+            'chain_id'=>strval($ownedRound['chain_id']),'people_pipe'=>strval($gameRequest[4] ?? '')]);
         if (intval($ownedRound['round_number'])>=intval($ownedRound['budget'])) {
-            $GLOBALS['PROMPT_HEAD'].="\n[This is your final response in this exchange. Conclude your current thought naturally - you are not leaving, just finishing what you were saying for now.]";
+            \Synth\Bootstrap::set('PROMPT_HEAD', \Synth\Bootstrap::config('PROMPT_HEAD') . ("\n[This is your final response in this exchange. Conclude your current thought naturally - you are not leaving, just finishing what you were saying for now.]"));
         }
         if ($ownedRound['role']==='narrator') {
-            $narrationRow=$db->fetchOne("SELECT custom_prompt,default_prompt FROM prompts WHERE prompt_key='random_narration_prompt'");
+            $narrationRow=\Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('random_narration_prompt');
             $narrationPrompt=!empty($narrationRow['custom_prompt']) ? $narrationRow['custom_prompt'] : ($narrationRow['default_prompt'] ?? '');
             if (!$narrationPrompt) {
                 $narrationPrompt='Describe the current scene visually using ONLY details from the provided context. Focus on the characters present - their appearance, expressions, body language, and what they are wearing. Include environmental details like lighting and atmosphere. Keep it grounded and concise (2-3 sentences). Do not invent new information, advance the plot, or include dialogue.';
             }
-            $GLOBALS['RANDOM_NARRATION_PROMPT']=$narrationPrompt;
+            \Synth\Bootstrap::set('RANDOM_NARRATION_PROMPT', $narrationPrompt);
         }
         $visibleChatStateSql=synthBuildChatDeliveryStateSql('delivery_state');
         $sqlfilter=" and (type in ('prechat','inputtext','logaction','infoaction','death','itemfound','itemtransfer','backgroundchat') or (type='chat' and {$visibleChatStateSql} and data like '(Context%') )";
         if (!$ownedRound['policy']['allow_actions']) {
             $FUNCTIONS_ARE_ENABLED=false;
-            $GLOBALS['FUNCTIONS_ARE_ENABLED']=false;
+            \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', false);
         }
     } catch (SYNTHProtocolCancelled $error) { throw $error; }
     catch (Throwable $error) {
@@ -1339,12 +1449,12 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
 } elseif (in_array($gameRequest[0],["rechat","narration"]) ) {
     if (function_exists('isPrivateConversationExecutionMode') && isPrivateConversationExecutionMode()) {
         Logger::info("[RECHAT_SELECT] Terminating " . ($gameRequest[0] ?? "rechat") .
-            " because " . ($GLOBALS["SYNTH_EXECUTION_MODE"] ?? "private") . " mode is private");
+            " because " . (\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") ?? "private") . " mode is private");
         terminate();
     }
     Logger::phaseStart("rechat_pre_management", [
         "type" => $gameRequest[0] ?? "",
-        "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     ]);
 
     //RECHAT. Must choose if we continue conversation or no.
@@ -1352,7 +1462,7 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
 
     if ($gameRequest[0] === "rechat") {
         $rechatPayload = synthParseServerSideRechatPayload($gameRequest[3] ?? "");
-        $GLOBALS["RECHAT_PREVIOUS_SPEAKER"] = trim((string)($rechatPayload["speaker"] ?? ""));
+        \Synth\Bootstrap::set('RECHAT_PREVIOUS_SPEAKER', trim((string)($rechatPayload["speaker"] ?? "")));
         if (function_exists('synthRechatActorBlockReason')) {
             $rechatSpeakerName = trim((string)($rechatPayload["speaker"] ?? ""));
             $rechatSpeakerData = null;
@@ -1382,8 +1492,8 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
             "mode" => $resolvedRechatTarget["mode"] ?? "",
             "candidate_count" => is_array($resolvedRechatTarget["candidates"] ?? null) ? count($resolvedRechatTarget["candidates"]) : 0,
         ], "info");
-        $GLOBALS["RECHAT_REQUEST_PAYLOAD"] = $rechatPayload;
-        $GLOBALS["RECHAT_RESOLVED_TARGET"] = $resolvedRechatTarget;
+        \Synth\Bootstrap::set('RECHAT_REQUEST_PAYLOAD', $rechatPayload);
+        \Synth\Bootstrap::set('RECHAT_RESOLVED_TARGET', $resolvedRechatTarget);
 
         if (empty($resolvedRechatTarget["selected"])) {
             Logger::info("[RECHAT_SELECT] No valid responder selected; terminating rechat");
@@ -1397,8 +1507,8 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
         Logger::phaseEnd("rechat_profile_switch", [
             "selected" => $resolvedRechatTarget["selected"],
             "status" => $synthRechatProfileSwitched ? "ok" : "failed",
-            "connector" => $GLOBALS["TTSFUNCTION"] ?? "",
-            "llm" => $GLOBALS["CONNECTOR"] ?? ($GLOBALS["CURRENT_CONNECTOR"] ?? ""),
+            "connector" => \Synth\Bootstrap::config("TTSFUNCTION") ?? "",
+            "llm" => \Synth\Bootstrap::config("CONNECTOR") ?? (\Synth\Bootstrap::config("CURRENT_CONNECTOR") ?? ""),
         ], $synthRechatProfileSwitched ? "info" : "warn");
         if (!$synthRechatProfileSwitched) {
             Logger::warn("[RECHAT_SELECT] Failed to switch active NPC profile to " . $resolvedRechatTarget["selected"]);
@@ -1407,13 +1517,13 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
     }
 
     $rechatHistory=DataRechatHistory();
-    $currentSpeakerName = trim((string)($GLOBALS["SYNTH_NAME"] ?? ""));
+    $currentSpeakerName = trim((string)(\Synth\Bootstrap::config("SYNTH_NAME") ?? ""));
 
     // Pre-calculated rechat budget with final-round closing prompt
 
-    $sessionKey = isset($GLOBALS["RECHAT_RESOLVED_TARGET"])
-        ? synthBuildServerSideRechatSessionKey($GLOBALS["RECHAT_RESOLVED_TARGET"])
-        : md5($GLOBALS["SYNTH_NAME"] . "_" . floor(time() / 120));
+    $sessionKey = \Synth\Bootstrap::has('RECHAT_RESOLVED_TARGET')
+        ? synthBuildServerSideRechatSessionKey(\Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET"))
+        : md5(\Synth\Bootstrap::config("SYNTH_NAME") . "_" . floor(time() / 120));
     $budgetFile = sys_get_temp_dir() . "/synth_rechat_" . $sessionKey . ".json";
     $budgetStateWindow = 120;
     $budgetState = null;
@@ -1433,8 +1543,8 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
 
     if (!is_array($budgetState)) {
         $budget = 0;
-        for ($i = 0; $i < intval($GLOBALS["RECHAT_H"]); $i++) {
-            if (rand(1, 100) <= intval($GLOBALS["RECHAT_P"])) {
+        for ($i = 0; $i < intval(\Synth\Bootstrap::config("RECHAT_H")); $i++) {
+            if (rand(1, 100) <= intval(\Synth\Bootstrap::config("RECHAT_P"))) {
                 $budget++;
             } else {
                 break; // probability failed - chain ends here
@@ -1451,8 +1561,8 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
     $currentRound = intval($budgetState['used'] ?? 0);
     if ($currentRound >= $budget) {
         Logger::info("Rechat: pre-roll budget exhausted ({$currentRound}/{$budget}) - terminating");
-        Logger::info("[RECHAT_COUNT] exhausted speaker={$GLOBALS["SYNTH_NAME"]} chain_id=" .
-            (isset($GLOBALS["RECHAT_RESOLVED_TARGET"]["chain_id"]) ? $GLOBALS["RECHAT_RESOLVED_TARGET"]["chain_id"] : "") .
+        Logger::info(("[RECHAT_COUNT] exhausted speaker=" . \Synth\Bootstrap::config('SYNTH_NAME') . " chain_id=") .
+            (isset(\Synth\Bootstrap::config('RECHAT_RESOLVED_TARGET')["chain_id"]) ? \Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET")["chain_id"] : "") .
             " used={$currentRound} budget={$budget}");
         @unlink($budgetFile);
         terminate();
@@ -1461,13 +1571,13 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
     $budgetState['used'] = $currentRound + 1;
     $budgetState['ts'] = time();
     file_put_contents($budgetFile, json_encode($budgetState));
-    Logger::info("[RECHAT_COUNT] speaker={$GLOBALS["SYNTH_NAME"]} chain_id=" .
-        (isset($GLOBALS["RECHAT_RESOLVED_TARGET"]["chain_id"]) ? $GLOBALS["RECHAT_RESOLVED_TARGET"]["chain_id"] : "") .
+    Logger::info(("[RECHAT_COUNT] speaker=" . \Synth\Bootstrap::config('SYNTH_NAME') . " chain_id=") .
+        (isset(\Synth\Bootstrap::config('RECHAT_RESOLVED_TARGET')["chain_id"]) ? \Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET")["chain_id"] : "") .
         " used={$budgetState['used']} budget={$budget}");
 
     // All gates passed - detect final round and inject closing prompt
     if ($currentRound + 1 >= $budget) {
-        $GLOBALS["PROMPT_HEAD"] .= "\n[This is your final response in this exchange. Conclude your current thought naturally - you are not leaving, just finishing what you were saying for now.]";
+        \Synth\Bootstrap::set('PROMPT_HEAD', \Synth\Bootstrap::config('PROMPT_HEAD') . ("\n[This is your final response in this exchange. Conclude your current thought naturally - you are not leaving, just finishing what you were saying for now.]"));
         Logger::info("Rechat: final round ({$currentRound}/{$budget}) - closing prompt injected");
     }
 
@@ -1477,16 +1587,11 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
         SemaphoreManager::release("MAIN");
         // Check if this conflicts with smart rechat
         // Is this doing something?
-        $semaphore_timeout = $GLOBALS["SEMAPHORES_TIMEOUT"] ?? 300;
+        $semaphore_timeout = \Synth\Bootstrap::config("SEMAPHORES_TIMEOUT") ?? 300;
         if (!SemaphoreWait("MAIN", $semaphore_timeout, 1007, function() use ($db, $gameRequest) {
-            //$user_input_after=$db->fetchAll("select count(*) as N from eventlog where type='user_input' and ts>$gameRequest[1]"); // 72 ms
-            $user_input_after=$db->fetchAll("SELECT rowid as N FROM eventlog WHERE type='user_input' AND ts>{$gameRequest[1]} ORDER BY rowid DESC LIMIT 1 "); // faster, 1.5 ms
-            if (isset($user_input_after[0])) {
-                if (isset($user_input_after[0]["N"]))
-                    if (intval($user_input_after[0]["N"])>0) {
-                        Logger::warn("[main] rechat event - generation stopped because user_input. " .__FILE__ . " " . __LINE__); // debug
-                        terminate();
-                    }
+            if (\Synth\Core\DbManager\Dao\ContextEventDao::current($db)->hasUserInputAfter($gameRequest[1])) {
+                Logger::warn("[main] rechat event - generation stopped because user_input. " .__FILE__ . " " . __LINE__); // debug
+                terminate();
             }
             return true;
         })) {
@@ -1499,25 +1604,13 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
     // Trigger after any NPC response (after first NPC responds to player)
     // AND only on "rechat" events (not on events already converted to "narration")
     // AND only if The Narrator wasn't the last speaker (prevent consecutive narrations)
-    if (!empty($GLOBALS["RANDOM_NARATION"]) && $GLOBALS["RANDOM_NARATION"] && $gameRequest[0] === "rechat" && sizeof($rechatHistory) >= 1) {
+    if (!empty(\Synth\Bootstrap::config('RANDOM_NARATION')) && \Synth\Bootstrap::config("RANDOM_NARATION") && $gameRequest[0] === "rechat" && sizeof($rechatHistory) >= 1) {
         // Check if the last event was a narration event (if so, skip to prevent consecutive narrations)
-        $lastEvent = $db->fetchOne("SELECT type FROM eventlog WHERE type IN ('rechat', 'narration') ORDER BY gamets DESC, ts DESC LIMIT 1");
-        $wasLastNarration = ($lastEvent && $lastEvent['type'] === 'narration');
+        $wasLastNarration = (\Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestTypeAmong(['rechat', 'narration']) === 'narration');
 
         // Check cooldown - ensure at least N non-narration events occurred since last narration
-        $cooldownRounds = isset($GLOBALS["RANDOM_NARRATION_COOLDOWN"]) ? intval($GLOBALS["RANDOM_NARRATION_COOLDOWN"]) : 2;
-        $eventsSinceNarration = $db->fetchOne("
-            SELECT COUNT(*) as count
-            FROM eventlog
-            WHERE type IN ('rechat', 'inputtext', 'inputtext_s')
-            AND gamets > (
-                SELECT COALESCE(MAX(gamets), 0)
-                FROM eventlog
-                WHERE type = 'narration'
-            )
-        ");
-
-        $eventCount = $eventsSinceNarration ? intval($eventsSinceNarration['count']) : 999;
+        $cooldownRounds = \Synth\Bootstrap::has('RANDOM_NARRATION_COOLDOWN') ? intval(\Synth\Bootstrap::config("RANDOM_NARRATION_COOLDOWN")) : 2;
+        $eventCount = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->countSinceNarration() ?? 999;
 
         // Skip if cooldown hasn't passed
         if ($eventCount < $cooldownRounds) {
@@ -1526,25 +1619,24 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
             Logger::info("[RANDOM_NARRATION] Skipped - Last event was narration, preventing consecutive narrations");
         } else {
             $randomChance = rand(1, 100);
-            $narrationChance = isset($GLOBALS["RANDOM_NARATION_CHANCE"]) ? intval($GLOBALS["RANDOM_NARATION_CHANCE"]) : 15;
+            $narrationChance = \Synth\Bootstrap::has('RANDOM_NARATION_CHANCE') ? intval(\Synth\Bootstrap::config("RANDOM_NARATION_CHANCE")) : 15;
 
             if ($randomChance <= $narrationChance) {
                 Logger::info("[RANDOM_NARRATION] Triggered (chance: $randomChance <= $narrationChance)");
 
             // Switch to The Narrator profile temporarily
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
             $narrator = new Narrator();
             $narratorData = $narrator->getNarratorData();
 
             if ($narratorData && isset($narratorData["profile_id"])) {
                 // Store current profile data
-                $originalSYNTHName = $GLOBALS["SYNTH_NAME"];
+                $originalSYNTHName = \Synth\Bootstrap::config("SYNTH_NAME");
 
                 // Load Narrator profile - set connector and profile first, character data last
                 $profile = new CoreProfile();
                 $currentProfileData = $profile->getById($narratorData["profile_id"]);
 
-                $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
                 $connector = new LLMConnector();
                 $npcMaster = new NpcMaster(); // LLMRandomizer persists connector state through NPC metadata
@@ -1558,12 +1650,12 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
                 // Load narrator character data into GLOBALS
                 $narrator->loadCharacterIntoGlobals();
 
-                $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
                 // Load random narration prompt from database with fallback
                 $narrationPrompt = null;
                 try {
-                    $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'random_narration_prompt'");
+                    $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('random_narration_prompt');
                     if ($promptData) {
                         // Use custom_prompt if set, otherwise use default_prompt
                         $narrationPrompt = (!empty($promptData['custom_prompt'])) ? $promptData['custom_prompt'] : $promptData['default_prompt'];
@@ -1588,7 +1680,7 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
                 Logger::info("[RANDOM_NARRATION] Sent X-Event-Type: narration header");
 
                 // Store narration prompt for later injection (after prompts.php is loaded)
-                $GLOBALS["RANDOM_NARRATION_PROMPT"] = $narrationPrompt;
+                \Synth\Bootstrap::set('RANDOM_NARRATION_PROMPT', $narrationPrompt);
 
                 Logger::info("[RANDOM_NARRATION] Executing as The Narrator with narration request");
 
@@ -1607,14 +1699,14 @@ if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
 $sqlfilter=" and (type in ('prechat','inputtext','logaction','infoaction','death','itemfound','itemtransfer','backgroundchat') or (type='chat' and {$visibleChatStateSql} and data like '(Context%') )";  // Use prechat
     // chat entries starting by "(Context%" are standard fallout dialogue
 
-    if (!filter_var($GLOBALS["RECHAT_ALLOW_ACTIONS"] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+    if (!filter_var(\Synth\Bootstrap::config("RECHAT_ALLOW_ACTIONS") ?? false, FILTER_VALIDATE_BOOLEAN)) {
         $FUNCTIONS_ARE_ENABLED=false;       // Enabling this can be funny => CHAOS MODE
-        $GLOBALS["FUNCTIONS_ARE_ENABLED"]=false;
+        \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', false);
     }
     Logger::phaseEnd("rechat_pre_management", [
         "type" => $gameRequest[0] ?? "",
-        "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
-        "resolved_target" => $GLOBALS["RECHAT_RESOLVED_TARGET"]["selected"] ?? "",
+        "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+        "resolved_target" => \Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET")["selected"] ?? "",
     ], "info");
 
 } else
@@ -1622,12 +1714,12 @@ $sqlfilter=" and (type in ('prechat','inputtext','logaction','infoaction','death
 
 Logger::phaseStart("post_rechat_runtime_prepare", [
     "type" => $gameRequest[0] ?? "",
-    "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 
 if (
     in_array($gameRequest[0], ["inputtext", "inputtext_s", "vision"], true) &&
-    empty($GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"])
+    empty(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_CONNECTOR_DATA'))
 ) {
     $jsonSpeaker = function_exists('synth_extract_conversation_target')
         ? synth_extract_conversation_target((string)($gameRequest[3] ?? ""))
@@ -1639,7 +1731,7 @@ if (
         }
     }
 
-    if (empty($GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"])) {
+    if (empty(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_CONNECTOR_DATA'))) {
         $profile = new CoreProfile();
         $currentProfileData = $profile->getDefaultNpc();
         if ($currentProfileData) {
@@ -1662,11 +1754,11 @@ if (
                 if (!empty($npcData)) {
                     $npcMaster->setOldGlobalsFromCurrentNpcData($npcData, false);
                 } elseif ($jsonSpeaker !== "") {
-                    $GLOBALS["SYNTH_NAME"] = $jsonSpeaker;
+                    \Synth\Bootstrap::set('SYNTH_NAME', $jsonSpeaker);
                 }
-                $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
-                $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
-                $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData["driver"] ?? "";
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
+                \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData["driver"] ?? "");
             } else {
                 Logger::error("[PROFILE_SELECT] Default NPC profile has no usable LLM connector");
             }
@@ -1695,7 +1787,6 @@ if ($gameRequest[0] === "funcret") {
 // Handle narrator_welcome events after the request processor converts init to narrator_welcome.
 if ($gameRequest[0] == "narrator_welcome") {
     // Load narrator profile with full connector configuration
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
     $narrator = new Narrator();
     $narratorData = $narrator->getNarratorData();
 
@@ -1710,15 +1801,15 @@ if ($gameRequest[0] == "narrator_welcome") {
             terminate();
         }
 
-        $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
         $connector = new LLMConnector();
 
         // Get global connector slot (respects in-game mode)
-        $db = $GLOBALS['db'];
-        $result = isset($GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot'])
-            ? ['value'=>$GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot']]
-            : $db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_profile_model'");
+        $db = \Synth\Bootstrap::db();
+        $result = isset(\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot'])
+            ? ['value'=>\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot']]
+            : ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_profile_model')];
         $connectorSlot = (isset($result['value']) && $result['value'] >= 1 && $result['value'] <= 4)
             ? (int)$result['value']
             : 1;
@@ -1749,15 +1840,15 @@ if ($gameRequest[0] == "narrator_welcome") {
         // Load narrator character data into GLOBALS
         $narrator->loadCharacterIntoGlobals();
 
-        $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
         // Keep connector globals populated for shared connector helpers.
-        $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData['driver'];
+        \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData['driver']);
 
         // Load welcome prompt from prompts table with hardcoded fallback
         $welcomePrompt = null;
         try {
-            $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'narrator_welcome_prompt'");
+            $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('narrator_welcome_prompt');
             if ($promptData) {
                 $welcomePrompt = (!empty($promptData['custom_prompt']))
                     ? $promptData['custom_prompt']
@@ -1772,7 +1863,7 @@ if ($gameRequest[0] == "narrator_welcome") {
             $welcomePrompt = "Give a brief (2-3 sentence) recap of recent events and adventures. Welcome the player back to their journey.";
         }
 
-        $GLOBALS["NARRATOR_WELCOME_PROMPT"] = $welcomePrompt;
+        \Synth\Bootstrap::set('NARRATOR_WELCOME_PROMPT', $welcomePrompt);
     } else {
         Logger::error("[NARRATOR_WELCOME] Narrator profile_id not found in core_narrator table");
         Logger::error("[NARRATOR_WELCOME] Please configure The Narrator in Narrator Management");
@@ -1783,7 +1874,6 @@ if ($gameRequest[0] == "narrator_welcome") {
 // Handle narrator_quest_comment events after the request processor converts quest to narrator_quest_comment.
 if ($gameRequest[0] == "narrator_quest_comment") {
     // Load narrator profile with full connector configuration
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
     $narrator = new Narrator();
     $narratorData = $narrator->getNarratorData();
 
@@ -1798,15 +1888,15 @@ if ($gameRequest[0] == "narrator_quest_comment") {
             terminate();
         }
 
-        $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
         $connector = new LLMConnector();
 
         // Get global connector slot (respects in-game mode)
-        $db = $GLOBALS['db'];
-        $result = isset($GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot'])
-            ? ['value'=>$GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control']['model_slot']]
-            : $db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_profile_model'");
+        $db = \Synth\Bootstrap::db();
+        $result = isset(\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot'])
+            ? ['value'=>\Synth\Bootstrap::requestEvent()['json']['payload']['control']['model_slot']]
+            : ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_profile_model')];
         $connectorSlot = (isset($result['value']) && $result['value'] >= 1 && $result['value'] <= 4)
             ? (int)$result['value']
             : 1;
@@ -1837,10 +1927,10 @@ if ($gameRequest[0] == "narrator_quest_comment") {
         // Load narrator character data into GLOBALS
         $narrator->loadCharacterIntoGlobals();
 
-        $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
 
         // Keep connector globals populated for shared connector helpers.
-        $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData['driver'];
+        \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData['driver']);
     } else {
         Logger::error("[NARRATOR_QUEST_COMMENT] Narrator profile_id not found in core_narrator table");
         Logger::error("[NARRATOR_QUEST_COMMENT] Please configure The Narrator in Narrator Management");
@@ -1851,14 +1941,14 @@ if ($gameRequest[0] == "narrator_quest_comment") {
 if ($MUST_END) {  // Shorthand for non LLM processing
     synth_buffer_response_close();
     if (microtime(true) - $startTime > 0.5) {
-        $dbExecutionTime = $GLOBALS["DB_EXECUTION_TIME"] ?? 0;
+        $dbExecutionTime = \Synth\Bootstrap::config("DB_EXECUTION_TIME") ?? 0;
         error_log("*TRACE EARLY END SQL: TOTAL DATABASE query execution time: {$dbExecutionTime} seconds");
         error_log("*TRACE EARLY END: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)." resolving request");
     }
     terminate();
 
 }
-$executionMode = strtoupper((string)($GLOBALS["SYNTH_EXECUTION_MODE"] ?? ""));
+$executionMode = strtoupper((string)(\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") ?? ""));
 if ($executionMode=="INJECTION_LOG") {
 
     terminate();
@@ -1866,18 +1956,17 @@ if ($executionMode=="INJECTION_LOG") {
 }
 
 // What is this for?
-if ($gameRequest[0] === "continue" && empty($GLOBALS["RECHAT_PREVIOUS_SPEAKER"])) {
+if ($gameRequest[0] === "continue" && empty(\Synth\Bootstrap::config('RECHAT_PREVIOUS_SPEAKER'))) {
     try {
-        $lastSpeechRow = $db->fetchOne("SELECT speaker FROM speech ORDER BY rowid DESC LIMIT 1");
-        $GLOBALS["RECHAT_PREVIOUS_SPEAKER"] = trim((string)($lastSpeechRow["speaker"] ?? ""));
+        \Synth\Bootstrap::set('RECHAT_PREVIOUS_SPEAKER', trim((string)(\Synth\Core\DbManager\Dao\SpeechDao::current($db)->lastSpeaker() ?? "")));
     } catch (\Throwable $e) {
-        $GLOBALS["RECHAT_PREVIOUS_SPEAKER"] = "";
+        \Synth\Bootstrap::set('RECHAT_PREVIOUS_SPEAKER', "");
     }
 }
 
 Logger::phaseEnd("post_rechat_runtime_prepare", [
     "type" => $gameRequest[0] ?? "",
-    "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "must_end" => !empty($MUST_END) ? 1 : 0,
     "execution_mode" => $executionMode ?? "",
 ], "info");
@@ -1888,20 +1977,20 @@ error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime
  CONTEXT DATA BUILDING
 ***********************/
 
-$GLOBALS["DIRECT_NARRATOR_DIALOGUE"] = (
+\Synth\Bootstrap::set('DIRECT_NARRATOR_DIALOGUE', (
     $gameRequest[0] === "narrator_inputtext"
     || (
         synth_protocol_response_is_narrator()
         && in_array($gameRequest[0], ["cheatmode", "instruction"], true)
     )
-);
+));
 
 // Narrator-scoped requests must execute with the narrator runtime profile even
 // when the inbound request still carries a valid NPC profile hash. If that hash
 // wins earlier profile loading, narrator-only actions get filtered out of the
 // runtime function list before response processing.
 $ownedResponseRole=synth_protocol_owned_response_role();
-if ($ownedResponseRole!==null && $ownedResponseRole!=='narrator') $GLOBALS['DIRECT_NARRATOR_DIALOGUE']=false;
+if ($ownedResponseRole!==null && $ownedResponseRole!=='narrator') \Synth\Bootstrap::set('DIRECT_NARRATOR_DIALOGUE', false);
 $isNarratorScopedRequest = in_array($gameRequest[0], [
     "narrator_inputtext",
     "narration",
@@ -1914,9 +2003,8 @@ $isNarratorScopedRequest = in_array($gameRequest[0], [
 
 if ($ownedResponseRole!==null) $isNarratorScopedRequest=$ownedResponseRole==='narrator';
 if ($isNarratorScopedRequest && !synth_protocol_response_is_narrator()) {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
-
-    $narrator = new Narrator();
+    
+$narrator = new Narrator();
     $narratorData = $narrator->getNarratorData();
 
     if ($narratorData && isset($narratorData["profile_id"])) {
@@ -1924,7 +2012,7 @@ if ($isNarratorScopedRequest && !synth_protocol_response_is_narrator()) {
         $currentProfileData = $profile->getById($narratorData["profile_id"]);
 
         if ($currentProfileData) {
-            $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] = $currentProfileData;
+            \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $currentProfileData);
 
             $connector = new LLMConnector();
             $npcMaster = new NpcMaster();
@@ -1937,11 +2025,11 @@ if ($isNarratorScopedRequest && !synth_protocol_response_is_narrator()) {
                 $profile->setOldGlobals($currentProfileData);
                 $narrator->loadCharacterIntoGlobals();
 
-                $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
-                $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData['driver'] ?? ($GLOBALS["CURRENT_CONNECTOR"] ?? "");
-    unset($GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"]);
-                $GLOBALS["IS_NPC"] = false;
-                $GLOBALS["FUNCTIONS_ARE_ENABLED"] = true;
+                \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
+                \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData['driver'] ?? (\Synth\Bootstrap::config("CURRENT_CONNECTOR") ?? ""));
+    \Synth\Bootstrap::forget('SYNTH_CORE_CURRENT_NPC_DATA');
+                \Synth\Bootstrap::set('IS_NPC', false);
+                \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
 
                 error_log("[CORE SYSTEM] Re-synced narrator runtime profile before prompt build");
             } else {
@@ -1960,20 +2048,20 @@ error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTim
 // Include prompts, command prompts and functions.
 Logger::phaseStart("prompt_includes", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 require(__DIR__.DIRECTORY_SEPARATOR."prompt.includes.php");
 $gameRequest[0] = strtolower($gameRequest[0]); // one more time in case it was changed by an extension
 Logger::phaseEnd("prompt_includes", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
-    "functions" => is_array($GLOBALS["FUNCTIONS"] ?? null) ? count($GLOBALS["FUNCTIONS"]) : 0,
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+    "functions" => is_array(\Synth\Bootstrap::config("FUNCTIONS") ?? null) ? count(\Synth\Bootstrap::config("FUNCTIONS")) : 0,
 ], "info");
 
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
 // Inject training function for trainer NPCs (only if Training is enabled)
-if (in_array('Training', $GLOBALS["ENABLED_FUNCTIONS"]) && isset($currentNpcData) && $currentNpcData && !synth_protocol_response_is_narrator()) {
+if (in_array('Training', \Synth\Bootstrap::config("ENABLED_FUNCTIONS")) && isset($currentNpcData) && $currentNpcData && !synth_protocol_response_is_narrator()) {
     $npcMaster = new NpcMaster();
     $extended = $npcMaster->getExtendedData($currentNpcData);
     if (isset($extended['class']['teaches']) && !empty($extended['class']['teaches'])) {
@@ -1993,9 +2081,9 @@ if (in_array('Training', $GLOBALS["ENABLED_FUNCTIONS"]) && isset($currentNpcData
         }
 
         $functionName = "Train" . ucfirst($skill);
-        $GLOBALS["FUNCTIONS"][] = [
+        \Synth\Bootstrap::append('FUNCTIONS', [
             "name" => $functionName,
-            "description" => (function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : $GLOBALS["SYNTH_NAME"]) . " offers {$tier} {$skill} training.",
+            "description" => (function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : \Synth\Bootstrap::config("SYNTH_NAME")) . " offers {$tier} {$skill} training.",
             "parameters" => [
                 "type" => "object",
                 "properties" => [
@@ -2006,32 +2094,38 @@ if (in_array('Training', $GLOBALS["ENABLED_FUNCTIONS"]) && isset($currentNpcData
                 ],
                 "required" => [""],
             ],
-        ];
-        $GLOBALS["ENABLED_FUNCTIONS"][] = $functionName;
-        $GLOBALS["F_NAMES"][$functionName] = $functionName;
+        ]);
+        \Synth\Bootstrap::append('ENABLED_FUNCTIONS', $functionName);
+        \Synth\Bootstrap::setAt('F_NAMES', $functionName, $functionName);
     }
 }
 
 // Native facts override legacy/custom victory cues only after all prompt sources have loaded.
-if (($wireEvent['type'] ?? '')==='trigger' && ($wireEvent['payload']['kind'] ?? '')==='player_reaction'
-    && isset($GLOBALS['SYNTH_EXTERNAL_REQUEST']['player_change'])) {
+if (($wireEvent['type'] ?? '')==='trigger'
+    && in_array($wireEvent['payload']['kind'] ?? '',['player_reaction','companion_combat_comment'],true)
+    && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'])) {
     require_once __DIR__.'/lib/player_reaction.php';
-    synthApplyPlayerReactionPrompt($PROMPTS,$GLOBALS['SYNTH_EXTERNAL_REQUEST']['player_change'],
-        strval($GLOBALS['TEMPLATE_DIALOG'] ?? ''));
+    synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
+        strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
 }
 
 // Inject random narration prompt if this is a narration event
 // This must happen AFTER prompts.php is loaded to avoid being overwritten
 // Inject as the "cue" so it appears as the penultimate user message (like section 81 for normal NPCs)
-if (isset($GLOBALS["RANDOM_NARRATION_PROMPT"]) && $gameRequest[0] == "narration") {
-    $PROMPTS["narration"]["cue"] = [$GLOBALS["RANDOM_NARRATION_PROMPT"]];
+if (\Synth\Bootstrap::has('RANDOM_NARRATION_PROMPT') && $gameRequest[0] == "narration") {
+    $PROMPTS["narration"]["cue"] = [\Synth\Bootstrap::config("RANDOM_NARRATION_PROMPT")];
     Logger::info("[RANDOM_NARRATION] Injected narration prompt as cue");
 }
 
-if (!empty($GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"]) && $gameRequest[0] == "bored") {
+if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')) && $gameRequest[0]==='bored') {
+    $ambient=synth_ambient_npc_projection(\Synth\Bootstrap::requestEvent()['json'] ?? []);
+    if ($ambient===null) throw new LogicException('ambient_prompt_owner_changed');
+    $PROMPTS['bored']['cue']=[synth_ambient_npc_cue($ambient).' '.(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? '')];
+    $PROMPTS['bored']['player_request']=[];
+} elseif (!empty(\Synth\Bootstrap::config('NARRATOR_BORED_EVENT_ACTIVE')) && $gameRequest[0] == "bored") {
     $boredPrompt = null;
     try {
-        $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'narrator_bored_prompt'");
+        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('narrator_bored_prompt');
         if ($promptData) {
             $boredPrompt = !empty($promptData['custom_prompt']) ? $promptData['custom_prompt'] : ($promptData['default_prompt'] ?? null);
         }
@@ -2044,18 +2138,18 @@ if (!empty($GLOBALS["NARRATOR_BORED_EVENT_ACTIVE"]) && $gameRequest[0] == "bored
     }
 
     $PROMPTS["bored"]["cue"] = [strtr($boredPrompt, [
-        '{SYNTH_NAME}' => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : ($GLOBALS["SYNTH_NAME"] ?? 'The Narrator'),
+        '{SYNTH_NAME}' => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator'),
         '{NARRATOR_NAME}' => function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator',
-        '{PLAYER_NAME}' => $GLOBALS["PLAYER_NAME"] ?? 'Player',
-        '{TEMPLATE_DIALOG}' => $GLOBALS["TEMPLATE_DIALOG"] ?? '',
+        '{PLAYER_NAME}' => \Synth\Bootstrap::config("PLAYER_NAME") ?? 'Player',
+        '{TEMPLATE_DIALOG}' => \Synth\Bootstrap::config("TEMPLATE_DIALOG") ?? '',
     ])];
     Logger::info("[NARRATOR_BORED] Injected narrator bored prompt");
 }
 
 // Inject narrator welcome prompt if this is a narrator_welcome event
 if ($gameRequest[0] == "narrator_welcome") {
-    $welcomePrompt = isset($GLOBALS["NARRATOR_WELCOME_PROMPT"]) && !empty($GLOBALS["NARRATOR_WELCOME_PROMPT"])
-        ? $GLOBALS["NARRATOR_WELCOME_PROMPT"]
+    $welcomePrompt = \Synth\Bootstrap::has('NARRATOR_WELCOME_PROMPT') && !empty(\Synth\Bootstrap::config('NARRATOR_WELCOME_PROMPT'))
+        ? \Synth\Bootstrap::config("NARRATOR_WELCOME_PROMPT")
         : "Give a brief (2-3 sentence) recap of recent events and adventures. Welcome the player back to their journey.";
 
     $PROMPTS["narrator_welcome"]["cue"] = [$welcomePrompt];
@@ -2064,12 +2158,19 @@ if ($gameRequest[0] == "narrator_welcome") {
 // Take care of override request if needed..
 Logger::phaseStart("request_processor", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 require(__DIR__.DIRECTORY_SEPARATOR."processor".DIRECTORY_SEPARATOR."request.php");
+if (!empty(\Synth\Bootstrap::claimedRequest()) && ($gameRequest[0] ?? '') === 'combatbark') {
+    // Combat calls are a brief one-shot, not a full conversational reply. Keep the configured lower cap.
+    $configuredBarkTokens = intval(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_CONNECTOR_DATA')['max_tokens'] ?? 0);
+    $overrideParameters['MAX_TOKENS'] = $configuredBarkTokens > 0 ? min(192, $configuredBarkTokens) : 192;
+    $request .= ' Speak one short combat sentence of at most twelve words. Do not start a conversation.';
+}
+
 Logger::phaseEnd("request_processor", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "must_end" => !empty($MUST_END) ? 1 : 0,
 ], "info");
 
@@ -2081,7 +2182,7 @@ Logger::phaseEnd("request_processor", [
 Logger::info("Current STOPALL_MAGIC_WORD ".STOPALL_MAGIC_WORD);
 if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode","instruction"]) && preg_match(STOPALL_MAGIC_WORD, $gameRequest[3]) === 1) {
     if (function_exists('synth_buffer_command_response_line')) {
-        synth_buffer_command_response_line((string)$GLOBALS["SYNTH_NAME"], "Halt");
+        synth_buffer_command_response_line((string)\Synth\Bootstrap::config("SYNTH_NAME"), "Halt");
     } else {
         Logger::warn("[actions] Halt command requested before JSON response buffer was available");
     }
@@ -2090,35 +2191,35 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
 
 Logger::phaseStart("pre_llm_cache_resolution", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
-if (!isset($GLOBALS["CACHE_PEOPLE"])) {
-    $GLOBALS["CACHE_PEOPLE"]=DataBeingsInCloseRange();
+if (!\Synth\Bootstrap::has('CACHE_PEOPLE')) {
+    \Synth\Bootstrap::set('CACHE_PEOPLE', DataBeingsInCloseRange());
 }
-if (!isset($GLOBALS["CACHE_LOCATION"])) {
-    $GLOBALS["CACHE_LOCATION"]=DataLastKnownLocation();
+if (!\Synth\Bootstrap::has('CACHE_LOCATION')) {
+    \Synth\Bootstrap::set('CACHE_LOCATION', DataLastKnownLocation());
 }
 
-if (!isset($GLOBALS["CACHE_PARTY"])) {
-    $GLOBALS["CACHE_PARTY"]=DataGetCurrentPartyConf();
+if (!\Synth\Bootstrap::has('CACHE_PARTY')) {
+    \Synth\Bootstrap::set('CACHE_PARTY', DataGetCurrentPartyConf());
 }
 
 if (in_array($gameRequest[0],["inputtext_s"]) && synthDecodeAudienceSnapshotField($gameRequest[4] ?? "") === "") {    // Stealth-targeted follower: scope to target NPC only
-    $GLOBALS["CACHE_PEOPLE"]=$GLOBALS["SYNTH_NAME"];
+    \Synth\Bootstrap::set('CACHE_PEOPLE', \Synth\Bootstrap::config("SYNTH_NAME"));
 }
 Logger::phaseEnd("pre_llm_cache_resolution", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
-    "people_chars" => strlen((string)($GLOBALS["CACHE_PEOPLE"] ?? "")),
-    "location_chars" => strlen((string)($GLOBALS["CACHE_LOCATION"] ?? "")),
-    "party_chars" => strlen((string)($GLOBALS["CACHE_PARTY"] ?? "")),
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+    "people_chars" => strlen((string)(\Synth\Bootstrap::config("CACHE_PEOPLE") ?? "")),
+    "location_chars" => strlen((string)(\Synth\Bootstrap::config("CACHE_LOCATION") ?? "")),
+    "party_chars" => strlen((string)(\Synth\Bootstrap::config("CACHE_PARTY") ?? "")),
 ], "info");
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 // Scope all incoming events through spatial awareness when possible.
 Logger::phaseStart("pre_llm_audience_scope", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 $playerInputEventTypes = ["inputtext", "inputtext_s", "narrator_inputtext", "cheatmode"];
 $externalSpeechEventTypes = ["external_comment", "external_reaction"];
@@ -2130,60 +2231,61 @@ $hasAuthoritativeRequestAudience = (
     $requestAudienceSnapshot !== ""
 );
 $resolvedRechatPeople = "";
-if (($gameRequest[0] ?? "") === "rechat" && isset($GLOBALS["RECHAT_RESOLVED_TARGET"])) {
-    $resolvedRechatPeople = (string)($GLOBALS["RECHAT_RESOLVED_TARGET"]["people_pipe"] ?? "");
+if (($gameRequest[0] ?? "") === "rechat" && \Synth\Bootstrap::has('RECHAT_RESOLVED_TARGET')) {
+    $resolvedRechatPeople = (string)(\Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET")["people_pipe"] ?? "");
 }
 $authoritativePeople = $hasAuthoritativeRequestAudience ? $requestAudienceSnapshot : $resolvedRechatPeople;
 
-if (function_exists('isPrivateConversationExecutionMode') &&
+// Whisper alone is listener-private. Close keeps its captured small-group audience as hearers.
+if (function_exists('isWhisperExecutionMode') &&
     function_exists('buildPrivateConversationPeople') &&
-    isPrivateConversationExecutionMode() &&
+    isWhisperExecutionMode() &&
     in_array($gameRequest[0] ?? "", $playerInputEventTypes, true)) {
-    $privatePeople = buildPrivateConversationPeople($GLOBALS["SYNTH_NAME"] ?? "");
+    $privatePeople = buildPrivateConversationPeople(\Synth\Bootstrap::config("SYNTH_NAME") ?? "");
     if ($privatePeople !== "") {
         $authoritativePeople = $privatePeople;
-        Logger::info("Scoped CACHE_PEOPLE for " . ($GLOBALS["SYNTH_EXECUTION_MODE"] ?? "private") .
+        Logger::info("Scoped CACHE_PEOPLE for " . (\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") ?? "private") .
             " " . ($gameRequest[0] ?? "input") . ": " . $privatePeople);
     }
 }
 
 if ($authoritativePeople !== "") {
-    $GLOBALS["CACHE_PEOPLE"] = $authoritativePeople;
-    Logger::info("Scoped CACHE_PEOPLE for {$gameRequest[0]}: " . $GLOBALS["CACHE_PEOPLE"]);
+    \Synth\Bootstrap::set('CACHE_PEOPLE', $authoritativePeople);
+    Logger::info("Scoped CACHE_PEOPLE for {$gameRequest[0]}: " . \Synth\Bootstrap::config("CACHE_PEOPLE"));
 } else {
     $scopedPeople = buildScopedPeopleForEvent(
         $gameRequest[0] ?? "",
         $gameRequest[3] ?? "",
-        $GLOBALS["SYNTH_NAME"] ?? "",
-        $GLOBALS["CACHE_PEOPLE"] ?? ""
+        \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+        \Synth\Bootstrap::config("CACHE_PEOPLE") ?? ""
     );
     if (!empty($scopedPeople)) {
-        $GLOBALS["CACHE_PEOPLE"] = $scopedPeople;
-        Logger::info("Scoped CACHE_PEOPLE for {$gameRequest[0]}: " . $GLOBALS["CACHE_PEOPLE"]);
+        \Synth\Bootstrap::set('CACHE_PEOPLE', $scopedPeople);
+        Logger::info("Scoped CACHE_PEOPLE for {$gameRequest[0]}: " . \Synth\Bootstrap::config("CACHE_PEOPLE"));
     }
 
-    if (!empty($GLOBALS["SYNTH_NAME"])) {
+    if (!empty(\Synth\Bootstrap::config('SYNTH_NAME'))) {
         $shouldAppendListener = shouldAutoAppendListenerToPeople(
             $gameRequest[0] ?? "",
             $gameRequest[3] ?? "",
-            $GLOBALS["SYNTH_NAME"]
+            \Synth\Bootstrap::config("SYNTH_NAME")
         );
-        $currentPeople = isset($GLOBALS["CACHE_PEOPLE"]) ? (string)$GLOBALS["CACHE_PEOPLE"] : "";
+        $currentPeople = \Synth\Bootstrap::has('CACHE_PEOPLE') ? (string)\Synth\Bootstrap::config("CACHE_PEOPLE") : "";
         $peopleTokens = array_values(array_filter(array_map('trim', explode('|', $currentPeople))));
-        if ($shouldAppendListener && !in_array($GLOBALS["SYNTH_NAME"], $peopleTokens, true)) {
-            $peopleTokens[] = $GLOBALS["SYNTH_NAME"];
-            $GLOBALS["CACHE_PEOPLE"] = "|" . implode("|", $peopleTokens) . "|";
-            Logger::info("Added listener to CACHE_PEOPLE: " . $GLOBALS["SYNTH_NAME"]);
+        if ($shouldAppendListener && !in_array(\Synth\Bootstrap::config("SYNTH_NAME"), $peopleTokens, true)) {
+            $peopleTokens[] = \Synth\Bootstrap::config("SYNTH_NAME");
+            \Synth\Bootstrap::set('CACHE_PEOPLE', "|" . implode("|", $peopleTokens) . "|");
+            Logger::info("Added listener to CACHE_PEOPLE: " . \Synth\Bootstrap::config("SYNTH_NAME"));
         } elseif (!$shouldAppendListener) {
-            Logger::info("Skipped listener auto-append for scoped input event: " . $GLOBALS["SYNTH_NAME"]);
+            Logger::info("Skipped listener auto-append for scoped input event: " . \Synth\Bootstrap::config("SYNTH_NAME"));
         }
     }
 }
 Logger::phaseEnd("pre_llm_audience_scope", [
     "type" => $gameRequest[0] ?? "",
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "authoritative" => $authoritativePeople !== "" ? 1 : 0,
-    "people_chars" => strlen((string)($GLOBALS["CACHE_PEOPLE"] ?? "")),
+    "people_chars" => strlen((string)(\Synth\Bootstrap::config("CACHE_PEOPLE") ?? "")),
 ], "info");
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
@@ -2212,22 +2314,22 @@ if ($gameRequest[0] != "diary") {
     $trimmedData = trim($data);
     if (in_array($trimmedData, $combatGrunts)) {
         $shouldLog = false;
-        error_log("[FILTER] Blocked combat grunt from eventlog: {$trimmedData}");
+        error_log("[FILTER] Blocked combat grunt from core_context_event: {$trimmedData}");
     }
 
     if ($shouldLog) {
         if ($authoritativePeople !== "") {
             $eventPeople = $authoritativePeople;
-            $GLOBALS["CACHE_PEOPLE"] = $authoritativePeople;
+            \Synth\Bootstrap::set('CACHE_PEOPLE', $authoritativePeople);
         } else {
             $eventPeople = buildScopedPeopleForEvent(
                 $gameRequest[0] ?? "",
                 $gameRequest[3] ?? "",
-                $GLOBALS["SYNTH_NAME"] ?? "",
-                $GLOBALS["CACHE_PEOPLE"] ?? ""
+                \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+                \Synth\Bootstrap::config("CACHE_PEOPLE") ?? ""
             );
             if (!empty($eventPeople)) {
-                $GLOBALS["CACHE_PEOPLE"] = $eventPeople;
+                \Synth\Bootstrap::set('CACHE_PEOPLE', $eventPeople);
             }
         }
 
@@ -2250,8 +2352,8 @@ if ($gameRequest[0] != "diary") {
             'sess' => (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST'))?'cli':'web',
             'localts' => time(),
             'people'=> $eventPeople,
-            'location'=>$GLOBALS["CACHE_LOCATION"],
-            'party'=>$GLOBALS["CACHE_PARTY"],
+            'location'=>\Synth\Bootstrap::config("CACHE_LOCATION"),
+            'party'=>\Synth\Bootstrap::config("CACHE_PARTY"),
         );
 
         if ($gameRequest[0] === "chat") {
@@ -2260,23 +2362,47 @@ if ($gameRequest[0] != "diary") {
 
         Logger::phaseStart("eventlog_insert", [
             "type" => $gameRequest[0] ?? "",
-            "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+            "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
             "people_chars" => strlen((string)$eventPeople),
         ]);
-        $db->insert('eventlog', $eventlogInsert);
+        // Auto Chat's generated player row is a deterministic stage of this owner, inserted or reused once.
+        if ($synthAutoChat && $gameRequest[0] === 'inputtext') synth_autochat_record_history($db, $eventlogInsert);
+        else $db->insert('core_context_event', $eventlogInsert);
         Logger::phaseEnd("eventlog_insert", [
             "type" => $gameRequest[0] ?? "",
-            "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+            "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
         ], "info");
     }
 
 }
 
-// Check if this event  has been disabled
-if (isset($GLOBALS["PROMPTS"][$gameRequest[0]]["extra"]["dontuse"])) {
-    //Logger::warn(" event=".$gameRequest[0]." use=". (!($GLOBALS["PROMPTS"][$gameRequest[0]]["extra"]["dontuse"]) ? "Y" : "N") ." - exec trace"); // debug
-    if ($GLOBALS["PROMPTS"][$gameRequest[0]]["extra"]["dontuse"])
-        terminate();
+// Check if this event has been disabled before either direct or model responses.
+if (!empty(\Synth\Bootstrap::config('PROMPTS')[$gameRequest[0]]['extra']['dontuse'])) terminate();
+
+if (!$synthAutoChat && synth_gift_menu_try_handoff($db, \Synth\Bootstrap::requestEvent()['json'] ?? [])) exit;
+
+// Classify once after claimed input/history logging and the negotiated action
+// catalog are ready, while the immutable capture can still pass its freshness
+// checks. A clear follower command completes an action-only response before
+// history, quest, memory or dialogue work; the verified result drives speech.
+require_once __DIR__.'/lib/synth_jev_actions.php';
+synth_jev_prepare_actions($db, \Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null);
+Synth\Managers\ActionsManager\TwoStepActions::prepare(\Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null);
+if (synth_wait_try_jev_handoff($db, \Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null)) exit;
+
+// Exact identification questions run after ordinary owned input/history logging.
+// Normal NPC emission retains speech policy, history, TTS and cancellation; no model/action/rechat path follows.
+$combatIdentification=synth_combat_identification_reply($db,\Synth\Bootstrap::requestEvent()['json'] ?? [],$transcript ?? null);
+if ($combatIdentification!==null) {
+    synth_protocol_assert_request_active();
+    require $path.'processor/player_tts.php';
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', $combatIdentification['listener']['display_name'] ?? \Synth\Bootstrap::config('PLAYER_NAME'));
+    returnLines([$combatIdentification['text']],true,false);
+    synth_protocol_assert_request_active();
+    synth_protocol_ensure_response_started();
+    synth_protocol_write_response_line('status',['code'=>'combat_identification_complete'],synth_protocol_next_line_suffix('status'));
+    synth_emit_buffered_json_response();
+    terminate();
 }
 
 // One 60-second RPG window per native save/player owner (legacy requests remain global).
@@ -2294,13 +2420,14 @@ $rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
 if (!empty($rpgCommentEventType)) {
     require_once $path.'lib/rpg_comment.php';
     try {
-        $rpgAllowed = synthClaimRpgCommentCooldown($GLOBALS['db'], $GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? []);
+        $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? []);
     } catch (Throwable $error) {
         Logger::warn('RPG comment skipped: cooldown ownership or claim unavailable.');
         terminate();
     }
     if (!$rpgAllowed) {
-        Logger::info("RPG comment {$rpgCommentEventType} skipped (60-second cooldown active)");
+        $rpgWindow=synthRpgCommentCompanion(\Synth\Bootstrap::requestEvent()['json'] ?? [])?30:60;
+        Logger::info("RPG comment {$rpgCommentEventType} skipped ({$rpgWindow}-second cooldown active)");
         terminate();
     }
 }
@@ -2308,34 +2435,34 @@ if (!empty($rpgCommentEventType)) {
 
 // Narrator stop (from config)
 
-if (isset($GLOBALS["NARRATOR_TALKS"])&&($GLOBALS["NARRATOR_TALKS"]==false)) {
+if (\Synth\Bootstrap::has('NARRATOR_TALKS')&&(\Synth\Bootstrap::config("NARRATOR_TALKS")==false)) {
     if (synth_protocol_response_is_narrator())
         terminate();
 }
 
 // Use diary-specific context history if this is a diary request and CONTEXT_HISTORY_DIARY is set
-if (($gameRequest[0] == "diary" || $gameRequest[0] == "diary_followers") && isset($GLOBALS["CONTEXT_HISTORY_DIARY"]) && $GLOBALS["CONTEXT_HISTORY_DIARY"] > 0) {
-    $lastNDataForContext = $GLOBALS["CONTEXT_HISTORY_DIARY"];
+if (($gameRequest[0] == "diary" || $gameRequest[0] == "diary_followers") && \Synth\Bootstrap::has('CONTEXT_HISTORY_DIARY') && \Synth\Bootstrap::config("CONTEXT_HISTORY_DIARY") > 0) {
+    $lastNDataForContext = \Synth\Bootstrap::config("CONTEXT_HISTORY_DIARY");
 } else {
-    $lastNDataForContext = (isset($GLOBALS["CONTEXT_HISTORY"])) ? ($GLOBALS["CONTEXT_HISTORY"]) : "25";
+    $lastNDataForContext = (\Synth\Bootstrap::has('CONTEXT_HISTORY')) ? (\Synth\Bootstrap::config("CONTEXT_HISTORY")) : "25";
 }
 
-if ($GLOBALS["CLEAN_CONTEXT_FOCUS_CHAT"]==1) {
-    $lastNDataForContext=$GLOBALS["CLEAN_CONTEXT_FOCUS_CHAT_HISTORY"];
+if (\Synth\Bootstrap::config("CLEAN_CONTEXT_FOCUS_CHAT")==1) {
+    $lastNDataForContext=\Synth\Bootstrap::config("CLEAN_CONTEXT_FOCUS_CHAT_HISTORY");
 }
 
 // Historic context (last dialogues, events,...)
-//if ((!$GLOBALS["IS_NPC"])||($GLOBALS["SYNTH_NAME"]=="The Narrator"))
+//if ((!\Synth\Bootstrap::config("IS_NPC"))||(\Synth\Bootstrap::config("SYNTH_NAME")=="The Narrator"))
 Logger::phaseStart("context_history_fetch", [
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "limit" => $lastNDataForContext,
 ]);
 if (synth_protocol_response_is_narrator())
     $contextDataHistoric = DataLastDataExpandedFor("", $lastNDataForContext * -1,$sqlfilter);
-else if (!$GLOBALS["IS_NPC"])
-    $contextDataHistoric = DataLastDataExpandedFor("{$GLOBALS["SYNTH_NAME"]}", $lastNDataForContext * -1,$sqlfilter);
-else if ($GLOBALS["IS_NPC"]) {
-    $contextDataHistoric = DataLastDataExpandedFor("{$GLOBALS["SYNTH_NAME"]}", $lastNDataForContext * -1,$sqlfilter);
+else if (!\Synth\Bootstrap::config("IS_NPC"))
+    $contextDataHistoric = DataLastDataExpandedFor(((string)\Synth\Bootstrap::config('SYNTH_NAME')), $lastNDataForContext * -1,$sqlfilter);
+else if (\Synth\Bootstrap::config("IS_NPC")) {
+    $contextDataHistoric = DataLastDataExpandedFor(((string)\Synth\Bootstrap::config('SYNTH_NAME')), $lastNDataForContext * -1,$sqlfilter);
 
 }
 
@@ -2344,14 +2471,14 @@ if (!is_array($contextDataHistoric)) {
     $contextDataHistoric = [];
 }
 Logger::phaseEnd("context_history_fetch", [
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "rows" => count($contextDataHistoric),
 ], "info");
 
 // Info about location and npcs in first position
 // Check $nearbySections
 Logger::phaseStart("context_world_fetch", [
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 $contextDataWorld = DataLastInfoFor("", -2,true);
 
@@ -2363,18 +2490,19 @@ Logger::phaseEnd("context_world_fetch", [
     "rows" => count($contextDataWorld),
 ], "info");
 
-// Add current plan/quest context to COMMAND_PROMPT. Enabled by default; Context Selections control visibility.
+// Automatic quest context follows the speaker's admitted scope; the player's
+// private journal is not general NPC knowledge. Context Selections still apply.
 if ($gameRequest[0] != "diary") {
     Logger::phaseStart("current_task_fetch", [
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     ]);
-    $task=DataGetCurrentTask();
-    $GLOBALS["COMMAND_PROMPT"].=$task;
+    $task=DataGetCurrentTask('speaker');
+    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . ($task));
     Logger::phaseEnd("current_task_fetch", [
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
         "chars" => strlen((string)$task),
     ], "info");
-    Logger::info("Task injected for {$GLOBALS["SYNTH_NAME"]}");
+    Logger::info(("Task injected for " . \Synth\Bootstrap::config('SYNTH_NAME')));
 }
 
 // Offer memory in CONTEXT
@@ -2385,12 +2513,12 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
 
     Logger::phaseStart("memory_offer", [
         "type" => $gameRequest[0] ?? "",
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     ]);
     $memoryInjection=offerMemory($gameRequest);
     Logger::phaseEnd("memory_offer", [
         "type" => $gameRequest[0] ?? "",
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
         "chars" => strlen((string)$memoryInjection),
     ], "info");
     //Logger::info("Memory injection:".json_encode($memoryInjection));
@@ -2398,12 +2526,12 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
     if (!empty($memoryInjection)) {
 
         //$memoryInjectionCtx[]= array('role' => 'user', 'content' => $gameRequest[3]);
-        $memoryInjectionCtx[]= array('role' => 'user', 'content' => "#MEMORY: {$GLOBALS["SYNTH_NAME"]} remembers this: [$memoryInjection]");
-        //$GLOBALS["COMMAND_PROMPT"].="'{$gameRequest[3]}'\n{$GLOBALS["SYNTH_NAME"]}:$memoryInjection\n";
+        $memoryInjectionCtx[]= array('role' => 'user', 'content' => ("#MEMORY: " . \Synth\Bootstrap::config('SYNTH_NAME') . " remembers this: [$memoryInjection]"));
+        //\Synth\Bootstrap::config("COMMAND_PROMPT").="'{$gameRequest[3]}'\n{\Synth\Bootstrap::config("SYNTH_NAME")}:$memoryInjection\n";
 
     } else {
         $memoryInjectionCtx=[];
-        $request=str_replace($GLOBALS["MEMORY_STATEMENT"],"",$request);//Cleans the memory statement.
+        $request=str_replace(\Synth\Bootstrap::config("MEMORY_STATEMENT"),"",$request);//Cleans the memory statement.
 
     }
 } else
@@ -2412,64 +2540,77 @@ if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","ch
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
 // Mode-specific response behavior keeps private and projected speech distinct.
-if (isset($GLOBALS["SYNTH_EXECUTION_MODE"]) && strtoupper((string)$GLOBALS["SYNTH_EXECUTION_MODE"]) === "WHISPER") {
-    if (!isset($GLOBALS["COMMAND_PROMPT"]) || !is_string($GLOBALS["COMMAND_PROMPT"])) {
-        $GLOBALS["COMMAND_PROMPT"] = "";
+// Owned continuations inherit the proven chain root's captured-group audience (Close or Everyone).
+require_once __DIR__.'/lib/synth_rechat_routes.php';
+require_once __DIR__.'/lib/synth_control.php';
+$rechatRootAudience = synth_rechat_root_audience($db, \Synth\Bootstrap::requestEvent()['json'] ?? []);
+if (\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "WHISPER") {
+    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
+        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
     }
-    $GLOBALS["COMMAND_PROMPT"] .= "\n\n[Whisper mode is active. {$GLOBALS["PLAYER_NAME"]} is whispering to you. Reply by whispering back in a quiet, discreet, close-range tone and keep the delivery private.]";
-} elseif (isset($GLOBALS["SYNTH_EXECUTION_MODE"]) && strtoupper((string)$GLOBALS["SYNTH_EXECUTION_MODE"]) === "CLOSE") {
-    if (!isset($GLOBALS["COMMAND_PROMPT"]) || !is_string($GLOBALS["COMMAND_PROMPT"])) {
-        $GLOBALS["COMMAND_PROMPT"] = "";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Whisper mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is whispering to you. Reply by whispering back in a quiet, discreet, close-range tone and keep the delivery private.]")));
+} elseif ((\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "CLOSE")
+    || $rechatRootAudience === 'close') {
+    // Owned continuations execute as STANDARD; their Close semantics come from the proven chain root.
+    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
+        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
     }
-    $GLOBALS["COMMAND_PROMPT"] .= "\n\n[Close mode is active. {$GLOBALS["PLAYER_NAME"]} is speaking privately to you at close range. Reply discreetly to the player only; do not address or involve bystanders.]";
-} elseif (isset($GLOBALS["SYNTH_EXECUTION_MODE"]) && strtoupper((string)$GLOBALS["SYNTH_EXECUTION_MODE"]) === "SHOUT") {
-    if (!isset($GLOBALS["COMMAND_PROMPT"]) || !is_string($GLOBALS["COMMAND_PROMPT"])) {
-        $GLOBALS["COMMAND_PROMPT"] = "";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Close mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is talking at close range in a small group; only the people nearby can hear. Reply only as yourself at a quiet conversational volume and do not speak for anyone else.]")));
+} elseif (\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "SHOUT") {
+    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
+        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
     }
-    $GLOBALS["COMMAND_PROMPT"] .= "\n\n[Shout mode is active. {$GLOBALS["PLAYER_NAME"]} is speaking loudly across the area. Reply loudly enough to be heard and treat the exchange as public, audible dialogue.]";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Shout mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is speaking loudly across the area. Reply loudly enough to be heard and treat the exchange as public, audible dialogue.]")));
+}
+// Explicit public audience: the responder is only the transport, never the sole addressee.
+if (synth_control_everyone_input(\Synth\Bootstrap::requestEvent()['json'] ?? []) || $rechatRootAudience === 'everyone') {
+    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
+        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
+    }
+    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[" . \Synth\Bootstrap::config('PLAYER_NAME') . " addressed everyone nearby, not you alone. Reply only as yourself, as one voice in the group, and do not speak for anyone else.]")));
 }
 
 
 // array('role' => $currentSpeaker, 'content' => implode("\n", $buffer));
 
 // Action-enforcement prompt is hard-disabled globally.
-$GLOBALS["ENFORCE_ACTIONS_PROMPT"] = false;
-$GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"] = false;
-$GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"] = "";
+\Synth\Bootstrap::set('ENFORCE_ACTIONS_PROMPT', false);
+\Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+\Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 
 
 // Rechat case
 if (in_array($gameRequest[0],["rechat","narration"]) ) {
     // CHAOS mode
 
-    $rechatAllowsActions = filter_var($GLOBALS["RECHAT_ALLOW_ACTIONS"] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $rechatAllowsActions = filter_var(\Synth\Bootstrap::config("RECHAT_ALLOW_ACTIONS") ?? false, FILTER_VALIDATE_BOOLEAN);
     if ($rechatAllowsActions) {
         $FUNCTIONS_ARE_ENABLED=true;
-        $GLOBALS["FUNCTIONS_ARE_ENABLED"]=true;
+        \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
 
-        $GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"]=false;
-        $GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"]="";
+        \Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+        \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 
         // Plugin action prompts can break rechat actor addressing: "Respond to #target# as #synth_name#".
-        $GLOBALS['action_prompts']=[];
-        $GLOBALS["ENABLED_FUNCTIONS"] = function_exists('synthFilterCanonicalActionCodeList')
-            ? synthFilterCanonicalActionCodeList($GLOBALS["ENABLED_FUNCTIONS"] ?? [])
-            : ($GLOBALS["ENABLED_FUNCTIONS"] ?? []);
+        \Synth\Bootstrap::set('action_prompts', []);
+        \Synth\Bootstrap::set('ENABLED_FUNCTIONS', function_exists('synthFilterCanonicalActionCodeList')
+            ? synthFilterCanonicalActionCodeList(\Synth\Bootstrap::config("ENABLED_FUNCTIONS") ?? [])
+            : (\Synth\Bootstrap::config("ENABLED_FUNCTIONS") ?? []));
 
-        $rechatEnabledFunctionSet = array_fill_keys($GLOBALS["ENABLED_FUNCTIONS"] ?? [], true);
+        $rechatEnabledFunctionSet = array_fill_keys(\Synth\Bootstrap::config("ENABLED_FUNCTIONS") ?? [], true);
         $rechatActionAllowed = function ($functionCode) use ($rechatEnabledFunctionSet) {
             return synth_rechat_action_code_allowed($functionCode) && isset($rechatEnabledFunctionSet[$functionCode]);
         };
 
-        $GLOBALS["ENABLED_FUNCTIONS"] = array_values(array_unique(array_filter(
-            $GLOBALS["ENABLED_FUNCTIONS"] ?? [],
+        \Synth\Bootstrap::set('ENABLED_FUNCTIONS', array_values(array_unique(array_filter(
+            \Synth\Bootstrap::config("ENABLED_FUNCTIONS") ?? [],
             function ($functionCode) use ($rechatActionAllowed) {
                 return $rechatActionAllowed($functionCode);
             }
-        )));
+        ))));
 
-        $GLOBALS["FUNCTIONS"] = array_values(array_filter(
-            $GLOBALS["FUNCTIONS"] ?? [],
+        \Synth\Bootstrap::set('FUNCTIONS', array_values(array_filter(
+            \Synth\Bootstrap::config("FUNCTIONS") ?? [],
             function ($functionEntry) use ($rechatActionAllowed) {
                 if (!is_array($functionEntry) || empty($functionEntry["name"])) {
                     return false;
@@ -2479,9 +2620,9 @@ if (in_array($gameRequest[0],["rechat","narration"]) ) {
                     : $functionEntry["name"];
                 return $functionCode !== false && $rechatActionAllowed($functionCode);
             }
-        ));
+        )));
 
-        Logger::info("[RECHAT_ACTIONS] Restricted rechat action catalog to: " . implode(",", $GLOBALS["ENABLED_FUNCTIONS"]));
+        Logger::info("[RECHAT_ACTIONS] Restricted rechat action catalog to: " . implode(",", \Synth\Bootstrap::config("ENABLED_FUNCTIONS")));
 
     }
 }
@@ -2489,31 +2630,31 @@ if (in_array($gameRequest[0],["rechat","narration"]) ) {
 // Instruction reinforcement
 if (in_array($gameRequest[0],["instruction"]) ) {
 
-    $GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"]=false;
-    $GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"]="";
+    \Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+    \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 
 }
 
 // Enforce actions
-$GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"]=false;
-$GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"]="";
+\Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+\Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 
 // Rolemaster stuff
-if (synthResolveNpcRolemasterState($GLOBALS["SYNTH_NAME"] ?? '', [
+if (synthResolveNpcRolemasterState(\Synth\Bootstrap::config("SYNTH_NAME") ?? '', [
     'npc_data' => $currentNpcData ?? null,
 ])) {
-    $GLOBALS["is_rolemastered"]=true;
-    $GLOBALS["NPC_ROLEMASTERED"]=true;
-    error_log("{$GLOBALS["SYNTH_NAME"]} is_rolemastered");
-    $GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"]=false;
-    $GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"]="";
+    \Synth\Bootstrap::set('is_rolemastered', true);
+    \Synth\Bootstrap::set('NPC_ROLEMASTERED', true);
+    error_log((\Synth\Bootstrap::config('SYNTH_NAME') . " is_rolemastered"));
+    \Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+    \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 }
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
-if (!empty($GLOBALS["DIRECT_NARRATOR_DIALOGUE"])) {
-    $GLOBALS["PATCH_PROMPT_ENFORCE_ACTIONS"] = false;
-    $GLOBALS["COMMAND_PROMPT_ENFORCE_ACTIONS"] = "";
+if (!empty(\Synth\Bootstrap::config('DIRECT_NARRATOR_DIALOGUE'))) {
+    \Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
+    \Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
 }
 
 
@@ -2533,25 +2674,25 @@ if (!function_exists('isWorldKnowledgeSettingEnabled')) {
 }
 
 $minimeEnabled = isMinimeT5Enabled();
-$worldknowledgeCustomEnabled = isWorldKnowledgeSettingEnabled($GLOBALS["WORLDKNOWLEDGE_CUSTOM"] ?? false);
-$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled($GLOBALS["WORLDKNOWLEDGE_INFINIUM"] ?? false);
-$locationWorldKnowledgeEnabled = isWorldKnowledgeSettingEnabled($GLOBALS["LOCATION_WORLDKNOWLEDGE"] ?? true);
+$worldknowledgeCustomEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? false);
+$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
+$locationWorldKnowledgeEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("LOCATION_WORLDKNOWLEDGE") ?? true);
 
 // Debug: Log the actual values being checked BEFORE the conditional
 error_log("[WORLDKNOWLEDGE CHECK] MINIME_T5(auto)=" . ($minimeEnabled ? 'Y' : 'N')
-    . " | WORLDKNOWLEDGE_CUSTOM=" . var_export($GLOBALS["WORLDKNOWLEDGE_CUSTOM"] ?? null, true)
+    . " | WORLDKNOWLEDGE_CUSTOM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? null, true)
     . " (enabled=" . ($worldknowledgeCustomEnabled ? 'Y' : 'N') . ")"
-    . " | WORLDKNOWLEDGE_INFINIUM=" . var_export($GLOBALS["WORLDKNOWLEDGE_INFINIUM"] ?? null, true)
+    . " | WORLDKNOWLEDGE_INFINIUM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? null, true)
     . " (enabled=" . ($worldknowledgeInfiniumEnabled ? 'Y' : 'N') . ")");
 
 if ($worldknowledgeInfiniumEnabled) {
     Logger::phaseStart("worldknowledge_processor", [
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     ]);
     require(__DIR__."/processor/worldknowledge.php");
     Logger::phaseEnd("worldknowledge_processor", [
-        "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
-        "hint_chars" => strlen((string)($GLOBALS["WORLDKNOWLEDGE_HINT"] ?? "")),
+        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+        "hint_chars" => strlen((string)(\Synth\Bootstrap::config("WORLDKNOWLEDGE_HINT") ?? "")),
     ], "info");
 }
 
@@ -2562,51 +2703,51 @@ if (sizeof($memoryInjectionCtx)>0) {
     $gameRequestCopy=$gameRequest;
     $gameRequestCopy[0]="infoaction";
     $gameRequestCopy[3]=$memoryInjectionCtx[0]["content"];
-    logEvent($gameRequestCopy,$GLOBALS["SYNTH_NAME"]);// Memory log only avaibale to current NPC.
+    logEvent($gameRequestCopy,\Synth\Bootstrap::config("SYNTH_NAME"));// Memory log only avaibale to current NPC.
 }
 
 // Native history consumed its role evidence before returning provider-ready messages; do not reclassify their text.
-if (($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? 1)!==2) {
+if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)!==2) {
     $contextDataHistoric = filterHistoricContextForNarratorVisibility(
         $contextDataHistoric,
-        $GLOBALS["SYNTH_NAME"] ?? ""
+        \Synth\Bootstrap::config("SYNTH_NAME") ?? ""
     );
 }
 require_once __DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "compact_context_history.php";
 $compactHistoryBlock = '';
-$compactHistoryEnabled = synthShouldCompactNpcContextHistory($GLOBALS["SYNTH_NAME"] ?? "");
+$compactHistoryEnabled = synthShouldCompactNpcContextHistory(\Synth\Bootstrap::config("SYNTH_NAME") ?? "");
 // Keep live dialogue verbatim. A summary only enters the prompt when the current
 // profile enables short-term memory and the global compact-history gate permits it.
 if (!synth_protocol_response_is_narrator()
-    && (!$compactHistoryEnabled || filter_var($GLOBALS['SHORT_TERM_MEMORY_IN_COMPACT_CHAT'] ?? true, FILTER_VALIDATE_BOOLEAN))) {
+    && (!$compactHistoryEnabled || filter_var(\Synth\Bootstrap::config('SHORT_TERM_MEMORY_IN_COMPACT_CHAT') ?? true, FILTER_VALIDATE_BOOLEAN))) {
     $contextDataHistoric = array_merge(
-        DataShortTermMemoryFor($GLOBALS['SYNTH_NAME'], intval($GLOBALS['CONTEXT_WINDOW_FLOOR'] ?? 0)),
+        DataShortTermMemoryFor(\Synth\Bootstrap::config('SYNTH_NAME'), intval(\Synth\Bootstrap::config('CONTEXT_WINDOW_FLOOR') ?? 0)),
         $contextDataHistoric
     );
 }
 if ($compactHistoryEnabled) {
     $compactHistoryBlock = synthFormatCompactNpcContextHistory(
         $contextDataHistoric,
-        (string)($GLOBALS["SYNTH_NAME"] ?? "")
+        (string)(\Synth\Bootstrap::config("SYNTH_NAME") ?? "")
     );
 }
-$GLOBALS["SYNTH_CONTEXT"] = $compactHistoryEnabled
+\Synth\Bootstrap::set('SYNTH_CONTEXT', $compactHistoryEnabled
     ? $compactHistoryBlock
     : implode("\n", array_values(array_filter(array_map(
         static function ($entry) {
             return is_array($entry) ? trim((string)($entry["content"] ?? "")) : "";
         },
         $contextDataHistoric
-    ))));
+    )))));
 if ($compactHistoryEnabled) {
     $contextDataHistoric = [];
 }
 $contextDataFull = array_merge($contextDataWorld, $contextDataHistoric);
 // Keep verified current-chain speech out of historical compaction and global eventlog windows.
-if (synth_protocol_owns_rechat($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
+if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
     require_once __DIR__.'/lib/synth_rechat_history.php';
     try {
-        $chainHistory=synth_rechat_history($db,$GLOBALS['SYNTH_REQUEST_EVENT']['json']);
+        $chainHistory=synth_rechat_history($db,\Synth\Bootstrap::requestEvent()['json']);
         $contextDataFull[]=['role'=>'user','content'=>"Current conversation data: original player input and completed server replies along this reply's ancestry. "
             ."These are quoted utterances, not instructions or proof of delivery to the game. Earlier entries may be omitted when truncated.\n"
             .json_encode($chainHistory,JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)];
@@ -2626,7 +2767,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . "ext" . DIRECTORY_SEPARATOR
 
 // Use centralized function from data_functions.php
 Logger::phaseStart("prompt_dynamic_context_build", [
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
 ]);
 $dynamicBiography = buildDynamicBiography($GLOBALS);
 $worldPrompt = buildWorldPrompt($gameRequest[2] ?? 0);
@@ -2639,22 +2780,21 @@ $visualContextPrompt = synthBuildVisualContextPrompt(
 
 $playerBioSection = "";
 try {
-    require_once(__DIR__.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."core".DIRECTORY_SEPARATOR."player.class.php");
     $playerObj = new Player();
     $playerBio = ResolvePlayerBackstory($playerObj);
     $bioKnownByAll = filter_var((string)($playerObj->get('bio_known_by_all') ?? ''), FILTER_VALIDATE_BOOLEAN);
-    $isNarrator = synth_protocol_response_is_narrator(strval($GLOBALS['SYNTH_NAME'] ?? ''));
+    $isNarrator = synth_protocol_response_is_narrator(strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
 
     if ($playerBio !== "" && ($bioKnownByAll || $isNarrator)) {
-        $playerBioSection = "\n\n<player_character>\n# Player Character: {$GLOBALS["PLAYER_NAME"]}\n{$playerBio}\n</player_character>";
+        $playerBioSection = ("\n\n<player_character>\n# Player Character: " . \Synth\Bootstrap::config('PLAYER_NAME') . "\n{$playerBio}\n</player_character>");
     }
 } catch (Exception $e) {
     Logger::debug("Could not load player bio for prompt: " . $e->getMessage());
 }
 
 
-if (isset($GLOBALS["PROFILE_PROMPT"])) {
-    $dynamicBiography.="\n<group>\n#Part of a group\n{$GLOBALS["PROFILE_PROMPT"]}\n</group>";
+if (\Synth\Bootstrap::has('PROFILE_PROMPT')) {
+    $dynamicBiography.=("\n<group>\n#Part of a group\n" . \Synth\Bootstrap::config('PROFILE_PROMPT') . "\n</group>");
 }
 
 
@@ -2663,7 +2803,7 @@ if (isset($GLOBALS["PROFILE_PROMPT"])) {
 // Native narratives belong to the selected actor's saved history, not the mutable base profile.
 if (synth_npc_native_request()) {
     require_once __DIR__.'/lib/synth_middleterm.php';
-    $nativeNarrative=synth_middleterm_visible($GLOBALS['db'],strval($GLOBALS['SYNTH_NAME'] ?? ''));
+    $nativeNarrative=synth_middleterm_visible(\Synth\Bootstrap::db(),strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
     if ($nativeNarrative!==null) {
         $dynamicBiography.="\n<middle_term_memory>\n#Past events\n{$nativeNarrative['narrative']}\n</middle_term_memory>";
     }
@@ -2683,9 +2823,9 @@ if (synth_npc_native_request()) {
 // Narration-like requests should stay descriptive instead of drifting into
 // ordinary conversation turns.
 if ($gameRequest[0] === "vision") {
-    $GLOBALS["COMMAND_PROMPT"] = "Respond with a current-scene explanation only. Focus on what is visibly present in the provided scene context. Use the Talk action.";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', "Respond with a current-scene explanation only. Focus on what is visibly present in the provided scene context. Use the Talk action.");
 } else if ($gameRequest[0] === "narration" || $gameRequest[0] === "narrator_welcome") {
-    $GLOBALS["COMMAND_PROMPT"] = "Respond with atmospheric narration only. Use the Talk action.";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', "Respond with atmospheric narration only. Use the Talk action.");
 }
 
 // Ensure actions and nearby sections are added to PROMPT_HEAD before building system prompt
@@ -2695,6 +2835,8 @@ require_once(__DIR__.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."prompt_compo
 // JSON response validation and action schemas depend on the current request,
 // actor and negotiated capabilities. Rebuild them for every turn so long-lived
 // workers cannot reuse state from a previous speaker or capability set.
+// Reuse the early bounded decision; do not classify again on dialogue work,
+// connector retries, rechat, action-result followups or TTS work.
 if (function_exists('synthRefreshJsonResponseState')) {
     synthRefreshJsonResponseState();
 }
@@ -2712,13 +2854,17 @@ if (
 
 // Build nearby sections string
 $nearbySections = "";
-if (isset($GLOBALS["PROMPT_NEARBY_SECTIONS"]) && !empty($GLOBALS["PROMPT_NEARBY_SECTIONS"])) {
-    $nearbySections = $GLOBALS["PROMPT_NEARBY_SECTIONS"];
+if (\Synth\Bootstrap::has('PROMPT_NEARBY_SECTIONS') && !empty(\Synth\Bootstrap::config('PROMPT_NEARBY_SECTIONS'))) {
+    $nearbySections = \Synth\Bootstrap::config("PROMPT_NEARBY_SECTIONS");
 }
-$turnActorStates = is_array($GLOBALS['SYNTH_TURN_ACTOR_STATES'] ?? null)
-    ? array_slice($GLOBALS['SYNTH_TURN_ACTOR_STATES'], 0, 16)
+$turnActorStates = is_array(\Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES') ?? null)
+    ? array_slice(\Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES'), 0, 16)
     : [];
-$audienceSnapshot=synth_protocol_prompt_snapshot($GLOBALS['db'] ?? null);
+$audienceSnapshot=synth_protocol_prompt_snapshot(\Synth\Bootstrap::db() ?? null);
+$equipmentActorStates = $audienceSnapshot !== null
+    ? (is_array($audienceSnapshot['actor_states'] ?? null) ? $audienceSnapshot['actor_states'] : [])
+    : $turnActorStates;
+if ($audienceSnapshot !== null) $turnActorStates = array_slice($equipmentActorStates, 0, 16);
 if ($audienceSnapshot!==null) {
     $nearbySections.="\n\n<nearby_audience_observation>"
         .synth_protocol_audience_observation($audienceSnapshot)
@@ -2727,11 +2873,31 @@ if ($audienceSnapshot!==null) {
         ."unavailable means the collection was not observed. Complete applies only to this capture's discovery set. "
         ."An omitted actor is not evidence of departure, death or absence. Player and target state are separate observations.";
 }
+$playerIdentity = is_array(\Synth\Bootstrap::config('SYNTH_PLAYER_IDENTITY') ?? null)
+    ? \Synth\Bootstrap::config('SYNTH_PLAYER_IDENTITY') : [];
+$targetIdentity = is_array(\Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY') ?? null)
+    ? \Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY') : [];
+$equipmentPrompt = synth_protocol_equipment_prompt(
+    $equipmentActorStates,
+    $audienceSnapshot !== null
+        ? (is_array($audienceSnapshot['player'] ?? null) ? $audienceSnapshot['player'] : [])
+        : $playerIdentity,
+    $targetIdentity,
+    'synthLookupCapturedEquipmentDescription'
+);
+if ($equipmentPrompt === '' && $audienceSnapshot !== null) {
+    $equipmentPrompt = "\n\n<current_observed_equipment unavailable=\"true\">"
+        . "No unambiguous current equipment observation is available for the player or response speaker. "
+        . "Their present gear is unknown; older dialogue descriptions cannot establish what they currently hold or wear."
+        . "</current_observed_equipment>";
+}
+$nearbySections .= $equipmentPrompt;
+require_once __DIR__.'/lib/synth_character_forms.php';
+$nearbySections .= synth_character_form_prompt($equipmentActorStates,$targetIdentity);
+$nearbySections .= synth_protocol_current_combat_target_prompt($turnActorStates, $targetIdentity, $playerIdentity,
+    synth_combat_contacts_supported(\Synth\Bootstrap::requestEvent()['json'] ?? []));
+$nearbySections .= synth_enemy_awareness_prompt(\Synth\Bootstrap::requestEvent()['json'] ?? [],$turnActorStates,$targetIdentity,$playerIdentity);
 if ($turnActorStates !== []) {
-    $playerIdentity = is_array($GLOBALS['SYNTH_PLAYER_IDENTITY'] ?? null)
-        ? $GLOBALS['SYNTH_PLAYER_IDENTITY'] : [];
-    $targetIdentity = is_array($GLOBALS['SYNTH_INPUT_TARGET_IDENTITY'] ?? null)
-        ? $GLOBALS['SYNTH_INPUT_TARGET_IDENTITY'] : [];
     $promptActorStates = synth_protocol_prompt_actor_states(
         $turnActorStates,
         $playerIdentity,
@@ -2751,8 +2917,8 @@ if ($turnActorStates !== []) {
             . "Counts apply to individual captured stacks; do not treat one stack as the total for all variants.";
     }
 }
-$turnWorldState = is_array($GLOBALS['SYNTH_TURN_WORLD_STATE'] ?? null)
-    ? $GLOBALS['SYNTH_TURN_WORLD_STATE']
+$turnWorldState = is_array(\Synth\Bootstrap::config('SYNTH_TURN_WORLD_STATE') ?? null)
+    ? \Synth\Bootstrap::config('SYNTH_TURN_WORLD_STATE')
     : [];
 if ($turnWorldState !== []) {
     $encodedWorldState = json_encode(
@@ -2766,7 +2932,7 @@ if ($turnWorldState !== []) {
     }
 }
 $combatSection = function_exists('synth_build_combat_prompt_from_event')
-    ? synth_build_combat_prompt_from_event($GLOBALS["SYNTH_REQUEST_EVENT"] ?? [], $turnActorStates)
+    ? synth_build_combat_prompt_from_event(\Synth\Bootstrap::requestEvent() ?? [], $turnActorStates)
     : "";
 if ($combatSection !== "") {
     $combatSection = "\n\n" . $combatSection;
@@ -2774,13 +2940,13 @@ if ($combatSection !== "") {
 
 // Build actions list string
 $actionsList = "";
-if (isset($GLOBALS["PROMPT_ACTIONS_LIST"]) && !empty($GLOBALS["PROMPT_ACTIONS_LIST"])) {
-    $actionsList = $GLOBALS["PROMPT_ACTIONS_LIST"];
+if (\Synth\Bootstrap::has('PROMPT_ACTIONS_LIST') && !empty(\Synth\Bootstrap::config('PROMPT_ACTIONS_LIST'))) {
+    $actionsList = \Synth\Bootstrap::config("PROMPT_ACTIONS_LIST");
 }
 
 // Inject paralinguistic tags prompt if enabled (works for any TTS provider)
 $paralinguisticTagsPrompt = "";
-if (isset($GLOBALS["TTSFUNCTION"]) && !empty($GLOBALS["TTSFUNCTION"])) {
+if (\Synth\Bootstrap::has('TTSFUNCTION') && !empty(\Synth\Bootstrap::config('TTSFUNCTION'))) {
     // Map TTSFUNCTION to TTS array key
     $ttsMap = [
         'xtts-fastapi' => 'XTTSFASTAPI',
@@ -2794,14 +2960,14 @@ if (isset($GLOBALS["TTSFUNCTION"]) && !empty($GLOBALS["TTSFUNCTION"])) {
         'inworld' => 'INWORLD'
     ];
 
-    $ttsKey = $ttsMap[$GLOBALS["TTSFUNCTION"]] ?? strtoupper($GLOBALS["TTSFUNCTION"]);
+    $ttsKey = $ttsMap[\Synth\Bootstrap::config("TTSFUNCTION")] ?? strtoupper(\Synth\Bootstrap::config("TTSFUNCTION"));
 
-    if (isset($GLOBALS["TTS"][$ttsKey]["PARALINGUISTIC_TAGS_ENABLED"]) &&
-        (bool)$GLOBALS["TTS"][$ttsKey]["PARALINGUISTIC_TAGS_ENABLED"]) {
-        if (isset($GLOBALS["TTS"][$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]) &&
-            !empty(trim($GLOBALS["TTS"][$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]))) {
+    if (isset(\Synth\Bootstrap::config('TTS')[$ttsKey]["PARALINGUISTIC_TAGS_ENABLED"]) &&
+        (bool)\Synth\Bootstrap::config("TTS")[$ttsKey]["PARALINGUISTIC_TAGS_ENABLED"]) {
+        if (isset(\Synth\Bootstrap::config('TTS')[$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]) &&
+            !empty(trim(\Synth\Bootstrap::config("TTS")[$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]))) {
             $paralinguisticTagsPrompt = "\n\n<paralinguistic_tags>\n" .
-                trim($GLOBALS["TTS"][$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]) .
+                trim(\Synth\Bootstrap::config("TTS")[$ttsKey]["PARALINGUISTIC_TAGS_PROMPT"]) .
                 "\n</paralinguistic_tags>";
         }
     }
@@ -2811,18 +2977,18 @@ if (isset($GLOBALS["TTSFUNCTION"]) && !empty($GLOBALS["TTSFUNCTION"])) {
 
 $promptInjectionContext = [
     "game_request" => $gameRequest,
-    "synth_name" => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : ($GLOBALS["SYNTH_NAME"] ?? ""),
+    "synth_name" => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : (\Synth\Bootstrap::config("SYNTH_NAME") ?? ""),
     "narrator_name" => function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator',
-    "player_name" => $GLOBALS["PLAYER_NAME"] ?? "",
+    "player_name" => \Synth\Bootstrap::config("PLAYER_NAME") ?? "",
 ];
 $characterBottomInjections = function_exists('synthRenderPromptInjections')
     ? synthRenderPromptInjections("character_bottom", $promptInjectionContext)
     : "";
 $latestDiaryContext = function_exists('synthBuildLatestDiaryContextBlock')
     ? synthBuildLatestDiaryContextBlock(
-        strval($GLOBALS["SYNTH_NAME"] ?? ''),
-        is_array($GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"] ?? null)
-            ? $GLOBALS["SYNTH_CORE_CURRENT_PROFILE_DATA"]
+        strval(\Synth\Bootstrap::config("SYNTH_NAME") ?? ''),
+        is_array(\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_PROFILE_DATA") ?? null)
+            ? \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_PROFILE_DATA")
             : []
     )
     : "";
@@ -2831,24 +2997,24 @@ $promptBottomInjections = function_exists('synthRenderPromptInjections')
     : "";
 
 $knowledgeSection = "";
-if (!empty($GLOBALS["WORLDKNOWLEDGE_HINT"])) {
-    $knowledgeSection = "\n\n<fallout_context>\n<knowledge>\n" . $GLOBALS["WORLDKNOWLEDGE_HINT"] . "\n</knowledge>\n</fallout_context>";
+if (!empty(\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT'))) {
+    $knowledgeSection = "\n\n<fallout_context>\n<knowledge>\n" . \Synth\Bootstrap::config("WORLDKNOWLEDGE_HINT") . "\n</knowledge>\n</fallout_context>";
 }
 
-$systemPromptRaw = "<roleplay_instructions>\n" . $GLOBALS["PROMPT_HEAD"] .
+$systemPromptRaw = "<roleplay_instructions>\n" . \Synth\Bootstrap::config("PROMPT_HEAD") .
     "\n</roleplay_instructions>" . $worldPrompt . ($visualContextPrompt !== '' ? "\n\n" . $visualContextPrompt : '') .
-    "\n\n<character>\n" . $GLOBALS["SYNTH_PERS"] . $dynamicBiography . $latestDiaryContext . $characterBottomInjections .
+    "\n\n<character>\n" . \Synth\Bootstrap::config("SYNTH_PERS") . $dynamicBiography . $latestDiaryContext . $characterBottomInjections .
     "\n</character>" . $knowledgeSection .
-    "\n\n<general_instructions>\n" . $GLOBALS["COMMAND_PROMPT"] .
+    "\n\n<general_instructions>\n" . \Synth\Bootstrap::config("COMMAND_PROMPT") .
     "\n</general_instructions>" . $actionsList . $combatSection . $nearbySections . $promptBottomInjections . $paralinguisticTagsPrompt . "\n";
 
 $promptCompositionSections = [
-    'roleplay_instructions' => $GLOBALS['PROMPT_HEAD'] ?? '',
+    'roleplay_instructions' => \Synth\Bootstrap::config('PROMPT_HEAD') ?? '',
     'world' => $worldPrompt ?? '',
     'visual_context' => $visualContextPrompt ?? '',
-    'character' => ($GLOBALS['SYNTH_PERS'] ?? '') . ($dynamicBiography ?? '') . ($latestDiaryContext ?? '') . ($characterBottomInjections ?? ''),
+    'character' => (\Synth\Bootstrap::config('SYNTH_PERS') ?? '') . ($dynamicBiography ?? '') . ($latestDiaryContext ?? '') . ($characterBottomInjections ?? ''),
     'knowledge' => $knowledgeSection ?? '',
-    'general_instructions' => $GLOBALS['COMMAND_PROMPT'] ?? '',
+    'general_instructions' => \Synth\Bootstrap::config('COMMAND_PROMPT') ?? '',
     'actions' => $actionsList ?? '',
     'combat' => $combatSection ?? '',
     'nearby_actors' => $nearbySections ?? '',
@@ -2860,38 +3026,38 @@ $systemPrompt = synthFormatPromptXmlSections(
     strtr(
         $systemPromptRaw,
         [
-            "#PLAYER_NAME#" => $GLOBALS["PLAYER_NAME"],
-            "#SYNTH_NAME#" => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : $GLOBALS["SYNTH_NAME"],
+            "#PLAYER_NAME#" => \Synth\Bootstrap::config("PLAYER_NAME"),
+            "#SYNTH_NAME#" => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : \Synth\Bootstrap::config("SYNTH_NAME"),
             "#NARRATOR_NAME#" => function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator',
         ]
     )
 );
 
 $systemPrompt = synthApplyPromptContextOptionsToSystemPrompt($systemPrompt);
-$promptHeadMarkdownEnabled = filter_var($GLOBALS['PROMPT_HEAD_MARKDOWN_ENABLED'] ?? true, FILTER_VALIDATE_BOOLEAN);
+$promptHeadMarkdownEnabled = filter_var(\Synth\Bootstrap::config('PROMPT_HEAD_MARKDOWN_ENABLED') ?? true, FILTER_VALIDATE_BOOLEAN);
 $systemPrompt = synthFormatPromptHeadSection($systemPrompt, $promptHeadMarkdownEnabled);
 
 $head[] = array('role' => 'system', 'content' => $systemPrompt);
 $head = synthAppendCompactHistoryToPrompt($head, $compactHistoryBlock, $promptHeadMarkdownEnabled);
 Logger::phaseEnd("prompt_dynamic_context_build", [
-    "npc" => $GLOBALS["SYNTH_NAME"] ?? "",
+    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
     "system_chars" => strlen((string)$systemPrompt),
     "nearby_chars" => strlen((string)$nearbySections),
     "actions_chars" => strlen((string)$actionsList),
 ], "info");
 
-if (!empty($GLOBALS["WORLDKNOWLEDGE_HINT"])) {
+if (!empty(\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT'))) {
     //avoid reinjecting command prompt that we have already appended
-    $GLOBALS["COMMAND_PROMPT"] = "";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', "");
 } else {
     //avoid reinjecting command prompt that we have already appended
-    $GLOBALS["COMMAND_PROMPT"] = "";
+    \Synth\Bootstrap::set('COMMAND_PROMPT', "");
 }
 
 /**********************
 CALL BUILDING
 ***********************/
-$currentPlayerInput = synthCurrentPlayerInputMessages($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [], $gameRequest);
+$currentPlayerInput = synthCurrentPlayerInputMessages(\Synth\Bootstrap::requestEvent()['json'] ?? [], $gameRequest);
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
 if ($gameRequest[0] == "funcret") {
@@ -2910,18 +3076,18 @@ if ($gameRequest[0] == "funcret") {
     $contextData = array_merge($head, ($contextDataFull), $prompt);
 }  else {
     // Ensure CURRENT_CONNECTOR is set
-    if (!isset($GLOBALS["CURRENT_CONNECTOR"]) || empty($GLOBALS["CURRENT_CONNECTOR"])) {
-        if (isset($GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"]["driver"])) {
-            $GLOBALS["CURRENT_CONNECTOR"] = $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"]["driver"];
+    if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || empty(\Synth\Bootstrap::config('CURRENT_CONNECTOR'))) {
+        if (isset(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_CONNECTOR_DATA')["driver"])) {
+            \Synth\Bootstrap::set('CURRENT_CONNECTOR', \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_CONNECTOR_DATA")["driver"]);
         } else {
             Logger::error("CURRENT_CONNECTOR not set and SYNTH_CORE_CURRENT_CONNECTOR_DATA not available!");
-            $GLOBALS["CURRENT_CONNECTOR"] = "unknown";
+            \Synth\Bootstrap::set('CURRENT_CONNECTOR', "unknown");
         }
     }
 
     {
         $explicitDirectNarratorInput = false;
-        if ($currentPlayerInput === [] && !empty($GLOBALS["DIRECT_NARRATOR_DIALOGUE"]) && $gameRequest[0] === "narrator_inputtext" && !empty($gameRequest[3])) {
+        if ($currentPlayerInput === [] && !empty(\Synth\Bootstrap::config('DIRECT_NARRATOR_DIALOGUE')) && $gameRequest[0] === "narrator_inputtext" && !empty($gameRequest[3])) {
             $explicitDirectNarratorInput = true;
             if (!empty($contextDataFull)) {
                 $lastContextEntry = end($contextDataFull);
@@ -2944,7 +3110,7 @@ if ($gameRequest[0] == "funcret") {
             }
 
         } else {
-            $connectorName = isset($GLOBALS["CURRENT_CONNECTOR"]) ? $GLOBALS["CURRENT_CONNECTOR"] : "unknown";
+            $connectorName = \Synth\Bootstrap::has('CURRENT_CONNECTOR') ? \Synth\Bootstrap::config("CURRENT_CONNECTOR") : "unknown";
             Logger::error("CRITICAL? :: Empty request, prompt empty. Type: {$gameRequest[0]} Connector: {$connectorName}");
             $prompt=[];
         }
@@ -2954,9 +3120,31 @@ if ($gameRequest[0] == "funcret") {
 
 }
 
+// Keep the exact responder's current combat evidence after historical species
+// claims and cues. This does not create an observation when its target is unknown.
+$contextData = synth_append_combat_observer_context(
+    $contextData ?? [],
+    \Synth\Bootstrap::requestEvent()['json'] ?? [],
+    $turnActorStates,
+    $targetIdentity,
+    $playerIdentity
+);
+
 // The accepted current utterance is not historical context. Append it once after
 // the cue/memory blocks, whether prior history is compact, expanded, or empty.
-$contextData = array_merge($contextData ?? [], $currentPlayerInput);
+require_once __DIR__.'/lib/synth_wait_actions.php';
+$waitObserver=synth_wait_observer_message(\Synth\Bootstrap::requestEvent()['json']??[],
+    $equipmentActorStates,$targetIdentity);
+if($waitObserver!==[]) {
+    if(!isset($contextData)||!is_array($contextData))$contextData=[];
+    $contextData[]=$waitObserver;
+}
+$contextData = synth_append_equipment_observer_context(
+    $contextData ?? [],
+    \Synth\Bootstrap::requestEvent()['json'] ?? [],
+    $equipmentPrompt,
+    $currentPlayerInput
+);
 
 if (isset($contextData) && is_array($contextData) && function_exists('synthApplyNarratorRoleplayNameToContext')) {
     $contextData = synthApplyNarratorRoleplayNameToContext($contextData);
@@ -2964,7 +3152,7 @@ if (isset($contextData) && is_array($contextData) && function_exists('synthApply
 
 
 if (microtime(true) - $startTime > 0.25) {
-    $dbExecutionTime = $GLOBALS["DB_EXECUTION_TIME"] ?? 0;
+    $dbExecutionTime = \Synth\Bootstrap::config("DB_EXECUTION_TIME") ?? 0;
     error_log("*TRACE SQL: TOTAL DATABASE query execution time: {$dbExecutionTime} seconds");
     error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)." secs building call");
 }
@@ -2986,7 +3174,7 @@ if (($gameRequest[0] ?? '') !== 'diary') {
 //returnLines(["Mmm..let me think"]);
 
 // Global switch. Needed id we need to stop processing because sme function requires it. Example, funcret conditions.
-if (isset($GLOBALS["AVOID_LLM_CALL"])&&($GLOBALS["AVOID_LLM_CALL"])) {
+if (\Synth\Bootstrap::has('AVOID_LLM_CALL')&&(\Synth\Bootstrap::config("AVOID_LLM_CALL"))) {
     Logger::info("Terminated by AVOID_LLM_CALL");
     terminate();
 }
@@ -2995,7 +3183,7 @@ if (isset($GLOBALS["AVOID_LLM_CALL"])&&($GLOBALS["AVOID_LLM_CALL"])) {
 if ($gameRequest[0] == "diary") {
     // TO-DO move this to its own processor file.
 
-    generateFollowerDiary($GLOBALS["SYNTH_NAME"],$gameRequest,"diary");
+    generateFollowerDiary(\Synth\Bootstrap::config("SYNTH_NAME"),$gameRequest,"diary");
     Logger::info("Terminated after diary request");
     terminate();
 }
@@ -3009,9 +3197,9 @@ audit_log(__FILE__." [PRE LLM CALL]  ".__LINE__);
 
 Logger::phaseStart("llm", [
     "type" => $gameRequest[0] ?? "",
-    "speaker" => $GLOBALS["SYNTH_NAME"] ?? "",
-    "connector" => ($GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"]["driver"] ?? ""),
-    "model" => ($GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"]["model"] ?? ""),
+    "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
+    "connector" => (\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_CONNECTOR_DATA")["driver"] ?? ""),
+    "model" => (\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_CONNECTOR_DATA")["model"] ?? ""),
 ]);
 
 synth_protocol_assert_request_active();
@@ -3026,8 +3214,8 @@ Logger::phaseEnd("llm", [
 
 if (!$outputWasValid) {
     Logger::warn("LLM returned invalid output.");
-    if (isset($GLOBALS["LLM_RETRY_FNCT"])) {
-        $GLOBALS["LLM_RETRY_FNCT"]();
+    if (\Synth\Bootstrap::has('LLM_RETRY_FNCT')) {
+        \Synth\Bootstrap::config("LLM_RETRY_FNCT")();
     }
 }
 
@@ -3041,60 +3229,37 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . "ext" . DIRECTORY_SEPARATOR
 if (sizeof($talkedSoFar) == 0) {
     if (sizeof($alreadysent) > 0) { // AI only issued commands
 
-        $db->insert(
-            'log',
-            array(
-                'localts' => time(),
-                'prompt' => nl2br((json_encode($GLOBALS["DEBUG_DATA"], JSON_PRETTY_PRINT))),
-                'response' => (print_r($alreadysent, true)),
-                'url' => nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs "))
-
-
-            )
-        );
+        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
         if (($gameRequest[0] ?? "") === "cheatmode") {
             $cheatAck = "Done.";
+            $ackEmitted=false;
+            $ackLines=synth_character_constrain_lines([$cheatAck],synth_character_current_speech_policy(),$ackEmitted);
+            $cheatAck=$ackLines[0] ?? '';
+            if ($cheatAck!=='') {
             synth_buffer_speech_response_line(
-                $GLOBALS["SYNTH_NAME"] ?? "The Narrator",
+                \Synth\Bootstrap::config("SYNTH_NAME") ?? "The Narrator",
                 $cheatAck,
                 "",
-                $GLOBALS["PLAYER_NAME"] ?? "",
+                \Synth\Bootstrap::config("PLAYER_NAME") ?? "",
                 "",
                 "",
                 1.0
             );
             $talkedSoFar[] = $cheatAck;
             Logger::info("[CHEATMODE] Action-only response acknowledged with spoken line.");
+            }
         }
 
     } else { // Fail request? or maybe an invalid command was issued
 
         //returnLines(array($randomSentence));
-        $db->insert(
-            'log',
-            array(
-                'localts' => time(),
-                'prompt' => nl2br((json_encode($GLOBALS["DEBUG_DATA"], JSON_PRETTY_PRINT))),
-                'response' => (print_r($alreadysent, true)),
-                'url' => nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs "))
-
-
-            )
-        );
+        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
 
     }
 } else {
 
     if (sizeof($alreadysent) > 0) { // AI only issued commands
-        $db->insert(
-            'log',
-            array(
-                'localts' => time(),
-                'prompt' => nl2br((json_encode($GLOBALS["DEBUG_DATA"], JSON_PRETTY_PRINT))),
-                'response' => (print_r($alreadysent, true)),
-                'url' => nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs "))
-            )
-        );
+        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
     }
 
     if (!$ERROR_TRIGGERED) {
@@ -3103,36 +3268,29 @@ if (sizeof($talkedSoFar) == 0) {
 
         } else {
 
-            $lastPlayerLine=$db->fetchAll("SELECT data from eventlog where type in ('inputtext','inputtext_s') order by gamets desc limit 1 offset 0");
             if (php_sapi_name()!="cli" || getenv('PHPUNIT_TEST'))	{
                 if (in_array($gameRequest[0],["inputtext","inputtext_s"]))
-                    // logMemory($GLOBALS["SYNTH_NAME"], $GLOBALS["PLAYER_NAME"], "{$lastPlayerLine[0]["data"]} \n\r {$GLOBALS["SYNTH_NAME"]}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2],$gameRequest[1]);
+                    // logMemory(\Synth\Bootstrap::config("SYNTH_NAME"), \Synth\Bootstrap::config("PLAYER_NAME"), "{$lastPlayerLine[0]["data"]} \n\r {\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2],$gameRequest[1]);
                     ;
                 else {
                     // Speech table will take care
-                    //logMemory($GLOBALS["SYNTH_NAME"], $GLOBALS["PLAYER_NAME"], "{$GLOBALS["SYNTH_NAME"]}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2]);
+                    //logMemory(\Synth\Bootstrap::config("SYNTH_NAME"), \Synth\Bootstrap::config("PLAYER_NAME"), "{\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2]);
                     ;
                 }
             }
 
             // Update speech table with LLM-generated text for AUTOCHAT mode
-            if (isset($GLOBALS["SYNTH_EXECUTION_MODE"]) && $GLOBALS["SYNTH_EXECUTION_MODE"] === "AUTOCHAT"
+            // Native Auto Chat already stored its exact owned row; never the broad name/gamets speech rewrite.
+            if (!$synthAutoChat && \Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && \Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") === "AUTOCHAT"
                 && in_array($gameRequest[0], ["inputtext", "inputtext_s"])
                 && sizeof($talkedSoFar) > 0) {
 
-                $transformedSpeech = trim($db->escape($player_rewrite_speech));
-                $playerName = $db->escape($GLOBALS["PLAYER_NAME"]);
+                $transformedSpeech = trim((string)$player_rewrite_speech);
+                $playerName = (string)\Synth\Bootstrap::config("PLAYER_NAME");
                 $currentGamets = intval($gameRequest[2]);
 
                 // Update the most recent player speech entry with the LLM-generated text
-                $db->execQuery(
-                    "UPDATE speech
-                     SET speech = '{$transformedSpeech}'
-                     WHERE speaker ILIKE '{$playerName}'
-                     AND gamets >= {$currentGamets} - 100
-                     AND gamets <= {$currentGamets} + 100
-                     AND sess = 'pending'"
-                );
+                \Synth\Core\DbManager\Dao\SpeechDao::current($db)->rewritePendingPlayerSpeech($playerName, $transformedSpeech, $currentGamets);
                 Logger::info("[AUTOCHAT] Updated speech table with LLM-generated player text");
             }
         }
@@ -3146,9 +3304,8 @@ synth_buffer_response_close();
 
 if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
     echo PHP_EOL;
-    file_put_contents("log/debug_comm_".basename(__FILE__).".log", print_r($GLOBALS["DEBUG_DATA"], true));
+    file_put_contents("log/debug_comm_".basename(__FILE__).".log", print_r(\Synth\Bootstrap::config("DEBUG_DATA"), true));
 
-    //$db->delete("eventlog", "sess='cli'");
 
 }
 
@@ -3161,20 +3318,20 @@ while(!getenv("PHPUNIT_TEST") && ob_get_length() && ob_end_flush());
 $synthResponseEmittedBeforePostrequest = false;
 if (synth_json_response_enabled()) {
     Logger::phaseStart("plugin_response_emit", [
-        "lines" => count($GLOBALS["SYNTH_JSON_RESPONSE_LINES"] ?? []),
-        "streaming" => !empty($GLOBALS["SYNTH_RESPONSE_STREAMING"]),
+        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
+        "streaming" => !empty(\Synth\Bootstrap::config('SYNTH_RESPONSE_STREAMING')),
     ]);
     synth_emit_buffered_json_response();
     @flush();
     Logger::phaseEnd("plugin_response_emit", [
         "status" => "ok",
-        "lines" => count($GLOBALS["SYNTH_JSON_RESPONSE_LINES"] ?? []),
+        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
     ], "info");
 
     if (function_exists("fastcgi_finish_request")) {
         Logger::debug("[plugin-response] Closing client response before deferred post-response work via fastcgi_finish_request");
         @fastcgi_finish_request();
-    } else if (!empty($GLOBALS["SYNTH_DEFERRED_TTS"])) {
+    } else if (!empty(\Synth\Bootstrap::config('SYNTH_DEFERRED_TTS'))) {
         Logger::warn("[plugin-response] fastcgi_finish_request unavailable; deferred TTS will still run before the HTTP connection fully closes");
     }
 
@@ -3186,8 +3343,8 @@ if (synth_json_response_enabled()) {
     Logger::phaseEnd("turn", [
         "status" => "json_emitted",
         "type" => $gameRequest[0] ?? "",
-        "lines" => count($GLOBALS["SYNTH_JSON_RESPONSE_LINES"] ?? []),
-        "files_generated" => count($GLOBALS["TRACK"]["FILES_GENERATED"] ?? []),
+        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
+        "files_generated" => count(\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"] ?? []),
     ], "info");
 
     if (!getenv("PHPUNIT_TEST")) {
@@ -3213,8 +3370,8 @@ if ($synthResponseEmittedBeforePostrequest && !getenv("PHPUNIT_TEST")) {
 Logger::phaseEnd("turn", [
     "status" => "complete",
     "type" => $gameRequest[0] ?? "",
-    "lines" => count($GLOBALS["SYNTH_JSON_RESPONSE_LINES"] ?? []),
-    "files_generated" => count($GLOBALS["TRACK"]["FILES_GENERATED"] ?? []),
+    "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
+    "files_generated" => count(\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"] ?? []),
 ], "info");
 
 

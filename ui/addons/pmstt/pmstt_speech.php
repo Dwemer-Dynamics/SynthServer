@@ -1,14 +1,6 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-// If this is a preflight request, end here
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
+// Same-origin only: the add-on page posts from this server, so no CORS grant or preflight answer is needed.
 
 error_reporting(E_ERROR);
 $enginePath = __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR;;
@@ -25,7 +17,7 @@ require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."chat_helper_functions.php
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."data_functions.php");
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."synth_command_payload.php");
 
-$db = $GLOBALS["db"];
+$db = \Synth\Bootstrap::db();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -49,7 +41,8 @@ if (!is_array($payload) || trim(strval($payload['text'] ?? '')) === '') {
     exit;
 }
 
-$speech=$db->escape(trim(strval($payload['text'])));
+// Quotes are doubled as the session's escape() did before this page stopped using it; the queue escapes them again on insert.
+$speech=str_replace("'", "''", trim(strval($payload['text'])));
 
 synthQueueCommandResponse(
     "rolemaster",

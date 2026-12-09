@@ -15,13 +15,8 @@ require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
 
-$GLOBALS["ENGINE_PATH"]=$enginePath;
+\Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
-require_once $enginePath . "lib/core/npc_master.class.php";
-require_once $enginePath . "lib/core/api_badge.class.php";
-require_once $enginePath . "lib/core/core_profiles.class.php";
-require_once $enginePath . "lib/core/llm_connector.class.php";
-require_once $enginePath . "lib/core/tts_connector.class.php";
 
 // Minimal Markdown -> HTML renderer for bold and bullets
 function render_simple_markdown($text){
@@ -67,7 +62,7 @@ $pageError = '';
 $npcName = '';
 
 $npc = new NpcMaster();
-$npcData=$npc->getById($_GET["npcid"]);
+$npcData=$npc->getById($_GET["npcid"] ?? 0);
 if ($npcData) {
  $npcName = $npcData["npc_name"] ?? '';
  $query=
@@ -76,18 +71,18 @@ if ($npcData) {
  SELECT personality,npc_static_bio,
  created,
  ROW_NUMBER() OVER (PARTITION BY personality ORDER BY created) AS rn
- FROM core_npc_master_history
- WHERE npc_name = '".$GLOBALS["db"]->escape($npcName)."'
+ FROM core_npc_history
+ WHERE npc_name = '".\Synth\Bootstrap::db()->escape($npcName)."'
  ) AS sub
  WHERE rn = 1
  AND coalesce(npc_static_bio,'')||'\n'||personality is not null
  ORDER BY created";
 
 
- $hdata=$GLOBALS["db"]->fetchAll($query);
+ $hdata=\Synth\Bootstrap::db()->fetchAll($query);
 
  $connector = new LLMConnector();
- $currentConnectorData = $connector->getById($GLOBALS["CORE_CONNECTOR_MEDIUMTERM"]);
+ $currentConnectorData = $connector->getById(\Synth\Bootstrap::config("CORE_CONNECTOR_MEDIUMTERM"));
 
  $connector->setOldGlobals($currentConnectorData);
 

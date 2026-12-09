@@ -1,5 +1,11 @@
 <?php
 
+// Compatibility shim and installation defaults. The database connection and the few pre-database values now have a
+// home of their own, config/config.inc.php (template: config/config.inc.tmpl.php, read by ConfigManager\ConfigFile);
+// every other value below is a stored setting (core_config_setting) once the dashboard saves it. This file and
+// conf/conf.php keep working unchanged for installations that still use them.
+
+
 //[Main Configuration]
 $SYNTH_GAME_ID="fo4";
 $SYNTH_WORLD_NAME="Commonwealth";
@@ -33,6 +39,7 @@ $SYNTH_SPEECHSTYLE="Speaks clearly and directly with concise, evocative phrasing
 $DIARY_COOLDOWN=120; //Cooldown period in seconds between diary entries to prevent spam. If a diary hotkey is pressed within this time period, the request will be ignored.
 $DYNAMIC_PROFILE=false; //Dynamic profile updates using a timer system.
 // NOTE: AUTO_DIARY and AUTO_DIARY_WAIT have been moved to profile-level settings. Configure them in your profile settings UI instead of here.
+$CONDITION_CONTEXT_ENABLED=true; //Add one short line about radiation, addictions, active chems/effects, crippled limbs, low health and power armor to the prompt.
 $POWER_AWARENESS_ENABLED=false; //Enable Power Awareness system. NPCs will be aware of relative power levels and react appropriately to threats.
 $MINIME_T5=false; //Assists smaller weight LLMs with action and memory functions.
 $WORLDKNOWLEDGE=""; //Active NPC or narrator profile knowledge tags are applied per request.
@@ -148,6 +155,13 @@ $CORE_CONNECTOR_SUMMARY=4;
 $CORE_CONNECTOR_MEDIUMTERM=4;
 $CORE_CONNECTOR_SCENECLASSIFIER=7; // Gemma 3N E4B
 $SCENE_CLASSIFIER_ENABLED=true; // Enable post-request scene tone/genre classification.
+$JEV_ACTIONS_ENABLED=false; // Optional action intent selection; ordinary dialogue remains the default.
+$CORE_CONNECTOR_DECISION=0; // Dedicated openrouterjson connector with a typesafe/jev model and API badge.
+$JEV_ACTION_TIMEOUT_MS=350; // One request, no retries; clamped to 50..750 ms, then ordinary actions fall back.
+$TWO_STEP_ACTIONS_ENABLED=false; // Optional second call that picks a negotiated action for an action-free reply.
+$CORE_CONNECTOR_TWO_STEP=0; // Fast connector for the second call; 0 means no second call.
+$TWO_STEP_ACTION_TIMEOUT_MS=4000; // One attempt, clamped to 500..10000 ms; late answers are dropped.
+$JEV_ACTION_MIN_CONFIDENCE=0.8; // Uncertain/invalid answers retain the existing action path.
 $CORE_CONNECTOR_PROFILES=1;
 $RELLLM_CONNECTOR=5; // Relationship Management default (Mistral Small 3.2 24B)
 $NEVER_CLEAR_RELATIONSHIP_DATA=false; //Keep current NPC relationships when loading older saves. Off by default.
@@ -344,6 +358,7 @@ $TTS["CARTESIA"]["voiceid"]=''; //Voice file name. Works like XTTS voiceid.
 $TTS["CARTESIA"]["language"]='en'; //Language (en, fr, de, es, etc.).
 $TTS["CARTESIA"]["model_id"]='sonic-3'; //Model (sonic-3, sonic-english, sonic-multilingual).
 $TTS["CARTESIA"]["speed"]='normal'; //Speed (slowest, slow, normal, fast, fastest).
+$TTS["CARTESIA"]["use_emotions"]=false; //Optional English Sonic 3 mood guidance; otherwise use transcript prosody.
 
 //Inworld TTS
 $TTS["INWORLD"]["workspace"]=''; //Workspace ID (required for voice cloning). Format: workspaces/{workspace} or just the workspace ID.

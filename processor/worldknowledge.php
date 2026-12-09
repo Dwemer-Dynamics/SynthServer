@@ -4,17 +4,81 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_runtime.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_forced_context.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_vocabulary.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'eventlog_helper.php';
 
-$GLOBALS['WORLDKNOWLEDGE_HINT'] = '';
-$GLOBALS['WORLDKNOWLEDGE_INJECTED_TOPICS'] = [];
-$GLOBALS['WORLDKNOWLEDGE_FORCED_SIGNALS'] = [];
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', '');
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_INJECTED_TOPICS', []);
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_FORCED_SIGNALS', []);
 $worldKnowledgeStarted = hrtime(true);
 
 if (!function_exists('isWorldKnowledgeEnabled')) {
     function isWorldKnowledgeEnabled(mixed $value): bool
     {
         return !in_array($value, [null, false, 0, '0', 'false', 'off', 'no'], true);
+    }
+}
+
+if (!function_exists('synthWorldKnowledgeNativeDialogueRows')) {
+    /** Saved dialogue for the owned responder, with bounded rows, bytes and query time. */
+    function synthWorldKnowledgeNativeDialogueRows($db, array $event, bool $chatOnly = false, int $limit = 6): array
+    {
+        if (empty(\Synth\Bootstrap::claimedRequest()) || ($event['protocol_version'] ?? null) !== 2
+            || !is_object($db) || !method_exists($db, 'withNativeRequestLock')
+            || !method_exists($db, 'escapeLiteral') || !method_exists($db, 'fetchOne')
+            || !is_int($event['generation'] ?? null) || $event['generation'] < 1
+            || !is_int($event['context_sequence'] ?? null) || $event['context_sequence'] < 1
+            || !is_string($event['session_id'] ?? null) || !is_string($event['request_id'] ?? null)
+            || !is_string($event['turn_id'] ?? null)
+            || !in_array($event['runtime_variant'] ?? '', ['flat', 'vr'], true)) return [];
+        require_once __DIR__ . '/../lib/synth_protocol_state.php';
+        require_once __DIR__ . '/../lib/synth_ingress.php';
+        $limit = max(1, min(6, $limit));
+        try {
+            return $db->withNativeRequestLock(static function ($connection, array $owner) use ($db, $event, $chatOnly, $limit): array {
+                if ($owner !== $event) throw new LogicException('worldknowledge_history_owner_changed');
+                $canonical = synth_protocol_canonical_json($event);
+                $result = @pg_query_params($connection, "SELECT 1
+                    FROM public.core_request_execution e JOIN public.core_protocol_event p USING(session_id,request_id)
+                    JOIN public.core_runtime_session r ON r.session_id=e.session_id
+                    JOIN public.core_runtime_context c ON c.session_id=e.session_id AND c.generation=e.generation
+                        AND c.snapshot_sequence=$4
+                    WHERE e.session_id=$1 AND e.request_id=$2 AND e.generation=$3 AND e.turn_id=$5
+                        AND e.state IN ('claimed','streaming','complete') AND p.canonical_event=$6::jsonb
+                        AND p.event_sha256=$7 AND e.request_sha256=p.event_sha256
+                        AND p.generation=e.generation AND p.turn_id=e.turn_id AND p.event_type=e.event_type
+                        AND r.active_generation=e.generation AND r.state='active' AND r.playthrough_id=c.playthrough_id
+                        AND r.runtime_variant=$8
+                        AND ($9::boolean=false OR (r.active_turn_id=e.turn_id AND r.active_turn_sequence=c.snapshot_sequence))",
+                    [$event['session_id'], $event['request_id'], $event['generation'], $event['context_sequence'],
+                        $event['turn_id'], $canonical, hash('sha256', $canonical), $event['runtime_variant'],
+                        synth_protocol_owns_dialogue_turn($event) ? 't' : 'f']);
+                if (!$result) throw new RuntimeException('worldknowledge_history_owner_read_failed');
+                if (!pg_fetch_assoc($result)) return [];
+                // The CTE derives action/rechat responders from their persisted selection, never a display name.
+                $scope = synth_protocol_history_cte($db, $event,
+                    playerPerspective: synth_protocol_quest_response_is_narrator($db, $event));
+                $types = $chatOnly ? "('chat')" : "('inputtext','inputtext_s','chat','rechat')";
+                $result = @pg_query_params($connection, $scope . "SELECT n.type,n.data FROM native_history n
+                    JOIN public.core_history_event h ON h.id=n.history_event_id
+                    JOIN public.core_protocol_event p ON p.session_id=h.session_id AND p.request_id=h.request_id
+                        AND p.generation=h.generation
+                    WHERE n.type IN {$types} AND octet_length(n.data) BETWEEN 1 AND 16384
+                        AND p.canonical_event->>'runtime_variant'=$1
+                    ORDER BY n.history_event_id DESC LIMIT {$limit}", [$event['runtime_variant']]);
+                if (!$result) throw new RuntimeException('worldknowledge_history_read_failed');
+                $rows = [];
+                while ($row = pg_fetch_assoc($result)) {
+                    if (!is_string($row['data'] ?? null) || preg_match('//u', $row['data']) !== 1) continue;
+                    $rows[] = ['type' => $row['type'], 'data' => mb_strcut($row['data'], 0, 4096, 'UTF-8')];
+                }
+                return $rows;
+            }, 2000);
+        } catch (SYNTHProtocolCancelled $cancelled) {
+            throw $cancelled;
+        } catch (Throwable) {
+            return [];
+        }
     }
 }
 
@@ -30,15 +94,21 @@ if (!function_exists('synthWorldKnowledgeSanitizeInputText')) {
     /** Return at most the immediately preceding two distinct dialogue lines. */
     function synthWorldKnowledgePreviousExchangeText($db, string $currentInput): string
     {
-        $npcName = trim(strval($GLOBALS['SYNTH_NAME'] ?? ''));
-        if (!$db || $npcName === '' || !method_exists($db, 'fetchAll') || !method_exists($db, 'escape')
-            || !function_exists('synthBuildNpcEventLogPeopleWhereClause')) return '';
+        $npcName = trim(strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
+        $event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
+        $native = ($event['protocol_version'] ?? 1) === 2;
+        if (!$native && (!$db || $npcName === '' || !method_exists($db, 'fetchAll') || !method_exists($db, 'escape')
+            || !function_exists('synthBuildNpcEventLogPeopleWhereClause'))) return '';
         try {
-            $peopleWhere = synthBuildNpcEventLogPeopleWhereClause($db, $npcName);
-            $rows = $db->fetchAll(
-                "SELECT type, data FROM eventlog WHERE type IN ('inputtext','chat','rechat')"
-                . " AND {$peopleWhere} ORDER BY rowid DESC LIMIT 6"
-            );
+            if ($native) {
+                $rows = synthWorldKnowledgeNativeDialogueRows($db, $event);
+            } else {
+                $peopleWhere = synthBuildNpcEventLogPeopleWhereClause($db, $npcName);
+                $rows = $db->fetchAll("SELECT type, data FROM core_context_event WHERE type IN ('inputtext','chat','rechat')"
+                    . " AND {$peopleWhere} ORDER BY rowid DESC LIMIT 6");
+            }
+        } catch (SYNTHProtocolCancelled $cancelled) {
+            throw $cancelled;
         } catch (Throwable) {
             return '';
         }
@@ -57,7 +127,7 @@ if (!function_exists('synthWorldKnowledgeSanitizeInputText')) {
     }
 }
 
-$db = $GLOBALS['db'] ?? null;
+$db = \Synth\Bootstrap::db() ?? null;
 $requestType = strval($gameRequest[0] ?? '');
 $effectiveSettings = synthWorldKnowledgeEffectiveSettings();
 $settings = $effectiveSettings['values'];
@@ -65,9 +135,12 @@ $enabled = boolval($settings['enabled']);
 $eligible = SynthWorldKnowledgeRetriever::isEligibleRequest($requestType);
 $inputText = '';
 
-if ($requestType === 'rechat' && $db && method_exists($db, 'fetchOne')) {
-    $lastChat = $db->fetchOne("SELECT data FROM eventlog WHERE type='chat' ORDER BY gamets DESC LIMIT 1");
+$event = \Synth\Bootstrap::requestEvent()['json'] ?? [];
+if ($requestType === 'rechat' && ($event['protocol_version'] ?? 1) === 2) {
+    $lastChat = synthWorldKnowledgeNativeDialogueRows($db, $event, true, 1)[0] ?? null;
     $inputText = trim(strval($lastChat['data'] ?? ''));
+} elseif ($requestType === 'rechat' && $db && method_exists($db, 'fetchOne')) {
+    $inputText = trim(strval(\Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestChatData() ?? ''));
 } else {
     $inputText = trim(strval($gameRequest[3] ?? ''));
 }
@@ -77,7 +150,7 @@ $trace = [
     'algorithm_version' => SynthWorldKnowledgeRetriever::VERSION,
     'status' => !$enabled ? 'disabled' : (!$eligible ? 'ineligible' : 'no_match'),
     'request_type' => $requestType,
-    'npc_name' => strval($GLOBALS['SYNTH_NAME'] ?? ''),
+    'npc_name' => strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''),
     'input_text' => $inputText,
     'normalized_input' => SynthWorldKnowledgeRetriever::normalize($inputText),
     'current_topic' => '',
@@ -119,13 +192,8 @@ foreach ($catalog as $row) {
     if (strval($row['source_kind'] ?? '') === 'factory' && strval($row['catalog_version'] ?? '') !== '') {
         $trace['catalog_id'] = strval($row['catalog_id'] ?? '');
         $trace['catalog_version'] = strval($row['catalog_version']);
-        if (method_exists($db, 'fetchOne') && method_exists($db, 'escapeLiteral')) {
-            $catalogRecord = $db->fetchOne(
-                'SELECT checksum_sha256 FROM synth.worldknowledge_catalogs WHERE catalog_id='
-                . $db->escapeLiteral($trace['catalog_id']) . ' AND catalog_version='
-                . $db->escapeLiteral($trace['catalog_version']) . ' LIMIT 1'
-            );
-            $trace['catalog_checksum'] = strval($catalogRecord['checksum_sha256'] ?? '');
+        if (method_exists($db, 'fetchOne')) {
+            $trace['catalog_checksum'] = strval(\Synth\Core\DbManager\Dao\WorldknowledgeCatalogDao::current($db)->checksum($trace['catalog_id'], $trace['catalog_version']) ?? '');
         }
         break;
     }
@@ -142,10 +210,7 @@ $retrieval = $retriever->extract($inputText, [], $topicCount);
 $currentTopic = '';
 if (method_exists($db, 'fetchOne')) {
     try {
-        $currentTopicRow = $db->fetchOne(
-            "SELECT value FROM synth.conf_opts WHERE id='current_worldknowledge_topic' LIMIT 1"
-        );
-        $currentTopic = trim(strval($currentTopicRow['value'] ?? ''));
+        $currentTopic = trim(strval(\Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'current_worldknowledge_topic') ?? ''));
     } catch (Throwable) {
         $currentTopic = '';
     }
@@ -206,7 +271,7 @@ if ($topics === [] && $retrieval['fallback_eligible'] && $fallbackEnabled && $fa
     $fallbackStarted = hrtime(true);
     try {
         require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_llm_service.php';
-        $language = trim(strval($GLOBALS['CORE_LANG'] ?? 'en')) ?: 'en';
+        $language = trim(strval(\Synth\Bootstrap::config('CORE_LANG') ?? 'en')) ?: 'en';
         $fallbackText = $trace['context_fallback']['attempted'] && $previousExchange !== ''
             ? "Previous exchange:\n{$previousExchange}\nCurrent follow-up:\n{$inputText}"
             : $inputText;
@@ -235,6 +300,21 @@ foreach ($catalog as $row) {
 
 $knowledgeTags = synthWorldKnowledgeKnowledgeTags();
 $trace['context_tags'] = $knowledgeTags;
+$vocabularyContext=synthWorldKnowledgeVocabularyContext($catalog,$knowledgeTags);
+$trace['vocabulary_context']=['included'=>false];
+if ($vocabularyContext!==null) {
+    $vocabularyRow=$vocabularyContext['row'];
+    $vocabularyDecision=$vocabularyContext['decision'];
+    \Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', \Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') . (synthWorldKnowledgeRenderArticleXml($vocabularyRow,$vocabularyDecision,'vocabulary')));
+    synthWorldKnowledgeMarkTopicInjected(strval($vocabularyRow['topic'] ?? 'wasteland_vocabulary'));
+    $trace['vocabulary_context']=['included'=>true,'topic'=>'wasteland_vocabulary','level'=>'basic',
+        'source_kind'=>$vocabularyRow['source_kind'] ?? ''];
+    $trace['access_decisions'][]=$vocabularyDecision;
+    $trace['selected_articles'][]=['topic'=>'wasteland_vocabulary','level'=>'basic',
+        'source_kind'=>$vocabularyRow['source_kind'] ?? '',
+        'catalog_id'=>$vocabularyRow['catalog_id'] ?? null,
+        'catalog_version'=>$vocabularyRow['catalog_version'] ?? null];
+}
 $selectedCount = 0;
 $promptEntryCount = 0;
 $deniedCount = 0;
@@ -249,12 +329,12 @@ foreach ($topics as $topic) {
     synthWorldKnowledgeMarkTopicInjected(strval($row['topic'] ?? $topic));
     if ($decision['level'] === 'denied') {
         $deniedCount++;
-        $GLOBALS['WORLDKNOWLEDGE_HINT'] .= ($GLOBALS['WORLDKNOWLEDGE_HINT'] === '' ? '' : "\n")
-            . synthWorldKnowledgeRenderArticleXml($row, $decision, 'conversation');
+        \Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', \Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') . ((\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') === '' ? '' : "\n")
+            . synthWorldKnowledgeRenderArticleXml($row, $decision, 'conversation')));
         $promptEntryCount++;
     } else {
-        $GLOBALS['WORLDKNOWLEDGE_HINT'] .= ($GLOBALS['WORLDKNOWLEDGE_HINT'] === '' ? '' : "\n")
-            . synthWorldKnowledgeRenderArticleXml($row, $decision, 'conversation');
+        \Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', \Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') . ((\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') === '' ? '' : "\n")
+            . synthWorldKnowledgeRenderArticleXml($row, $decision, 'conversation')));
         $selectedCount++;
         $promptEntryCount++;
     }
@@ -267,11 +347,11 @@ foreach ($topics as $topic) {
     ];
 }
 
-$GLOBALS['WORLDKNOWLEDGE_FORCED_REMAINING'] = max(0, $resultLimit - $promptEntryCount);
+\Synth\Bootstrap::set('WORLDKNOWLEDGE_FORCED_REMAINING', max(0, $resultLimit - $promptEntryCount));
 $forcedCount = synthWorldKnowledgeInjectForcedLocationContext($db)
     + synthWorldKnowledgeInjectForcedActorContext($db);
-unset($GLOBALS['WORLDKNOWLEDGE_FORCED_REMAINING']);
-$trace['forced_signals'] = array_values($GLOBALS['WORLDKNOWLEDGE_FORCED_SIGNALS'] ?? []);
+\Synth\Bootstrap::forget('WORLDKNOWLEDGE_FORCED_REMAINING');
+$trace['forced_signals'] = array_values(\Synth\Bootstrap::config('WORLDKNOWLEDGE_FORCED_SIGNALS') ?? []);
 $forcedDeniedCount = count(array_filter(
     $trace['forced_signals'],
     static fn(array $signal): bool => strval($signal['level'] ?? '') === 'denied'
@@ -279,7 +359,7 @@ $forcedDeniedCount = count(array_filter(
 
 if ($trace['fallback']['attempted'] && $topics !== []) {
     $trace['status'] = 'fallback_succeeded';
-} elseif ($promptEntryCount > 0 || $forcedCount > 0 || $forcedDeniedCount > 0) {
+} elseif ($promptEntryCount > 0 || $forcedCount > 0 || $forcedDeniedCount > 0 || $vocabularyContext!==null) {
     $trace['status'] = 'grounded';
 } elseif ($trace['fallback']['attempted']) {
     $trace['status'] = isset($trace['fallback']['error']) ? 'fallback_failed' : 'fallback_unresolved';
@@ -292,11 +372,11 @@ if ($trace['fallback']['attempted'] && $topics !== []) {
 }
 
 $trace['elapsed_ms'] = round((hrtime(true) - $worldKnowledgeStarted) / 1_000_000, 3);
-$articleXml = trim(strval($GLOBALS['WORLDKNOWLEDGE_HINT'] ?? ''));
+$articleXml = trim(strval(\Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT') ?? ''));
 if ($articleXml !== '') {
     $status = htmlspecialchars(strval($trace['status']), ENT_QUOTES | ENT_XML1, 'UTF-8');
-    $GLOBALS['WORLDKNOWLEDGE_HINT'] = '<oghma contract="oghma-parity-v1" status="' . $status . '">' . "\n"
-        . $articleXml . "\n</oghma>";
-    $trace['prompt_hash'] = hash('sha256', $GLOBALS['WORLDKNOWLEDGE_HINT']);
+    \Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', '<oghma contract="oghma-parity-v1" status="' . $status . '">' . "\n"
+        . $articleXml . "\n</oghma>");
+    $trace['prompt_hash'] = hash('sha256', \Synth\Bootstrap::config('WORLDKNOWLEDGE_HINT'));
 }
 synthWorldKnowledgeRecordAudit($db, $trace);

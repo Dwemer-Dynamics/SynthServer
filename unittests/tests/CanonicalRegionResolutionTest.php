@@ -47,6 +47,26 @@ final class CanonicalRegionTestDbAdapter
         pg_close($connection);
         return $escaped;
     }
+
+    private ?\PgSql\Connection $session = null;
+
+    /** The persistent connection the DAO statements of the code under test run on (the shared-session contract). */
+    public function getCatalogueSqlConnection(): \PgSql\Connection
+    {
+        return $this->session ??= $this->connect();
+    }
+
+    public function GetLastError(): string
+    {
+        return pg_last_error($this->getCatalogueSqlConnection());
+    }
+
+    public function execQuery(string $sql, array $parameters = [])
+    {
+        $connection = $this->getCatalogueSqlConnection();
+
+        return $parameters === [] ? @pg_query($connection, $sql) : @pg_query_params($connection, $sql, $parameters);
+    }
 }
 
 final class CanonicalRegionResolutionTest extends DatabaseTestCase
@@ -87,7 +107,7 @@ final class CanonicalRegionResolutionTest extends DatabaseTestCase
         $this->assertNotFalse($connection);
         pg_query_params(
             $connection,
-            "INSERT INTO locations (name, formid, worldspace) VALUES ($1, $2, $3)",
+            "INSERT INTO core_location_legacy (name, formid, worldspace) VALUES ($1, $2, $3)",
             [$name, $formId, $worldspace]
         );
         pg_close($connection);
@@ -105,7 +125,7 @@ final class CanonicalRegionResolutionTest extends DatabaseTestCase
         ], JSON_UNESCAPED_SLASHES);
         pg_query_params(
             $connection,
-            "INSERT INTO eventlog (ts, gamets, type, data, sess, localts, people, location, party)
+            "INSERT INTO core_context_event (ts, gamets, type, data, sess, localts, people, location, party)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             ["0", (string) $gameTs, "world_context", $contextData ?? "world context: {$location}", "synth", $localTs, "|The Narrator|", $location, $payload]
         );

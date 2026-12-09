@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'POST') {
@@ -9,7 +10,6 @@ if ($method === 'POST') {
  $startTime = microtime(true);
 
  error_reporting(E_ALL);
- ini_set('display_errors', 1);
 
  $enginePath = dirname((__FILE__)) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php";
@@ -24,16 +24,12 @@ if ($method === 'POST') {
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
 
- $GLOBALS["ENGINE_PATH"] = $enginePath;
+ \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
- $db = $GLOBALS["db"];
+ $db = \Synth\Bootstrap::db();
 
- require_once $enginePath . "lib/core/npc_master.class.php";
- require_once $enginePath . "lib/core/api_badge.class.php";
- require_once $enginePath . "lib/core/core_profiles.class.php";
- require_once $enginePath . "lib/core/llm_connector.class.php";
-
- $apiBadge = new ApiBadge();
+ 
+$apiBadge = new ApiBadge();
  $apiKeyData = $apiBadge->getByLabel("replicate");
 
  $api_key = $apiKeyData["api_key"];
@@ -62,7 +58,7 @@ if ($method === 'POST') {
  if (preg_match('/^[0-9A-F]{8}$/i', $filename)) {
  $refid = strtoupper($filename); // Normalize to uppercase if needed
 
- $npcData = $db->fetchOne("SELECT gender, race FROM core_npc_master WHERE refid = '$refid'");
+ $npcData = \Synth\Core\DbManager\Dao\NpcDao::current($db)->genderAndRaceByRefid($refid);
 
  if ($npcData) {
  $gender = $npcData['gender'];
@@ -124,7 +120,7 @@ if ($method === 'POST') {
 // Decodificar JSON
  $responseData = json_decode($output, true);
 
- error_log(print_r($responseData, true));
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_convert_style_replicate', print_r($responseData, true));
 
     $filename = $enginePath . "data" . DIRECTORY_SEPARATOR . "pictures" . DIRECTORY_SEPARATOR . "gallery" . DIRECTORY_SEPARATOR . uniqid('image_repli_', true) . '.png';
  copy($responseData["output"], $filename);

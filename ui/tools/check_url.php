@@ -1,5 +1,8 @@
 <?php
 
+// Outbound URL probe: refuse cross-origin callers before any request is made.
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'management_request_guard.php';
+
 $json = file_get_contents('php://input');
 $data = json_decode($json, true);
 
@@ -19,7 +22,6 @@ if ($regexpVal == 0) {
     ];
 
     $context = stream_context_create($options);
-    ini_set('display_errors', 1);
     error_reporting(E_ALL);
     ob_start();
     $file_headers = get_headers($file, false, $context);

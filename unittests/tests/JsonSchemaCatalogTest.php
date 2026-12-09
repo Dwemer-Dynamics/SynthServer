@@ -11,6 +11,49 @@ require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'
 
 final class JsonSchemaCatalogTest extends TestCase
 {
+    public function testCompanionCombatEvidenceAndCurrentSpeakerAreRequired(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/player_reaction.php';
+        $root=dirname(__DIR__,2);
+        $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/player-combat-end-participants.json'),true);
+        $this->assertSame($event,synth_protocol_validate_event($event));
+        $transition=$event['payload']['player_event'];
+        $target=$event['payload']['player_event']['participants'][0];
+        $state=['actor'=>$target,'teammate'=>true,'alive'=>true,'disabled'=>false,'in_combat'=>false,
+            'hostile_to_player'=>false,'talking_to_player'=>false,'life_state'=>'alive','posture'=>'normal'];
+        $context=['target'=>$target,'payload'=>['audience'=>[$target],'actor_states'=>[$state]]];
+        $this->assertTrue(synthCompanionCommentSpeakerAvailable($context,$transition['participants']));
+        $this->assertFalse(synthCompanionCommentSpeakerAvailable($context,[]));
+        foreach (['teammate'=>false,'wait_held'=>true,'alive'=>false,'disabled'=>true,'in_combat'=>true] as $key=>$value) {
+            $bad=$context;$bad['payload']['actor_states'][0][$key]=$value;
+            $this->assertFalse(synthCompanionCommentSpeakerAvailable($bad,$transition['participants']),$key);
+        }
+        $bad=$context;$bad['target']['playthrough_id']='another-save';
+        $this->assertFalse(synthCompanionCommentSpeakerAvailable($bad,$transition['participants']));
+        $prompts=[];
+        synthApplyPlayerReactionPrompt($prompts,['kind'=>'combat_end','companion'=>true,'text'=>'Recorded combat ended.'],'');
+        $this->assertStringContainsString('Do not assume victory',$prompts['combatend']['cue'][0]);
+        $this->assertSame(['Recorded combat ended.'],$prompts['combatend']['player_request']);
+        $saved=$GLOBALS['SYNTH_REQUEST_EVENT']??null;
+        try {
+            foreach (['flat','vr'] as $lane) foreach ([false,true] as $complete) {
+                $caps=['context.player_events','dialogue.player_reactions','dialogue.companion_combat_comments'];
+                $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['type'=>'init','protocol_version'=>2,'runtime_variant'=>$lane,
+                    'generation'=>1,'request_id'=>'companion-init','turn_id'=>'companion-turn',
+                    'capabilities'=>$complete?$caps:array_slice($caps,1)]];
+                $lines=explode("\n",trim(synth_protocol_encode_ack('init_accepted')));
+                $this->assertSame($lane==='flat'&&$complete,json_decode($lines[1],true)['payload']['companion_combat_comments']??false);
+            }
+        } finally {
+            if ($saved===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']); else $GLOBALS['SYNTH_REQUEST_EVENT']=$saved;
+        }
+        foreach (glob($root.'/protocol/v2/fixtures/invalid/companion-combat-comment-*.json') as $file) {
+            $script='require '.var_export($root.'/lib/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($file,true).'),true)); echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+            $this->assertStringNotContainsString('ACCEPTED',$output,basename($file));
+        }
+    }
+
     public function testFreshRechatSceneKeepsSeparateParentOwnership(): void
     {
         require_once dirname(__DIR__,2).'/lib/request.php';
@@ -73,7 +116,7 @@ final class JsonSchemaCatalogTest extends TestCase
         $halt['type'] = 'halt';
         $halt['payload'] = new stdClass();
         $this->assertSame($halt, synth_protocol_validate_event($halt));
-        foreach (['STANDARD','WHISPER','CLOSE','SHOUT','NARRATOR','DIRECTOR','INJECTION_LOG','INJECTION_CHAT','CHEATMODE'] as $mode) {
+        foreach (['STANDARD','WHISPER','CLOSE','SHOUT','NARRATOR','DIRECTOR','INJECTION_LOG','INJECTION_CHAT','CHEATMODE','AUTOCHAT'] as $mode) {
             $event = $base;
             $event['type'] = 'input_text';
             $event['context_sequence'] = 1;
@@ -88,19 +131,81 @@ final class JsonSchemaCatalogTest extends TestCase
                 else $GLOBALS['SYNTH_REQUEST_EVENT'] = $previous;
             }
         }
-        foreach ([['mode','AUTOCHAT'],['model_slot','0'],['model_slot','5'],['status','extra'],['shell','command'],['mode',[]]] as [$key,$value])
+        $this->assertTrue(synth_control_valid_change('mode','AUTOCHAT'));
+        // Auto Chat is a mode, never a new shorthand or a lower-case alias.
+        foreach ([['mode','autochat'],['mode','AUTO_CHAT'],['mode','TALK'],['model_slot','0'],['model_slot','5'],['status','extra'],['shell','command'],['mode',[]]] as [$key,$value])
             $this->assertFalse(synth_control_valid_change($key,$value));
         foreach (['missing-capability','unknown-field','unknown-mode','v1'] as $case) {
             $event = $base;
             if ($case === 'missing-capability') $event['capabilities'] = [];
             if ($case === 'unknown-field') $event['payload']['extra'] = true;
-            if ($case === 'unknown-mode') $event['payload'] = ['setting'=>'mode','value'=>'AUTOCHAT'];
+            if ($case === 'unknown-mode') $event['payload'] = ['setting'=>'mode','value'=>'AUTO_CHAT'];
             if ($case === 'v1') { $event['schema']='synth.event.v1'; $event['protocol_version']=1; unset($event['context_sequence']); }
             $script = 'require '.var_export(dirname(__DIR__,2).'/lib/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
             $output = strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
             $this->assertStringNotContainsString('ACCEPTED',$output,$case);
         }
     }
+
+    // Everyone is a paired, negotiated public audience on ordinary input only; Normal and older clients are unchanged.
+    public function testEveryoneAudienceIsExplicitPairedAndNegotiated(): void
+    {
+        $root=dirname(__DIR__,2);
+        require_once $root.'/lib/request.php';
+        require_once $root.'/lib/synth_control.php';
+        $fixture=static fn(string $name): array=>json_decode(file_get_contents($root.'/protocol/v2/fixtures/'.$name),true,flags:JSON_THROW_ON_ERROR);
+        $text=$fixture('valid/input-text-everyone.json');
+        $control=$fixture('valid/control-audience.json');
+        $this->assertSame($text,synth_protocol_validate_event($text));
+        $this->assertSame($control,synth_protocol_validate_event($control));
+        $this->assertSame('everyone',synth_protocol_validate_event($fixture('valid/input-audio-everyone.json'))['payload']['audience_intent']);
+        $this->assertTrue(synth_control_everyone_input($text));
+        $this->assertTrue(synth_control_valid_change('audience','normal'));
+        $this->assertFalse(synth_control_valid_change('audience','redirected'));
+        // Mode writers exclusive, Everyone and audience preference shared, everything else takes no gate.
+        $status=$fixture('valid/control-status.json');
+        $mode=$status;$mode['payload']=['setting'=>'mode','value'=>'WHISPER'];
+        $autoChat=$status;$autoChat['payload']=['setting'=>'mode','value'=>'AUTOCHAT'];
+        // Selecting Auto Chat is a global mode write: it takes the exclusive gate that resets a stale Everyone.
+        $this->assertTrue(synth_control_audience_gate($autoChat));
+        $normal=$text;unset($normal['payload']['audience_intent'],$normal['payload']['audience_reset_epoch']);
+        $this->assertSame([true,false,false,null,null],array_map('synth_control_audience_gate',[$mode,$control,$text,$status,$normal]));
+        $this->assertFalse(synth_control_everyone_input($normal));
+        $cases=array_map(static fn($file)=>json_decode(file_get_contents($file),true),
+            array_merge(glob($root.'/protocol/v2/fixtures/invalid/input-text-everyone-*.json'),
+                glob($root.'/protocol/v2/fixtures/invalid/control-audience-*.json')));
+        $bad=$text;$bad['capabilities']=['dialogue.text','control.menu'];$cases[]=$bad;
+        $bad=$text;$bad['context_sequence']=0;$cases[]=$bad;
+        $bad=$text;$bad['payload']['audience_reset_epoch']=-1;$cases[]=$bad;
+        // Auto Chat answers only its selected target; it can never broadcast.
+        $bad=$text;$bad['payload']['control']['mode']='AUTOCHAT';$cases[]=$bad;
+        $bad=$text;$bad['schema']='synth.event.v1';$bad['protocol_version']=1;unset($bad['context_sequence'],$bad['payload']['control']);$cases[]=$bad;
+        foreach ($cases as $index=>$event) {
+            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+            $this->assertStringNotContainsString('ACCEPTED',$output,'case '.$index);
+        }
+        // Only a negotiated init or control_state carries the closed object; malformed values are never emitted.
+        $audience=['intent'=>'everyone','reset_epoch'=>3];
+        $init=$fixture('valid/init-flat.json');
+        $saved=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
+        try {
+            $ack=static function (array $event, string $code, array $detail): array {
+                $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];
+                return json_decode(explode("\n",synth_protocol_encode_ack($code,$detail))[1],true)['payload'];
+            };
+            $expected=json_decode(explode("\n",file_get_contents($root.'/protocol/v2/fixtures/valid/response-control-audience.ndjson'))[1],true)['payload'];
+            $this->assertSame($expected,$ack($control,'control_state',['detail'=>'STANDARD|1','control_audience'=>$audience]));
+            $this->assertArrayNotHasKey('control_audience',$ack($status,'control_state',['detail'=>'STANDARD|1','control_audience'=>$audience]));
+            $this->assertArrayNotHasKey('control_audience',$ack($control,'control_state',['control_audience'=>['intent'=>'everyone','reset_epoch'=>-1]]));
+            $this->assertArrayNotHasKey('control_audience',$ack($init,'init_accepted',['control_audience'=>$audience]));
+            $init['capabilities']=array_merge($init['capabilities'],['control.menu','dialogue.everyone']);
+            $this->assertSame(['intent'=>'normal','reset_epoch'=>4],$ack($init,'init_accepted',['control_audience'=>['intent'=>'normal','reset_epoch'=>4]])['control_audience']);
+        } finally {
+            if ($saved===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']); else $GLOBALS['SYNTH_REQUEST_EVENT']=$saved;
+        }
+    }
+
     public function testTransferReceiptsRequireTwoIndependentBoundedObservations(): void
     {
         require_once dirname(__DIR__,2).'/lib/request.php';
@@ -294,7 +399,54 @@ final class JsonSchemaCatalogTest extends TestCase
         $v2['$id']=$v1['$id'];$v2['title']=$v1['title'];
         $v2['properties']['actor']=$v1['properties']['actor'];
         $v2['properties']['inventory']['maxItems']=32;
-        $this->assertSame($v1,$v2,'The extended schema must preserve every other actor-state constraint.');
+        $this->assertSame(['$ref'=>'combat-target.schema.json'],$v2['properties']['combat_target']);
+        $this->assertSame(['type'=>'array','maxItems'=>8,'items'=>['$ref'=>'combat-contact.schema.json']],$v2['properties']['combat_contacts']);
+        $this->assertSame(['$ref'=>'enemy-awareness.schema.json'],$v2['properties']['enemy_awareness']);
+        $contactRules=array_values(array_filter($v2['allOf'],static fn(array $rule):bool=>
+            in_array('combat_contacts',$rule['if']['required'] ?? [],true)));
+        $this->assertSame([['if'=>['required'=>['combat_contacts']],
+            'then'=>['properties'=>['alive'=>['const'=>true],'disabled'=>['const'=>false],
+                'actor'=>['properties'=>['form_id'=>['not'=>['const'=>'0x00000014']]]]]]]],$contactRules);
+        $this->assertSame(['type'=>'boolean'],$v2['properties']['conversation_held']);
+        $holdRules=array_values(array_filter($v2['allOf'],static fn(array $rule):bool=>
+            in_array('conversation_held',$rule['if']['required'] ?? [],true)));
+        $this->assertSame([['if'=>['required'=>['conversation_held'],
+            'properties'=>['conversation_held'=>['const'=>true]]],
+            'then'=>['required'=>['life_state'],'properties'=>[
+                'life_state'=>['const'=>'restrained'],'alive'=>['const'=>true],'disabled'=>['const'=>false],
+                'actor'=>['properties'=>['form_id'=>['not'=>['const'=>'0x00000014']]]]]]]],$holdRules);
+        $this->assertSame(['type'=>'boolean'],$v2['properties']['wait_held']);
+        $waitRules=array_values(array_filter($v2['allOf'],static fn(array $rule):bool=>
+            ($rule['if']['required'] ?? [])===['wait_held']));
+        $this->assertSame([['if'=>['required'=>['wait_held'],'properties'=>['wait_held'=>['const'=>true]]],
+            'then'=>['properties'=>['life_state'=>['enum'=>['alive','restrained']],
+                'alive'=>['const'=>true],'disabled'=>['const'=>false],
+                'actor'=>['properties'=>['form_id'=>['not'=>['pattern'=>'^0x0{6}14$']]]]]]]],$waitRules);
+        $this->assertSame(['strength','perception','endurance','charisma','intelligence','agility','luck'],
+            $v2['properties']['actor_stats']['properties']['special']['required']);
+        unset($v2['properties']['actor_stats'],$v2['properties']['actor_condition'],$v2['$defs']['special_value'],$v2['$defs']['condition_entry'],$v2['$defs']['condition_effect']);
+        if (($v2['$defs'] ?? null)===[]) unset($v2['$defs']);
+        unset($v2['properties']['combat_target'],$v2['properties']['combat_contacts'],$v2['properties']['enemy_awareness'],$v2['properties']['conversation_held'],$v2['properties']['wait_held']);
+        $v2['allOf']=array_values(array_filter($v2['allOf'], static fn(array $rule): bool =>
+            array_intersect(['combat_target','combat_contacts','enemy_awareness','conversation_held','wait_held'],$rule['if']['required'] ?? [])===[]));
+        $this->assertSame($v1,$v2,'The negotiated observations must preserve all other legacy actor-state constraints.');
+    }
+
+    public function testWaitObservationFixturesExerciseNativeAdmissionBoundaries(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/request.php';
+        $root=dirname(__DIR__,2);
+        foreach(['context-wait-held.json','context-wait-released.json'] as $name) {
+            $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/'.$name),true,flags:JSON_THROW_ON_ERROR);
+            $this->assertSame($event,synth_protocol_validate_event($event));
+        }
+        foreach(glob($root.'/protocol/v2/fixtures/invalid/context-wait-*.json') as $invalid) {
+            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_event(json_decode(file_get_contents('
+                .var_export($invalid,true).'),true));echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+            $this->assertStringNotContainsString('ACCEPTED',$output,basename($invalid));
+            $this->assertFalse(json_decode($output,true)['ok']??true,basename($invalid));
+        }
     }
 
     public function testPlayerReactionContractAndGroundedPromptPreservePolicy(): void
@@ -341,6 +493,8 @@ final class JsonSchemaCatalogTest extends TestCase
             public function escapeLiteral($value): string { return "'unit-owner'"; }
             public function fetchOne($query): array { return ['context_payload'=>$this->payload]; }
         };
+        require_once __DIR__.'/DaoTestDoubles.php';
+        DaoTestDoubles::originalContextFrom($db);
         $previous=$GLOBALS['SYNTH_REQUEST_EVENT']??null;
         try {
             $reader=array_replace($event,['type'=>'input_text','context_sequence'=>1,'payload'=>['text'=>'Hello']]);
@@ -353,6 +507,7 @@ final class JsonSchemaCatalogTest extends TestCase
             $this->assertArrayNotHasKey('actor_events',json_decode($request[3],true));
             $this->assertStringNotContainsString('0x00009999',$request[3]);
         } finally {
+            \Synth\Core\DbManager\Dao\RuntimeContextDao::inject(null);
             if ($previous===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']);
             else $GLOBALS['SYNTH_REQUEST_EVENT']=$previous;
         }
@@ -840,9 +995,12 @@ final class JsonSchemaCatalogTest extends TestCase
             $this->assertFalse(generateFollowerDiary('The Narrator',[],'manual_narrator'));
             $this->assertSame(0,$db->reads,'Native diary must stop before legacy lookup or provider work.');
             $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>1]];
+            require_once __DIR__.'/DaoTestDoubles.php';
+            DaoTestDoubles::latestDiaryFrom($db);
             $this->assertStringContainsString('Legacy &lt;entry&gt;',synthBuildLatestDiaryContextBlock('Piper',$profile));
             $this->assertSame(1,$db->reads,'Explicit legacy diary lookup must remain available.');
         } finally {
+            if (class_exists('DaoTestDoubles',false)) DaoTestDoubles::reset();
             foreach ($keys as $key) { if (array_key_exists($key,$previous)) $GLOBALS[$key]=$previous[$key];else unset($GLOBALS[$key]); }
         }
     }
@@ -865,6 +1023,15 @@ final class JsonSchemaCatalogTest extends TestCase
             try { synth_profile_validate_input(array_replace($input,$change),$owner,15,'npc');$this->fail('Invalid worker input accepted.'); }
             catch (LogicException|JsonException $error) { $this->assertNotSame('',$error->getMessage()); }
         }
+        // NPC selections never regenerate legacy expertise; one left empty is rejected before any prompt work.
+        require_once dirname(__DIR__,2).'/lib/synth_biography.php';
+        $this->assertSame(['personality','goals'],synth_biography_dynamic_npc_fields(['personality','skills','goals']));
+        $this->assertSame([],synth_biography_dynamic_npc_fields(['skills']));
+        $previous=$GLOBALS['SYNTH_NATIVE_PROFILE_INPUTS'] ?? null;
+        $GLOBALS['SYNTH_NATIVE_PROFILE_INPUTS']=['Piper'=>['fields'=>[]]];
+        try { synth_profile_prepare_fields('Piper',['skills'],'frozen');$this->fail('Skills-only NPC selection accepted.'); }
+        catch (LogicException $error) { $this->assertSame('Invalid native profile field selection.',$error->getMessage()); }
+        finally { if ($previous===null) unset($GLOBALS['SYNTH_NATIVE_PROFILE_INPUTS']);else $GLOBALS['SYNTH_NATIVE_PROFILE_INPUTS']=$previous; }
     }
 
     public function testNativeProfileFieldsAreBoundedAndPlayerPerspectiveIsExplicit(): void
@@ -901,6 +1068,9 @@ final class JsonSchemaCatalogTest extends TestCase
         };
         $event=['protocol_version'=>2,'session_id'=>'profile:test','generation'=>1,'context_sequence'=>1,
             'payload'=>['actors'=>[$identity],'include_narrator'=>false]];
+        require_once __DIR__.'/DaoTestDoubles.php';
+        DaoTestDoubles::linkedActorsFrom($db);
+        DaoTestDoubles::originalContextFrom($db);
         $this->assertSame(19,synth_profile_refresh_bindings($db,$event)['Piper']['npc_id']);
         $this->assertSame(1,$db->lookups);
         foreach (['form_id'=>'0x00000016','playthrough_id'=>'other:test','display_name'=>'Renamed'] as $key=>$value) {
@@ -909,6 +1079,7 @@ final class JsonSchemaCatalogTest extends TestCase
             catch(RuntimeException $error) { $this->assertSame('profile_refresh_actor_not_in_snapshot',$error->getMessage()); }
         }
         $this->assertSame(1,$db->lookups,'Unobserved actors must fail before profile lookup or identity creation.');
+        DaoTestDoubles::reset();
     }
 
     public function testVisualHistoryCannotBeWrittenOutsideCompletionTransaction(): void
@@ -925,8 +1096,12 @@ final class JsonSchemaCatalogTest extends TestCase
         $db=new class {
             public string $query='';
             public function escapeLiteral($value): string { return "'".str_replace("'","''",$value)."'"; }
-            public function fetchAll($query): array { $this->query=$query; return []; }
         };
+        // The reader hands its saved-history CTE to the DAO; the guards are asserted on that fragment.
+        \Synth\Core\DbManager\Dao\VisualContextDao::inject(new class($db) extends \Synth\Core\DbManager\Dao\VisualContextDao {
+            public function __construct(private object $fake) {}
+            public function savedHistory(string $visibleCte, string $location, string $worldspace, int $ttlMinutes): array { $this->fake->query=$visibleCte; return []; }
+        });
         $event=['protocol_version'=>2,'session_id'=>'visual:reader','generation'=>2,'context_sequence'=>3,'runtime_variant'=>'flat'];
         $this->assertSame([],synthVisualContextSavedHistory($db,$event,['location'=>'Sanctuary'],10));
         foreach (['native_history_scopes','h.id<=scope.cutoff','v.actor_identity_id=scope.reader_identity_id',
@@ -937,6 +1112,7 @@ final class JsonSchemaCatalogTest extends TestCase
         $db->query='';
         $this->assertSame([],synthVisualContextSavedHistory($db,array_replace($event,['protocol_version'=>1]),['location'=>'Sanctuary'],10));
         $this->assertSame('',$db->query);
+        \Synth\Core\DbManager\Dao\VisualContextDao::inject(null);
     }
 
     public function testNativeVisualCaptureRequiresExactSnapshotAndClosedReaction(): void
@@ -973,6 +1149,10 @@ final class JsonSchemaCatalogTest extends TestCase
             public function escapeLiteral($value): string { return "'".str_replace("'", "''", $value)."'"; }
             public function fetchOne($query): array { return $this->row; }
         };
+        \Synth\Core\DbManager\Dao\VisualContextDao::inject(new class($db) extends \Synth\Core\DbManager\Dao\VisualContextDao {
+            public function __construct(private object $fake) {}
+            public function findByCapture(string $captureId, bool $activeOnly = false): ?array { return $this->fake->row; }
+        });
         $db->row = ['metadata' => json_encode($capture), 'response_payload' => '{"ok":true}', 'description' => 'Exact captured scene'];
         $event = $capture;
         $event['payload'] = ['actor' => $capture['subject'], 'capture_id' => $capture['capture_id']];
@@ -989,7 +1169,11 @@ final class JsonSchemaCatalogTest extends TestCase
         }
         $db->row['response_payload'] = '{"ok":false}';
         $this->expectException(DomainException::class);
-        synth_visual_bound_capture($db, $event);
+        try {
+            synth_visual_bound_capture($db, $event);
+        } finally {
+            \Synth\Core\DbManager\Dao\VisualContextDao::inject(null);
+        }
     }
 
     public function testV2ResponseEchoesExactBindingWithoutChangingV1(): void
@@ -1108,6 +1292,43 @@ final class JsonSchemaCatalogTest extends TestCase
         synth_visual_validate_request($request);
     }
 
+    // Digital silence is a valid container but not usable speech: it never reaches the cache or a client.
+    public function testSilentSpeechWaveIsNotUsableAudio(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/speech_cache.php';
+        $wave = static fn(int $tag, int $bits, string $data): string => pack('a4Va4a4VvvVVvva4V', 'RIFF', 36 + strlen($data), 'WAVE',
+            'fmt ', 16, $tag, 1, 8000, 8000 * intdiv($bits, 8), intdiv($bits, 8), $bits, 'data', strlen($data)).$data;
+        $silent = [$wave(1, 16, str_repeat("\0", 4000)), $wave(1, 24, str_repeat("\0", 3000)), $wave(3, 32, str_repeat("\0", 4000)),
+            $wave(1, 8, str_repeat("€", 4000))];
+        $audible = [$wave(1, 16, str_repeat("\0", 3998)."\x01\0"), $wave(1, 16, "\0\0\0€"), $wave(1, 8, str_repeat("€", 3999).""),
+            $wave(1, 8, str_repeat("\0", 4000)), $wave(3, 32, "\0\0\0\0\0\0€?")];
+        foreach ($silent as $index => $bytes) {
+            $this->assertTrue(synth_media_is_wave($bytes), "container $index");
+            $this->assertTrue(synth_media_wave_is_silent($bytes), "silent $index");
+            $this->assertFalse(synth_speech_bytes_usable($bytes), "usable $index");
+        }
+        foreach ($audible as $index => $bytes) {
+            $this->assertFalse(synth_media_wave_is_silent($bytes), "audible $index");
+            $this->assertTrue(synth_speech_bytes_usable($bytes), "usable audible $index");
+        }
+        // Malformed input is never "silent"; it is simply unusable.
+        $this->assertFalse(synth_media_wave_is_silent('RIFF'));
+        $this->assertFalse(synth_speech_bytes_usable(''));
+        $path = tempnam(sys_get_temp_dir(), 'synth-silent-');
+        $claimed = $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] ?? null;
+        try {
+            $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] = false;
+            file_put_contents($path, $silent[0]);
+            $this->assertFalse(synth_speech_cache_valid($path));
+            file_put_contents($path, $audible[0]);
+            $this->assertTrue(synth_speech_cache_valid($path));
+        } finally {
+            unlink($path);
+            if ($claimed === null) unset($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']);
+            else $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] = $claimed;
+        }
+    }
+
     public function testNativeMediaBytesMustMatchTheirDeclaredContainer(): void
     {
         $wave = pack(
@@ -1125,7 +1346,7 @@ final class JsonSchemaCatalogTest extends TestCase
             16,
             'data',
             4
-        ).pack('vv', 0, 0);
+        ).pack('vv', 0, 3);
 
         $this->assertTrue(synth_media_is_wave($wave));
         synth_media_validate_bytes($wave, 'audio/wav');
@@ -1376,7 +1597,7 @@ PHP;
     {
         $root=dirname(__DIR__,2);
         $script='require '.var_export($root.'/lib/chat_helper_functions.php',true).'; '
-            .'require '.var_export($root.'/tts/tts-phpunit.php',true).'; '
+            .'require '.var_export($root.'/tests/Fixtures/tts-phpunit.php',true).'; '
             .'require '.var_export($root.'/tts/tts-pockettts.php',true).'; '
             .'$GLOBALS["SYNTH_TTS_DRIVERS"]["pockettts"]=static fn()=>"pocket-fixture"; '
             .'$out=[]; foreach (["phpunit","pockettts","phpunit"] as $driver) { '
@@ -1404,7 +1625,7 @@ foreach (['POCKETTTS','CHATTERBOX','XTTSFASTAPI'] as $provider) {
 $seen=[];
 // Stop after real adapter text preparation, before any transport/file/FFmpeg work.
 $GLOBALS['HOOKS']['XTTS_TEXTMODIFIER']=[static function($text) use (&$seen) {
-    $seen[]=[$GLOBALS['TTSFUNCTION'],$text,basename((new ReflectionFunction($GLOBALS['TTS_IN_USE']))->getFileName())];
+    $seen[]=[$GLOBALS['TTSFUNCTION'],$text,basename((new ReflectionClass((new ReflectionFunction($GLOBALS['TTS_IN_USE']))->getStaticVariables()['provider']))->getFileName())];
     throw new RuntimeException('fixture-before-transport');
 }];
 foreach ($order as $driver) {
@@ -1415,7 +1636,8 @@ foreach ($order as $driver) {
 echo json_encode($seen);
 PHP;
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
-            $expected=array_map(static fn($driver)=>[$driver,'å','tts-'.$driver.'.php'],$order);
+            $files=['pockettts'=>'PocketTtsDriver.php','chatterbox'=>'ChatterboxDriver.php','xtts-fastapi'=>'XttsFastApiDriver.php'];
+            $expected=array_map(static fn($driver)=>[$driver,'å',$files[$driver]],$order);
             $this->assertSame($expected,json_decode($output,true,flags:JSON_THROW_ON_ERROR),implode(' -> ',$order));
         }
     }
@@ -1480,7 +1702,7 @@ PHP;
 
     public function testPlannedCloneFailuresUseOnlyCapturedFallbackAndEndpoint(): void
     {
-        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/chat_helper_functions.php"; require $root."/lib/synth_tts_plan.php"; '. <<<'PHP'
+        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/chat_helper_functions.php"; require $root."/lib/autoload.php"; require $root."/lib/synth_tts_plan.php"; '. <<<'PHP'
 class FailedSpeechFixtureStream {
     public $context;
     public function stream_open($path,$mode,$options,&$opened_path) {
@@ -1710,7 +1932,7 @@ PHP;
 
     public function testCloudRemoteIdentityIsCapturedAndPaginationIsBounded(): void
     {
-        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/synth_tts_plan.php"; '
+        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/autoload.php"; require $root."/lib/synth_tts_plan.php"; '
             .'require $root."/tts/tts-cartesia.php"; require $root."/tts/tts-inworld.php"; '. <<<'PHP'
 class RemoteIdentityFixture {
     public $context; private string $body=''; private int $position=0;
@@ -1728,7 +1950,12 @@ class RemoteIdentityFixture {
 }
 function curl_exec($handle) { $GLOBALS['requests'][]=['fixture-curl-failure',60]; return false; }
 stream_wrapper_unregister('https'); stream_wrapper_register('https',RemoteIdentityFixture::class);
-$GLOBALS['db']=new class { public int $reads=0; public int $writes=0; public string $id=''; public function escape($value) { return $value; } public function fetchOne($sql) { ++$this->reads; if(!str_starts_with($sql,'SELECT value FROM conf_opts')) throw new LogicException('Unexpected SQL'); return ['value'=>$this->id]; } public function execQuery($sql) { ++$this->writes; throw new LogicException('Unexpected cache mutation'); } };
+$GLOBALS['db']=new class { public int $reads=0; public int $writes=0; public string $id=''; public function escape($value) { return $value; } };
+\Synth\Managers\ConfigManager\ConfigManager::inject(new class extends \Synth\Managers\ConfigManager\ConfigManager { public function __construct() {}
+    public function get(string $scope,string $key,?string $default=null): ?string { ++$GLOBALS['db']->reads; return $GLOBALS['db']->id; }
+    public function set(string $scope,string $key,mixed $value,?string $description=null): bool { ++$GLOBALS['db']->writes; throw new LogicException('Unexpected cache mutation'); }
+    public function delete(string $scope,string $key): bool { ++$GLOBALS['db']->writes; throw new LogicException('Unexpected cache mutation'); }
+    public function getByPrefix(string $scope,string $prefix,?int $limit=null): array { throw new LogicException('Unexpected prefix read'); } });
 $results=[]; $bounds=[];
 foreach(['cartesia'=>'Cartesia','inworld'=>'Inworld'] as $driver=>$title) {
     $create='getOrCreate'.$title.'Voice'; $list=$driver==='cartesia'?'listExistingCartesiaVoices':'listExistingInworldWorkspaceVoices';
@@ -1790,9 +2017,12 @@ PHP;
 
     public function testCloudSpeechConfigAndVoiceCachesStayBoundToCapturedCredentials(): void
     {
-        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/synth_tts_plan.php"; '
+        $script='$root='.var_export(dirname(__DIR__,2),true).'; require $root."/lib/autoload.php"; require $root."/lib/synth_tts_plan.php"; '
             .'require $root."/tts/tts-cartesia.php"; require $root."/tts/tts-inworld.php"; '. <<<'PHP'
-$GLOBALS['db']=new class { public int $reads=0; public function escape($value) { return $value; } public function fetchOne($sql) { if(str_starts_with($sql,'SELECT value FROM conf_opts')) return ['value'=>'fixture-captured-remote']; ++$this->reads; throw new RuntimeException('Unplanned settings read'); } public function fetchAll($sql) { return $this->fetchOne($sql); } };
+$GLOBALS['db']=new class { public int $reads=0; public function escape($value) { return $value; } };
+\Synth\Managers\ConfigManager\ConfigManager::inject(new class extends \Synth\Managers\ConfigManager\ConfigManager { public function __construct() {}
+    public function get(string $scope,string $key,?string $default=null): ?string { return 'fixture-captured-remote'; }
+    public function getByPrefix(string $scope,string $prefix,?int $limit=null): array { ++$GLOBALS['db']->reads; throw new RuntimeException('Unplanned settings read'); } });
 $rows=[]; $scopes=[];
 foreach(['cartesia'=>'Cartesia','inworld'=>'Inworld'] as $driver=>$title) {
     $getter='get'.$title.'ActiveConfig'; $resolver='resolve'.$title.'ConnectorRow'; $hydrate='hydrate'.$title.'ConnectorGlobals';
@@ -1810,10 +2040,10 @@ foreach(['cartesia'=>'Cartesia','inworld'=>'Inworld'] as $driver=>$title) {
         $rows[]=[$driver,$case,$config,$GLOBALS['SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID'],$GLOBALS['TTS'][strtoupper($driver)]['API_KEY']];
     }
     $prefix='get'.$title.'VoiceCachePrefix'; $remote='get'.$title.'RemoteVoicesCacheKey';
-    $one=['connector_id'=>71,'api_badge_id'=>1,'api_key'=>'fixture-key-one','workspace'=>'workspace-A'];
+    $one=['connector_id'=>71,'api_key_id'=>'11111111-1111-4111-8111-111111111111','api_key'=>'fixture-key-one','workspace'=>'workspace-A'];
     $two=array_replace($one,['api_key'=>'fixture-key-two']);
     $scopes[$driver]=[$prefix($one),$prefix($two),$remote($one),$remote($two),
-        $prefix(array_replace($one,['connector_id'=>72])),$prefix(array_replace($one,['api_badge_id'=>2])),
+        $prefix(array_replace($one,['connector_id'=>72])),$prefix(array_replace($one,['api_key_id'=>'22222222-2222-4222-8222-222222222222'])),
         $prefix(array_replace($one,['workspace'=>'workspace-B']))];
     $GLOBALS['SYNTH_ACTIVE_TTS_PLAN']=['inputs'=>['TTSFUNCTION'=>'wrong-provider']];
     try { $getter(); throw new LogicException('Provider mismatch accepted'); }
@@ -2057,5 +2287,83 @@ PHP;
         $this->assertSame('response_start', $decoded[0]['type']);
         $this->assertSame('response_end', $decoded[1]['type']);
         $this->assertSame('complete', $decoded[1]['payload']['status']);
+    }
+
+    public function testLocationCatalogFixturesAreValidatedReviewedAndAcknowledged(): void
+    {
+        $root=dirname(__DIR__,2);
+        foreach (['batch','upsert'] as $mode) {
+            $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/location-catalog-'.$mode.'.json'),true,flags:JSON_THROW_ON_ERROR);
+            $this->assertSame($event,synth_protocol_validate_event($event));
+            $review=\Synth\Managers\LocationManager\LocationCatalog::review($event['payload']);
+            $this->assertSame([],$review['refused']);
+            $this->assertSame(count($event['payload']['locations']),$review['valid']);
+        }
+        $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/location-catalog-batch.json'),true,flags:JSON_THROW_ON_ERROR);
+        $this->assertSame(3,\Synth\Managers\LocationManager\LocationCatalog::review($event['payload'])['markers']);
+        // A repeated location, a self parent and a repeated marker are refused one by one; the others still count.
+        $payload=$event['payload'];
+        $payload['locations'][]=$payload['locations'][0];
+        $self=$payload['locations'][1];$self['ref']['local_form_id']='0x00AAAA';$self['parent_ref']=$self['ref'];$payload['locations'][]=$self;
+        $twice=$payload['locations'][0];$twice['ref']['local_form_id']='0x00BBBB';$twice['markers'][]=$twice['markers'][0];$payload['locations'][]=$twice;
+        $review=\Synth\Managers\LocationManager\LocationCatalog::review($payload);
+        $this->assertSame([['index'=>2,'reason'=>'duplicate_ref'],['index'=>3,'reason'=>'self_parent'],['index'=>4,'reason'=>'duplicate_marker']],$review['refused']);
+        $this->assertSame(2,$review['valid']);
+        $this->assertLessThanOrEqual(1024,strlen(\Synth\Managers\LocationManager\LocationCatalog::detail($review)));
+        $this->assertFalse(json_decode(\Synth\Managers\LocationManager\LocationCatalog::detail($review),true)['stored']);
+        // The init flag is withheld until the catalog is stored, whatever the lane or the capability.
+        $this->assertFalse(\Synth\Managers\LocationManager\LocationCatalog::STORES);
+        $saved=$GLOBALS['SYNTH_REQUEST_EVENT']??null;
+        try {
+            foreach (['flat','vr'] as $lane) foreach ([false,true] as $granted) {
+                $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['type'=>'init','protocol_version'=>2,'runtime_variant'=>$lane,'generation'=>1,
+                    'request_id'=>'locations-init','turn_id'=>'locations-turn','capabilities'=>$granted?['world.location_catalog']:[]]];
+                $lines=explode("
+",trim(synth_protocol_encode_ack('init_accepted')));
+                $this->assertFalse(json_decode($lines[1],true)['payload']['location_catalog']??false,$lane.($granted?' granted':''));
+            }
+        } finally {
+            if ($saved===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']); else $GLOBALS['SYNTH_REQUEST_EVENT']=$saved;
+        }
+        // Shape violations refuse the whole request.
+        $files=glob($root.'/protocol/v2/fixtures/invalid/location-catalog-*.json');
+        $this->assertGreaterThanOrEqual(12,count($files));
+        foreach ($files as $file) {
+            $script='require '.var_export($root.'/lib/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($file,true).'),true)); echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+            $this->assertStringNotContainsString('ACCEPTED',$output,basename($file));
+            $this->assertMatchesRegularExpression('/"ok":false.*"code":"(invalid_payload|invalid_context_binding|invalid_envelope)"/',$output,basename($file));
+        }
+        // Plugin suffixes match without regard to case, as in every other plugin check.
+        $upper=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/location-catalog-upsert-uppercase-plugin.json'),true,flags:JSON_THROW_ON_ERROR);
+        $this->assertSame($upper,synth_protocol_validate_event($upper));
+        $control=$event;$control['payload']['locations'][0]['name']="BadName";
+        $controlFile=tempnam(sys_get_temp_dir(),'locctl');
+        file_put_contents($controlFile,json_encode($control,JSON_THROW_ON_ERROR));
+        try {
+            $script='require '.var_export($root.'/lib/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($controlFile,true).'),true)); echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+        } finally { @unlink($controlFile); }
+        $this->assertStringContainsString('invalid_text',$output);
+    }
+
+    public function testSaveCreatedEventIsValidatedAndRecordedThroughTheSessionManager(): void
+    {
+        $root=dirname(__DIR__,2);
+        require_once $root.'/lib/request.php';
+        $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/save-created.json'),true,flags:JSON_THROW_ON_ERROR);
+        $this->assertSame($event,synth_protocol_validate_event($event));
+        $sessions=new \Synth\Managers\SessionManager(new \Synth\Managers\SaveState(new \Synth\Core\SaveRepository(null)));
+        $this->assertSame(['playthrough_id'=>'playthrough-001','session_id'=>$event['session_id'],'generation'=>$event['generation']],$sessions->saveCreated($event));
+        $files=glob($root.'/protocol/v2/fixtures/invalid/save-created-*.json');
+        $this->assertCount(4,$files);
+        foreach ($files as $file) {
+            $script='require '.var_export($root.'/lib/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($file,true).'),true)); echo "ACCEPTED";';
+            $output=strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
+            $this->assertStringNotContainsString('ACCEPTED',$output,basename($file));
+        }
+        $ungranted=$event;$ungranted['capabilities']=[];
+        $this->expectException(\DomainException::class);
+        $sessions->saveCreated($ungranted);
     }
 }

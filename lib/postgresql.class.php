@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/autoload.php";
 require_once("logger.php");
 
 if (class_exists('sql', false)) {
@@ -12,7 +13,11 @@ class sql
     private $connString = "";
     private $debug_level = 3; // 0 = quiet .. 3=use timer .. 5 = verbose
 
-    public function __construct()
+    /**
+     * @param ?array $settings explicit SYNTH_DB_* configuration in place of runtime globals (environment still wins).
+     * Sensitive: extract_caller() logs call arguments, and this one holds the database password.
+     */
+    public function __construct(#[\SensitiveParameter] private ?array $settings = null)
     {
         if (!function_exists('pg_connect')) {
             throw new \RuntimeException("PHP PostgreSQL extension is not loaded; pg_connect() is unavailable.");
@@ -25,13 +30,13 @@ class sql
 
         if (!self::$link || self::$link === false) {
             Logger::error("SQL: connection init failed. " . $this->extract_caller() );
-            die("SQL: Error in connection.");
+            $this->connectionFailed("SQL: Error in connection.");
         }
 
         $stat = pg_connection_status(self::$link);
         if ((!isset($stat)) || ($stat !== PGSQL_CONNECTION_OK)) {
             Logger::error("SQL: connection init FAILED [$stat] " . $this->extract_caller() );
-            die("SQL: Error in connection.");
+            $this->connectionFailed("SQL: Error in connection.");
         }
 
         $this->applySearchPath();
@@ -44,8 +49,17 @@ class sql
     {
         if (!self::$link || @pg_query(self::$link, "SET search_path TO synth, synth_meta, public") === false) {
             Logger::error("SQL: could not configure Synthserver search path. " . $this->extract_caller());
-            die("SQL: Error configuring connection.");
+            $this->connectionFailed("SQL: Error configuring connection.");
         }
+    }
+
+    // Legacy (runtime-global) callers keep the historical exit, on the first connect and on a reconnect. An explicit
+    // configuration (the v2 composition root, synthRuntimeConnectDatabase) gets an exception, so its caller answers
+    // with the sanitized failure response instead of plaintext.
+    private function connectionFailed(string $message): never
+    {
+        if ($this->settings !== null) throw new \RuntimeException($message);
+        die($message);
     }
 
     private function readConnectionSetting(string $envName, string $globalName, string $default): string
@@ -55,8 +69,9 @@ class sql
             return trim(strval($envValue));
         }
 
-        if (isset($GLOBALS[$globalName]) && trim(strval($GLOBALS[$globalName])) !== '') {
-            return trim(strval($GLOBALS[$globalName]));
+        $settings = $this->settings ?? $GLOBALS;
+        if (isset($settings[$globalName]) && trim(strval($settings[$globalName])) !== '') {
+            return trim(strval($settings[$globalName]));
         }
 
         return $default;
@@ -69,14 +84,19 @@ class sql
         $user = $this->readConnectionSetting('SYNTH_DB_USER', 'SYNTH_DB_USER', 'dwemer');
         $password = $this->readConnectionSetting('SYNTH_DB_PASSWORD', 'SYNTH_DB_PASSWORD', 'dwemer');
         $connectTimeout = $this->readConnectionSetting('SYNTH_DB_CONNECT_TIMEOUT', 'SYNTH_DB_CONNECT_TIMEOUT', '90');
+        // No configured SYNTH_DB_PORT leaves the port to libpq (PGPORT, then 5432).
+        $port = $this->readConnectionSetting('SYNTH_DB_PORT', 'SYNTH_DB_PORT', '');
 
-        return implode(' ', [
-            'host=' . $this->escapeConnectionValue($host),
+        $parts = ['host=' . $this->escapeConnectionValue($host)];
+        if ($port !== '') {
+            $parts[] = 'port=' . $this->escapeConnectionValue($port);
+        }
+        return implode(' ', array_merge($parts, [
             'dbname=' . $this->escapeConnectionValue($dbname),
             'user=' . $this->escapeConnectionValue($user),
             'password=' . $this->escapeConnectionValue($password),
             'connect_timeout=' . $this->escapeConnectionValue($connectTimeout),
-        ]);
+        ]));
     }
 
     private function escapeConnectionValue(string $value): string
@@ -105,17 +125,17 @@ class sql
         }
 
         if (!$b_ok) { //reconnect
-            self::$link = pg_connect($this->connString);
+            self::$link = @pg_connect($this->connString);
 
-            if (!isset(self::$link)) {
+            if (!self::$link) {
                 Logger::error("SQL: connection retry failed! " . $this->extract_caller() );
-                die("SQL: Error in connection.");
+                $this->connectionFailed("SQL: Error in connection.");
             }
 
             $stat = pg_connection_status(self::$link);
             if ((!isset($stat)) || ($stat !== PGSQL_CONNECTION_OK)) {
                 Logger::error("SQL: connection retry FAILED with code={$stat}. " . $this->extract_caller() );
-                die("SQL: bad connection.");
+                $this->connectionFailed("SQL: bad connection.");
             }
 
             $this->applySearchPath();
@@ -125,7 +145,7 @@ class sql
     public function __destruct()
     {
         // The connection is shared by every sql wrapper in this PHP process. Closing it from one
-        // wrapper's destructor can invalidate a newer wrapper assigned to $GLOBALS['db'].
+        // wrapper's destructor can invalidate a newer wrapper assigned to \Synth\Bootstrap::config('db').
         // Explicit close() remains available to tests and controlled shutdown paths.
     }
 
@@ -156,33 +176,24 @@ class sql
         self::$link = null;
     }
 
+    // Caller frames only: arguments are never captured, because they can carry bound credentials or row values.
     private function extract_caller() { // format back trace output
         $s_res = "";
         if ($this->debug_level > 0) {
-            $arr_bkt = debug_backtrace();
-            if (isset($arr_bkt) && (count($arr_bkt)> 0)) {
+            $arr_bkt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 5);
+            if (count($arr_bkt) > 0) {
                 $s_res .= " stack: ";
                 for ($i = 1; $i <= 4; $i++) {
                     $s_file = $arr_bkt[$i]['file'] ?? '';
-                    $s_line = $arr_bkt[$i]['line'] ?? '';
+                    $s_line = strval($arr_bkt[$i]['line'] ?? '');
                     $s_func = $arr_bkt[$i]['function'] ?? '';
                     $s_class = $arr_bkt[$i]['class'] ?? '';
-                    if (isset($arr_bkt[$i]['args']) && (count($arr_bkt[$i]['args']) > 0)) {
-                        $s_arg = json_encode($arr_bkt[$i]['args'],JSON_UNESCAPED_SLASHES); //"array[".count($arr_bkt[$i]['args'][0])."]";
-                    } else $s_arg = '';
-                    $sx = $s_file.$s_line.$s_func;
-                    if (strlen($sx) > 0) {
-                        if ($s_line > '')
+                    if (strlen($s_file.$s_line.$s_func) > 0) {
+                        if ($s_line !== '')
                             $s_line = "[$s_line]";
-                        if ($s_func > '')
-                            $s_func = "s_func";
-                        if ($s_class > '')
+                        if ($s_class !== '')
                             $s_class = "$s_class::";
-                        if ($s_arg > '')
-                            $s_arg = "($s_arg)";
-                        else
-                            $s_arg = "()";
-                        $s_res .= "#{$i} {$s_file} {$s_line} {$s_class}{$s_func}{$s_arg}. ";
+                        $s_res .= "#{$i} {$s_file} {$s_line} {$s_class}{$s_func}(). ";
                     }
                 }
             }
@@ -200,48 +211,182 @@ class sql
 
     public function insert($table, $data)
     {
-        $event = $GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? null;
-        if (!in_array($table, ['eventlog', 'synth.eventlog'], true)
-            || empty($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'])
+        $event = \Synth\Bootstrap::requestEvent()['json'] ?? null;
+        if (!in_array($table, ['core_context_event', 'public.core_context_event'], true)
+            || empty(\Synth\Bootstrap::claimedRequest())
             || !is_array($event) || ($event['protocol_version'] ?? 1) !== 2
             || intval($event['context_sequence'] ?? 0) < 1) {
             return $this->insertRow($table, $data);
         }
 
-        return $this->withNativeRequestLock(function ($connection, array $event) use ($data) {
-            $session = $event['session_id'];
-            $contextResult = @pg_query_params($connection,
-                'SELECT playthrough_id FROM synth_meta.context_snapshots
-                 WHERE session_id=$1 AND generation=$2 AND snapshot_sequence=$3',
-                [$session, $event['generation'], $event['context_sequence']]);
-            $context = $contextResult ? pg_fetch_assoc($contextResult) : false;
-            if (!$context) throw new RuntimeException('Native history context unavailable');
-            require_once __DIR__.'/synth_rechat_routes.php';
-            $scene=synth_rechat_response_scene_locked($connection,$event);
-            $sceneSequence=$scene['scene_context_sequence'] ?? null;
-            // Caller-provided extra columns must never override native ownership or allocate an old row ID.
-            unset($data['rowid']);
-            $data['synth_session_id'] = $session;
-            $data['synth_generation'] = $event['generation'];
-            $data['synth_context_sequence'] = $event['context_sequence'];
-            $data['synth_request_id'] = $event['request_id'];
-            $columns = array_keys($data);
-            foreach ($columns as $column) {
-                if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $column) !== 1) {
-                    throw new InvalidArgumentException('Invalid native history column');
-                }
+        return $this->withNativeRequestLock(fn($connection, array $event) => $this->insertNativeHistory($connection, $event, $data));
+    }
+
+    // The same native history insertion for an explicit claimed owner; no runtime global supplies authority.
+    public function insertClaimedHistory(SYNTHClaimedRequest $owner, array $data)
+    {
+        return $this->withClaimedRequestLock($owner, fn($connection, array $event) => $this->insertNativeHistory($connection, $event, $data));
+    }
+
+    // history_events is unique only by eventlog row, so a stage keyed by a deterministic utterance id is checked under
+    // the same claimed-owner lock. Every row of this session and request carrying the utterance id is read, from either
+    // table and in any generation or context. None: the row is inserted once. Exactly one: it is reused only when its
+    // eventlog row and history_events row both carry this owner tuple and the snapshot's playthrough, its immutable
+    // stage fields equal the requested ones and its event_payload agrees with the eventlog row. Processing time
+    // (localts) and the SAPI tag are not compared, so a re-entered stage stays idempotent. Anything else, including a
+    // second row, is refused. Returns false when the existing row was reused.
+    // A stage is only a non-Whisper input root: insertNativeHistory gives it no scene and no hearer projection, so a
+    // reused row must carry the same visibility (scene_context_sequence NULL, no synth_dialogue_hearer_ids).
+    public function insertNativeHistoryOnce(array $data): bool
+    {
+        $utterance = $data['utterance_id'] ?? null;
+        if (!is_string($utterance) || $utterance === '' || !is_string($data['type'] ?? null) || !is_string($data['data'] ?? null)) {
+            throw new InvalidArgumentException('Native history stage requires an utterance id, type and text');
+        }
+        return $this->withNativeRequestLock(function ($connection, array $event) use ($data, $utterance): bool {
+            if (!in_array($event['type'] ?? '', ['input_text', 'input_audio'], true)
+                || ($event['payload']['control']['mode'] ?? '') === 'WHISPER') {
+                throw new LogicException('native_history_stage_owner_invalid');
             }
-            $values = implode(',', array_map(static fn($i) => '$'.($i + 1), array_keys($columns)));
-            $query = 'WITH inserted AS (INSERT INTO synth.eventlog ('.implode(',', $columns).') VALUES ('.$values.') RETURNING *)
-                INSERT INTO synth_meta.history_events
-                    (session_id,generation,context_sequence,request_id,playthrough_id,eventlog_rowid,event_payload,scene_context_sequence)
-                SELECT synth_session_id,synth_generation,synth_context_sequence,synth_request_id,
-                    $'.(count($columns) + 1).',rowid,to_jsonb(inserted),$'.(count($columns) + 2).' FROM inserted';
-            if (@pg_query_params($connection, $query, [...array_values($data), $context['playthrough_id'],$sceneSequence]) === false) {
-                throw new RuntimeException('Unable to persist native history insertion');
+            $columns = 'e.rowid,e.type,e.data,e.people,e.location,e.party,e.ts,e.gamets,e.utterance_id,e.delivery_state,
+                e.synth_session_id,e.synth_request_id,e.synth_generation,e.synth_context_sequence,h.id AS history_id,
+                h.session_id,h.request_id,h.generation,h.context_sequence,h.playthrough_id,h.scene_context_sequence,
+                h.event_payload::text AS event_payload';
+            $result = @pg_query_params($connection,
+                "SELECT {$columns} FROM public.core_context_event e LEFT JOIN public.core_history_event h ON h.eventlog_rowid=e.rowid
+                 WHERE e.synth_session_id=$1 AND e.synth_request_id=$2 AND e.utterance_id=$3
+                 UNION ALL
+                 SELECT {$columns} FROM public.core_history_event h LEFT JOIN public.core_context_event e ON e.rowid=h.eventlog_rowid
+                 WHERE h.session_id=$1 AND h.request_id=$2 AND h.event_payload->>'utterance_id'=$3
+                    AND (e.rowid IS NULL OR e.synth_session_id IS DISTINCT FROM $1 OR e.synth_request_id IS DISTINCT FROM $2
+                        OR e.utterance_id IS DISTINCT FROM $3)",
+                [$event['session_id'], $event['request_id'], $utterance]);
+            if (!$result) throw new RuntimeException('Unable to read native history stage');
+            $rows = pg_fetch_all($result) ?: [];
+            if ($rows === []) return $this->insertNativeHistory($connection, $event, $data);
+            $snapshot = @pg_query_params($connection, 'SELECT playthrough_id FROM public.core_runtime_context
+                WHERE session_id=$1 AND generation=$2 AND snapshot_sequence=$3',
+                [$event['session_id'], $event['generation'], $event['context_sequence']]);
+            if (!$snapshot) throw new RuntimeException('Unable to read native history stage');
+            $playthrough = ($snapshotRow = pg_fetch_row($snapshot)) ? $snapshotRow[0] : null;
+            $row = $rows[0];
+            $value = static fn($field): ?string => $field === null ? null : strval($field);
+            $payload = is_string($row['event_payload']) ? json_decode($row['event_payload'], true, 64, JSON_BIGINT_AS_STRING) : null;
+            $owner = ['session_id' => $event['session_id'], 'request_id' => $event['request_id'],
+                'generation' => $event['generation'], 'context_sequence' => $event['context_sequence']];
+            $same = count($rows) === 1 && $row['rowid'] !== null && $row['history_id'] !== null && is_array($payload)
+                && is_string($playthrough) && $row['playthrough_id'] === $playthrough
+                && $row['scene_context_sequence'] === null && !array_key_exists('synth_dialogue_hearer_ids', $payload)
+                && $value($payload['rowid'] ?? null) === $row['rowid'];
+            foreach ($owner as $field => $expected) {
+                $same = $same && $row[$field] === strval($expected) && $row['synth_'.$field] === strval($expected)
+                    && $value($payload['synth_'.$field] ?? null) === strval($expected);
             }
-            return true;
-        });
+            foreach (['type', 'data', 'people', 'location', 'party', 'ts', 'gamets', 'utterance_id', 'delivery_state'] as $field) {
+                $same = $same && $row[$field] === $value($data[$field] ?? null) && $value($payload[$field] ?? null) === $row[$field];
+            }
+            if (!$same) throw new LogicException('native_history_stage_conflict');
+            return false;
+        }, 2000);
+    }
+
+    // An ordinary delivery receipt's heard row, inside the receipt's own claimed transaction. The origin is the line's
+    // proven admitted event, so the row gets exactly the scene, Close and Whisper hearers its emission-time row had.
+    // $privateHearers are canonical identity IDs the caller proved from an inherited Whisper root (player, listener).
+    public function insertReceiptHistory($connection, array $origin, array $data, ?array $privateHearers = null, bool $close = false, ?int $noSceneSpeaker = null): void
+    {
+        if (pg_transaction_status($connection) !== PGSQL_TRANSACTION_INTRANS) throw new LogicException('Receipt history requires the receipt transaction');
+        if ($privateHearers !== null && ($privateHearers === [] || array_filter($privateHearers,
+            static fn($id): bool => !is_int($id) || $id < 1) !== [])) throw new LogicException('Receipt hearers invalid');
+        // The receipt row join already proved the origin unrevoked; its own failed execution keeps its frozen scene.
+        $this->insertNativeHistory($connection, $origin, $data, $privateHearers, true, $close, $noSceneSpeaker);
+    }
+
+    private function insertNativeHistory($connection, array $event, array $data, ?array $privateHearers = null, bool $ownFailed = false, bool $close = false, ?int $noSceneSpeaker = null): bool
+    {
+        $session = $event['session_id'];
+        $contextResult = @pg_query_params($connection,
+            'SELECT playthrough_id,player_identity_id,target_identity_id,context_payload FROM public.core_runtime_context
+             WHERE session_id=$1 AND generation=$2 AND snapshot_sequence=$3',
+            [$session, $event['generation'], $event['context_sequence']]);
+        $context = $contextResult ? pg_fetch_assoc($contextResult) : false;
+        if (!$context) throw new RuntimeException('Native history context unavailable');
+        require_once __DIR__.'/synth_rechat_routes.php';
+        $scene=synth_rechat_response_scene_locked($connection,$event,$ownFailed);
+        $sceneSequence=$scene['scene_context_sequence'] ?? null;
+        // Caller-provided extra columns must never override native ownership or allocate an old row ID.
+        unset($data['rowid']);
+        $data['synth_session_id'] = $session;
+        $data['synth_generation'] = $event['generation'];
+        $data['synth_context_sequence'] = $event['context_sequence'];
+        $data['synth_request_id'] = $event['request_id'];
+        $columns = array_keys($data);
+        foreach ($columns as $column) {
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $column) !== 1) {
+                throw new InvalidArgumentException('Invalid native history column');
+            }
+        }
+        $hearers = isset($scene['close_hearers'])
+            ? json_encode($this->closeHearerIdentityIds($connection, $event, intval($sceneSequence), $scene['close_hearers']),
+                JSON_THROW_ON_ERROR) : null;
+        if ($noSceneSpeaker !== null) {
+            $hearers = json_encode([intval($context['player_identity_id']), $noSceneSpeaker], JSON_THROW_ON_ERROR);
+        } elseif ($close && $hearers === null) {
+            // A direct Close reply, or an action rooted in it, may use only the original measured Close group.
+            $capture=json_decode($context['context_payload'],true,flags:JSON_THROW_ON_ERROR);
+            $projected=synth_rechat_close_audience($capture,$capture);
+            $keys=[$capture['target'] ?? []];
+            if ($projected!==null) $keys=array_merge($keys,$projected['audience']);
+            $keys=array_filter(array_map('synth_rechat_actor_key',$keys));
+            $hearers=json_encode($this->closeHearerIdentityIds($connection,$event,$event['context_sequence'],$keys),JSON_THROW_ON_ERROR);
+        }
+        if (in_array($event['type'] ?? '', ['input_text','input_audio'], true)
+            && ($event['payload']['control']['mode'] ?? '') === 'WHISPER')
+            $hearers = json_encode(array_values(array_filter(array_map('intval',
+                [$context['player_identity_id'], $context['target_identity_id']]))), JSON_THROW_ON_ERROR);
+        if ($privateHearers !== null) $hearers = json_encode(array_values(array_unique($privateHearers)), JSON_THROW_ON_ERROR);
+        $values = implode(',', array_map(static fn($i) => '$'.($i + 1), array_keys($columns)));
+        // A projected Close row records exactly which snapshot identities could hear it; others keep raw scene reconstruction.
+        $query = 'WITH inserted AS (INSERT INTO public.core_context_event ('.implode(',', $columns).') VALUES ('.$values.') RETURNING *)
+            INSERT INTO public.core_history_event
+                (session_id,generation,context_sequence,request_id,playthrough_id,eventlog_rowid,event_payload,scene_context_sequence)
+            SELECT synth_session_id,synth_generation,synth_context_sequence,synth_request_id,
+                $'.(count($columns) + 1).',rowid,
+                CASE WHEN $'.(count($columns) + 3).'::jsonb IS NULL THEN to_jsonb(inserted)
+                    ELSE to_jsonb(inserted)||jsonb_build_object(\'synth_dialogue_hearer_ids\',$'.(count($columns) + 3).'::jsonb) END,
+                $'.(count($columns) + 2).' FROM inserted';
+        if (@pg_query_params($connection, $query, [...array_values($data), $context['playthrough_id'],$sceneSequence,$hearers]) === false) {
+            throw new RuntimeException('Unable to persist native history insertion');
+        }
+        return true;
+    }
+
+    // Align projected canonical keys with the immutable scene snapshot's resolved identity IDs; never resolve by name.
+    private function closeHearerIdentityIds($connection, array $event, int $sceneSequence, array $keys): array
+    {
+        $result = @pg_query_params($connection,
+            'SELECT player_identity_id,target_identity_id,audience_identity_ids,context_payload FROM public.core_runtime_context
+             WHERE session_id=$1 AND generation=$2 AND snapshot_sequence=$3',
+            [$event['session_id'], $event['generation'], $sceneSequence]);
+        $row = $result ? pg_fetch_assoc($result) : false;
+        if (!$row) throw new RuntimeException('Close hearer snapshot unavailable');
+        $payload = json_decode($row['context_payload'], true, flags: JSON_THROW_ON_ERROR);
+        $audienceIds = json_decode($row['audience_identity_ids'] ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        $ids = [intval($row['player_identity_id'])];
+        $actors = [[$payload['target'] ?? null, $row['target_identity_id']]];
+        foreach ($payload['audience'] ?? [] as $i => $actor) $actors[] = [$actor, $audienceIds[$i] ?? null];
+        foreach ($actors as [$actor, $id]) {
+            $key = is_array($actor) ? synth_rechat_actor_key($actor) : null;
+            if ($key !== null && in_array($key, $keys, true) && is_numeric($id) && intval($id) > 0) $ids[] = intval($id);
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /** Capture once before a catalogue transaction; its direct adapter never reconnects. */
+    public function getCatalogueSqlConnection(): \PgSql\Connection
+    {
+        $this->re_connect();
+        return self::$link;
     }
 
     public function isTransactionIdle(): bool
@@ -251,13 +396,31 @@ class sql
     }
 
     // Run bounded database-only native work under the claim lock; never commit a caller-owned transaction.
-    public function withNativeRequestLock(callable $operation, int $statementTimeoutMs = 0)
+    public function withNativeRequestLock(callable $operation, int $statementTimeoutMs = 0, bool $contextPublication = false)
     {
-        $event = $GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? null;
-        if (empty($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']) || !is_array($event)
-            || ($event['protocol_version'] ?? 1) !== 2 || intval($event['context_sequence'] ?? 0) < 1) {
+        $event = \Synth\Bootstrap::requestEvent()['json'] ?? null;
+        $publication = $contextPublication && is_array($event) && ($event['type'] ?? '') === 'context'
+            && ($event['context_sequence'] ?? null) === 0
+            && is_int($event['payload']['snapshot_sequence'] ?? null)
+            && $event['payload']['snapshot_sequence'] >= 1 && $event['payload']['snapshot_sequence'] <= 9007199254740991;
+        if (empty(\Synth\Bootstrap::claimedRequest()) || !is_array($event)
+            || ($event['protocol_version'] ?? 1) !== 2 || ($contextPublication && !$publication)
+            || (!$publication && intval($event['context_sequence'] ?? 0) < 1)) {
             throw new LogicException('A claimed native context is required');
         }
+        return $this->lockedNativeRequest($event, $operation, $statementTimeoutMs, $publication, true);
+    }
+
+    // The explicit form of the same lock: the owner was produced by the canonical claim, and its durable
+    // execution/session/turn row is rechecked under the session advisory lock before the operation runs.
+    public function withClaimedRequestLock(SYNTHClaimedRequest $owner, callable $operation, int $statementTimeoutMs = 0)
+    {
+        return $this->lockedNativeRequest($owner->event, $operation, $statementTimeoutMs, false, false);
+    }
+
+    // One implementation of the claim lock and transaction. Legacy callers also recheck their worker leases.
+    private function lockedNativeRequest(array $event, callable $operation, int $statementTimeoutMs, bool $publication, bool $legacy)
+    {
         require_once __DIR__.'/synth_protocol_state.php';
         $this->re_connect();
         $startedTransaction = pg_transaction_status(self::$link) === PGSQL_TRANSACTION_IDLE;
@@ -289,9 +452,31 @@ class sql
                 throw new RuntimeException('Unable to bound native history lock wait');
             }
             if (@pg_query_params(self::$link, 'SELECT pg_advisory_xact_lock(hashtext($1))', [$event['session_id']]) === false) {
-                throw new RuntimeException('Unable to lock native history owner');
+                throw new SYNTHNativeRequestLockUnavailable('Unable to lock native history owner');
             }
-            synth_protocol_assert_request_active();
+            if ($legacy) synth_protocol_assert_request_active();
+            else synth_protocol_assert_owner_active($this, $event);
+            if ($publication) {
+                // A context publishes its own positive capture, while its wire binding remains zero.
+                // Recheck the exact admitted bytes and captured payload under the existing session lock.
+                $canonical = synth_protocol_canonical_json($event);
+                $proof = @pg_query_params(self::$link, "SELECT 1 FROM public.core_protocol_event p
+                    JOIN public.core_request_execution e USING(session_id,request_id)
+                    JOIN public.core_runtime_session r ON r.session_id=p.session_id
+                    JOIN public.core_runtime_context c ON c.session_id=p.session_id AND c.generation=p.generation
+                        AND c.snapshot_sequence=$6 AND c.context_payload=p.canonical_event->'payload'
+                    WHERE p.session_id=$1 AND p.request_id=$2 AND p.generation=$3 AND p.turn_id=$7
+                        AND p.event_type='context' AND e.event_type='context' AND e.generation=p.generation AND e.turn_id=p.turn_id
+                        AND p.canonical_event=$4::jsonb AND p.event_sha256=$5 AND e.request_sha256=p.event_sha256
+                        AND e.state IN ('claimed','streaming','complete') AND r.state='active' AND r.active_generation=p.generation
+                        AND c.playthrough_id=r.playthrough_id AND c.playthrough_id=p.canonical_event#>>'{payload,playthrough_id}'
+                        AND c.history_event_id IS NOT NULL
+                        AND NOT EXISTS(SELECT 1 FROM public.core_runtime_context newer WHERE newer.session_id=c.session_id
+                            AND newer.generation=c.generation AND newer.snapshot_sequence>c.snapshot_sequence)",
+                    [$event['session_id'], $event['request_id'], $event['generation'], $canonical,
+                     hash('sha256',$canonical), $event['payload']['snapshot_sequence'], $event['turn_id']]);
+                if (!$proof || !pg_fetch_assoc($proof)) throw new DomainException('native_context_publication_owner_mismatch');
+            }
             $result = $operation(self::$link, $event);
             if (pg_transaction_status(self::$link) !== PGSQL_TRANSACTION_INTRANS) {
                 throw new RuntimeException('Native request operation aborted transaction');
@@ -342,10 +527,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -387,10 +572,10 @@ class sql
         $result = @pg_query_params(self::$link, $query, array_values($data));
 
         $elapsedTime = microtime(true) - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2 && $elapsedTime > $this->queryTimeThreshold) {
             Logger::warn("SQL: Insert query execution time exceeded threshold {$elapsedTime} seconds. {$query} " . $this->extract_caller());
@@ -418,10 +603,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -443,10 +628,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -455,7 +640,7 @@ class sql
         }
         if ($result === false) {
             $error = pg_last_error(self::$link);
-            error_log("[DB_DELETE] Failed to delete from {$table} WHERE {$where}. Error: {$error}");
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'DB_DELETE', "Failed to delete from {$table} WHERE {$where}. Error: {$error}");
         }
         return $result !== false;
     }
@@ -474,10 +659,10 @@ class sql
 
             $endTime = microtime(true);
             $elapsedTime = $endTime - $startTime;
-            if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-                $GLOBALS["DB_EXECUTION_TIME"] = 0;
+            if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+                \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
             }
-            $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
             if ($this->debug_level > 2) {
                 if ($elapsedTime > $this->queryTimeThreshold) {
@@ -497,10 +682,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -520,10 +705,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -575,10 +760,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -601,10 +786,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -614,7 +799,7 @@ class sql
 
         if ($log) {
             if ($this->debug_level > 0)
-                error_log($q);
+                \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'postgresql.class', $q);
         }
 
         if (!isset($result)) {
@@ -644,10 +829,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -717,10 +902,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -783,10 +968,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -879,10 +1064,10 @@ class sql
 
             $endTime = microtime(true);
             $elapsedTime = $endTime - $startTime;
-            if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-                $GLOBALS["DB_EXECUTION_TIME"] = 0;
+            if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+                \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
             }
-            $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
             if ($this->debug_level > 2) {
                 if ($elapsedTime > $this->queryTimeThreshold) {
@@ -897,10 +1082,10 @@ class sql
 
             $endTime = microtime(true);
             $elapsedTime = $endTime - $startTime;
-            if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-                $GLOBALS["DB_EXECUTION_TIME"] = 0;
+            if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+                \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
             }
-            $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
             Logger::error("SQL: upsertRowTrx failed {$query} " . $e->getMessage() . $this->extract_caller() );
             return false;
@@ -939,10 +1124,10 @@ class sql
 
         $endTime = microtime(true);
         $elapsedTime = $endTime - $startTime;
-        if (!isset($GLOBALS["DB_EXECUTION_TIME"])) {
-            $GLOBALS["DB_EXECUTION_TIME"] = 0;
+        if (!\Synth\Bootstrap::has('DB_EXECUTION_TIME')) {
+            \Synth\Bootstrap::set('DB_EXECUTION_TIME', 0);
         }
-        $GLOBALS["DB_EXECUTION_TIME"] += $elapsedTime;
+        \Synth\Bootstrap::set('DB_EXECUTION_TIME', \Synth\Bootstrap::config('DB_EXECUTION_TIME') + ($elapsedTime));
 
         if ($this->debug_level > 2) {
             if ($elapsedTime > $this->queryTimeThreshold) {
@@ -959,7 +1144,7 @@ class sql
 
     /*
      * Class Method Summary:
-     * Note. Singleton object is available on $GLOBALS["db].
+     * Note. Singleton object is available through \Synth\Bootstrap::db().
      * __construct(): Establishes a database connection using pg_connect.
      * __destruct(): Closes the database connection when the object is destroyed.
      * close(): Closes the database connection.

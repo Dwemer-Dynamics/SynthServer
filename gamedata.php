@@ -18,9 +18,7 @@ synthRuntimeBootstrap(__DIR__, [
     'load_narrator' => true,
     'run_db_updates' => false,
 ]);
-$GLOBALS["db"] = $GLOBALS["db"] ?? new sql();
-require_once(__DIR__ . "/lib/core/npc_master.class.php");
-require_once(__DIR__ . "/lib/core/player.class.php");
+\Synth\Bootstrap::set('db', \Synth\Bootstrap::db() ?? new sql());
 require_once(__DIR__ . "/lib/core/activity_status.php");
 require_once(__DIR__ . "/lib/core/game_plugins.php");
 require_once(__DIR__ . "/lib/synth_runtime.php");
@@ -169,7 +167,7 @@ try {
 
     switch ($data['type']) {
         case 'actor_profile':
-            handleActorProfileUpdate($data, $npcMaster);
+            \Synth\Managers\NpcRegistration\ActorProfileRegistration::handle($data, $npcMaster);
             break;
         case 'equipment':
             handleEquipmentUpdate($data, $npcMaster);
@@ -287,7 +285,6 @@ function handleEquipmentUpdate(array $data, NpcMaster $npcMaster): void {
     // If this is a player, save directly to core_player table (player doesn't need NPC record)
     if ($actorType === 'player') {
         try {
-            require_once(__DIR__ . "/lib/core/player.class.php");
             $player = new Player();
 
             $equipmentData = buildEquipmentMetadataValue($equipment);
@@ -395,7 +392,7 @@ function handleLoadedPluginsUpdate(array $data): void
 
 function handleWorldLocationsUpdate(array $data): array
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     if (!array_key_exists('locations', $data) || !is_array($data['locations'])) {
         throw new InvalidArgumentException('world_locations missing locations payload');
     }
@@ -403,7 +400,7 @@ function handleWorldLocationsUpdate(array $data): array
 
     $replace = filter_var($data['replace'] ?? false, FILTER_VALIDATE_BOOLEAN);
     if ($replace) {
-        $db->execQuery("TRUNCATE TABLE synth.locations");
+        \Synth\Core\DbManager\Dao\LocationLegacyDao::current($db)->truncate();
     }
 
     $saved = 0;
@@ -421,32 +418,13 @@ function handleWorldLocationsUpdate(array $data): array
         $worldspace = cleanBridgeString($location['worldspace'] ?? $location['region'] ?? '');
         $tags = cleanWorldDataListField($location['tags'] ?? '');
         $refs = cleanWorldDataListField($location['refs'] ?? '');
-        $isInterior = filter_var($location['is_interior'] ?? false, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
-        $cleared = filter_var($location['cleared'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 'TRUE' : 'FALSE';
-        $coordsSql = worldDataPointSql($location);
+        $isInterior = filter_var($location['is_interior'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        $cleared = filter_var($location['cleared'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        [$pointX, $pointY] = worldDataPointCoordinates($location);
 
-        $nameSql = synth_db_escape($db, $name);
-        $worldspaceSql = synth_db_escape($db, $worldspace);
-        $tagsSql = synth_db_escape($db, $tags);
-        $refsSql = synth_db_escape($db, $refs);
-
-        $exists = $db->fetchOne("SELECT 1 FROM synth.locations WHERE formid={$formid} LIMIT 1");
-        if ($exists) {
-            $db->execQuery(
-                "UPDATE synth.locations SET " .
-                "name='{$nameSql}', worldspace='{$worldspaceSql}', tags='{$tagsSql}', " .
-                "is_interior={$isInterior}, coords={$coordsSql}, " .
-                "refs='{$refsSql}', cleared={$cleared}, updated_at=now() " .
-                "WHERE formid={$formid}"
-            );
-        } else {
-            $db->execQuery(
-                "INSERT INTO synth.locations " .
-                "(name, formid, worldspace, tags, is_interior, coords, refs, cleared, updated_at) VALUES " .
-                "('{$nameSql}', {$formid}, '{$worldspaceSql}', '{$tagsSql}', " .
-                "{$isInterior}, {$coordsSql}, '{$refsSql}', {$cleared}, now())"
-            );
-        }
+        \Synth\Core\DbManager\Dao\LocationLegacyDao::current($db)->saveByFormid(
+            $name, (string)$formid, $worldspace, $tags, $isInterior, $pointX, $pointY, $refs, $cleared
+        );
         ++$saved;
     }
 
@@ -462,7 +440,7 @@ function handleWorldLocationsUpdate(array $data): array
 
 function handleWorldFactionsUpdate(array $data): array
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     if (!array_key_exists('factions', $data) || !is_array($data['factions'])) {
         throw new InvalidArgumentException('world_factions missing factions payload');
     }
@@ -470,7 +448,7 @@ function handleWorldFactionsUpdate(array $data): array
 
     $replace = filter_var($data['replace'] ?? false, FILTER_VALIDATE_BOOLEAN);
     if ($replace) {
-        $db->execQuery("TRUNCATE TABLE synth.factions");
+        \Synth\Core\DbManager\Dao\FactionDao::current($db)->truncate();
     }
 
     $saved = 0;
@@ -486,15 +464,7 @@ function handleWorldFactionsUpdate(array $data): array
         }
 
         $vendorCont = synthNormalizeHexIdentifier($faction['vendor_cont'] ?? '', 8);
-        $nameSql = synth_db_escape($db, $name);
-        $formidSql = synth_db_escape($db, $formid);
-        $vendorContSql = synth_db_escape($db, $vendorCont);
-
-        $db->execQuery(
-            "INSERT INTO synth.factions (name, formid, vendor_cont) VALUES " .
-            "('{$nameSql}', '{$formidSql}', '{$vendorContSql}') " .
-            "ON CONFLICT (formid) DO UPDATE SET name=EXCLUDED.name, vendor_cont=EXCLUDED.vendor_cont"
-        );
+        \Synth\Core\DbManager\Dao\FactionDao::current($db)->upsert($name, $formid, $vendorCont);
         ++$saved;
     }
 
@@ -510,7 +480,7 @@ function handleWorldFactionsUpdate(array $data): array
 
 function handleDialogueDeliveryUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $state = strtolower(trim((string)($data['state'] ?? '')));
     if ($state === 'dropped') {
         $state = 'aborted';
@@ -536,17 +506,11 @@ function handleDialogueDeliveryUpdate(array $data): void
         "text_preview" => Logger::summarizePayload($text, 120),
     ]));
 
-    $stateEscaped = synth_db_escape($db, $state);
-    // Legacy telemetry has no native request owner and cannot acknowledge native utterances.
-    $nonAbortedSql = "synth_session_id IS NULL AND COALESCE(delivery_state, 'emitted')<>'aborted'";
+    // Legacy telemetry has no native request owner and cannot acknowledge native utterances: the DAO only touches rows with no native session.
+    $contextEvents = \Synth\Core\DbManager\Dao\ContextEventDao::current($db);
 
     if ($utteranceId !== '') {
-        $utteranceEscaped = synth_db_escape($db, $utteranceId);
-        $db->update(
-            'synth.eventlog',
-            "delivery_state='{$stateEscaped}'",
-            "type='chat' AND utterance_id='{$utteranceEscaped}' AND {$nonAbortedSql}"
-        );
+        $contextEvents->setLiveChatDeliveryStateForUtterance($utteranceId, $state);
         Logger::debug("[gamedata.php] dialogue_delivery {$state} for utterance {$utteranceId}");
         return;
     }
@@ -556,18 +520,9 @@ function handleDialogueDeliveryUpdate(array $data): void
         return;
     }
 
-    $where = "type='chat' AND {$nonAbortedSql}";
-    $textEscaped = synth_db_escape($db, $text);
-    $where .= " AND data='{$textEscaped}'";
-    if ($speaker !== '') {
-        $speakerEscaped = synth_db_escape($db, $speaker);
-        $where .= " AND people ILIKE '%{$speakerEscaped}%'";
-    }
-
-    $row = $db->fetchOne("SELECT rowid FROM synth.eventlog WHERE {$where} ORDER BY rowid DESC LIMIT 1");
-    $rowId = intval($row['rowid'] ?? 0);
+    $rowId = intval($contextEvents->latestLiveChatRowId($text, $speaker));
     if ($rowId <= 0) {
-        $playerName = trim((string)($GLOBALS['PLAYER_NAME'] ?? ''));
+        $playerName = trim((string)(\Synth\Bootstrap::config('PLAYER_NAME') ?? ''));
         if ($playerName !== '' && strcasecmp($speaker, $playerName) === 0) {
             Logger::debug("[gamedata.php] dialogue_delivery ignored player TTS acknowledgement without a chat row");
             return;
@@ -576,13 +531,13 @@ function handleDialogueDeliveryUpdate(array $data): void
         return;
     }
 
-    $db->update('synth.eventlog', "delivery_state='{$stateEscaped}'", "rowid={$rowId} AND {$nonAbortedSql}");
+    $contextEvents->setLiveChatDeliveryState($rowId, $state);
     Logger::debug("[gamedata.php] dialogue_delivery {$state} for row {$rowId}");
 }
 
 function synthResolveNearestExteriorLocationName(string $location, string $worldspace, array $data): string
 {
-    $db = $GLOBALS['db'] ?? null;
+    $db = \Synth\Bootstrap::db() ?? null;
     if (!$db || $worldspace === '') {
         return $location;
     }
@@ -608,15 +563,7 @@ function synthResolveNearestExteriorLocationName(string $location, string $world
     }
 
     try {
-        $escapedWorldspace = $db->escape($worldspace);
-        $rows = $db->fetchAll(
-            "SELECT name, coords
-               FROM locations
-              WHERE COALESCE(is_interior, 0)=0
-                AND coords IS NOT NULL
-                AND (worldspace IS NULL OR worldspace='' OR worldspace='{$escapedWorldspace}')
-              LIMIT 2000"
-        );
+        $rows = \Synth\Core\DbManager\Dao\LocationLegacyDao::current($db)->exteriorMarkers($worldspace, 2000);
     } catch (\Throwable $e) {
         Logger::warn("[gamedata.php] Could not resolve nearest location: " . $e->getMessage());
         return $location;
@@ -653,7 +600,7 @@ function synthResolveNearestExteriorLocationName(string $location, string $world
 
 function handleWorldContextUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
 
     $gamets = synthGameDataGamets($data, 'world_context');
     if ($gamets <= 0) {
@@ -678,10 +625,7 @@ function handleWorldContextUpdate(array $data): void
         $ts = time();
     }
     $recentCutoff = time() - 120;
-    $db->execQuery(
-        "UPDATE eventlog SET gamets={$gamets} " .
-        "WHERE sess='synth' AND gamets<=5 AND localts>={$recentCutoff}"
-    );
+    \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->adoptRecentSynthGamets($gamets, $recentCutoff);
 
     $context = "(Context location: {$location}, State: {$state}";
     if ($worldspace !== '' && strcasecmp($worldspace, $location) !== 0) {
@@ -700,7 +644,7 @@ function handleWorldContextUpdate(array $data): void
     $payload['worldspace'] = $worldspace;
 
     $payloadJson = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    $db->insert('eventlog', [
+    $db->insert('core_context_event', [
         'ts' => $ts,
         'gamets' => $gamets,
         'type' => 'world_context',
@@ -762,14 +706,14 @@ function synthNearbyActorIsSceneParticipant(array $actor): bool
 
 function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $gamets = synthGameDataGamets($data, 'nearby_actors');
     if ($gamets <= 0) {
         return ['deferred' => true, 'reason' => 'missing_gamets'];
     }
-    $previousRow = $db->fetchOne("SELECT party FROM eventlog WHERE type='nearby_actors' ORDER BY rowid DESC LIMIT 1");
-    $previousSnapshot = is_array($previousRow)
-        ? (json_decode((string)($previousRow['party'] ?? ''), true) ?: [])
+    $previousParty = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestPartyByRowid('nearby_actors');
+    $previousSnapshot = $previousParty !== null
+        ? (json_decode($previousParty, true) ?: [])
         : [];
     $actors = $data['actors'] ?? [];
     if (!is_array($actors)) {
@@ -806,9 +750,9 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
     }
 
     $worldContext = [];
-    $worldContextRow = $db->fetchOne("SELECT party FROM eventlog WHERE type='world_context' ORDER BY gamets DESC, rowid DESC LIMIT 1");
-    if (is_array($worldContextRow)) {
-        $decodedWorldContext = json_decode((string)($worldContextRow['party'] ?? ''), true);
+    $worldContextParty = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestPartyByGamets('world_context');
+    if ($worldContextParty !== null) {
+        $decodedWorldContext = json_decode($worldContextParty, true);
         if (is_array($decodedWorldContext)) {
             $worldContext = $decodedWorldContext;
         }
@@ -835,11 +779,7 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
 
         $baseid = trim((string)$profileFields['baseid']);
         if ($baseid !== '') {
-            $db->execQuery("
-                UPDATE synth.core_npc_master
-                SET base = COALESCE(NULLIF(base, ''), '" . $db->escape($baseid) . "')
-                WHERE npc_name = '" . $db->escape($name) . "' AND actor_identity_id IS NULL
-            ");
+            \Synth\Core\DbManager\Dao\NpcDao::current($db)->fillBaseWhereEmpty($name, $baseid);
         }
 
         if (is_numeric($actor['x'] ?? null) && is_numeric($actor['y'] ?? null)) {
@@ -857,16 +797,7 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
             ];
             $encodedPosition = json_encode($lastPosition, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             if ($encodedPosition !== false) {
-                $db->execQuery("
-                    UPDATE synth.core_npc_master
-                    SET metadata = jsonb_set(
-                        COALESCE(metadata, '{}'::jsonb),
-                        '{last_coords}',
-                        '" . $db->escape($encodedPosition) . "'::jsonb,
-                        true
-                    )
-                    WHERE npc_name = '" . $db->escape($name) . "' AND actor_identity_id IS NULL
-                ");
+                \Synth\Core\DbManager\Dao\NpcDao::current($db)->setLastCoordsWhereUnbound($name, $encodedPosition);
             }
         }
     };
@@ -898,7 +829,7 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
         'delivery_state' => 'received',
     ];
 
-    $db->insert('eventlog', array_merge($baseRow, [
+    $db->insert('core_context_event', array_merge($baseRow, [
         'type' => 'nearby_actors',
         'data' => "nearby actors: {$peoplePipe}",
     ]));
@@ -960,10 +891,7 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
                 $partyFragments[] = json_encode($partyRow, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
             $partyValue = implode(',', $partyFragments) . ',';
-            $db->upsertRowOnConflict('conf_opts', [
-                'id' => 'CurrentParty',
-                'value' => $partyValue,
-            ], 'id');
+            \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', 'CurrentParty', $partyValue);
             Logger::debug("[gamedata.php] Updated CurrentParty from nearby_actors {$partySource}: " . implode(', ', array_keys($partyRows)));
         } else {
             Logger::debug("[gamedata.php] Kept existing CurrentParty; nearby_actors {$partySource} had no party members");
@@ -1068,7 +996,7 @@ function synthNormalizeNearbyItemsContainer($items): array
 
 function handleNearbyItemsUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $gamets = synthGameDataGamets($data, 'nearby_items');
     if ($gamets <= 0) {
         return;
@@ -1141,7 +1069,7 @@ function handleNearbyItemsUpdate(array $data): void
         'delivery_state' => 'received',
     ];
 
-    $db->insert('eventlog', array_merge($baseRow, [
+    $db->insert('core_context_event', array_merge($baseRow, [
         'type' => 'nearby_items',
         'data' => 'nearby items: ' . $itemCount,
     ]));
@@ -1151,7 +1079,7 @@ function handleNearbyItemsUpdate(array $data): void
 
 function handlePointsOfInterestUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $gamets = synthGameDataGamets($data, 'points_of_interest');
     if ($gamets <= 0) {
         return;
@@ -1221,7 +1149,7 @@ function handlePointsOfInterestUpdate(array $data): void
         'delivery_state' => 'received',
     ];
 
-    $db->insert('eventlog', array_merge($baseRow, [
+    $db->insert('core_context_event', array_merge($baseRow, [
         'type' => 'points_of_interest',
         'data' => 'points of interest: ' . implode(', ', $poiNames),
     ]));
@@ -1237,7 +1165,7 @@ function handlePointsOfInterestUpdate(array $data): void
 
 function handleActiveQuestsUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $gamets = synthGameDataGamets($data, 'active_quests');
     if ($gamets <= 0) {
         return;
@@ -1252,7 +1180,7 @@ function handleActiveQuestsUpdate(array $data): void
         $ts = time();
     }
     // Legacy telemetry owns only its projection, never a native playthrough's journal.
-    $db->delete('quests', "sess='synth_active_quest'");
+    \Synth\Core\DbManager\Dao\QuestDao::current($db)->deleteBySession('synth_active_quest');
 
     $inserted = 0;
     foreach ($quests as $quest) {
@@ -1307,7 +1235,7 @@ function handleActiveQuestsUpdate(array $data): void
         $objectivesJson = json_encode($objectives, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $questJson = json_encode($quest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $db->insert('quests', [
+        \Synth\Core\DbManager\Dao\QuestDao::current($db)->record([
             'ts' => (string)$ts,
             'gamets' => $gamets,
             'name' => $name,
@@ -1334,14 +1262,14 @@ function handleActiveQuestsUpdate(array $data): void
 
 function handleTradeSummaryUpdate(array $data): void
 {
-    $db = $GLOBALS['db'];
+    $db = \Synth\Bootstrap::db();
     $gamets = synthGameDataGamets($data, 'trade_summary');
     if ($gamets <= 0) {
         return;
     }
 
     $speaker = cleanBridgeString($data['speaker'] ?? '');
-    $player = cleanBridgeString($data['player'] ?? ($GLOBALS['PLAYER_NAME'] ?? ''));
+    $player = cleanBridgeString($data['player'] ?? (\Synth\Bootstrap::config('PLAYER_NAME') ?? ''));
     $text = cleanBridgeString($data['text'] ?? '');
     if ($text === '') {
         $text = 'A trade was completed.';
@@ -1360,7 +1288,7 @@ function handleTradeSummaryUpdate(array $data): void
     $peoplePipe = empty($people) ? '' : '|' . implode('|', $people) . '|';
     $payloadJson = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-    $db->insert('eventlog', [
+    $db->insert('core_context_event', [
         'ts' => $ts,
         'gamets' => $gamets,
         'type' => 'itemtransfer',
@@ -1397,26 +1325,6 @@ function buildEquipmentMetadataValue(array $equipment): array
     }
 
     return $equipmentData;
-}
-
-function hasNonEmptyEquipmentPayload(array $equipment): bool
-{
-    foreach ($equipment as $item) {
-        if (!is_array($item)) {
-            if (trim((string)$item) !== '') {
-                return true;
-            }
-            continue;
-        }
-
-        $name = trim((string)($item['name'] ?? ''));
-        $baseid = trim((string)($item['baseid'] ?? ''));
-        if ($name !== '' || $baseid !== '') {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 function buildInventoryMetadataValue(array $items): array
@@ -1540,7 +1448,8 @@ function cleanWorldDataListField($value): string
     return cleanBridgeString($value);
 }
 
-function worldDataPointSql(array $location): string
+/** The x and y of a location payload as floats, or [null, null] when it carries no numeric coordinates. @return array{0: ?float, 1: ?float} */
+function worldDataPointCoordinates(array $location): array
 {
     $x = $location['x'] ?? null;
     $y = $location['y'] ?? null;
@@ -1550,10 +1459,10 @@ function worldDataPointSql(array $location): string
     }
 
     if (!is_numeric($x) || !is_numeric($y)) {
-        return 'NULL';
+        return [null, null];
     }
 
-    return 'point(' . (float)$x . ',' . (float)$y . ')';
+    return [(float)$x, (float)$y];
 }
 
 function cleanBridgePayloadValue($value)
@@ -1646,240 +1555,6 @@ function handlePlayerSurvivalUpdate(array $data): void
         'sleep_stage' => $normalizedNeeds['sleep_deprivation']['stage'],
         'radiation_stage' => $survival['radiation']['stage'],
     ]));
-}
-
-function flattenActorProfileFields(array $data): array
-{
-    $identity = is_array($data['identity'] ?? null) ? $data['identity'] : [];
-    $special = is_array($data['special'] ?? null) ? $data['special'] : [];
-    $skills = is_array($data['skills'] ?? null) ? $data['skills'] : [];
-    $stats = is_array($data['stats'] ?? null) ? $data['stats'] : [];
-
-    $fields = [
-        'refid' => firstNonEmptyString([$data['refid'] ?? '', $identity['refid'] ?? '']),
-        'baseid' => firstNonEmptyString([$data['baseid'] ?? '', $identity['baseid'] ?? '']),
-        'gender' => firstNonEmptyString([$data['gender'] ?? '', $identity['gender'] ?? '']),
-        'race' => firstNonEmptyString([$data['race'] ?? '', $identity['race'] ?? '']),
-        'voice' => firstNonEmptyString([$data['voiceid'] ?? '', $identity['voiceid'] ?? '', $identity['voice'] ?? '']),
-        'voice_formid' => firstNonEmptyString([$data['voice_formid'] ?? '', $identity['voice_formid'] ?? '']),
-        'voice_name' => firstNonEmptyString([$data['voice_name'] ?? '', $identity['voice_name'] ?? '']),
-    ];
-
-    foreach (['strength', 'perception', 'endurance', 'charisma', 'intelligence', 'agility', 'luck'] as $key) {
-        if (array_key_exists($key, $special)) {
-            $fields[$key] = $special[$key];
-        }
-    }
-
-    foreach ([
-        'barter', 'energy_weapons', 'explosives', 'guns', 'lockpick', 'medicine',
-        'melee_weapons', 'repair', 'science', 'sneak', 'speech', 'survival', 'unarmed'
-    ] as $key) {
-        if (array_key_exists($key, $skills)) {
-            $fields[$key] = $skills[$key];
-        }
-    }
-
-    foreach (['level', 'health', 'health_max', 'action_points', 'action_points_max', 'scale', 'xp', 'karma'] as $key) {
-        if (array_key_exists($key, $stats)) {
-            $fields[$key] = $stats[$key];
-        }
-    }
-
-    if (!empty($data['factions'])) {
-        $fields['factions'] = $data['factions'];
-    }
-    if (!empty($data['reputation'])) {
-        $fields['reputation'] = $data['reputation'];
-    }
-
-    return array_filter($fields, static function ($value) {
-        return !(is_string($value) && trim($value) === '');
-    });
-}
-
-function sanitizeActorProfilePayload(array $data): array
-{
-    $allowed = [
-        'schema', 'type', 'actor_name', 'actor_type', 'identity', 'special',
-        'skills', 'stats', 'equipment', 'factions', 'reputation', 'source',
-        'refid', 'baseid', 'timestamp', 'gamets',
-    ];
-
-    $profile = [];
-    foreach ($allowed as $key) {
-        if (array_key_exists($key, $data)) {
-            $profile[$key] = cleanBridgePayloadValue($data[$key]);
-        }
-    }
-    $profile['schema'] = trim((string)($profile['schema'] ?? '')) !== ''
-        ? $profile['schema']
-        : 'synth.actor_profile.v1';
-    $profile['updated_at'] = time();
-    return $profile;
-}
-
-function synthApplyActorProfileRules(array $currentData, array $data, NpcMaster $npcMaster): void
-{
-    $db = $GLOBALS['db'];
-    $factionNames = [];
-    $factionFormIds = [];
-    foreach (($data['factions'] ?? []) as $faction) {
-        if (!is_array($faction) || intval($faction['rank'] ?? -1) < 0) {
-            continue;
-        }
-        $name = cleanBridgeString($faction['name'] ?? '');
-        if ($name !== '' && strcasecmp($name, 'Unknown Faction') !== 0) {
-            $factionNames[] = $name;
-        }
-        $formId = synthNormalizeHexIdentifier($faction['formid'] ?? '', 8);
-        if ($formId !== '') {
-            $factionFormIds[] = $formId;
-        }
-    }
-
-    $factionFormIds = array_values(array_unique($factionFormIds));
-    if (!empty($factionFormIds)) {
-        $formIdLiterals = implode(', ', array_map(
-            static fn($formId) => "'" . $db->escape($formId) . "'",
-            $factionFormIds
-        ));
-        foreach ($db->fetchAll("SELECT name FROM synth.factions WHERE formid IN ({$formIdLiterals})") as $factionRow) {
-            $name = trim((string)($factionRow['name'] ?? ''));
-            if ($name !== '') {
-                $factionNames[] = $name;
-            }
-        }
-    }
-    $factionNames = array_values(array_unique($factionNames));
-
-    $mods = is_array($data['mods'] ?? null)
-        ? array_values(array_filter(
-            array_map(static fn($mod) => trim((string)$mod), $data['mods']),
-            static fn($mod) => $mod !== ''
-        ))
-        : [];
-    $modsArray = empty($mods)
-        ? "ARRAY[]::text[]"
-        : "ARRAY['" . implode("','", array_map([$db, 'escape'], $mods)) . "']::text[]";
-    $factionsArray = empty($factionNames)
-        ? "ARRAY[]::text[]"
-        : "ARRAY['" . implode("','", array_map([$db, 'escape'], $factionNames)) . "']::text[]";
-
-    $npcName = $db->escape((string)($currentData['npc_name'] ?? ''));
-    $npcRace = $db->escape((string)($currentData['race'] ?? ''));
-    $npcGender = $db->escape((string)($currentData['gender'] ?? ''));
-    $npcBase = $db->escape((string)($currentData['base'] ?? ''));
-    $rules = $db->fetchAll("
-        SELECT *
-          FROM synth.import_rules r
-         WHERE r.enabled = TRUE
-           AND (NULLIF(BTRIM(r.match_name), '') IS NULL OR '{$npcName}' ~ r.match_name)
-           AND (NULLIF(BTRIM(r.match_race), '') IS NULL OR '{$npcRace}' ~ r.match_race)
-           AND (NULLIF(BTRIM(r.match_gender), '') IS NULL OR '{$npcGender}' ~ r.match_gender)
-           AND (NULLIF(BTRIM(r.match_base), '') IS NULL OR '{$npcBase}' ~ r.match_base)
-           AND (
-                NULLIF(BTRIM(r.match_faction), '') IS NULL
-                OR EXISTS (
-                    SELECT 1
-                      FROM unnest({$factionsArray}) AS npc_faction(name)
-                     WHERE npc_faction.name ~ r.match_faction
-                )
-           )
-           AND (r.match_mods IS NULL OR r.match_mods <@ {$modsArray})
-         ORDER BY r.priority DESC, r.id DESC
-    ");
-
-    if (empty($rules)) {
-        return;
-    }
-
-    $metadata = json_decode((string)($currentData['metadata'] ?? ''), true);
-    if (!is_array($metadata)) {
-        $metadata = [];
-    }
-    foreach ($rules as $rule) {
-        if (!empty($rule['profile'])) {
-            $currentData['profile_id'] = intval($rule['profile']);
-        }
-        $actions = json_decode((string)($rule['action'] ?? ''), true);
-        if (!is_array($actions)) {
-            continue;
-        }
-        foreach ($actions as $key => $value) {
-            if ($key === 'metadata' && is_array($value)) {
-                $metadata = array_merge($metadata, $value);
-            } else {
-                $currentData[$key] = $value;
-            }
-        }
-    }
-
-    $currentData['metadata'] = json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    $npcMaster->updateByArray($currentData);
-    Logger::info("[PROFILE_RULES] Applied " . count($rules) . " rule(s) to {$currentData['npc_name']}");
-}
-
-function handleActorProfileUpdate(array $data, NpcMaster $npcMaster): void
-{
-    $actorName = cleanBridgeString($data['actor_name'] ?? '');
-    $actorType = cleanBridgeString($data['actor_type'] ?? '');
-    if ($actorName === '' || $actorType === 'player') {
-        return;
-    }
-
-    $profileFields = flattenActorProfileFields($data);
-    $refid = trim((string)($profileFields['refid'] ?? ''));
-    synth_ensure_npc($GLOBALS['db'], $actorName, $refid, $profileFields);
-
-    $currentData = findNpcForGameData($npcMaster, $actorName, $data);
-    if (!$currentData) {
-        $currentData = $npcMaster->getByName($actorName);
-    }
-    if (!$currentData) {
-        Logger::warn("[gamedata.php] actor_profile could not create/find NPC: {$actorName}");
-        return;
-    }
-
-    $metadataUpdates = [
-        'actor_profile' => sanitizeActorProfilePayload($data),
-        'actor_profile_updated' => time(),
-    ];
-    if (!empty($data['special']) && is_array($data['special'])) {
-        $metadataUpdates['special'] = $data['special'];
-    }
-    if (!empty($data['skills']) && is_array($data['skills'])) {
-        $metadataUpdates['skills'] = buildSkillsMetadataValue($data['skills']);
-    }
-    if (!empty($data['stats']) && is_array($data['stats'])) {
-        $metadataUpdates['stats'] = buildStatsMetadataValue($data['stats']);
-    }
-    if (!empty($data['equipment']) && is_array($data['equipment']) && hasNonEmptyEquipmentPayload($data['equipment'])) {
-        $metadataUpdates['equipment'] = buildEquipmentMetadataValue($data['equipment']);
-        $metadataUpdates['equipment_structured'] = $data['equipment'];
-    }
-    if (!empty($data['factions']) && is_array($data['factions'])) {
-        $metadataUpdates['factions'] = array_values($data['factions']);
-    }
-    if (!empty($data['reputation']) && is_array($data['reputation'])) {
-        $metadataUpdates['reputation'] = array_values($data['reputation']);
-    }
-
-    $npcMaster->updateMetadataKeysByName($currentData['npc_name'], $metadataUpdates);
-
-    $baseid = firstNonEmptyString([$data['baseid'] ?? '', $data['identity']['baseid'] ?? '']);
-    if ($baseid !== '') {
-        $GLOBALS['db']->execQuery("
-            UPDATE synth.core_npc_master
-            SET base = '" . $GLOBALS['db']->escape($baseid) . "'
-            WHERE id = " . intval($currentData['id']) . "
-        ");
-    }
-
-    $currentData = $npcMaster->getByName($currentData['npc_name']) ?: $currentData;
-    synthApplyActorProfileRules($currentData, $data, $npcMaster);
-
-    Logger::debug("[gamedata.php] Updated actor_profile for {$currentData['npc_name']}");
 }
 
 /**
@@ -2024,7 +1699,6 @@ function handleInventoryUpdate(array $data, NpcMaster $npcMaster): void {
     // If this is a player, save directly to core_player table (player doesn't need NPC record)
     if ($actorType === 'player') {
         try {
-            require_once(__DIR__ . "/lib/core/player.class.php");
             $player = new Player();
 
             $inventoryData = buildInventoryMetadataValue($items);
@@ -2082,7 +1756,6 @@ function handleSkillsUpdate(array $data, NpcMaster $npcMaster): void {
     // If this is a player, save directly to core_player table (player doesn't need NPC record)
     if ($actorType === 'player') {
         try {
-            require_once(__DIR__ . "/lib/core/player.class.php");
             $player = new Player();
 
             $skillsData = buildSkillsMetadataValue($skills);
@@ -2135,7 +1808,6 @@ function handleStatsUpdate(array $data, NpcMaster $npcMaster): void {
     // If this is a player, save directly to core_player table (player doesn't need NPC record)
     if ($actorType === 'player') {
         try {
-            require_once(__DIR__ . "/lib/core/player.class.php");
             $player = new Player();
 
             $statsData = buildStatsMetadataValue($stats);
@@ -2201,17 +1873,17 @@ function handleFalloutStatsUpdate(array $data): void {
     }
 
     try {
-        $db = $GLOBALS['db'];
-        $valueRows = [];
+        $db = \Synth\Bootstrap::db();
+        $statValues = [];
         foreach ($stats as $statKey => $statValue) {
-            $valueRows[] = "('" . $db->escape($statKey) . "', '" . $db->escape((string)$statValue) . "')";
+            $statValues[$statKey] = (string)$statValue;
         }
 
-        $valuesSql = implode(',', $valueRows);
-        if ($db->query("INSERT INTO core_player (id, value) VALUES {$valuesSql} ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value") === false) {
+        $settings = \Synth\Managers\ConfigManager\ConfigManager::shared();
+        if (!$settings->setMany('player', $statValues)) {
             throw new RuntimeException('Could not update core_player Fallout statistics');
         }
-        if ($db->query("INSERT INTO conf_opts (id, value) VALUES {$valuesSql} ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value") === false) {
+        if (!$settings->setMany('conf', $statValues)) {
             throw new RuntimeException('Could not update conf_opts Fallout statistics');
         }
 
@@ -2225,8 +1897,7 @@ function handleFalloutStatsUpdate(array $data): void {
         ];
         $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($snapshotJson !== false) {
-            $safeSnapshot = $db->escape($snapshotJson);
-            if ($db->query("INSERT INTO core_player (id, value) VALUES ('fallout_stats', '{$safeSnapshot}') ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value") === false) {
+            if (!$settings->set('player', 'fallout_stats', $snapshotJson)) {
                 throw new RuntimeException('Could not update Fallout statistics snapshot');
             }
         }
@@ -2254,8 +1925,8 @@ function handleMarketStockUpdate(array $data): void {
         return;
     }
 
-    $db = $GLOBALS['db'];
-    $factionFormId = $db->escape(strtoupper($data['faction']));
+    $db = \Synth\Bootstrap::db();
+    $factionFormId = strtoupper($data['faction']);
 
     // Build normalised stock array from the incoming list
     $stock = [];
@@ -2282,13 +1953,7 @@ function handleMarketStockUpdate(array $data): void {
         }
     }
 
-    $stockJson = $db->escape(json_encode($stock));
-
-    $sql = "UPDATE synth.factions
-               SET stock = '{$stockJson}'::jsonb,caps=$caps,player_rank=$rank
-             WHERE formid = '{$factionFormId}'";
-
-    $result = $db->execQuery($sql);
+    $result = \Synth\Core\DbManager\Dao\FactionDao::current($db)->updateStock($factionFormId, json_encode($stock), $caps, $rank);
 
     if ($result) {
         

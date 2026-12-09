@@ -116,6 +116,7 @@ $GLOBALS["CONNECTOR"]["koboldcppjson"]["template"]='chatml'; //Prompt format spe
 $GLOBALS["CONNECTOR"]["koboldcppjson"]["grammar"]=false; //Enforces use of JSON grammar at the cost of slower generation speed. 
 //[Text-to-Speech Service]
 $GLOBALS["TTSFUNCTION"]="phpunit";
+require_once dirname(__DIR__, 2) . '/tests/Fixtures/tts-phpunit.php'; // test-only speech provider
 
 //[Text-to-Speech Endpoints]
 //SYNTH XTTS
@@ -192,7 +193,7 @@ global $request;
 global $talkedSoFar;
 global $enginePath;
 
-require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."phpunit.class.php");
+require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."tests".DIRECTORY_SEPARATOR."Fixtures".DIRECTORY_SEPARATOR."phpunit.class.php");
 $GLOBALS["db"] = new sql();
 $GLOBALS["contextData"]=[];
 $GLOBALS["contextDataHistoric"]=[];

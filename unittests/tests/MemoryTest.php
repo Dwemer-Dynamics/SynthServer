@@ -48,7 +48,7 @@ final class MemoryTest extends DatabaseTestCase
             dataGetMemoryScopeConditionSql('Scoped Memory Readiness Test')
         );
 
-        $this->assertTrue($GLOBALS['db']->insert('memory_summary', [
+        $this->assertTrue($GLOBALS['db']->insert('core_memory', [
             'gamets_truncated' => 100,
             'n' => 1,
             'packed_message' => 'Scoped memory source',
@@ -301,18 +301,18 @@ final class MemoryTest extends DatabaseTestCase
     {
         $GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["USE_TEXT2VEC"] = false;
         $testDb = new sql();
-        $testDb->upsertRowOnConflict('general_settings', [
-            'id' => 'FEATURES@MEMORY_EMBEDDING@USE_TEXT2VEC',
-            'value' => 'false',
+        $testDb->upsertRowOnConflict('core_config_setting', [
+            'scope' => 'general', 'config_key' => 'FEATURES@MEMORY_EMBEDDING@USE_TEXT2VEC',
+            'config_value' => 'false',
             'description' => 'Use deterministic PostgreSQL full-text memory recall in this test.',
-        ], 'id');
+        ], 'scope, config_key');
         $testDb->close();
     }
 
     private function insertStimpackMemory() {
         $testDb = new sql();
         $this->assertTrue($testDb->insert(
-            'memory_summary',
+            'core_memory',
             array(
                 'gamets_truncated' => 0,
                 'n' => 0,
@@ -326,7 +326,7 @@ final class MemoryTest extends DatabaseTestCase
                 'native_vec'=> "'stimpak':2A,9B,22B 'town':3A,10B 'seller':1A,21B"
             )
         ));
-        $stored = $testDb->fetchOne("SELECT summary, native_vec::text AS native_vec FROM memory_summary WHERE uid=0 LIMIT 1");
+        $stored = $testDb->fetchOne("SELECT summary, native_vec::text AS native_vec FROM core_memory WHERE uid=0 LIMIT 1");
         $this->assertStringContainsString('stimpak', strval($stored['native_vec'] ?? ''));
         $testDb->close();
     }

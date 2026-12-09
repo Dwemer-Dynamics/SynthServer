@@ -1,5 +1,9 @@
 <?php
 
+// First, so a refused cross-origin management request stops before configuration or database work.
+require_once(__DIR__ . DIRECTORY_SEPARATOR . "management_request_guard.php");
+require_once(__DIR__ . DIRECTORY_SEPARATOR . "autoload.php");
+require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "bootstrap.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "settings.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "synth_runtime.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "logger.php");
@@ -7,7 +11,7 @@ require_once(__DIR__ . DIRECTORY_SEPARATOR . "logger.php");
 if (!function_exists('synthRuntimeDatabaseEncoding')) {
     function synthRuntimeDatabaseEncoding(): string
     {
-        $db = $GLOBALS['db'] ?? null;
+        $db = \Synth\Bootstrap::db() ?? null;
         if (!$db) {
             return '';
         }
@@ -23,16 +27,17 @@ if (!function_exists('synthRuntimeDatabaseEncoding')) {
 }
 
 if (!function_exists('synthRuntimeDatabaseEncodingIsSupported')) {
-    function synthRuntimeDatabaseEncodingIsSupported(): bool
+    // $encoding: a value already read with synthRuntimeDatabaseEncoding(), so a caller asks the database once.
+    function synthRuntimeDatabaseEncodingIsSupported(?string $encoding = null): bool
     {
-        return synthRuntimeDatabaseEncoding() === 'UTF8';
+        return ($encoding ?? synthRuntimeDatabaseEncoding()) === 'UTF8';
     }
 }
 
 if (!function_exists('synthRuntimeDatabaseEncodingError')) {
-    function synthRuntimeDatabaseEncodingError(): string
+    function synthRuntimeDatabaseEncodingError(?string $encoding = null): string
     {
-        $encoding = synthRuntimeDatabaseEncoding();
+        $encoding = $encoding ?? synthRuntimeDatabaseEncoding();
         $label = $encoding !== '' ? $encoding : 'unknown encoding';
         return "SYNTH database uses {$label}; UTF8 is required for NPC metadata. "
             . 'Run sudo bash /var/www/html/Synthserver/tools/migrate-synth-db-utf8-wsl.sh.';
@@ -42,94 +47,88 @@ if (!function_exists('synthRuntimeDatabaseEncodingError')) {
 if (!function_exists('synthRuntimeNeedsDbUpdates')) {
     function synthRuntimeNeedsDbUpdates(): bool
     {
-        $db = $GLOBALS["db"] ?? null;
+        $db = \Synth\Bootstrap::db() ?? null;
         if (!$db) {
             return false;
         }
 
         $requiredRelations = [
-            'synth.actions_issued',
-            'synth.audit_memory',
-            'synth.audit_request',
-            'synth.bio_templates',
-            'synth.bio_templates_custom',
-            'synth.conf_opts',
-            'synth.core_action',
-            'synth.core_action_custom',
-            'synth.core_api_badge',
-            'synth.core_llm_connector',
-            'synth.core_narrator',
-            'synth.core_npc_master',
-            'synth.core_npc_master_history',
-            'synth.core_player',
-            'synth.core_profiles',
-            'synth.core_stt_connector',
-            'synth.core_itt_connector',
-            'synth.core_tts_connector',
-            'synth.core_tts_pronunciation',
-            'synth.database_versioning',
-            'synth.descriptions',
-            'synth.descriptions_custom',
-            'synth.diarylog',
-            'synth.eventlog',
-            'synth.factions',
-            'synth.game_plugins',
-            'synth.general_settings',
-            'synth.global_settings_presets',
-            'synth.import_rules',
-            'synth.locations',
-            'synth.log',
-            'synth.memory',
-            'synth.memory_summary',
-            'synth.moods_issued',
-            'synth.prompts',
-            'synth.quests',
-            'synth.relationship_eval_queue',
-            'synth.relationship_init_queue',
-            'synth.responselog',
-            'synth.rolemaster',
-            'synth.speech',
-            'synth.worldknowledge',
-            'synth.worldknowledge_catalogs',
-            'synth.worldknowledge_audit',
+            'public.core_action_issued',
+            'public.core_audit_request',
+            'public.core_npc_biography_template',
+            'public.core_npc_biography_template_custom',
+            'public.core_action',
+            'public.core_action_custom',
+            'public.core_api_badge',
+            'public.core_llm_connector',
+            'public.core_npc',
+            'public.core_npc_history',
+            'public.core_profiles',
+            'public.core_stt_connector',
+            'public.core_itt_connector',
+            'public.core_tts_connector',
+            'public.core_tts_pronunciation',
+            'public.core_catalog_version',
+            'public.core_item_description',
+            'public.core_item_description_custom',
+            'public.core_context_event',
+            'public.core_faction',
+            'public.core_plugins',
+            'public.core_config_preset',
+            'public.core_npc_profile_rule',
+            'public.core_location_legacy',
+            'public.core_log',
+            'public.core_memory_log',
+            'public.core_memory',
+            'public.core_prompt',
+            'public.core_quest',
+            'public.core_relationship_eval_queue',
+            'public.core_relationship_init_queue',
+            'public.core_response_log',
+            'public.core_director_note',
+            'public.core_speech',
+            'public.core_worldknowledge_article',
+            'public.core_worldknowledge_catalog',
+            'public.core_worldknowledge_audit',
             'synth.worldknowledge_effective',
-            'synth.visual_context',
+            'public.core_visual_context',
             'synth.combined_bio_templates',
             'synth.combined_core_action',
             'synth.combined_descriptions',
             'synth.synthnpcs',
             'synth.memory_v',
-            'synth.actor_identities',
-            'synth.bio_template_actor_map',
-            'synth_meta.playthrough_profiles',
-            'synth_meta.settings',
-            'synth_meta.runtime_sessions',
-            'synth_meta.request_executions',
-            'synth_meta.response_routes',
-            'synth_meta.rechat_chains',
-            'synth_meta.rechat_continuations',
-            'synth_meta.rechat_selections',
-            'synth_meta.dialogue_origin_policies',
-            'synth_meta.protocol_events',
-            'synth_meta.context_snapshots',
-            'synth_meta.active_agents',
-            'synth_meta.media_objects',
-            'synth_meta.action_intents',
-            'synth_meta.action_terminal_results',
-            'synth_meta.worker_jobs',
-            'synth_meta.history_events',
-            'synth_meta.memory_batches',
-            'synth_meta.memory_batch_sources',
-            'synth_meta.memory_summaries',
-            'synth_meta.memory_batch_summary_sources',
-            'synth_meta.memory_batch_controls',
-            'synth_meta.memory_batch_control_events',
-            'synth_meta.memory_summary_revisions',
-            'synth_meta.memory_batch_rebuilds',
-            'synth_meta.diary_control_revisions',
-            'synth_meta.middleterm_control_revisions',
-            'synth_meta.middleterm_regeneration_approvals',
-            'synth_meta.middleterm_replacements',
+            'public.core_actor_identity',
+            'public.core_npc_biography_template_actor',
+            'public.core_playthrough_profile',
+            'public.core_config_setting',
+            'public.core_runtime_session',
+            'public.core_request_execution',
+            'public.core_dialogue_route',
+            'public.core_rechat_chain',
+            'public.core_rechat_continuation',
+            'public.core_rechat_selection',
+            'public.core_dialogue_origin_policy',
+            'public.core_protocol_event',
+            'public.core_runtime_context',
+            'public.core_actor_activation',
+            'public.core_media_object',
+            'public.core_action_intent',
+            'public.core_action_result',
+            'public.core_worker_job',
+            'public.core_history_event',
+            'public.core_memory_batch',
+            'public.core_memory_batch_source',
+            'public.core_memory_summary',
+            'public.core_memory_batch_summary_source',
+            'public.core_memory_batch_control',
+            'public.core_memory_batch_control_event',
+            'public.core_memory_summary_revision',
+            'public.core_memory_batch_rebuild',
+            'public.core_diary_control_revision',
+            'public.core_middleterm_control_revision',
+            'public.core_middleterm_regeneration_approval',
+            'public.core_middleterm_replacement',
+            'public.core_narrator_pending_output',
         ];
 
         try {
@@ -138,7 +137,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
                   FROM pg_class c
                   JOIN pg_namespace n ON n.oid = c.relnamespace
                  WHERE c.relkind IN ('r', 'p', 'v')
-                   AND n.nspname IN ('synth', 'synth_meta')
+                   AND (n.nspname IN ('synth', 'synth_meta') OR (n.nspname = 'public' AND c.relname LIKE 'core\_%'))
             ");
         } catch (\Throwable $e) {
             return true;
@@ -171,7 +170,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
             $runtimeSeedState = $db->fetchOne("
                 SELECT
                     (SELECT COUNT(*)
-                       FROM synth.prompts
+                       FROM public.core_prompt
                       WHERE prompt_key IN (
                         'synth_system_prompt',
                         'synth_response_rules',
@@ -179,16 +178,16 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
                         'synth_scene_prompt',
                         'synth_memory_prompt'
                       )) AS prompt_defaults,
-                    (SELECT COUNT(*) FROM synth.core_profiles WHERE default_npc = '1') AS npc_defaults,
-                    (SELECT COUNT(*) FROM synth.core_profiles WHERE default_narrator = '1') AS narrator_defaults,
+                    (SELECT COUNT(*) FROM public.core_profiles WHERE default_npc = '1') AS npc_defaults,
+                    (SELECT COUNT(*) FROM public.core_profiles WHERE default_narrator = '1') AS narrator_defaults,
                     (SELECT COUNT(DISTINCT p.proname)
                        FROM pg_proc p
                        JOIN pg_namespace n ON n.oid = p.pronamespace
                       WHERE n.nspname = 'synth_meta'
                         AND p.proname IN ('clone_schema', 'drop_schema_safe', 'get_schema_size')) AS playthrough_functions,
-                    (SELECT COUNT(DISTINCT id)
-                       FROM synth.general_settings
-                      WHERE id IN ({$managedGeneralSettingLiterals})) AS managed_general_settings
+                    (SELECT COUNT(DISTINCT config_key)
+                       FROM public.core_config_setting
+                      WHERE scope = 'general' AND config_key IN ({$managedGeneralSettingLiterals})) AS managed_general_settings
             ");
         } catch (\Throwable $e) {
             return true;
@@ -204,8 +203,9 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
         }
 
         $requiredVersions = [
+            'fallout4_content_pack' => 20261008003,
             'conf_opts' => 20260626001,
-            'core_action' => 20260716002,
+            'core_action' => 20261106001,
             'core_player' => 20260707001,
             'general_settings' => 20260722001,
             'global_settings_presets' => 20260828001,
@@ -218,11 +218,10 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
             'descriptions_defaults' => 20260811002,
             'prompts' => 20260627001,
             'core_profiles' => 20260717001,
-            'moods_issued_sequence' => 20260626001,
             'core_tts_connector_metadata' => 20260626001,
             'core_tts_connector_omnivoice' => 20260708001,
             'core_tts_connector_removed_drivers' => 20260712001,
-            'core_tts_pronunciation' => 20260829003,
+            'core_tts_pronunciation' => 20261008003,
             'tts_gender_fallback_defaults' => 20260715001,
             'legacy_translation_tables_cleanup' => 20260628001,
             'legacy_currentmission_cleanup' => 20260713003,
@@ -235,6 +234,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
             'playthrough_metadata_schema' => 20260730001,
             'relationship_async_queues' => 20260713002,
             'fallout_bio_templates_seed' => 20260811002,
+            'fallout4_catalogue_sql' => 20261009002,
             'fallout_worldknowledge_seed' => 20260811002,
             'worldknowledge_parity' => 20260813001,
             'worldknowledge_access' => 20260813001,
@@ -244,7 +244,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
             'worldknowledge_npc_common_cleanup' => 20260814004,
             'worldknowledge_npc_class_cleanup' => 20260814005,
             'worldknowledge_catalog_integrity' => 20260814006,
-            'synth_protocol_schema' => 20260909001,
+            'synth_protocol_schema' => 20261113002,
             'synth_relationship_prompt' => 20260811003,
             'synth_fo4_prompt_examples' => 20260811004,
         ];
@@ -255,9 +255,9 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
                 array_keys($requiredVersions)
             ));
             $versionRows = $db->fetchAll(
-                "SELECT tablename, version
-                 FROM synth.database_versioning
-                WHERE tablename IN ({$versionNames})"
+                "SELECT catalog_key, version
+                 FROM public.core_catalog_version
+                WHERE catalog_key IN ({$versionNames})"
             );
         } catch (\Throwable $e) {
             return true;
@@ -265,7 +265,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
 
         $versions = [];
         foreach ($versionRows as $row) {
-            $tableName = strval($row['tablename'] ?? '');
+            $tableName = strval($row['catalog_key'] ?? '');
             if ($tableName !== '') {
                 $versions[$tableName] = intval($row['version'] ?? -1);
             }
@@ -291,30 +291,109 @@ if (!function_exists('synthRuntimeImportConfigVariables')) {
             if (!preg_match('/^[A-Z0-9_]+$/', $name)) {
                 continue;
             }
-            $GLOBALS[$name] = $value;
+            \Synth\Bootstrap::set($name, $value);
+        }
+    }
+}
+
+if (!function_exists('synthRuntimeReadConfiguration')) {
+    // conf.sample.php then conf.php in one isolated scope, without writing runtime globals. Only upper-case
+    // configuration names are kept, and anything the files print is discarded so it cannot corrupt a JSON answer.
+    function synthRuntimeReadConfiguration(string $enginePath): array
+    {
+        return \Synth\Bootstrap::readConfiguration(rtrim($enginePath, DIRECTORY_SEPARATOR));
+    }
+}
+
+if (!function_exists('synthRuntimeConnectDatabase')) {
+    // The legacy runtime session for readiness and setup entries (health.php, Quickstart saves): configured from
+    // conf.sample.php and conf.php with the environment still winning, and an exception instead of the legacy
+    // plaintext exit when PostgreSQL cannot be reached. The SYNTH_DB_* values also become runtime globals, so the
+    // migration owner (synthDbConnectionSettings) connects as the same user. No log rotation, no settings loads.
+    // $connectTimeoutCap (seconds) lowers this one connection's configured SYNTH_DB_CONNECT_TIMEOUT (default 90);
+    // the runtime global keeps the configured value and an environment SYNTH_DB_CONNECT_TIMEOUT still wins.
+    function synthRuntimeConnectDatabase(string $enginePath, ?int $connectTimeoutCap = null): object
+    {
+        $enginePath = rtrim($enginePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $config = synthRuntimeReadConfiguration($enginePath);
+        if (($config["DBDRIVER"] ?? '') !== 'postgresql') {
+            throw new \RuntimeException("PostgreSQL is not configured.");
+        }
+        $settings = array_filter($config, static fn(string $name): bool => str_starts_with($name, 'SYNTH_DB_'),
+            ARRAY_FILTER_USE_KEY);
+        foreach ($settings as $name => $value) {
+            \Synth\Bootstrap::set($name, $value);
+        }
+        if ($connectTimeoutCap !== null) {
+            $configured = intval($settings['SYNTH_DB_CONNECT_TIMEOUT'] ?? 90);
+            $settings['SYNTH_DB_CONNECT_TIMEOUT'] = strval($configured > 0 ? min($configured, $connectTimeoutCap) : $connectTimeoutCap);
+        }
+        \Synth\Bootstrap::set('DBDRIVER', 'postgresql');
+        require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "postgresql.class.php");
+        \Synth\Bootstrap::set('db', new sql($settings));
+        return \Synth\Bootstrap::db();
+    }
+}
+
+if (!function_exists('synthRuntimeSchemaMigrationOwner')) {
+    // The one migration owner, connected to the legacy runtime session's database.
+    function synthRuntimeSchemaMigrationOwner(string $enginePath): \Synth\Core\Doctrine\SchemaMigrations
+    {
+        $enginePath = rtrim($enginePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $db = \Synth\Bootstrap::db() ?? null;
+        if (!is_object($db)) {
+            throw new \RuntimeException("SYNTH schema migrations need the legacy runtime session.");
+        }
+        require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
+        require_once($enginePath . "core" . DIRECTORY_SEPARATOR . "dbmanager" . DIRECTORY_SEPARATOR . "SchemaMigrations.php");
+        return \Synth\Core\Doctrine\SchemaMigrations::connect(
+            \Synth\Core\Doctrine\SchemaMigrations::settingsForLegacySession($db, synthDbConnectionSettings('synth')));
+    }
+}
+
+if (!function_exists('synthRuntimeApplySchemaMigrations')) {
+    // Schema changes for the legacy runtime session's database, through the one migration owner and its lock. Used by
+    // tools/bootstrap-database.php and by the quickstart page.
+    function synthRuntimeApplySchemaMigrations(string $enginePath): void
+    {
+        $migrations = synthRuntimeSchemaMigrationOwner($enginePath);
+        try {
+            $migrations->migrate();
+        } finally {
+            $migrations->close();
+        }
+    }
+}
+
+if (!function_exists('synthRuntimeSchemaMigrationStatus')) {
+    // Read-only ledger readiness for the legacy runtime session's database (SchemaMigrations::status()): no lock,
+    // no version table creation and no migration.
+    function synthRuntimeSchemaMigrationStatus(string $enginePath): array
+    {
+        $migrations = synthRuntimeSchemaMigrationOwner($enginePath);
+        try {
+            return $migrations->status();
+        } finally {
+            $migrations->close();
         }
     }
 }
 
 if (!function_exists('synthRuntimeEnsureDbUpdates')) {
+    // Only tools/bootstrap-database.php asks for updates during bootstrap.
     function synthRuntimeEnsureDbUpdates(string $enginePath): void
     {
         static $ran = false;
         if ($ran) {
             return;
         }
-        if (!synthRuntimeNeedsDbUpdates()) {
-            $ran = true;
-            return;
-        }
 
-        $updatesPath = $enginePath . "debug" . DIRECTORY_SEPARATOR . "db_updates.php";
-        $db=$GLOBALS["db"] ?? null;
-        if (!file_exists($updatesPath)) {
-            throw new \RuntimeException("SYNTH database update file is missing: {$updatesPath}");
-        }
-
-        require($updatesPath);
+        synthRuntimeApplySchemaMigrations($enginePath);
+        // The pinned baseline only seeds the managed settings that existed when it was cut. Insert any managed
+        // setting added since (schema default, ON CONFLICT upsert, existing rows untouched) so a newer entry in
+        // synthGetManagedGeneralSettingIds() cannot leave a fresh install with pending updates. A setting with
+        // no default and no seed fallback stays missing and fails the check below.
+        synthSeedMissingManagedGeneralSettings();
         if (synthRuntimeNeedsDbUpdates()) {
             throw new \RuntimeException("SYNTH database bootstrap completed with pending schema updates.");
         }
@@ -354,49 +433,27 @@ if (!function_exists('synthRuntimeApplyBootstrapOptions')) {
             synthLoadPlayerNameIntoGlobals();
         }
         if ($loadNarrator) {
-            synthLoadNarratorSettingsIntoGlobals();
+            // seed_narrator (default true, false for web GET/HEAD): false reads narrator settings without inserting missing optional rows.
+            synthLoadNarratorSettingsIntoGlobals($options['seed_narrator'] ?? !synthRuntimeIsReadOnlyWebRequest());
         }
+    }
+}
+
+if (!function_exists('synthRuntimeIsReadOnlyWebRequest')) {
+    // True for a web GET/HEAD page load (never the CLI), which must not rotate logs or seed settings rows by default.
+    function synthRuntimeIsReadOnlyWebRequest(): bool
+    {
+        if (PHP_SAPI === 'cli') {
+            return false;
+        }
+        return in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')), ['GET', 'HEAD'], true);
     }
 }
 
 if (!function_exists('synthRuntimeBootstrap')) {
     function synthRuntimeBootstrap(string $enginePath, array $options = []): void
     {
-        $enginePath = rtrim($enginePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        $GLOBALS["ENGINE_PATH"] = $enginePath;
-        Logger::bootstrapRequestId("rt");
-        Logger::rotateKnownLogs($enginePath);
-
-        $confPath = $enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.php";
-        $confSamplePath = $enginePath . "conf" . DIRECTORY_SEPARATOR . "conf.sample.php";
-
-        if (file_exists($confSamplePath)) {
-            require($confSamplePath);
-        }
-        if (file_exists($confPath)) {
-            require($confPath);
-        }
-
-        synthRuntimeImportConfigVariables(get_defined_vars());
-
-        if (empty($GLOBALS["DBDRIVER"])) {
-            throw new \RuntimeException("DBDRIVER is not configured during runtime bootstrap.");
-        }
-
-        require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "{$GLOBALS["DBDRIVER"]}.class.php");
-        $needsDbConnection = !isset($GLOBALS["db"]) || !($GLOBALS["db"] instanceof sql);
-        if (!$needsDbConnection) {
-            try {
-                $needsDbConnection = !$GLOBALS["db"]->query("SELECT 1");
-            } catch (\Throwable $e) {
-                $needsDbConnection = true;
-            }
-        }
-        if ($needsDbConnection) {
-            $GLOBALS["db"] = new sql();
-        }
-
-        synthRuntimeApplyBootstrapOptions($enginePath, $options);
+        \Synth\Bootstrap::runtime($enginePath, $options);
     }
 }
 
@@ -405,14 +462,16 @@ if (!function_exists('synthRuntimeBootstrapIfNeeded')) {
     {
         $enginePath = rtrim($enginePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-        if (empty($GLOBALS["DBDRIVER"]) || !isset($GLOBALS["db"]) || !is_object($GLOBALS["db"])) {
+        if (empty(\Synth\Bootstrap::config('DBDRIVER')) || !\Synth\Bootstrap::has('db') || !is_object(\Synth\Bootstrap::db())) {
             synthRuntimeBootstrap($enginePath, $options);
             return;
         }
 
-        $GLOBALS["ENGINE_PATH"] = $enginePath;
+        \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
         Logger::bootstrapRequestId("rt");
-        Logger::rotateKnownLogs($enginePath);
+        if ($options['rotate_logs'] ?? !synthRuntimeIsReadOnlyWebRequest()) {
+            Logger::rotateKnownLogs($enginePath);
+        }
         synthRuntimeApplyBootstrapOptions($enginePath, $options);
     }
 }
@@ -422,11 +481,11 @@ if (!function_exists('synthRuntimeSetActiveProfile')) {
     {
         $profile = trim(strval($profile ?? ''));
         if ($profile === '') {
-            unset($GLOBALS["active_profile"]);
+            \Synth\Bootstrap::forget('active_profile');
             return null;
         }
 
-        $GLOBALS["active_profile"] = $profile;
+        \Synth\Bootstrap::set('active_profile', $profile);
         return $profile;
     }
 }
@@ -434,7 +493,7 @@ if (!function_exists('synthRuntimeSetActiveProfile')) {
 if (!function_exists('synthRuntimeGetActiveProfile')) {
     function synthRuntimeGetActiveProfile(): ?string
     {
-        $profile = trim(strval($GLOBALS["active_profile"] ?? ''));
+        $profile = trim(strval(\Synth\Bootstrap::config("active_profile") ?? ''));
         return $profile !== '' ? $profile : null;
     }
 }

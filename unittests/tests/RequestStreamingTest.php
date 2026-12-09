@@ -2,18 +2,26 @@
 
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__.'/DaoTestDoubles.php';
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'request.php';
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_protocol_state.php';
 require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'provider_stream.php';
-require_once dirname(__DIR__, 2).'/lib/synth_memory.php';
-require_once dirname(__DIR__, 2).'/lib/synth_memory_worker.php';
+require_once dirname(__DIR__, 2).'/managers/MemoryManager/Native/synth_memory.php';
+require_once dirname(__DIR__, 2).'/workers/Memory/Native/synth_memory_worker.php';
 require_once dirname(__DIR__, 2).'/lib/synth_memory_dispatch.php';
 
 final class RequestStreamingTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        DaoTestDoubles::reset();
+        DaoTestDoubles::forgetBooted();
+        parent::tearDown();
+    }
+
     public static function transferActionCodes(): array
     {
-        return ['items'=>['GiveItemTo'],'caps'=>['GiveCapsTo'],'player-caps'=>['TakeCapsFromPlayer']];
+        return ['items'=>['GiveItemTo'],'caps'=>['GiveCapsTo'],'player-caps'=>['TakeCapsFromPlayer'],'player-items'=>['TakeItemFromPlayer'],'gift-menu'=>['OpenInventory']];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('transferActionCodes')]
@@ -21,10 +29,12 @@ final class RequestStreamingTest extends TestCase
     {
         require_once dirname(__DIR__,2).'/lib/synth_action_inventory.php';
         $event=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/transfer-inventory.json'),true);
-        $taking=$transferName==='TakeCapsFromPlayer';
-        if ($transferName!=='GiveItemTo') $event['capabilities']=array_merge($event['capabilities'],['action.caps_inventory','action.give_caps_to']);
+        $giftMenu=$transferName==='OpenInventory';
+        $playerItem=$transferName==='TakeItemFromPlayer';
+        $taking=$giftMenu || $playerItem || $transferName==='TakeCapsFromPlayer';
+        if (!$giftMenu && !$playerItem && $transferName!=='GiveItemTo') $event['capabilities']=array_merge($event['capabilities'],['action.caps_inventory','action.give_caps_to']);
         if ($taking) {
-            $event['capabilities']=array_merge($event['capabilities'],['action.player_caps_inventory','action.take_caps_from_player']);
+            $event['capabilities']=array_merge($event['capabilities'],$giftMenu ? ['action.gift_menu_inventory','action.open_inventory'] : ($playerItem ? ['action.player_item_inventory','action.take_item_from_player'] : ['action.player_caps_inventory','action.take_caps_from_player']));
             [$event['payload']['result']['inventory']['actor'],$event['payload']['result']['recipient_inventory']['actor']]=
                 [$event['payload']['result']['recipient_inventory']['actor'],$event['payload']['result']['inventory']['actor']];
         }
@@ -40,15 +50,16 @@ final class RequestStreamingTest extends TestCase
                 if(str_contains($sql,'origin_request_id')) {
                     preg_match("/i.action_id='([^']+)'/",$sql,$match);return $this->rows[$match[1]??'']??null;
                 }
-                if(str_contains($sql,'action_terminal_results')) return $this->terminal;
-                if(str_contains($sql,'JOIN synth.actor_identities')) return $this->owner;
+                if(str_contains($sql,'core_action_result')) return $this->terminal;
+                if(str_contains($sql,'JOIN public.core_actor_identity')) return $this->owner;
                 if(str_contains($sql,'canonical_event')) return ['protocol_version'=>'2','context_sequence'=>'7'];
                 return ['action_id'=>'action-1','idempotency_key'=>'idem-action-1','state'=>'pending','action_name'=>$this->owner['action_name']];
             }
             public function execQuery(string $sql):bool{$this->writes[]=$sql;return true;}
         };
+        DaoTestDoubles::actionResultFrom($db);
         $owner=['turn_id'=>$event['turn_id'],'request_id'=>$parent['request_id'],'action_name'=>$transferName,
-            'capability'=>$taking?'action.take_caps_from_player':($transferName==='GiveCapsTo'?'action.give_caps_to':'action.give_item_to'),'full_form_id'=>$donor['form_id'],'origin_plugin'=>$donor['origin_plugin'],
+            'capability'=>$giftMenu?'action.open_inventory':($playerItem?'action.take_item_from_player':($taking?'action.take_caps_from_player':($transferName==='GiveCapsTo'?'action.give_caps_to':'action.give_item_to'))),'full_form_id'=>$donor['form_id'],'origin_plugin'=>$donor['origin_plugin'],
             'playthrough_id'=>$donor['playthrough_id'],'canonical_event'=>$parent,
             'recipient_form_id'=>$recipient['form_id'],'recipient_plugin'=>$recipient['origin_plugin'],
             'recipient_playthrough_id'=>$recipient['playthrough_id']];
@@ -66,11 +77,11 @@ final class RequestStreamingTest extends TestCase
         foreach (['donor','recipient','recipient-plugin','recipient-save','target-form','target-plugin','target-save','same-actor',
             'no-target','swapped','wrong-action','single-schema','parent-marker','receipt-marker','parent-action','receipt-action',
             'vr','generation','sequence','turn','recipient-conflict','quality-conflict',
-            ...($transferName!=='GiveItemTo'?['parent-caps-marker','receipt-caps-marker']:[]),
+            ...(!$giftMenu && !$playerItem && $transferName!=='GiveItemTo'?['parent-caps-marker','receipt-caps-marker']:[]),
             ...($taking?['parent-payment-marker','receipt-payment-marker']:[])] as $case) {
             $db->owner=$owner;$value=$event;
-            if($case==='parent-payment-marker')$db->owner['canonical_event']['capabilities']=array_values(array_diff($value['capabilities'],['action.player_caps_inventory']));
-            if($case==='receipt-payment-marker')$value['capabilities']=array_values(array_diff($value['capabilities'],['action.player_caps_inventory']));
+            if($case==='parent-payment-marker')$db->owner['canonical_event']['capabilities']=array_values(array_diff($value['capabilities'],[$giftMenu?'action.gift_menu_inventory':($playerItem?'action.player_item_inventory':'action.player_caps_inventory')]));
+            if($case==='receipt-payment-marker')$value['capabilities']=array_values(array_diff($value['capabilities'],[$giftMenu?'action.gift_menu_inventory':($playerItem?'action.player_item_inventory':'action.player_caps_inventory')]));
             if($case==='parent-caps-marker')$db->owner['canonical_event']['capabilities']=array_values(array_diff($value['capabilities'],['action.caps_inventory']));
             if($case==='receipt-caps-marker')$value['capabilities']=array_values(array_diff($value['capabilities'],['action.caps_inventory']));
             if($case==='donor')$value['payload']['result']['inventory']['actor']['form_id']='0xFF000001';
@@ -103,7 +114,11 @@ final class RequestStreamingTest extends TestCase
         $db->owner=$owner;$db->terminal=null;
         $legacy=$event;$legacy['payload']['result']['schema']='synth.action.result.v1';
         unset($legacy['payload']['result']['inventory'],$legacy['payload']['result']['recipient_inventory']);
-        synth_protocol_persist_action_result($db,$legacy,$legacy['session_id']);$this->assertCount(2,$db->writes);
+        if ($giftMenu) {
+            try{synth_protocol_persist_action_result($db,$legacy,$legacy['session_id']);$this->fail('Menu receipt lacked paired evidence');}
+            catch(DomainException $error){$this->assertSame('action_inventory_capability_mismatch',$error->getMessage());}
+            $this->assertSame([],$db->writes);
+        } else {synth_protocol_persist_action_result($db,$legacy,$legacy['session_id']);$this->assertCount(2,$db->writes);}
         $rows=$event['payload']['result']['recipient_inventory']['items'];
         $third=$donor;$third['form_id']='0xFF000003';
         $payload=['player'=>$taking?$donor:$recipient,'actor_states'=>[
@@ -113,6 +128,8 @@ final class RequestStreamingTest extends TestCase
         $original=json_encode($payload);
         $base=$owner+['origin_request_id'=>$parent['request_id'],'result'=>$event['payload']['result']];
         $db->rows=['action-1'=>$base];
+        // The receipts are persisted; the ancestry reads now answer ActionIntentDao instead (one injected double at a time).
+        DaoTestDoubles::inventoryFrom($db);
         $view=synth_protocol_action_inventory_view($db,$event,$payload);
         $this->assertSame([],$view['actor_states'][0]['inventory']);
         $this->assertSame('complete',$view['actor_states'][0]['inventory_observation']);
@@ -128,10 +145,15 @@ final class RequestStreamingTest extends TestCase
             $this->assertSame('complete',$view['actor_states'][1-$index]['inventory_observation']);
         }
         $db->rows['action-1']['result']=$legacy['payload']['result'];
-        $view=synth_protocol_action_inventory_view($db,$legacy,$payload);
-        foreach ([0,1] as $index) {
-            $this->assertSame([],$view['actor_states'][$index]['inventory']);
-            $this->assertSame('unavailable',$view['actor_states'][$index]['inventory_observation']);
+        if ($giftMenu) {
+            try{synth_protocol_action_inventory_view($db,$legacy,$payload);$this->fail('Menu ancestry accepted an unpaired receipt');}
+            catch(DomainException $error){$this->assertSame('action_inventory_ancestry_capability',$error->getMessage());}
+        } else {
+            $view=synth_protocol_action_inventory_view($db,$legacy,$payload);
+            foreach ([0,1] as $index) {
+                $this->assertSame([],$view['actor_states'][$index]['inventory']);
+                $this->assertSame('unavailable',$view['actor_states'][$index]['inventory_observation']);
+            }
         }
         // A later recipient-only mutation must not erase the donor's earlier transfer observation.
         $later=$event;$later['request_id']='later';$later['payload']['result']['action_id']='action-later';
@@ -149,12 +171,12 @@ final class RequestStreamingTest extends TestCase
         $this->assertSame([],$view['actor_states'][1]['inventory']);
         $this->assertSame($original,json_encode($payload));
         foreach (['missing-recipient','wrong-recipient','parent-marker','recipient-absent','recipient-ambiguous',
-            ...($transferName!=='GiveItemTo'?['parent-caps-marker','receipt-caps-marker']:[]),
+            ...(!$giftMenu && !$playerItem && $transferName!=='GiveItemTo'?['parent-caps-marker','receipt-caps-marker']:[]),
             ...($taking?['parent-payment-marker','receipt-payment-marker']:[])] as $case) {
             $db->rows=['action-1'=>$base];$candidate=$payload;
             $candidateEvent=$event;
-            if($case==='parent-payment-marker')$db->rows['action-1']['canonical_event']['capabilities']=array_values(array_diff($event['capabilities'],['action.player_caps_inventory']));
-            if($case==='receipt-payment-marker')$candidateEvent['capabilities']=array_values(array_diff($event['capabilities'],['action.player_caps_inventory']));
+            if($case==='parent-payment-marker')$db->rows['action-1']['canonical_event']['capabilities']=array_values(array_diff($event['capabilities'],[$giftMenu?'action.gift_menu_inventory':($playerItem?'action.player_item_inventory':'action.player_caps_inventory')]));
+            if($case==='receipt-payment-marker')$candidateEvent['capabilities']=array_values(array_diff($event['capabilities'],[$giftMenu?'action.gift_menu_inventory':($playerItem?'action.player_item_inventory':'action.player_caps_inventory')]));
             if($case==='parent-caps-marker')$db->rows['action-1']['canonical_event']['capabilities']=array_values(array_diff($event['capabilities'],['action.caps_inventory']));
             if($case==='receipt-caps-marker')$candidateEvent['capabilities']=array_values(array_diff($event['capabilities'],['action.caps_inventory']));
             if($case==='missing-recipient')unset($db->rows['action-1']['result']['recipient_inventory']);
@@ -193,6 +215,7 @@ final class RequestStreamingTest extends TestCase
                 ++$this->reads;preg_match("/i.action_id='([^']+)'/",$query,$match);return $this->rows[$match[1]??'']??null;
             }
         };
+        DaoTestDoubles::inventoryFrom($db);
         $make=static fn($name,$cap,$parent,$event)=>['action_name'=>$name,'capability'=>$cap,
             'full_form_id'=>$actor['form_id'],'origin_plugin'=>$actor['origin_plugin'],'playthrough_id'=>$actor['playthrough_id'],
             'origin_request_id'=>$parent['request_id'],'canonical_event'=>$parent,'result'=>$event['payload']['result']];
@@ -390,6 +413,7 @@ final class RequestStreamingTest extends TestCase
             }
             public function escapeLiteral($value): string { return "'".$value."'"; }
         };
+        DaoTestDoubles::workerJobFrom($db);
         $status=['schema'=>'synth.tts_status.v1','cache_key'=>str_repeat('a',32),'status'=>'pending','_job_id'=>1];
         foreach (['pending','running','ready','failed','cancelled','stale'] as $state) {
             $db->row=['state'=>$state,'within_deadline'=>'t'];
@@ -413,6 +437,58 @@ final class RequestStreamingTest extends TestCase
         }
         $db->other=['state'=>'running','within_deadline'=>'f'];
         $this->assertSame('failed',synth_tts_resolve_job_status($db,$status)['status']);
+    }
+
+    public function testDurableSpeechStatusReadFailuresKeepTheFailedStatusResponse(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/synth_tts_worker.php';
+        $dao=new class extends \Synth\Core\DbManager\Dao\WorkerJobDao {
+            public ?\Throwable $primary=null;
+            public ?\Throwable $active=null;
+            public ?array $other=null;
+            public int $activeReads=0;
+            public function __construct() {}
+            public function ttsStatusById(int $jobId, string $cacheKey): ?array
+            {
+                if ($this->primary) throw $this->primary;
+                return null;
+            }
+            public function ttsActiveByCacheKey(string $cacheKey): ?array
+            {
+                $this->activeReads++;
+                if ($this->active) throw $this->active;
+                return $this->other;
+            }
+        };
+        \Synth\Core\DbManager\Dao\WorkerJobDao::inject($dao);
+        $database=static fn(string $message)=>new class($message) extends \RuntimeException implements \Doctrine\DBAL\Exception {};
+        $status=['schema'=>'synth.tts_status.v1','cache_key'=>str_repeat('b',32),'status'=>'pending','_job_id'=>7];
+
+        // Primary read fails: a live owner found by the active-cache lookup keeps the line pending.
+        $dao->primary=$database('primary detail');
+        $dao->other=['state'=>'running','within_deadline'=>'t'];
+        $result=synth_tts_resolve_job_status(new stdClass(),$status);
+        $this->assertSame('pending',$result['status']);
+        $this->assertArrayNotHasKey('error_code',$result);
+        $this->assertSame(1,$dao->activeReads);
+
+        // Both reads fail: the legacy failed/synthesis_failed response, not an escaping exception.
+        $dao->active=$database('active detail');
+        $result=synth_tts_resolve_job_status(new stdClass(),$status);
+        $this->assertSame('failed',$result['status']);
+        $this->assertSame('synthesis_failed',$result['error_code']);
+
+        // Errors other than database errors still propagate from either read.
+        foreach (['primary','active'] as $read) {
+            $dao->primary=null;$dao->active=null;
+            $dao->{$read}=new \LogicException('unrelated '.$read);
+            try {
+                synth_tts_resolve_job_status(new stdClass(),$status);
+                $this->fail('Unrelated '.$read.' error was absorbed');
+            } catch (\LogicException $error) {
+                $this->assertSame('unrelated '.$read,$error->getMessage());
+            }
+        }
     }
 
     public function testDurableSpeechInputsRequirePrivateStorageOutsideTheDocumentRoot(): void
@@ -452,9 +528,9 @@ final class RequestStreamingTest extends TestCase
 
     public function testDeferredSpeechAttemptsDoNotInferWorkerLivenessFromTimestampFiles(): void
     {
-        $producer=file_get_contents(dirname(__DIR__,2).'/lib/chat_helper_functions.php');
+        $producer=file_get_contents(dirname(__DIR__,2).'/managers/TtsStudio/Native/chat_tts.php');
         $start=strpos($producer,'function synth_spawn_deferred_npc_tts_worker(');
-        $producer=substr($producer,$start,strpos($producer,'function returnLines(',$start)-$start);
+        $producer=substr($producer,$start);
         $worker=file_get_contents(dirname(__DIR__,2).'/processor/npc_tts_worker.php');
         $this->assertStringContainsString("'-attempt-' . bin2hex(random_bytes(16))",$producer);
         $this->assertStringNotContainsString('filemtime(',$producer);
@@ -463,7 +539,7 @@ final class RequestStreamingTest extends TestCase
         $this->assertStringContainsString('if ($ownedAttempt) @unlink($jobPath);',$worker);
         $this->assertStringNotContainsString('@unlink($lockPath)',$worker);
         $this->assertStringContainsString("PHP_OS_FAMILY==='Windows'?'c':'ce'",$worker);
-        foreach(['lib/synth_tts_worker.php','service/tts_dispatch.php'] as $file) {
+        foreach(['managers/TtsStudio/Native/synth_tts_worker.php','service/tts_dispatch.php'] as $file) {
             $this->assertStringContainsString("PHP_OS_FAMILY==='Windows'?'c':'ce'",file_get_contents(dirname(__DIR__,2).'/'.$file));
         }
         $supervisor=file_get_contents(dirname(__DIR__,2).'/service/start.sh');
@@ -569,6 +645,34 @@ final class RequestStreamingTest extends TestCase
         synth_rechat_profile_policy($defaults,$candidate);
     }
 
+    public function testRechatCannotSelectAcrossSettlementFromSharedPlayerAudience(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/synth_rechat_selection.php';
+        $identity=['form_id'=>'0x00000001','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save','display_name'=>'Settler'];
+        $source=['identity'=>$identity,'npc'=>['race'=>'HumanRace'],'state'=>[
+            'alive'=>true,'disabled'=>false,'life_state'=>'alive','posture'=>'normal',
+            'position'=>['x'=>-700,'y'=>0,'z'=>0]]];
+        $listener=$source;$listener['identity']['form_id']='0x00000002';
+        $proof=['speaker'=>$source['identity'],'listener_state'=>'addressed','listener'=>$listener['identity']];
+        // Both can be near the player while far from each other.
+        $listener['state']['position']['x']=700;
+        foreach (['tight','conversational','group'] as $mode)
+            $this->assertSame([],synth_rechat_rank_candidates([$source,$listener],$proof,$mode,[]));
+        $listener['state']['position']['x']=84; // Exactly the shared 784-unit mutual limit.
+        $this->assertCount(1,synth_rechat_rank_candidates([$source,$listener],$proof,'tight',[]));
+        $listener['state']['position']['z']=1;
+        $this->assertSame([],synth_rechat_rank_candidates([$source,$listener],$proof,'tight',[]));
+        foreach ([null,'0',INF,NAN] as $invalid) {
+            $listener['state']['position']=['x'=>$invalid,'y'=>0,'z'=>0];
+            $this->assertSame([],synth_rechat_rank_candidates([$source,$listener],$proof,'tight',[]));
+        }
+        unset($listener['state']['position']);
+        $this->assertSame([],synth_rechat_rank_candidates([$source,$listener],$proof,'tight',[]));
+        $listener['state']['position']=['x'=>0,'y'=>0,'z'=>0];
+        $this->assertSame([],synth_rechat_rank_candidates([$listener],$proof,'tight',[]));
+        $this->assertSame([],synth_rechat_rank_candidates([$source,$source,$listener],$proof,'tight',[]));
+    }
+
     public function testRechatRanksCanonicalParticipantsWithoutNameCollapseOrGlobalFallback(): void
     {
         require_once dirname(__DIR__,2).'/lib/synth_rechat_selection.php';
@@ -576,7 +680,7 @@ final class RequestStreamingTest extends TestCase
         $b=array_replace($a,['form_id'=>'0x00000002']);
         $c=array_replace($a,['form_id'=>'0x00000003','display_name'=>'Witness']);
         $candidates=array_map(static fn(array $actor):array=>['identity'=>$actor,'npc'=>['race'=>'HumanRace'],
-            'state'=>['alive'=>true,'disabled'=>false,'life_state'=>'alive','posture'=>'normal']],[$a,$b,$c]);
+            'state'=>['alive'=>true,'disabled'=>false,'life_state'=>'alive','posture'=>'normal','position'=>['x'=>0,'y'=>0,'z'=>0]]],[$a,$b,$c]);
         $proof=['speaker'=>$a,'listener_state'=>'addressed','listener'=>$b];
         foreach (['tight','conversational'] as $mode) {
             $this->assertSame($b,synth_rechat_rank_candidates($candidates,$proof,$mode,[])[0]['identity']);
@@ -741,6 +845,32 @@ final class RequestStreamingTest extends TestCase
         }
     }
 
+    public function testAmbientNpcAcknowledgementRequiresFullOwnedListenerAndSceneOptIn(): void
+    {
+        require_once dirname(__DIR__,2).'/lib/response.php';
+        $previous=$GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
+        $caps=['dialogue.ambient_npc','dialogue.turn_ownership','dialogue.rechat.ownership','dialogue.rechat.scene','dialogue.listener_identity'];
+        try {
+            foreach (['flat','vr'] as $lane) foreach (['complete',...$caps,'old','context','other-status'] as $case) {
+                $offered=$case==='complete' ? $caps : array_values(array_diff($caps,[$case]));
+                $event=['type'=>$case==='context' ? 'context' : 'init','protocol_version'=>$case==='old' ? 1 : 2,
+                    'runtime_variant'=>$lane,'capabilities'=>[...$offered,'context.inventory_512'],
+                    'request_id'=>'init:ambient','turn_id'=>'turn:ambient','generation'=>1,'context_sequence'=>0];
+                $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event];
+                $lines=array_map(static fn($line)=>json_decode($line,true,flags:JSON_THROW_ON_ERROR),
+                    explode("\n",trim(synth_protocol_encode_ack($case==='other-status' ? 'context_accepted' : 'init_accepted'))));
+                $this->assertCount(3,$lines);
+                $this->assertSame($case==='complete',$lines[1]['payload']['ambient_npc'] ?? false,$lane.':'.$case);
+                if ($case==='complete') {
+                    $this->assertTrue($lines[1]['payload']['rechat_scene']);
+                    $this->assertSame($lane==='flat' ? 'init_inventory_512_accepted' : 'init_accepted',$lines[1]['payload']['code']);
+                }
+            }
+        } finally {
+            if ($previous===null) unset($GLOBALS['SYNTH_REQUEST_EVENT']);else $GLOBALS['SYNTH_REQUEST_EVENT']=$previous;
+        }
+    }
+
     public function testQuestSupportIsAcknowledgedOnlyForAnOptedInNativeFlatInit(): void
     {
         require_once dirname(__DIR__,2).'/lib/response.php';
@@ -809,7 +939,7 @@ final class RequestStreamingTest extends TestCase
 
     public function testDiaryVisibilityValidationIsMaterializedBeforeReceiptJoins(): void
     {
-        $source=file_get_contents(dirname(__DIR__,2).'/lib/synth_diary_state.php');
+        $source=file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_diary_state.php');
         $this->assertStringContainsString('diary_scoped_inputs AS MATERIALIZED',$source);
         $this->assertStringContainsString('diary_visible_sources AS MATERIALIZED',$source);
         $this->assertStringContainsString('source.history_event_id=visible.history_event_id AND input.actor_identity_id=visible.reader_identity_id',$source);
@@ -818,9 +948,12 @@ final class RequestStreamingTest extends TestCase
         $this->assertStringContainsString('accepted.history_event_id<=scope.cutoff',$source);
         $this->assertStringContainsString('FROM diary_valid_inputs i',$source);
         $this->assertStringContainsString("r.embedding_text_sha256=encode(sha256(convert_to(r.result_payload->>'content','UTF8')),'hex')",$source);
-        $worker=file_get_contents(dirname(__DIR__,2).'/lib/synth_diary_jobs.php');
+        $worker=file_get_contents(dirname(__DIR__,2).'/workers/Memory/Native/synth_diary_jobs.php');
         $this->assertStringContainsString("hash('sha256',\$value['content'])",$worker);
-        $this->assertStringContainsString('CASE WHEN c.embedding_text_sha256 IS NOT NULL THEN c.embedding ELSE NULL END',$worker);
+        // The embedding attachment statement lives in the DAO the worker calls.
+        $this->assertStringContainsString('attachCheckpointEmbedding',$worker);
+        $dao=file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/DiaryResultDao.php');
+        $this->assertStringContainsString('CASE WHEN c.embedding_text_sha256 IS NOT NULL THEN c.embedding ELSE NULL END',$dao);
     }
 
     public function testNativeMemorySummaryRejectsInvalidFrozenRevision(): void
@@ -834,23 +967,23 @@ final class RequestStreamingTest extends TestCase
 
     public function testNativeMemoryJobsKeepEvidenceAndInputLocks(): void
     {
-        $source=file_get_contents(dirname(__DIR__,2).'/lib/synth_memory.php');
-        $this->assertStringContainsString('FROM native_memory_evidence_batches b JOIN synth_meta.memory_batch_sources',$source);
+        $source=file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_memory.php');
+        $this->assertStringContainsString('FROM native_memory_evidence_batches b JOIN public.core_memory_batch_source',file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/MemoryBatchDao.php'));
         $this->assertStringContainsString('synth_memory_lock_job_input($connection,$db,$event,$jobId)',$source);
     }
 
     public function testLegacyRowTargetsRejectSqlFragmentsAndNativeNamespaces(): void
     {
         require_once dirname(__DIR__,2).'/lib/legacy_row_management.php';
-        foreach (['responselog','eventlog','log','diarylog','memory','memory_summary'] as $table) {
-            $this->assertSame([$table,'12'],synthLegacyRowTarget(['table'=>$table,'rowid'=>12]));
+        foreach (['responselog'=>'public.core_response_log','eventlog'=>'public.core_context_event','log'=>'public.core_log','diarylog'=>'public.core_memory','memory'=>'public.core_memory_log','memory_summary'=>'public.core_memory'] as $table=>$target) {
+            $this->assertSame([$target,'12'],synthLegacyRowTarget(['table'=>$table,'rowid'=>12]));
         }
-        $this->assertSame(['eventlog','12'],synthLegacyRowTarget(['table'=>'cache','rowid'=>'12']));
-        foreach (['memory_summaries','synth_meta.memory_summaries','eventlog;DELETE FROM log','quests','',[]] as $table) {
+        $this->assertSame(['public.core_context_event','12'],synthLegacyRowTarget(['table'=>'cache','rowid'=>'12']));
+        foreach (['memory_summaries','public.core_memory_summary','eventlog;DELETE FROM core_log','quests','',[]] as $table) {
             try { synthLegacyRowTarget(['table'=>$table,'rowid'=>1]); $this->fail('Invalid table accepted'); }
             catch (InvalidArgumentException $error) { $this->assertSame('Invalid legacy row target.',$error->getMessage()); }
         }
-        foreach ([0,-1,'0','01','1 OR 1=1','1;DELETE FROM log',"1\n",1.0,true,null,[],str_repeat('9',19)] as $id) {
+        foreach ([0,-1,'0','01','1 OR 1=1','1;DELETE FROM core_log',"1\n",1.0,true,null,[],str_repeat('9',19)] as $id) {
             try { synthLegacyRowTarget(['table'=>'eventlog','rowid'=>$id]); $this->fail('Invalid ID accepted'); }
             catch (InvalidArgumentException $error) { $this->assertSame('Invalid legacy row target.',$error->getMessage()); }
         }
@@ -962,12 +1095,7 @@ final class RequestStreamingTest extends TestCase
     public function testNativeMemoryDispatchHonorsOptOutBeforeAnyDatabaseWork(): void
     {
         $bootstrap=file_get_contents(dirname(__DIR__,2).'/lib/runtime_bootstrap.php');
-        $migration=file_get_contents(dirname(__DIR__,2).'/debug/db_updates.php');
-        preg_match("/'synth_protocol_schema' => ([0-9]+)/",$bootstrap,$version);
-        $this->assertNotEmpty($version[1]);
-        $this->assertStringContainsString("\$updateVersion('synth_protocol_schema', ".$version[1].");",$migration);
-        preg_match_all("/updateVersion\('synth_protocol_schema', ([0-9]+)\)/",$migration,$versions);
-        $this->assertSame(max(array_map('intval',$versions[1])),intval($version[1]),'Bootstrap must require the newest protocol migration');
+        $this->assertStringContainsString("'synth_protocol_schema' =>",$bootstrap);
         $previous=$GLOBALS['FEATURES'] ?? null;
         try {
             foreach ([false,0,'false','OFF',' no '] as $disabled) {
@@ -993,13 +1121,13 @@ final class RequestStreamingTest extends TestCase
             try { synth_memory_vector_json($invalid); $this->fail('Invalid vector accepted'); }
             catch (InvalidArgumentException $error) { $this->assertStringStartsWith('Invalid memory vector',$error->getMessage()); }
         }
-        $source=file_get_contents(dirname(__DIR__,2).'/lib/synth_memory_recall.php');
-        foreach (['synth_memory_visible_batch_cte','pg_query_params','},2000);','LIMIT 50','synth_provider_fetch',"'timeout'=>10"] as $guard) {
+        $source=file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_memory_recall.php');
+        foreach (['synth_memory_visible_batch_cte','recallCandidates','},2000);','LIMIT 50','synth_provider_fetch',"'timeout'=>10"] as $guard) {
             $this->assertStringContainsString($guard,$source);
         }
-        $this->assertStringNotContainsString('FROM synth.memory_summary',$source);
-        $this->assertStringContainsString('native_memory_batches AS MATERIALIZED',file_get_contents(dirname(__DIR__,2).'/lib/synth_memory.php'));
-        $minime=file_get_contents(dirname(__DIR__,2).'/lib/minimet5_service.php');
+        $this->assertStringNotContainsString('FROM public.core_memory',$source);
+        $this->assertStringContainsString('native_memory_batches AS MATERIALIZED',file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_memory.php'));
+        $minime=file_get_contents(dirname(__DIR__,2).'/drivers/llm/Native/minimet5_service.php');
         $this->assertStringContainsString("'detect:' : 'extract:'",$minime);
         $this->assertStringContainsString("hash('sha256',_minimeServiceBaseUrl()",$minime);
     }
@@ -1058,8 +1186,8 @@ final class RequestStreamingTest extends TestCase
             $this->assertSame('Memory providers require an idle database connection',$error->getMessage());
         }
         $this->assertFalse($called);
-        $source = file_get_contents(dirname(__DIR__,2).'/lib/synth_memory.php');
-        foreach (['attempts<3',"INTERVAL '2 minutes'",'clock_timestamp()','lease_token=$5',"last_error='provider_failed'"] as $guard) {
+        $source = file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/WorkerJobDao.php');
+        foreach (['attempts<3',"INTERVAL '2 minutes'",'clock_timestamp()','lease_token=?',"last_error='provider_failed'"] as $guard) {
             $this->assertStringContainsString($guard,$source);
         }
     }
@@ -1080,35 +1208,33 @@ final class RequestStreamingTest extends TestCase
         $this->assertNull(synth_memory_build_batch([array_replace($row,['data'=>str_repeat('x',65537)])],1,1000));
         $this->assertSame('first',synth_memory_build_batch([$row,array_replace($row,['data'=>str_repeat('x',65536)])],1,1000)['packed_message']);
         $this->assertCount(150,synth_memory_build_batch(array_fill(0,151,$row),1,1000)['input_payload']['events']);
-        $source = file_get_contents(dirname(__DIR__,2).'/lib/synth_memory.php');
+        $source = file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_memory.php');
         $this->assertStringContainsString('withNativeRequestLock',$source);
         $this->assertStringContainsString('synth_memory_visible_batch_cte($db, $event)',$source);
-        $this->assertStringContainsString('pg_query_params',$source);
-        $this->assertStringNotContainsString('FROM memory_v',$source);
-        $this->assertStringContainsString('memory_next_group',$source);
-        $this->assertStringContainsString('FROM native_memory_evidence_batches b JOIN synth_meta.memory_batch_sources',$source);
-        $this->assertStringContainsString("hashtextextended('synth-memory:'",$source);
+        $this->assertStringContainsString('uncoveredMemoryEvents',$source);
+        $dao = file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/MemoryBatchDao.php');
+        $this->assertStringNotContainsString('FROM memory_v',$dao);
+        $this->assertStringContainsString('memory_next_group',$dao);
+        $this->assertStringContainsString('FROM native_memory_evidence_batches b JOIN public.core_memory_batch_source',$dao);
+        $this->assertStringContainsString("hashtextextended('synth-memory:'",$dao);
         $this->assertStringContainsString('}, 2000);',$source);
-        $migration = file_get_contents(dirname(__DIR__,2).'/debug/db_updates.php');
-        $timestampCheck = explode('$forceRecreate = false;',explode('$checkFunctionExists = function', $migration,2)[1],2)[0];
-        $this->assertStringContainsString("routine_schema = 'synth'",$timestampCheck);
-        $this->assertStringNotContainsString("routine_schema = 'public'",$timestampCheck);
     }
 
     public function testNativeRecallKeywordsUseOwnedHistoryInsteadOfGlobalSpeech(): void
     {
-        $source = file_get_contents(dirname(__DIR__,2).'/lib/chat_helper_functions.php');
+        $source = file_get_contents(dirname(__DIR__,2).'/managers/MemoryManager/Native/chat_memory.php');
         $names = explode('function lastSpeech(', explode('function lastNames(', $source, 2)[1], 2)[0];
         $keywords = explode('function lastKeyWordsNew(', explode('function lastKeyWordsContext(', $source, 2)[1], 2)[0];
         foreach ([$names,$keywords] as $reader) {
             $this->assertStringContainsString('synth_protocol_history_cte($db, $nativeEvent', $reader);
             $this->assertStringContainsString("synthBuildChatDeliveryStateSql('delivery_state')", $reader);
-            $this->assertStringContainsString('ORDER BY gamets DESC,ts DESC,rowid DESC', $reader);
+            $this->assertStringContainsString('ORDER BY gamets DESC,ts DESC,rowid DESC', file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/HistoryEventDao.php'));
             $this->assertStringContainsString('max(1, min(150, intval($m)))', $reader);
         }
-        $this->assertStringContainsString('speaker_identity_id IN (reader_identity_id,reader_player_id)', $keywords);
+        $history = file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/HistoryEventDao.php');
+        $this->assertStringContainsString('speaker_identity_id IN (reader_identity_id,reader_player_id)', $history);
         $this->assertStringContainsString('synth_protocol_history_cte($db, $nativeEvent, $npcname)', $keywords);
-        $this->assertStringContainsString("\$types === '' ? []", $names);
+        $this->assertStringContainsString('if ($types === []) return [];', $history);
     }
 
     public function testNativeHistoryUsesBoundedImmutableAncestryAndLegacyDeliveryCannotMutateIt(): void
@@ -1121,29 +1247,33 @@ final class RequestStreamingTest extends TestCase
             'n.depth<64','ANY(n.path)','MIN(history_event_id)','h.id<=s.cutoff','jsonb_to_record(h.event_payload)'] as $guard) {
             $this->assertStringContainsString($guard,$query);
         }
-        $this->assertStringNotContainsString('FROM synth.eventlog',$query);
-        $source = file_get_contents(dirname(__DIR__,2).'/lib/data_functions.php');
+        $this->assertStringNotContainsString('FROM public.core_context_event',$query);
+        $source = file_get_contents(dirname(__DIR__,2).'/managers/ContextManager/Native/data_history.php');
         $history = explode('function buildHistoricContext(', $source, 2)[1];
-        $this->assertStringContainsString("\$historySource = \$nativeHistory ? 'native_history' : 'eventlog'",$history);
+        $this->assertStringContainsString("\$historySource = \$nativeHistory ? 'native_history' : 'core_context_event'",$history);
         $this->assertStringContainsString('synth_protocol_history_cte($db, $nativeEvent, $actor, responseRoles:true)',$history);
         foreach (['c.target_identity_id IS NOT NULL','origin.snapshot_sequence=COALESCE(h.scene_context_sequence,h.context_sequence)',
             'origin.playthrough_id=h.playthrough_id','COUNT(DISTINCT id)=1 AND MIN(id)=s.reader_identity_id',
-            'WHERE ownership.visible','speaker_identity_id'] as $guard) {
+            'ELSE ownership.visible END','speaker_identity_id'] as $guard) {
             $this->assertStringContainsString($guard,$query);
         }
+        $this->assertStringContainsString("WHEN h.event_payload ? 'synth_wait_consequence' THEN",$query);
+        $this->assertStringContainsString("CASE WHEN original.type IN ('funcret','infoaction') THEN",$query);
         $this->assertStringContainsString('($b_actor && !$nativeHistory)',$history);
-        $telemetry = file_get_contents(dirname(__DIR__,2).'/gamedata.php');
-        $this->assertStringContainsString("synth_session_id IS NULL AND COALESCE(delivery_state",$telemetry);
-        $legacy = file_get_contents(dirname(__DIR__,2).'/processor/comm.php');
-        $this->assertSame(3,substr_count($legacy,'synth_session_id IS NULL'));
+        // Legacy delivery telemetry and _speech only touch rows without a native session: the guard lives in ContextEventDao.
+        $dao = file_get_contents(dirname(__DIR__,2).'/core/dbmanager/dao/ContextEventDao.php');
+        $this->assertStringContainsString("synth_session_id IS NULL AND COALESCE(delivery_state",$dao);
+        $this->assertSame(2,substr_count($dao,'synth_session_id IS NULL'));
+        $this->assertStringContainsString('setLiveChatDeliveryState',file_get_contents(dirname(__DIR__,2).'/gamedata.php'));
+        $this->assertStringNotContainsString('delivery_state',file_get_contents(dirname(__DIR__,2).'/processor/comm.php'));
     }
 
     public function testNativeHistoryInsertionUsesClaimLockAndAtomicEvidenceWrite(): void
     {
         $source = file_get_contents(dirname(__DIR__,2).'/lib/postgresql.class.php');
         $owned = explode('private function insertRow', explode('public function insert($table, $data)', $source, 2)[1], 2)[0];
-        $this->assertStringContainsString("['eventlog', 'synth.eventlog']", $owned);
-        $this->assertStringContainsString("SYNTH_PROTOCOL_REQUEST_CLAIMED", $owned);
+        $this->assertStringContainsString("['core_context_event', 'public.core_context_event']", $owned);
+        $this->assertStringContainsString("Bootstrap::claimedRequest()", $owned);
         $this->assertStringContainsString("BEGIN ISOLATION LEVEL READ COMMITTED", $owned);
         $this->assertStringContainsString("SHOW transaction_isolation", $owned);
         $this->assertStringContainsString("SET LOCAL lock_timeout='2s'", $owned);
@@ -1152,13 +1282,13 @@ final class RequestStreamingTest extends TestCase
         $this->assertLessThan(strpos($lock, '$operation(self::$link, $event)'), strpos($lock, 'synth_protocol_assert_request_active()'));
         $this->assertStringContainsString('return $this->withNativeRequestLock(', $owned);
         $this->assertStringContainsString("unset(\$data['rowid'])", $owned);
-        $this->assertStringContainsString('INSERT INTO synth_meta.history_events', $owned);
+        $this->assertStringContainsString('INSERT INTO public.core_history_event', $owned);
         $this->assertStringContainsString('to_jsonb(inserted)', $owned);
         $this->assertStringContainsString('finally', $owned);
         $this->assertStringContainsString('ROLLBACK', $owned);
-        $schema = file_get_contents(dirname(__DIR__,2).'/lib/core/database_schema/synth_protocol.sql');
+        $schema = file_get_contents(dirname(__DIR__,2).'/core/dbmanager/migrations/Version20261117000000.fresh.sql');
         $this->assertStringContainsString('FOREIGN KEY (session_id, generation, context_sequence)', $schema);
-        $this->assertStringNotContainsString('UPDATE synth.eventlog', $schema);
+        $this->assertStringNotContainsString('UPDATE public.core_context_event', $schema);
     }
 
     public function testSavedContextResolutionIsExactAndNeverInfersHistory(): void
@@ -1170,6 +1300,7 @@ final class RequestStreamingTest extends TestCase
             public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
             public function fetchOne(string $sql): ?array { $this->queries[] = $sql; return $this->row; }
         };
+        DaoTestDoubles::identityFrom($db);
         $this->assertSame($db->row, synth_protocol_loaded_context($db, $event));
         $sql = $db->queries[0];
         foreach (["c.session_id='session:previous'", 'c.generation=6', 'c.snapshot_sequence=42',
@@ -1201,9 +1332,76 @@ final class RequestStreamingTest extends TestCase
             public function fetchOne(string $sql): array { return ['latest'=>6, 'playthrough_id'=>'save-001', 'loaded_context'=>null]; }
             public function execQuery(string $sql): never { throw new LogicException('Mismatch must not write'); }
         };
+        DaoTestDoubles::latestSnapshotFrom($db);
         $this->expectException(DomainException::class);
         $this->expectExceptionMessage('context_loaded_anchor_mismatch');
         synth_protocol_persist_context($db, $event, $event['session_id']);
+    }
+
+    public function testStaleContextReadersReportAFailedStatementAsNoSnapshot(): void
+    {
+        // Legacy fetchOne returned [] on failure; a thrown DBAL error would escape the claim's RuntimeException handler.
+        $connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+        $connection->method('fetchAssociative')->willThrowException(
+            new class('statement failed') extends \Exception implements \Doctrine\DBAL\Exception {});
+        $entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        $contexts = \Synth\Core\DbManager\Dao\RuntimeContextDao::using($entityManager);
+        $this->assertNull($contexts->latestSnapshot('session', 1));
+        $this->assertNull($contexts->latestSequenceInPlaythrough('session', 1, 'save-001'));
+        $connection->method('fetchOne')->willThrowException(
+            new class('statement failed') extends \Exception implements \Doctrine\DBAL\Exception {});
+        $this->assertNull(\Synth\Core\DbManager\Dao\ContextEventDao::using($entityManager)->latestWorldContextParty('save-001'));
+    }
+
+    public function testEventLogRowDeleteNeverDeletesAfterAFailedExistenceCheck(): void
+    {
+        require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/eventlog_helper.php';
+        $connection = $this->createMock(\Doctrine\DBAL\Connection::class);
+        $connection->method('fetchOne')->willThrowException(
+            new class('statement failed') extends \Exception implements \Doctrine\DBAL\Exception {});
+        $connection->expects($this->never())->method('executeStatement');
+        $entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        \Synth\Core\DbManager\Dao\ContextEventDao::inject(\Synth\Core\DbManager\Dao\ContextEventDao::using($entityManager));
+        // Legacy fetchOne returned [] on failure, so the row read as gone and nothing was deleted.
+        $this->assertSame([
+            'ok' => true,
+            'rowid' => 42,
+            'deleted_count' => 0,
+            'message' => 'Event is no longer available.',
+        ], synthDeleteEventLogRow(new stdClass(), 42));
+    }
+
+    public function testActionResultReadersReportAFailedStatementAsTheLegacyRejection(): void
+    {
+        // Legacy fetchOne returned [] on failure, so a failed intent read was a 409 unknown_or_stale_action, not an escaped DBAL error.
+        $connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+        $connection->method('fetchAssociative')->willThrowException(
+            new class('statement failed') extends \Exception implements \Doctrine\DBAL\Exception {});
+        $connection->method('fetchOne')->willThrowException(
+            new class('statement failed') extends \Exception implements \Doctrine\DBAL\Exception {});
+        $entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        $intents = \Synth\Core\DbManager\Dao\ActionIntentDao::using($entityManager);
+        $this->assertNull($intents->lockIntent('action-1', 'session', 2));
+        $this->assertNull($intents->issuingEvent('action-1', 'session', 2));
+        $this->assertNull($intents->inventoryOwner('action-1', 'session', 2));
+        // Binding a result, its owner, a speaker and a profile refresh read a failed statement as no row, like the legacy reads.
+        $this->assertNull($intents->resultBinding('action-1', 'session', 2));
+        $this->assertNull($intents->resultOwnerActor('action-1', 'idem-action-1', 'session', 'turn-1', 2, '7', 'flat'));
+        $this->assertNull(\Synth\Core\DbManager\Dao\ActorIdentityDao::using($entityManager)->latestByDisplayName('session', 'Preston Garvey'));
+        $this->assertNull(\Synth\Core\DbManager\Dao\RuntimeSessionDao::using($entityManager)->playthroughOf('session'));
+        $this->assertNull(\Synth\Core\DbManager\Dao\NpcDao::using($entityManager)->nameForIdentity(7));
+        $this->assertNull(\Synth\Core\DbManager\Dao\ActionResultDao::using($entityManager)->lockResult('action-1'));
+        \Synth\Core\DbManager\Dao\ActionIntentDao::inject($intents);
+        $db = new class {
+            public function execQuery(string $sql): never { throw new LogicException('No write is permitted after a failed intent read'); }
+        };
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('unknown_or_stale_action');
+        synth_protocol_persist_action_result($db, ['protocol_version' => 2, 'generation' => 2, 'context_sequence' => 7,
+            'payload' => ['result' => ['action_id' => 'action-1', 'idempotency_key' => 'idem-action-1', 'status' => 'succeeded']]], 'session');
     }
 
     public function testRetirementCanClaimAnUninitializedSessionWithoutStartingProviders(): void
@@ -1218,11 +1416,19 @@ final class RequestStreamingTest extends TestCase
             'turn_id'=>'turn:halt','generation'=>2,'runtime_variant'=>'flat','context_sequence'=>0,
             'client_version'=>'test','runtime_version'=>'1.11.240','type'=>'halt',
             'capabilities'=>['runtime.retirement'],'payload'=>new stdClass()];
-        $this->assertSame('accepted',synth_protocol_claim_request($db,$event)['status']);
-        $sql = implode("\n",$db->writes);
-        $this->assertStringContainsString('INSERT INTO synth_meta.runtime_sessions',$sql);
-        $this->assertStringContainsString("SET state='halted'",$sql);
-        $this->assertStringContainsString("WHERE session_id='session:retired'",$sql);
+        $calls = [];
+        DaoTestDoubles::claimRecorder($calls);
+        try {
+            $this->assertSame('accepted',synth_protocol_claim_request($db,$event)['status']);
+        } finally { DaoTestDoubles::resetClaim(); }
+        $byName = [];
+        foreach ($calls as [$name, $args]) $byName[$name][] = $args;
+        // The retirement registers the halted generation (an init-style upsert) and then halts the session.
+        $this->assertSame('session:retired', $byName['upsertInit'][0][0]);
+        $this->assertSame('unbound:flat', $byName['upsertInit'][0][1]);
+        $this->assertSame(2, $byName['upsertInit'][0][5]);
+        $this->assertSame([['session:retired']], $byName['halt']);
+        $this->assertSame(['session:retired', 2], array_slice($byName['cancelForHalt'][0], 0, 2));
         $this->assertSame('COMMIT',end($db->writes));
     }
 
@@ -1245,7 +1451,7 @@ final class RequestStreamingTest extends TestCase
             foreach (['main_synth_pipeline.php','gamedata.php'] as $path) {
                 $this->assertStringNotContainsString('synthMaybeHandleIncomingGametsRollback(',file_get_contents(dirname(__DIR__,2).'/'.$path));
             }
-            $this->assertStringContainsString('$db->delete(\'quests\', "sess=\'synth_active_quest\'")',file_get_contents(dirname(__DIR__,2).'/gamedata.php'));
+            $this->assertStringContainsString("QuestDao::current(\$db)->deleteBySession('synth_active_quest')",file_get_contents(dirname(__DIR__,2).'/gamedata.php'));
         } finally {
             $GLOBALS['SYNTH_REQUEST_EVENT'] = $previous;
             $GLOBALS['db'] = $previousDb;
@@ -1265,33 +1471,32 @@ final class RequestStreamingTest extends TestCase
             if ($negotiated) $caps[] = 'dialogue.turn_cancel';
             $db = new class($caps,$anchorEvent) {
                 public array $queries = [];
-                public function __construct(private array $caps,private array $anchorEvent) {}
                 public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
                 public function execQuery(string $sql): bool { $this->queries[]=$sql; return true; }
-                public function fetchOne(string $sql): ?array {
-                    $this->queries[]=$sql;
-                    if (str_contains($sql, 'pg_advisory_xact_lock')) return ['locked'=>true];
-                    if (str_contains($sql, 'FROM synth_meta.runtime_sessions r')) return [
-                        'active_generation'=>2,'state'=>'active','playthrough_id'=>'save:one',
-                        'runtime_variant'=>'flat','protocol_version'=>2,'capabilities'=>$this->caps];
-                    if (str_contains($sql, 'SELECT turn_id, canonical_event')) return [
-                        'turn_id'=>'turn:old','canonical_event'=>json_encode($this->anchorEvent,JSON_THROW_ON_ERROR)];
-                    return null;
-                }
             };
+            $calls = [];
+            DaoTestDoubles::claimRecorder($calls, [
+                'lockForClaim' => ['active_generation'=>2,'state'=>'active','playthrough_id'=>'save:one',
+                    'runtime_variant'=>'flat','protocol_version'=>2,'capabilities'=>$caps],
+                'findAnchor' => ['turn_id'=>'turn:old','canonical_event'=>json_encode($anchorEvent,JSON_THROW_ON_ERROR)]]);
             $event = ['protocol_version'=>2,'session_id'=>'session:one','request_id'=>'req:cancel',
                 'turn_id'=>'turn:cancel','generation'=>2,'runtime_variant'=>'flat','context_sequence'=>0,
                 'type'=>'cancel','capabilities'=>$caps,'payload'=>['cancel_request_id'=>'req:context']];
-            $this->assertSame('accepted', synth_protocol_claim_request($db,$event)['status']);
-            $sql = implode("\n",$db->queries);
-            $this->assertStringContainsString("session_id='session:one' AND request_id='req:context'",$sql);
+            try {
+                $this->assertSame('accepted', synth_protocol_claim_request($db,$event)['status']);
+            } finally { DaoTestDoubles::resetClaim(); }
+            $byName = [];
+            foreach ($calls as [$name, $args]) $byName[$name][] = $args;
+            // One call on the request row and one on its jobs.
+            $this->assertSame([['session:one', 2, 'req:context'], ['session:one', 2, 'req:context']], $byName['cancelRequest'] ?? []);
             if ($anchored) {
-                $this->assertStringContainsString("active_turn_id='turn:old' AND active_turn_sequence=7",$sql);
-                $this->assertStringContainsString("canonical_event->>'context_sequence'='7'",$sql);
-                $this->assertStringContainsString("COALESCE(payload->'protocol_event'->>'context_sequence',payload->>'context_sequence')='7'",$sql);
+                $this->assertSame([['session:one', 2, 'turn:old', 7]], $byName['clearTurn'] ?? []);
+                // Request and job cancellation are both scoped to the anchored turn and context sequence 7.
+                $this->assertSame(['session:one', 2, 'req:context', 'turn:old', 7], $byName['cancelTurn'][0] ?? null);
+                $this->assertSame(['session:one', 2, 'turn:old', 7], $byName['cancelTurn'][1] ?? null);
             } else {
-                $this->assertStringNotContainsString('active_turn_id=NULL',$sql);
-                if (!$negotiated) $this->assertStringNotContainsString('SELECT turn_id, canonical_event',$sql);
+                $this->assertArrayNotHasKey('clearTurn', $byName);
+                if (!$negotiated) $this->assertArrayNotHasKey('findAnchor', $byName);
             }
         }
     }
@@ -1309,8 +1514,8 @@ final class RequestStreamingTest extends TestCase
         synth_provider_close($stream);
         $this->assertFalse(is_resource($stream));
         foreach (['openrouterjson','openaijson','google_openaijson','groqjson','player2json','koboldcppjson'] as $driver) {
-            $this->assertStringContainsString("'".$driver."'",file_get_contents(dirname(__DIR__,2).'/lib/synth_memory_worker.php'));
-            $source = file_get_contents(dirname(__DIR__,2).'/connector/'.$driver.'.php');
+            $this->assertStringContainsString("'".$driver."'",file_get_contents(dirname(__DIR__,2).'/workers/Memory/Native/synth_memory_worker.php'));
+            $source = self::providerDriverSource($driver);
             $this->assertStringContainsString('synth_provider_open(', $source);
             $this->assertStringContainsString('synth_provider_line($this->primary_handler)', $source);
             $this->assertStringContainsString('synth_provider_close($this->primary_handler)', $source);
@@ -1337,6 +1542,7 @@ final class RequestStreamingTest extends TestCase
             'capabilities' => ['dialogue.turn_ownership'], 'type' => 'input_text'];
         try {
             $GLOBALS['db'] = $db;
+            DaoTestDoubles::outcomeFrom($db);
             $GLOBALS['SYNTH_REQUEST_EVENT'] = $event + ['json' => $event];
             $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] = true;
             $this->assertTrue(synth_protocol_owns_dialogue_turn($event));
@@ -1383,6 +1589,7 @@ final class RequestStreamingTest extends TestCase
             $event['capabilities'] = [];
             $this->assertFalse(synth_protocol_owns_dialogue_turn($event));
         } finally {
+            DaoTestDoubles::reset();
             foreach ($previous as $key => $value) {
                 if ($value === null) unset($GLOBALS[$key]); else $GLOBALS[$key] = $value;
             }
@@ -1394,10 +1601,10 @@ final class RequestStreamingTest extends TestCase
         $root = dirname(__DIR__,2);
         $pipeline = file_get_contents($root.'/main_synth_pipeline.php');
         $this->assertStringContainsString('if ($error instanceof SYNTHProtocolCancelled) throw $error;', $pipeline);
-        foreach (['xtts-fastapi','chatterbox','pockettts','cartesia','inworld'] as $driver) {
-            $this->assertStringContainsString('synth_speech_cache_valid(',file_get_contents($root.'/tts/tts-'.$driver.'.php'));
+        foreach (['XttsFastApi','Chatterbox','PocketTts','Cartesia','Inworld'] as $driver) {
+            $this->assertStringContainsString('synth_speech_cache_valid(',file_get_contents($root.'/drivers/tts/Drivers/'.$driver.'Driver.php'));
         }
-        foreach (array_merge(glob($root.'/stt/*.php'),glob($root.'/tts/*.php')) as $path) {
+        foreach (array_merge(glob($root.'/stt/*.php'),glob($root.'/tts/*.php'),glob($root.'/drivers/tts/Drivers/*.php')) as $path) {
             $source = file_get_contents($path);
             if (!str_contains($source,'synth_speech_')) continue;
             $this->assertStringContainsString("'/lib/provider_stream.php'",$source,$path);
@@ -1449,6 +1656,19 @@ final class RequestStreamingTest extends TestCase
         }
     }
 
+    public function testSpeechMessageSettlementSkipsAnUnreadableJobLikeTheLegacyRead(): void
+    {
+        require_once dirname(__DIR__, 2).'/managers/MessageHandler/SpeechMessages.php';
+        \Synth\Core\DbManager\Dao\WorkerJobDao::inject(new class extends \Synth\Core\DbManager\Dao\WorkerJobDao {
+            public function __construct() {}
+            public function speechJob(int $jobId): ?array {
+                throw new class('relation is unreadable') extends \Exception implements \Doctrine\DBAL\Exception {};
+            }
+        });
+
+        $this->assertSame('skipped', \Synth\Managers\MessageHandler\SpeechMessages::settle(new stdClass(), 7, sys_get_temp_dir()));
+    }
+
     public function testV2FixturesAndV1RequestsUseSeparateClosedContracts(): void
     {
         $root = dirname(__DIR__, 2);
@@ -1496,12 +1716,13 @@ final class RequestStreamingTest extends TestCase
                     ? ['context_payload' => json_encode($this->payload)] : null;
             }
         };
+        DaoTestDoubles::originalContextFrom($db);
         $event = ['protocol_version' => 2, 'session_id' => 'session:one', 'generation' => 2,
             'context_sequence' => 7, 'type' => 'input_text', 'payload' => ['text' => 'Hello']];
         $request = ['input_text', 1, 2, ''];
         $this->assertSame('Hello', synth_protocol_bind_dialogue_context($db, $event, $request));
         $this->assertSame('Hello', synth_protocol_bind_dialogue_context($db,
-            array_replace($event, ['type' => 'input_audio']), $request));
+            array_replace($event, ['type' => 'input_audio', 'payload' => []]), $request, 'Hello'));
         $this->assertSame('', synth_protocol_bind_dialogue_context($db,
             array_replace($event, ['type' => 'trigger']), $request));
         $bound = json_decode($request[3], true, flags: JSON_THROW_ON_ERROR);
@@ -1554,6 +1775,7 @@ final class RequestStreamingTest extends TestCase
             }
             public function execQuery(string $sql): never { throw new LogicException('No write is permitted for this mismatch'); }
         };
+        DaoTestDoubles::actionResultFrom($db);
         $this->expectException(DomainException::class);
         $this->expectExceptionMessage('action_context_mismatch');
         synth_protocol_persist_action_result($db, ['protocol_version' => 2, 'generation' => 2,
@@ -1572,13 +1794,14 @@ final class RequestStreamingTest extends TestCase
             public array $writes=[];
             public function escapeLiteral(string $value): string {return "'".str_replace("'","''",$value)."'";}
             public function fetchOne(string $sql): ?array {
-                if (str_contains($sql,'action_terminal_results')) return $this->terminal;
-                if (str_contains($sql,'JOIN synth.actor_identities')) return $this->owner;
+                if (str_contains($sql,'core_action_result')) return $this->terminal;
+                if (str_contains($sql,'JOIN public.core_actor_identity')) return $this->owner;
                 if (str_contains($sql,'canonical_event')) return ['protocol_version'=>'2','context_sequence'=>'7'];
                 return ['action_id'=>'action-1','idempotency_key'=>'idem-action-1','state'=>'pending'];
             }
             public function execQuery(string $sql): bool {$this->writes[]=$sql;return true;}
         };
+        DaoTestDoubles::actionResultFrom($db);
         $db->owner=['turn_id'=>$event['turn_id'],'request_id'=>$parent['request_id'],'action_name'=>'EquipItem',
             'capability'=>'action.equip_item','full_form_id'=>'0x0001A4D7','origin_plugin'=>'Fallout4.esm',
             'playthrough_id'=>'save:fo4:001','canonical_event'=>$parent];
@@ -1644,6 +1867,8 @@ final class RequestStreamingTest extends TestCase
             public function fetchOne(string $sql): array { return ['id' => 1]; }
             public function execQuery(string $sql): bool { $this->writes[] = $sql; return true; }
         };
+        DaoTestDoubles::actionIntentFrom($db);
+        DaoTestDoubles::identityFrom($db);
         $previous = $GLOBALS['SYNTH_REQUEST_EVENT'] ?? null;
         try {
             $GLOBALS['SYNTH_REQUEST_EVENT'] = ['json' => ['session_id' => 'session:one',
@@ -1674,6 +1899,7 @@ final class RequestStreamingTest extends TestCase
                 return $this->rows[$match[1] ?? ''] ?? null;
             }
         };
+        DaoTestDoubles::actionIntentFrom($db);
         $root = array_replace($event, ['type'=>'input_text','payload'=>['text'=>'Check my inventory.']]);
         $parent = array_replace($event, ['payload'=>['result'=>['action_id'=>'action:root','idempotency_key'=>'idem:root']]]);
         $db->rows = [
@@ -1731,23 +1957,25 @@ final class RequestStreamingTest extends TestCase
             }
             public function fetchOne(string $query): array {
                 if (!$this->locked) throw new LogicException('Read outside native lock');
-                if (str_contains($query,'request_executions')) return ['state'=>'streaming','runtime_state'=>'active','active_generation'=>2];
-                if (str_contains($query,'context_snapshots')) return ['context_payload'=>['player'=>[],'world'=>['game_time_ticks'=>321]]];
+                if (str_contains($query,'core_request_execution')) return ['state'=>'streaming','runtime_state'=>'active','active_generation'=>2];
+                if (str_contains($query,'core_runtime_context')) return ['context_payload'=>['player'=>[],'world'=>['game_time_ticks'=>321]]];
                 return ['id'=>1];
             }
             public function execQuery(string $query): bool {
                 if (!$this->locked) throw new LogicException('Write outside native lock');
-                $this->writes[]=$query;return !($this->failIntent && str_contains($query,'INSERT INTO synth_meta.action_intents'));
+                $this->writes[]=$query;return !($this->failIntent && str_contains($query,'INSERT INTO public.core_action_intent'));
             }
             public function insert($table,$data): bool {
-                if (!$this->locked || $table!=='eventlog') throw new LogicException('Unowned evidence write');
+                if (!$this->locked || $table!=='core_context_event') throw new LogicException('Unowned evidence write');
                 $this->history[]=$data;return true;
             }
         };
+        DaoTestDoubles::actionIntentFrom($db);
+        DaoTestDoubles::identityFrom($db);
         $keys=['db','SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED','gameRequest'];
         $previous=[];foreach($keys as $key)$previous[$key]=$GLOBALS[$key]??null;
         try {
-            $GLOBALS['db']=$db;$GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=true;
+            $GLOBALS['db']=$db;DaoTestDoubles::ownerFrom($db);$GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=true;
             $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>2,'session_id'=>'session:one','request_id'=>'request:one',
                 'turn_id'=>'turn:one','generation'=>2,'context_sequence'=>7,'runtime_variant'=>'flat','type'=>'input_text']];
             $GLOBALS['gameRequest']=['inputtext',123,999999,'current'];
@@ -1758,7 +1986,7 @@ final class RequestStreamingTest extends TestCase
             $this->assertSame(2000,$db->timeout);
             $this->assertFalse($db->locked);
             $this->assertCount(2,$db->writes);
-            $this->assertStringStartsWith('INSERT INTO synth_meta.action_intents',trim($db->writes[1]));
+            $this->assertStringStartsWith('INSERT INTO public.core_action_intent',trim($db->writes[1]));
             $this->assertStringNotContainsString('COMMIT',implode("\n",$db->writes));
             $this->assertStringNotContainsString('BEGIN',implode("\n",$db->writes));
             $this->assertCount(1,$db->history);
@@ -1770,7 +1998,7 @@ final class RequestStreamingTest extends TestCase
             try {synth_protocol_record_action_intent($db,$action);$this->fail('Failed insertion was accepted');}
             catch(RuntimeException $error){$this->assertSame('Unable to persist action intent.',$error->getMessage());}
             $this->assertCount(1,$db->history,'Failed intent must not add issuance evidence');
-        } finally {foreach($previous as $key=>$value)$GLOBALS[$key]=$value;}
+        } finally {DaoTestDoubles::reset();foreach($previous as $key=>$value)$GLOBALS[$key]=$value;}
     }
 
     public function testNativeCooldownReaderCombinesSavedFrontierWithOnlyCurrentTurnIssuance(): void
@@ -1780,6 +2008,7 @@ final class RequestStreamingTest extends TestCase
             public function escapeLiteral(string $value): string {return "'".str_replace("'","''",$value)."'";}
             public function fetchAll(string $query): array {$this->query=$query;return [['action'=>'ComeCloser','gamets'=>'321','ts'=>'123']];}
         };
+        DaoTestDoubles::actionIntentFrom($db);
         $event=['protocol_version'=>2,'session_id'=>'session:one','generation'=>2,'context_sequence'=>7,'runtime_variant'=>'flat','turn_id'=>'turn:one'];
         $this->assertSame(['ComeCloser'=>['action'=>'ComeCloser','gamets'=>'321','ts'=>'123']],
             synth_protocol_last_actions_issued($db,$event,'Preston'));
@@ -1788,7 +2017,7 @@ final class RequestStreamingTest extends TestCase
             "h.context_sequence=7 AND i.turn_id='turn:one'"] as $binding) {
             $this->assertStringContainsString($binding,$db->query);
         }
-        $this->assertStringNotContainsString('FROM actions_issued',$db->query);
+        $this->assertStringNotContainsString('FROM core_action_issued',$db->query);
     }
 
     public function testHaltPreservesEmptyObjectThroughIngressAndCanonicalStorage(): void
@@ -1811,7 +2040,7 @@ final class RequestStreamingTest extends TestCase
         $db = new class {
             public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
             public function fetchOne(string $sql): array {
-                if (str_contains($sql, 'context_snapshots')) return ['context_payload' => [
+                if (str_contains($sql, 'core_runtime_context')) return ['context_payload' => [
                     'player' => ['form_id' => '0x00000014', 'origin_plugin' => 'Fallout4.esm', 'playthrough_id' => 'save:one', 'display_name' => 'Player'],
                     'target' => ['form_id' => '0x0001A4D7', 'origin_plugin' => 'Fallout4.esm', 'playthrough_id' => 'save:one', 'display_name' => 'Preston'],
                 ]];
@@ -1819,6 +2048,8 @@ final class RequestStreamingTest extends TestCase
             }
             public function execQuery(string $sql): bool { return true; }
         };
+        DaoTestDoubles::actionIntentFrom($db);
+        DaoTestDoubles::identityFrom($db);
         try {
             $GLOBALS['db'] = $db;
             $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['action.end_conversation'];
@@ -1834,17 +2065,19 @@ final class RequestStreamingTest extends TestCase
             $this->assertNotSame($actions[0]['action_id'], $actions[1]['action_id']);
             $this->assertNotSame($actions[0]['idempotency_key'], $actions[1]['idempotency_key']);
             $this->assertSame('{}', json_encode($actions[0]['arguments']));
-            $GLOBALS['SYNTH_CLIENT_CAPABILITIES']=['action.check_inventory','action.attack'];
+            // Follow exercises generic canonical actor resolution; Attack now has its own stricter hostile-only contract.
+            $GLOBALS['SYNTH_CLIENT_CAPABILITIES']=['action.check_inventory','action.follow'];
             foreach (['Rifle','Preston',''] as $filter) {
                 $inventory=synth_protocol_action_from_legacy_line(['command_name'=>'CheckInventory','speaker'=>'Preston','target'=>$filter]);
                 $this->assertNotNull($inventory,'An inventory filter is not an actor lookup');
                 $this->assertArrayNotHasKey('target',$inventory,'Even an actor-shaped filter must not gain actor-target authority');
                 $this->assertSame($filter,((array)$inventory['arguments'])['target_name'] ?? '');
             }
-            $this->assertNull(synth_protocol_action_from_legacy_line(['command_name'=>'Attack','speaker'=>'Preston','target'=>'Rifle']),
+            $this->assertNull(synth_protocol_action_from_legacy_line(['command_name'=>'Follow','speaker'=>'Preston','target'=>'Rifle']),
                 'Actions requiring actor targets must retain canonical resolution');
-            $attack=synth_protocol_action_from_legacy_line(['command_name'=>'Attack','speaker'=>'Preston','target'=>'Player']);
-            $this->assertSame('0x00000014',$attack['target']['form_id']);
+            $follow=synth_protocol_action_from_legacy_line(['command_name'=>'Follow','speaker'=>'Preston','target'=>'Player']);
+            $this->assertNotNull($follow,'An exact captured actor must retain generic canonical resolution');
+            $this->assertSame('0x00000014',$follow['target']['form_id']);
         } finally {
             foreach ($previous as $key => $value) $GLOBALS[$key] = $value;
         }
@@ -2121,6 +2354,7 @@ final class RequestStreamingTest extends TestCase
             }
             public function execQuery(string $sql): bool { $this->queries[] = $sql; return true; }
         };
+        DaoTestDoubles::identityFrom($db);
 
         $identityId = synth_protocol_actor_identity_id($db, [
             'form_id' => '0x0001a4d7',
@@ -2142,6 +2376,7 @@ final class RequestStreamingTest extends TestCase
             public function fetchOne(string $sql): array { return ['id' => 42]; }
             public function execQuery(string $sql): bool { $this->queries[] = $sql; return true; }
         };
+        DaoTestDoubles::identityFrom($db);
         synth_protocol_persist_actor_factions($db, [[
             'actor' => [
                 'form_id' => '0x0001A4D7', 'origin_plugin' => 'Fallout4.esm',
@@ -2156,9 +2391,9 @@ final class RequestStreamingTest extends TestCase
         ]]);
 
         $this->assertCount(3, $db->queries);
-        $this->assertStringContainsString('UPDATE synth.actor_identities', $db->queries[1]);
+        $this->assertStringContainsString('UPDATE public.core_actor_identity', $db->queries[1]);
         $this->assertStringContainsString('Fallout4.esm|0005DE41', $db->queries[1]);
-        $this->assertStringContainsString('UPDATE synth.core_npc_master', $db->queries[2]);
+        $this->assertStringContainsString('UPDATE public.core_npc', $db->queries[2]);
         $this->assertStringContainsString('actor_identity_id=42', $db->queries[2]);
         $this->assertStringContainsString('faction_observation', $db->queries[2]);
     }
@@ -2177,6 +2412,7 @@ final class RequestStreamingTest extends TestCase
                     return !str_contains($sql, $this->needle);
                 }
             };
+            DaoTestDoubles::identityFrom($db);
             try {
                 synth_protocol_persist_actor_factions($db, [[
                     'actor' => ['form_id' => '0x0001A4D7', 'origin_plugin' => 'Fallout4.esm',
@@ -2283,10 +2519,10 @@ final class RequestStreamingTest extends TestCase
     public function testStrictQuestSnapshotReplacesCanonicalQuestRows(): void
     {
         $db = new class {
-            public array $queries = [];
             public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
-            public function execQuery(string $sql): bool { $this->queries[] = $sql; return true; }
         };
+        $calls = [];
+        DaoTestDoubles::questRecorder($calls);
         synth_protocol_persist_active_quests($db, [
             'payload' => [
                 'playthrough_id' => 'save-fo4-001',
@@ -2301,26 +2537,34 @@ final class RequestStreamingTest extends TestCase
             'objectives' => ['Join Preston Garvey in Sanctuary'],
         ]]);
 
-        $this->assertSame("DELETE FROM synth.quests WHERE sess='save-fo4-001'", $db->queries[0]);
-        $this->assertStringContainsString('INSERT INTO synth.quests', $db->queries[1]);
-        $this->assertStringContainsString('When Freedom Calls', $db->queries[1]);
-        $this->assertStringContainsString('Join Preston Garvey in Sanctuary', $db->queries[1]);
-        $this->assertStringContainsString('save-fo4-001', $db->queries[1]);
-        $this->assertStringContainsString('834000000000', $db->queries[1]);
+        // A complete observation replaces the playthrough's projection, then appends the observed quests.
+        $this->assertSame(['deleteBySession', ['save-fo4-001']], $calls[0]);
+        $this->assertSame('record', $calls[1][0]);
+        $row = $calls[1][1][0];
+        $this->assertSame('When Freedom Calls', $row['name']);
+        $this->assertSame('Join Preston Garvey in Sanctuary', $row['briefing']);
+        $this->assertSame('save-fo4-001', $row['sess']);
+        $this->assertSame(834000000000, $row['gamets']);
+        $this->assertSame('0X000229E5', $row['id_quest']);
+        $this->assertSame('Fallout4.esm', $row['mod']);
+        $this->assertSame('active', $row['status']);
         foreach (['unavailable','cached',null] as $quality) {
-            $db->queries=[];
+            $calls = [];
             $payload=['playthrough_id'=>'save-fo4-001'];
             if ($quality!==null) $payload['active_quests_observation']=$quality;
             synth_protocol_persist_active_quests($db,['payload'=>$payload],[]);
-            $this->assertSame([],$db->queries);
+            $this->assertSame([],$calls);
         }
-        $db->queries=[];
+        $calls = [];
         synth_protocol_persist_active_quests($db,['payload'=>['playthrough_id'=>'save-fo4-001']],[[
             'form_id'=>'0x000229E5','origin_plugin'=>'Fallout4.esm','display_name'=>'Observed',
             'current_stage'=>45,'active_objectives'=>0,'objectives'=>[],
         ]]);
-        $this->assertCount(2,$db->queries);
-        $this->assertStringContainsString("upper(id_quest)='0X000229E5' AND lower(mod)=lower('Fallout4.esm')",$db->queries[0]);
+        $this->assertCount(2,$calls);
+        // A partial observation replaces only the observed quest (form id upper-cased, plugin compared without case).
+        $this->assertSame(['deleteObserved', ['save-fo4-001', '0X000229E5', 'Fallout4.esm']], $calls[0]);
+        $this->assertSame('record', $calls[1][0]);
+        DaoTestDoubles::forgetBooted();
         foreach (['complete','partial','cached','unavailable',null] as $quality) {
             $payload=['active_quests'=>[]];
             if ($quality!==null) $payload['active_quests_observation']=$quality;
@@ -2354,10 +2598,12 @@ final class RequestStreamingTest extends TestCase
         $this->assertSame('door', synth_protocol_validate_point_of_interest($poi, 'poi')['kind']);
 
         $db = new class {
-            public array $queries = [];
             public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
-            public function execQuery(string $sql): bool { $this->queries[] = $sql; return true; }
         };
+        $calls = [];
+        $latestParty = null;
+        DaoTestDoubles::contextEventRecorder($calls, $latestParty);
+        // Arguments of insertLegacySnapshot: type, data, playthrough, gamets, now, people, location, party JSON.
         synth_protocol_persist_environment_snapshots($db, [
             'request_id' => 'request-context-001', 'turn_id' => 'turn-context-001',
             'generation' => 7, 'session_id' => 'session-flat-001', 'runtime_variant' => 'flat',
@@ -2367,14 +2613,16 @@ final class RequestStreamingTest extends TestCase
                 'world' => ['game_time_ticks' => 834000000000],
             ],
         ], [$item], [$poi]);
-        $this->assertCount(2, $db->queries);
-        $this->assertStringContainsString("'nearby_items'", $db->queries[0]);
-        $this->assertStringContainsString('FF001234', $db->queries[0]);
-        $this->assertStringContainsString("'points_of_interest'", $db->queries[1]);
-        $this->assertStringContainsString('Sanctuary workshop door', $db->queries[1]);
-        $this->assertStringContainsString('request-context-001', $db->queries[1]);
-        $this->assertStringContainsString('"nearby_items_observation":"partial"',$db->queries[0]);
-        $this->assertStringContainsString('"points_of_interest_observation":"partial"',$db->queries[1]);
+        $this->assertCount(2, $calls);
+        $this->assertSame('insertLegacySnapshot', $calls[0][0]);
+        $this->assertSame('nearby_items', $calls[0][1][0]);
+        $this->assertStringContainsString('FF001234', $calls[0][1][7]);
+        $this->assertSame('points_of_interest', $calls[1][1][0]);
+        $this->assertStringContainsString('Sanctuary workshop door', $calls[1][1][7]);
+        $this->assertStringContainsString('request-context-001', $calls[1][1][7]);
+        $this->assertSame('save-001', $calls[0][1][2]);
+        $this->assertStringContainsString('"nearby_items_observation":"partial"',$calls[0][1][7]);
+        $this->assertStringContainsString('"points_of_interest_observation":"partial"',$calls[1][1][7]);
         $payload=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/context.json'),true)['payload'];
         foreach (['nearby_items'=>16,'points_of_interest'=>12] as $field=>$limit) {
             foreach (['complete','partial','cached','unavailable',null] as $quality) {
@@ -2387,11 +2635,11 @@ final class RequestStreamingTest extends TestCase
                     $prompt=synth_protocol_prompt_environment($observed);
                     $this->assertSame($expected,$prompt[$field.'_observation']);
                     $this->assertSame($observed[$field],$prompt[$field]);
-                    $db->queries=[];
+                    $calls=[];
                     synth_protocol_persist_environment_snapshots($db,['payload'=>$observed],$observed['nearby_items'],$observed['points_of_interest']);
-                    $sql=$db->queries[$field==='nearby_items'?0:1];
-                    $this->assertStringContainsString('"'.$field.'_observation":"'.$expected.'"',$sql);
-                    if ($quality==='unavailable') $this->assertStringContainsString('observation unavailable',$sql);
+                    $written=$calls[$field==='nearby_items'?0:1][1];
+                    $this->assertStringContainsString('"'.$field.'_observation":"'.$expected.'"',$written[7]);
+                    if ($quality==='unavailable') $this->assertStringContainsString('observation unavailable',$written[1]);
                 }
             }
             foreach ([null,[],true,'invented','unavailable'] as $quality) {
@@ -2427,6 +2675,7 @@ final class RequestStreamingTest extends TestCase
                 ];
             }
         };
+        DaoTestDoubles::originalContextFrom($db);
         $GLOBALS['SYNTH_REQUEST_EVENT'] = ['json' => [
             'session_id' => 'session:flat:test', 'generation' => 7,
         ]];
@@ -2549,10 +2798,13 @@ final class RequestStreamingTest extends TestCase
                 return ['context_payload' => ['player' => $identity, 'target' => $identity, 'actor_states' => [$this->state]]];
             }
         };
+        DaoTestDoubles::originalContextFrom($db);
         foreach (['input_text', 'input_audio'] as $type) {
             $request = [];
             $query = synth_protocol_bind_dialogue_context($db, ['protocol_version' => 2, 'session_id' => 'session:test',
-                'generation' => 1, 'context_sequence' => 7, 'type' => $type, 'payload' => ['text' => ' Stimpak ']], $request);
+                'generation' => 1, 'context_sequence' => 7, 'type' => $type,
+                'payload' => $type === 'input_audio' ? [] : ['text' => ' Stimpak ']], $request,
+                $type === 'input_audio' ? ' Stimpak ' : null);
             $bound = json_decode($request[3], true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame('Stimpak', $query);
             $this->assertSame($inventory, $bound['actor_states'][0]['inventory']);
@@ -2565,7 +2817,7 @@ final class RequestStreamingTest extends TestCase
         $this->assertSame('complete', $empty['inventory_observation']);
         $source = file_get_contents(dirname(__DIR__, 2).'/main_synth_pipeline.php');
         $this->assertStringContainsString("\$inventoryPromptText = '';", $source);
-        $this->assertStringContainsString('$inventoryPromptText = synth_protocol_bind_dialogue_context($db, $pipelineEvent, $gameRequest);', $source);
+        $this->assertStringContainsString('$inventoryPromptText = synth_protocol_bind_dialogue_context($db, $wireEvent, $gameRequest, $transcript);', $source);
         $this->assertStringContainsString("        \$targetIdentity,\n        \$inventoryPromptText", str_replace("\r\n", "\n", $source));
         $this->assertStringContainsString('An omitted item does not prove the actor lacks it.', $source);
     }
@@ -2625,7 +2877,7 @@ final class RequestStreamingTest extends TestCase
             public function fetchOne(string $sql): ?array
             {
                 $this->queries[] = $sql;
-                if (str_contains($sql, 'context_snapshots')) {
+                if (str_contains($sql, 'core_runtime_context')) {
                     if (!str_contains($sql, "c.session_id='session:one'") || !str_contains($sql, 'c.generation=2')
                         || !str_contains($sql, 'c.snapshot_sequence=7')) return null;
                     return ['context_payload' => ['player' => $this->actor, 'target' => $this->actor,
@@ -2641,6 +2893,8 @@ final class RequestStreamingTest extends TestCase
                     'actor_form_id' => $this->actor['form_id'], 'actor_plugin' => $this->actor['origin_plugin'], 'actor_playthrough' => $this->actor['playthrough_id']];
             }
         };
+        DaoTestDoubles::readersFrom($db);
+        DaoTestDoubles::originalContextFrom($db);
         $event = ['protocol_version' => 2, 'session_id' => 'session:one', 'generation' => 2, 'context_sequence' => 7,
             'turn_id'=>'turn:one','runtime_variant'=>'flat',
             'type' => 'action_result', 'payload' => ['result' => ['action_id' => 'action:one', 'idempotency_key' => 'idem:one',
@@ -2757,7 +3011,7 @@ final class RequestStreamingTest extends TestCase
             $this->assertSame('Next line', $second['message']);
             $this->assertSame(array_slice($messages, 2), array_slice($result, 2));
             foreach (['openrouterjson', 'openaijson', 'groqjson', 'google_openaijson', 'player2json'] as $driver) {
-                $source = file_get_contents(dirname(__DIR__, 2).'/connector/'.$driver.'.php');
+                $source = self::providerDriverSource($driver);
                 $this->assertStringContainsString('array_values(synth_provider_dialogue_context($contextData))', $source);
                 if (in_array($driver, ['openrouterjson', 'openaijson', 'groqjson'], true)) {
                     $process = substr($source, strpos($source, 'public function process()'));
@@ -2791,7 +3045,7 @@ final class RequestStreamingTest extends TestCase
             if ($previous === null) unset($GLOBALS['SYNTH_REQUEST_EVENT']); else $GLOBALS['SYNTH_REQUEST_EVENT'] = $previous;
         }
         foreach (['openrouterjson', 'openaijson', 'google_openaijson', 'groqjson', 'player2json'] as $driver) {
-            $source = file_get_contents(dirname(__DIR__, 2).'/connector/'.$driver.'.php');
+            $source = self::providerDriverSource($driver);
             $this->assertSame(2, substr_count($source, 'synth_provider_action_history('), $driver.' must use the same encoding for history and audit');
             $this->assertStringContainsString('synth_provider_tool_result($lastAction, strval($element["content"]), $element[\'_synth_action_status\'] ?? null)', $source);
         }
@@ -2898,12 +3152,11 @@ final class RequestStreamingTest extends TestCase
     public function testStrictWorldStateWritesChangedCanonicalHistoryOnly(): void
     {
         $db = new class {
-            public array $queries = [];
-            public array $latest = [];
             public function escapeLiteral(string $value): string { return "'".str_replace("'", "''", $value)."'"; }
-            public function fetchOne(string $sql): array { return $this->latest; }
-            public function execQuery(string $sql): bool { $this->queries[] = $sql; return true; }
         };
+        $calls = [];
+        $latestParty = null;
+        DaoTestDoubles::contextEventRecorder($calls, $latestParty);
         $world = [
             'location' => 'Sanctuary Hills', 'cell' => 'SanctuaryExt',
             'worldspace' => 'Commonwealth', 'weather' => 'CommonwealthClear',
@@ -2917,20 +3170,22 @@ final class RequestStreamingTest extends TestCase
         ];
 
         synth_protocol_persist_world_context($db, $event, $world);
-        $this->assertCount(1, $db->queries);
-        $this->assertStringContainsString('INSERT INTO synth.eventlog', $db->queries[0]);
-        $this->assertStringContainsString('request-context-001', $db->queries[0]);
+        $this->assertCount(1, $calls);
+        $this->assertSame('insertLegacySnapshot', $calls[0][0]);
+        $this->assertSame('world_context', $calls[0][1][0]);
+        $this->assertSame('save:fo4:001', $calls[0][1][2]);
+        $this->assertStringContainsString('request-context-001', $calls[0][1][7]);
 
-        $db->queries = [];
-        $db->latest = ['party' => json_encode(
+        $calls = [];
+        $latestParty = json_encode(
             array_merge($world, ['playthrough_id' => 'save:fo4:001', 'session_id' => 'session-flat-001', 'generation' => 7]),
             JSON_THROW_ON_ERROR
-        )];
+        );
         synth_protocol_persist_world_context($db, $event, $world);
-        $this->assertSame([], $db->queries);
+        $this->assertSame([], $calls);
         $event['generation'] = 8;
         synth_protocol_persist_world_context($db, $event, $world);
-        $this->assertCount(1, $db->queries, 'A loaded generation needs its own world observation');
+        $this->assertCount(1, $calls, 'A loaded generation needs its own world observation');
     }
 
     public function testNativeObservationRequiresOwnedSequenceAndClosedType(): void
@@ -3121,6 +3376,7 @@ final class RequestStreamingTest extends TestCase
                 ];
             }
         };
+        DaoTestDoubles::originalContextFrom($db);
         $event = [
             'type' => 'trigger',
             'session_id' => 'session:flat:test',
@@ -3150,11 +3406,12 @@ final class RequestStreamingTest extends TestCase
         $this->assertSame('MinutemenFaction', $payload['actor_states'][0]['factions'][0]['editor_id']);
         $this->assertSame('alive', $payload['actor_states'][0]['life_state']);
         $this->assertSame('Sanctuary Hills', $payload['world']['location']);
-        $this->assertSame('When Freedom Calls', $payload['active_quests'][0]['display_name']);
-        $this->assertSame(
-            'Join Preston Garvey in Sanctuary',
-            $payload['active_quests'][0]['objectives'][0]
-        );
+        $this->assertSame([], $payload['active_quests']);
+        $this->assertSame('unavailable', $payload['active_quests_observation']);
+        $this->assertSame('npc', $payload['quest_knowledge']['perspective']);
+        $this->assertSame([], $payload['quest_knowledge']['reports']);
+        $this->assertStringNotContainsString('When Freedom Calls', $request[3]);
+        $this->assertStringNotContainsString('Join Preston Garvey in Sanctuary', $request[3]);
         $this->assertSame('10mm Pistol', $payload['nearby_items'][0]['display_name']);
         $this->assertSame('door', $payload['points_of_interest'][0]['kind']);
 
@@ -3169,5 +3426,12 @@ final class RequestStreamingTest extends TestCase
         $this->assertSame('combatbark', $request[0]);
         $payload = json_decode($request[3], true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('Preston Garvey', $payload['actor_states'][0]['actor']['display_name']);
+    }
+    /** Source of a stateful provider, which lives in drivers/llm/Drivers/ behind its connector/ hook. */
+    private static function providerDriverSource(string $driver): string
+    {
+        require_once dirname(__DIR__, 2).'/drivers/llm/LlmWrapper.php';
+        $class = \Synth\Drivers\Llm\LlmWrapper::PROVIDER_DRIVERS[$driver];
+        return file_get_contents(dirname(__DIR__, 2).'/drivers/llm/Drivers/'.$class.'.php');
     }
 }

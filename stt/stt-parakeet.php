@@ -1,7 +1,7 @@
 <?php
 
-require_once dirname(__DIR__) . '/lib/provider_stream.php';
-
+// Thin hook: resolves the key and hint, then the SttWrapper "parakeet" driver does the call.
+require_once dirname(__DIR__) . '/drivers/stt/SttWrapper.php';
 
 $localPath = dirname((__FILE__)) . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib" .DIRECTORY_SEPARATOR."runtime_bootstrap.php");
@@ -14,77 +14,28 @@ require_once($localPath . "lib" .DIRECTORY_SEPARATOR."chat_helper_functions.php"
 
 function stt($file)
 {
-    $startTime = microtime(true);
-    $GLOBALS["db"] = new sql();
-    error_log("TRACE");
+    \Synth\Bootstrap::set('db', new sql());
+
     $additionalKeywords = lastKeyWords(30, ["chat", "chatme", "Sole Survivor", "Commonwealth", "Fallout 4"]);
-    $url = "http://localhost:8022/v1/audio/transcriptions";
-
-    $lang = isset($GLOBALS["STT"]["PARAKEET"]["LANG"]) ? $GLOBALS["STT"]["PARAKEET"]["LANG"] : "en";
-
-    // Build multipart/form-data body
-    $filePath = $file;
-    $boundary = '----WebKitFormBoundary' . md5(mt_rand() . microtime());
-    $contentType = 'multipart/form-data; boundary=' . $boundary;
-
-    $fileContent = file_get_contents($filePath);
-    $filename = basename($filePath);
-
-    $multipartBody = "--{$boundary}\r\n"
-        ."Content-Disposition: form-data; name=\"file\"; filename=\"{$filename}\"\r\n"
-        ."Content-Type: audio/wav\r\n"
-        ."Content-Transfer-Encoding: binary\r\n\r\n"
-        .$fileContent . "\r\n"
-        ."--{$boundary}\r\n"
-        ."Content-Disposition: form-data; name=\"model\"\r\n\r\n"
-        ."whisper-1\r\n"
-        ."--{$boundary}\r\n"
-        ."Content-Disposition: form-data; name=\"prompt\"\r\n\r\n"
-        ."{$GLOBALS["SYNTH_NAME"]},Sole Survivor,Commonwealth,Fallout 4,$additionalKeywords\r\n"
-        ."--{$boundary}\r\n"
-        ."Content-Disposition: form-data; name=\"language\"\r\n\r\n"
-        ."$lang\r\n"
-        ."--{$boundary}--\r\n";
 
     // Resolve API key: prefer API Badge 'OpenAI', fallback to STT conf
     $apiKey = '';
     try {
-        if (!isset($GLOBALS["db"]) || !$GLOBALS["db"]) $GLOBALS["db"] = new sql();
-        $row = $GLOBALS["db"]->fetchOne("SELECT api_key FROM core_api_badge WHERE lower(label)='openai' LIMIT 1");
+        if (!\Synth\Bootstrap::has('db') || !\Synth\Bootstrap::db()) \Synth\Bootstrap::set('db', new sql());
+        require_once __DIR__ . '/../core/dbmanager/repositories/ApiBadgeRepository.php';
+        $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('openai');
         if (is_array($row) && !empty($row['api_key'])) $apiKey = trim($row['api_key']);
     } catch (Throwable $_e) {}
     if ($apiKey === '') {
-        $apiKey = trim($GLOBALS["STT"]["PARAKEET"]["API_KEY"] ?? '');
+        $apiKey = trim(\Synth\Bootstrap::config("STT")["PARAKEET"]["API_KEY"] ?? '');
     }
 
-    $contextOptions = [
-        'http' => [
-            'method' => 'POST',
-            'header' => "Authorization: Bearer {$apiKey}\r\n".
-                        "Content-Type: {$contentType}\r\n".
-                        "Content-Length: " . strlen($multipartBody) . "\r\n",
-            'content' => $multipartBody,
-            'timeout' => 60,
-        ],
-    ];
-
-    $context = stream_context_create($contextOptions);
-    $response = @synth_speech_fetch($url, $context, $http_response_header);
-    if ($response === false || !is_string($response) || trim($response) === '') {
-        $elapsed = microtime(true) - $startTime;
-        error_log("Transcription time: " . round($elapsed * 1000, 2) . "ms (failed)");
-        return '';
-    }
-
-    $reponseParsed = json_decode($response);
-    if (isset($reponseParsed->error)) {
-        $elapsed = microtime(true) - $startTime;
-        error_log("Transcription time: " . round($elapsed * 1000, 2) . "ms (error response)");
-        return '';
-    }
-
-    $result = isset($reponseParsed->text) ? $reponseParsed->text : '';
-    $elapsed = microtime(true) - $startTime;
-    error_log("Transcription time: " . round($elapsed * 1000, 2) . "ms (success) {$result}");
-    return $result;
+    return \Synth\Drivers\Stt\SttWrapper::transcribeOrEmpty('parakeet', [
+        'api_key' => $apiKey,
+        'language' => \Synth\Bootstrap::config("STT")["PARAKEET"]["LANG"] ?? "en",
+    ], new \Synth\Drivers\Stt\SttRequest(
+        $file,
+        [],
+        (\Synth\Bootstrap::config('SYNTH_NAME') . ",Sole Survivor,Commonwealth,Fallout 4,$additionalKeywords")
+    ));
 }

@@ -20,7 +20,6 @@ $debugPaneLink = false;
 
 // Enable error reporting (for development purposes)
 error_reporting(E_ALL);
-ini_set('display_errors', '1');
 
 $dbSettings = synthDbConnectionSettings('synth');
 $schema = $dbSettings['schema'];
@@ -29,13 +28,7 @@ $connectTimeout = synthDbSetting('SYNTH_DB_CONNECT_TIMEOUT', '90');
 // Initialize message variable
 $message = '';
 
-$connString = synthPgConnectionString($dbSettings) . ' connect_timeout=' . synthPgConnectionValue($connectTimeout);
-$conn = pg_connect($connString);
-
-if (!$conn) {
- echo "<div class='message'>Failed to connect to database: " . pg_last_error() . "</div>";
- exit;
-}
+$customBioDao = \Synth\Core\DbManager\Dao\NpcBiographyTemplateCustomDao::current(\Synth\Bootstrap::db());
 
 if (!function_exists('synthNormalizeBiographyRelationshipSeed')) {
  function synthNormalizeBiographyRelationshipSeed($value, &$errorMessage = '')
@@ -100,52 +93,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_individual']))
  . htmlspecialchars($relationshipError, ENT_QUOTES, 'UTF-8')
  . ".</p>";
  } elseif (!empty($npc_name) && !empty($core)) {
- $query = "
- INSERT INTO {$schema}.bio_templates_custom
- (npc_name, core, worldknowledge_tags, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, voiceid, gender, race, refid)
- VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
- ON CONFLICT (npc_name)
- DO UPDATE SET
- core = EXCLUDED.core,
- worldknowledge_tags = EXCLUDED.worldknowledge_tags,
- npc_static_bio = EXCLUDED.npc_static_bio,
- personality = EXCLUDED.personality,
- appearance = EXCLUDED.appearance,
- relationships = EXCLUDED.relationships,
- occupation = EXCLUDED.occupation,
- skills = EXCLUDED.skills,
- speechstyle = EXCLUDED.speechstyle,
- goals = EXCLUDED.goals,
- voiceid = EXCLUDED.voiceid,
- gender = EXCLUDED.gender,
- race = EXCLUDED.race,
- refid = EXCLUDED.refid
- ";
-
- $params = [
- $npc_name,
- $core,
- $worldknowledge_tags,
- $npc_static_bio,
- $personality,
- $appearance,
- $relationships,
- $occupation,
- $skills,
- $speechstyle,
- $goals,
- $voiceid,
- $gender,
- $race,
- $refid
- ];
-
- $result = pg_query_params($conn, $query, $params);
+ try {
+ $customBioDao->upsert([
+ 'npc_name' => $npc_name,
+ 'core' => $core,
+ 'worldknowledge_tags' => $worldknowledge_tags,
+ 'npc_static_bio' => $npc_static_bio,
+ 'personality' => $personality,
+ 'appearance' => $appearance,
+ 'relationships' => $relationships,
+ 'occupation' => $occupation,
+ 'skills' => $skills,
+ 'speechstyle' => $speechstyle,
+ 'goals' => $goals,
+ 'voiceid' => $voiceid,
+ 'gender' => $gender,
+ 'race' => $race,
+ 'refid' => $refid,
+ ]);
+ $result = true;
+ } catch (\Throwable $upsertError) {
+ $result = false;
+ $upsertMessage = $upsertError->getMessage();
+ }
 
  if ($result) {
  $message .= "<p>NPC data inserted/updated successfully!</p>";
  } else {
- $message .= "<p>Error inserting/updating NPC data: " . pg_last_error($conn) . "</p>";
+ $message .= "<p>Error inserting/updating NPC data: " . $upsertMessage . "</p>";
  }
  } else {
  $message .= "<p>Please fill in all required fields: NPC Name and Summary Bio.</p>";
@@ -305,53 +280,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_csv'])) {
  }
 
  // Insert into database
- $query = "
- INSERT INTO $schema.bio_templates_custom
- (npc_name, core, worldknowledge_tags, npc_static_bio, personality, appearance,
- relationships, occupation, skills, speechstyle, goals, voiceid, gender, race, refid)
- VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
- ON CONFLICT (npc_name)
- DO UPDATE SET
- core = EXCLUDED.core,
- worldknowledge_tags = EXCLUDED.worldknowledge_tags,
- npc_static_bio = EXCLUDED.npc_static_bio,
- personality = EXCLUDED.personality,
- appearance = EXCLUDED.appearance,
- relationships = EXCLUDED.relationships,
- occupation = EXCLUDED.occupation,
- skills = EXCLUDED.skills,
- speechstyle = EXCLUDED.speechstyle,
- goals = EXCLUDED.goals,
- voiceid = EXCLUDED.voiceid,
- gender = EXCLUDED.gender,
- race = EXCLUDED.race,
- refid = EXCLUDED.refid
- ";
-
- $params = [
- $npc_name,
- $core,
- $worldknowledge_tags,
- $npc_static_bio,
- $personality,
- $appearance,
- $relationships,
- $occupation,
- $skills,
- $speechstyle,
- $goals,
- $voiceid,
- $gender,
- $race,
- $refid
- ];
-
- $result = pg_query_params($conn, $query, $params);
+ try {
+ $customBioDao->upsert([
+ 'npc_name' => $npc_name,
+ 'core' => $core,
+ 'worldknowledge_tags' => $worldknowledge_tags,
+ 'npc_static_bio' => $npc_static_bio,
+ 'personality' => $personality,
+ 'appearance' => $appearance,
+ 'relationships' => $relationships,
+ 'occupation' => $occupation,
+ 'skills' => $skills,
+ 'speechstyle' => $speechstyle,
+ 'goals' => $goals,
+ 'voiceid' => $voiceid,
+ 'gender' => $gender,
+ 'race' => $race,
+ 'refid' => $refid,
+ ]);
+ $result = true;
+ } catch (\Throwable $upsertError) {
+ $result = false;
+ $upsertMessage = $upsertError->getMessage();
+ }
 
  if ($result) {
  $processedCount++;
  } else {
- $errors[] = "NPC '$npc_name': " . pg_last_error($conn);
+ $errors[] = "NPC '$npc_name': " . $upsertMessage;
  $errorCount++;
  }
  }
@@ -403,13 +359,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_csv'])) {
 //
 //
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['truncate_npc'])) {
- $truncateQuery = "TRUNCATE TABLE $schema.bio_templates_custom RESTART IDENTITY CASCADE";
- $truncateResult = pg_query($conn, $truncateQuery);
-
- if ($truncateResult) {
+ try {
+ $customBioDao->truncate();
  $message .= "<p style='color: #ff6464; font-weight: bold;'>The bio_templates_custom table has been emptied successfully.</p>";
- } else {
- $message .= "<p>Error emptying bio_templates_custom table: " . pg_last_error($conn) . "</p>";
+ } catch (\Throwable $truncateError) {
+ $message .= "<p>Error emptying bio_templates_custom table: " . $truncateError->getMessage() . "</p>";
  }
 }
 
@@ -445,18 +399,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'download_example') {
 //
 //
 if (isset($_GET['action']) && $_GET['action'] === 'export_custom_npcs') {
- // Query to get all custom NPC data
- $export_query = "
- SELECT
- npc_name, core, worldknowledge_tags,
- npc_static_bio, personality, appearance,
- relationships, occupation, skills,
- speechstyle, goals, voiceid, gender, race, refid
- FROM {$schema}.bio_templates_custom
- ORDER BY npc_name ASC
- ";
-
- $export_result = pg_query($conn, $export_query);
+ try {
+ $export_result = $customBioDao->exportRows();
+ $exportError = '';
+ } catch (\Throwable $exportFailure) {
+ $export_result = false;
+ $exportError = $exportFailure->getMessage();
+ }
 
  if ($export_result) {
  // Set headers for CSV download
@@ -484,7 +433,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_custom_npcs') {
  fputcsv($output, $csv_headers);
 
  // Write data rows
- while ($row = pg_fetch_assoc($export_result)) {
+ foreach ($export_result as $row) {
  $csv_row = [
  $row['npc_name'] ?? '',
  $row['core'] ?? '',
@@ -508,7 +457,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_custom_npcs') {
  fclose($output);
  exit;
  } else {
- $message .= '<p>Error exporting custom NPC data: ' . pg_last_error($conn) . '</p>';
+ $message .= '<p>Error exporting custom NPC data: ' . $exportError . '</p>';
  }
 }
 
@@ -895,52 +844,15 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
  $letter = isset($_GET['letter']) ? strtoupper($_GET['letter']) : '';
  $searchTerm = isset($_GET['search']) ? strtolower(trim($_GET['search'])) : '';
 
- // Build query based on filters
- if (!empty($letter) && ctype_alpha($letter) && strlen($letter) === 1) {
- if (!empty($searchTerm)) {
- // Filter by both letter and search term
- $query_combined = "
- SELECT *
- FROM {$schema}.combined_bio_templates
- WHERE LOWER(npc_name) LIKE LOWER($1)
- AND LOWER(npc_name) LIKE LOWER($2)
- ORDER BY npc_name ASC
- ";
- $params_combined = [$letter . '%', '%' . $searchTerm . '%'];
- } else {
- // Filter by letter only
- $query_combined = "
- SELECT *
- FROM {$schema}.combined_bio_templates
- WHERE LOWER(npc_name) LIKE LOWER($1)
- ORDER BY npc_name ASC
- ";
- $params_combined = [$letter . '%'];
+ $filterLetter = (!empty($letter) && ctype_alpha($letter) && strlen($letter) === 1) ? $letter : '';
+ $filterSearch = !empty($searchTerm) ? $searchTerm : '';
+ try {
+ $result_combined = \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::current(\Synth\Bootstrap::db())->searchCombined($filterLetter, $filterSearch);
+ $combinedError = '';
+ } catch (\Throwable $combinedFailure) {
+ $result_combined = false;
+ $combinedError = $combinedFailure->getMessage();
  }
- } else {
- if (!empty($searchTerm)) {
- // Filter by search term only
- $query_combined = "
- SELECT *
- FROM {$schema}.combined_bio_templates
- WHERE LOWER(npc_name) LIKE LOWER($1)
- ORDER BY npc_name ASC
- ";
- $params_combined = ['%' . $searchTerm . '%'];
- } else {
- // No filters
- $query_combined = "
- SELECT *
- FROM {$schema}.combined_bio_templates
- ORDER BY npc_name ASC
- ";
- $params_combined = [];
- }
- }
-
- $result_combined = !empty($params_combined)
- ? pg_query_params($conn, $query_combined, $params_combined)
- : pg_query($conn, $query_combined);
 
  echo '<br>';
  // Wrap the NPC Templates Database section in a div for indentation
@@ -979,7 +891,7 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
  echo '</tr>';
 
  $rowCountCombined = 0;
- while ($row = pg_fetch_assoc($result_combined)) {
+ foreach ($result_combined as $row) {
  echo '<tr>';
  echo ' <td>' . htmlspecialchars($row['npc_name'] ?? '') . '</td>';
  echo ' <td style="max-width: 250px; word-wrap: break-word;">' . nl2br(htmlspecialchars(substr($row['core'] ?? '', 0, 200))) . (strlen($row['core'] ?? '') > 200 ? '...' : '') . '</td>';
@@ -1078,11 +990,11 @@ $formAction = $currentLetter ? "?letter={$currentLetter}#table" : "?#table";
  echo '<p>No NPCs found.</p>';
  }
  } else {
- echo '<p>Error fetching combined NPC templates: ' . pg_last_error($conn) . '</p>';
+ echo '<p>Error fetching combined NPC templates: ' . $combinedError . '</p>';
  }
 
  echo '</div>';
- ?></main><div id="editModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Edit NPC Entry</h2></div><div class="modal-body"><form action="<?php echo $formAction; ?>" method="post"><input type="hidden" name="action" value="update_single"><input type="hidden" name="npc_name_original" id="edit_npc_name_original"><label for="edit_npc_name">NPC Name:</label><small>NPC names cannot be changed after creation. If you need to change a name, create a new entry.</small><input type="text" name="npc_name" id="edit_npc_name" readonly style="background-color: #2a2a2a; cursor: not-allowed;" required><label for="edit_npc_misc">Knowledge Tags:</label><small>Optional: Knowledge Tags. Make sure to seperate with commas. <a href="https://dwemerdynamics.com/synth/roleplay-settings.html#WorldKnowledgeInfinium" target="_blank" rel="noopener">Read more here!</a></small><input type="text" name="npc_misc" id="edit_npc_misc"><label for="edit_npc_pers">Core:</label><small>1-2 sentences about the character.</small><textarea name="npc_pers" id="edit_npc_pers" rows="3" required></textarea><!-- Extended Profile Fields --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Extended Profile</h3><label for="edit_npc_background">Static (Details):</label><small>Detailed history, origins, and past experiences that shaped this character.</small><textarea name="npc_background" id="edit_npc_background" rows="4"></textarea><label for="edit_npc_appearance">Appearance:</label><small>Detailed description of physical features and distinguishing characteristics.</small><textarea name="npc_appearance" id="edit_npc_appearance" rows="4"></textarea><label for="edit_npc_personality">Personality:</label><small>Detailed character traits, behavioral patterns, and psychological characteristics.</small><textarea name="npc_personality" id="edit_npc_personality" rows="4"></textarea><label for="edit_npc_relationships">Relationships:</label><small>Must be a JSON object seed. New NPC imports copy this into <code>extended_data.relationships</code> for the relationship affinity system.</small><textarea name="npc_relationships" id="edit_npc_relationships" rows="4"></textarea><label for="edit_npc_occupation">Occupation:</label><small>Current job, profession, duties, and position in society or organizations.</small><textarea name="npc_occupation" id="edit_npc_occupation" rows="3"></textarea><label for="edit_npc_skills">Skills:</label><small>Special talents, combat abilities, technical knowledge, survival skills, and areas of expertise.</small><textarea name="npc_skills" id="edit_npc_skills" rows="3"></textarea><label for="edit_npc_speechstyle">Speech Style:</label><small>How this character speaks, including vocabulary, accent, mannerisms, and communication patterns.</small><textarea name="npc_speechstyle" id="edit_npc_speechstyle" rows="3"></textarea><label for="edit_npc_goals">Goals:</label><small>Long-term objectives, personal ambitions, and life goals</small><textarea name="npc_goals" id="edit_npc_goals" rows="3"></textarea><!-- Voice & Meta Section --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Voice & Meta</h3><label for="edit_voiceid">Voice ID:</label><small>Optional: Unified voice identifier.</small><input type="text" name="voiceid" id="edit_voiceid"><label for="edit_gender">Gender:</label><small>Optional: Gender for reference.</small><input type="text" name="gender" id="edit_gender"><label for="edit_race">Race:</label><small>Optional: Race for reference.</small><input type="text" name="race" id="edit_race"><label for="edit_refid">RefID:</label><small>Optional: In-game reference ID.</small><input type="text" name="refid" id="edit_refid"><div class="modal-footer"><button type="submit" name="submit_individual" value="1" class="btn-save">Save Changes</button><button type="button" onclick="closeEditModal()" class="btn-base btn-cancel">Cancel</button></div></form></div></div></div><div id="newEntryModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Add New NPC Entry</h2></div><div class="modal-body"><form action="<?php echo $formAction; ?>" method="post"><input type="hidden" name="submit_individual" value="1"><label for="new_npc_name">NPC Name:</label><small>Please use underscores instead of spaces.</small><input type="text" name="npc_name" id="new_npc_name" required><label for="new_npc_misc">Knowledge Tags:</label><small>Optional: Knowledge Tags. Make sure to seperate with commas. <a href="https://docs.google.com/spreadsheets/d/1dcfctU-iOqprwy2BOc7___4Awteczgdlv8886KalPsQ/edit?pli=1&gid=338893641#gid=338893641" target="_blank" rel="noopener">Read more here!</a></small><input type="text" name="npc_misc" id="new_npc_misc"><label for="new_npc_pers">Core:</label><small>1-2 sentences about the character.</small><textarea name="npc_pers" id="new_npc_pers" rows="3" required></textarea><!-- Removed dynamic bio field --><!-- Extended Profile Fields --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Extended Profile</h3><label for="new_npc_background">Static (Details):</label><small>Detailed history, origins, and past experiences that shaped this character.</small><textarea name="npc_background" id="new_npc_background" rows="4"></textarea><label for="new_npc_appearance">Appearance:</label><small>Detailed description of physical features and distinguishing characteristics.</small><textarea name="npc_appearance" id="new_npc_appearance" rows="4"></textarea><label for="new_npc_personality">Personality:</label><small>Detailed character traits, behavioral patterns, and psychological characteristics.</small><textarea name="npc_personality" id="new_npc_personality" rows="4"></textarea><label for="new_npc_relationships">Relationships:</label><small>Must be a JSON object seed. New NPC imports copy this into <code>extended_data.relationships</code> for the relationship affinity system.</small><textarea name="npc_relationships" id="new_npc_relationships" rows="4"></textarea><label for="new_npc_occupation">Occupation & Role:</label><small>Current job, profession, duties, and position in society or organizations.</small><textarea name="npc_occupation" id="new_npc_occupation" rows="3"></textarea><label for="new_npc_skills">Skills & Abilities:</label><small>Special talents, combat abilities, technical knowledge, survival skills, and areas of expertise.</small><textarea name="npc_skills" id="new_npc_skills" rows="3"></textarea><label for="new_npc_speechstyle">Speech Style:</label><small>How this character speaks, including vocabulary, accent, mannerisms, and communication patterns.</small><textarea name="npc_speechstyle" id="new_npc_speechstyle" rows="3"></textarea><label for="new_npc_goals">Goals & Aspirations:</label><small>Long-term objectives, personal ambitions, and life goals</small><textarea name="npc_goals" id="new_npc_goals" rows="3"></textarea><!-- Voice & Meta Section --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Voice & Meta</h3><label for="new_voiceid">Voice ID:</label><small>Optional: Unified voice identifier.</small><input type="text" name="voiceid" id="new_voiceid"><label for="new_gender">Gender:</label><small>Optional: Gender for reference.</small><input type="text" name="gender" id="new_gender"><label for="new_race">Race:</label><small>Optional: Race for reference.</small><input type="text" name="race" id="new_race"><label for="new_refid">RefID:</label><small>Optional: In-game reference ID.</small><input type="text" name="refid" id="new_refid"><div class="modal-footer"><button type="submit" name="submit_individual" value="1" class="btn-save">Save</button><button type="button" onclick="closeNewEntryModal()" class="btn-base btn-cancel">Cancel</button></div></form></div></div></div><!-- Extended Profile View Modal --><div id="extendedProfileModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Extended Profiles: <span id="extended-profile-npc-name"></span></h2></div><div class="modal-body"><div class="extended-profile-grid" style="display: grid; gap: 20px;"><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Static</h4><div id="profile-background" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Personality</h4><div id="profile-personality" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Appearance</h4><div id="profile-appearance" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Relationships</h4><div id="profile-relationships" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Occupation & Role</h4><div id="profile-occupation" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Skills & Abilities</h4><div id="profile-skills" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Speech Style</h4><div id="profile-speechstyle" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Goals & Aspirations</h4><div id="profile-goals" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div></div><div class="modal-footer"><button type="button" onclick="closeExtendedProfileModal()" class="btn-base btn-cancel">Close</button></div></div></div></div><script>
+ ?></main><div id="editModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Edit NPC Entry</h2></div><div class="modal-body"><form action="<?php echo $formAction; ?>" method="post"><input type="hidden" name="action" value="update_single"><input type="hidden" name="npc_name_original" id="edit_npc_name_original"><label for="edit_npc_name">NPC Name:</label><small>NPC names cannot be changed after creation. If you need to change a name, create a new entry.</small><input type="text" name="npc_name" id="edit_npc_name" readonly style="background-color: #2a2a2a; cursor: not-allowed;" required><label for="edit_npc_misc">Knowledge Tags:</label><small>Optional: Knowledge Tags. Make sure to seperate with commas. <a href="https://dwemerdynamics.com/synth/roleplay-settings.html#WorldKnowledgeInfinium" target="_blank" rel="noopener">Read more here!</a></small><input type="text" name="npc_misc" id="edit_npc_misc"><label for="edit_npc_pers">Core:</label><small>1-2 sentences about the character.</small><textarea name="npc_pers" id="edit_npc_pers" rows="3" required></textarea><!-- Extended Profile Fields --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Extended Profile</h3><label for="edit_npc_background">Static (Details):</label><small>Detailed history, origins, and past experiences that shaped this character.</small><textarea name="npc_background" id="edit_npc_background" rows="4"></textarea><label for="edit_npc_appearance">Appearance:</label><small>Detailed description of physical features and distinguishing characteristics.</small><textarea name="npc_appearance" id="edit_npc_appearance" rows="4"></textarea><label for="edit_npc_personality">Personality:</label><small>Detailed character traits, behavioral patterns, and psychological characteristics.</small><textarea name="npc_personality" id="edit_npc_personality" rows="4"></textarea><label for="edit_npc_relationships">Relationships:</label><small>Must be a JSON object seed. New NPC imports copy this into <code>extended_data.relationships</code> for the relationship affinity system.</small><textarea name="npc_relationships" id="edit_npc_relationships" rows="4"></textarea><label for="edit_npc_occupation">Occupation:</label><small>Current job, profession, duties, and position in society or organizations.</small><textarea name="npc_occupation" id="edit_npc_occupation" rows="3"></textarea><label for="edit_npc_skills">Expertise:</label><small>Special talents, combat abilities, technical knowledge, survival skills, and areas of expertise.</small><textarea name="npc_skills" id="edit_npc_skills" rows="3"></textarea><label for="edit_npc_speechstyle">Speech Style:</label><small>How this character speaks, including vocabulary, accent, mannerisms, and communication patterns.</small><textarea name="npc_speechstyle" id="edit_npc_speechstyle" rows="3"></textarea><label for="edit_npc_goals">Goals:</label><small>Long-term objectives, personal ambitions, and life goals</small><textarea name="npc_goals" id="edit_npc_goals" rows="3"></textarea><!-- Voice & Meta Section --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Voice & Meta</h3><label for="edit_voiceid">Voice ID:</label><small>Optional: Unified voice identifier.</small><input type="text" name="voiceid" id="edit_voiceid"><label for="edit_gender">Gender:</label><small>Optional: Gender for reference.</small><input type="text" name="gender" id="edit_gender"><label for="edit_race">Race:</label><small>Optional: Race for reference.</small><input type="text" name="race" id="edit_race"><label for="edit_refid">RefID:</label><small>Optional: In-game reference ID.</small><input type="text" name="refid" id="edit_refid"><div class="modal-footer"><button type="submit" name="submit_individual" value="1" class="btn-save">Save Changes</button><button type="button" onclick="closeEditModal()" class="btn-base btn-cancel">Cancel</button></div></form></div></div></div><div id="newEntryModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Add New NPC Entry</h2></div><div class="modal-body"><form action="<?php echo $formAction; ?>" method="post"><input type="hidden" name="submit_individual" value="1"><label for="new_npc_name">NPC Name:</label><small>Please use underscores instead of spaces.</small><input type="text" name="npc_name" id="new_npc_name" required><label for="new_npc_misc">Knowledge Tags:</label><small>Optional: Knowledge Tags. Make sure to seperate with commas. <a href="https://docs.google.com/spreadsheets/d/1dcfctU-iOqprwy2BOc7___4Awteczgdlv8886KalPsQ/edit?pli=1&gid=338893641#gid=338893641" target="_blank" rel="noopener">Read more here!</a></small><input type="text" name="npc_misc" id="new_npc_misc"><label for="new_npc_pers">Core:</label><small>1-2 sentences about the character.</small><textarea name="npc_pers" id="new_npc_pers" rows="3" required></textarea><!-- Removed dynamic bio field --><!-- Extended Profile Fields --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Extended Profile</h3><label for="new_npc_background">Static (Details):</label><small>Detailed history, origins, and past experiences that shaped this character.</small><textarea name="npc_background" id="new_npc_background" rows="4"></textarea><label for="new_npc_appearance">Appearance:</label><small>Detailed description of physical features and distinguishing characteristics.</small><textarea name="npc_appearance" id="new_npc_appearance" rows="4"></textarea><label for="new_npc_personality">Personality:</label><small>Detailed character traits, behavioral patterns, and psychological characteristics.</small><textarea name="npc_personality" id="new_npc_personality" rows="4"></textarea><label for="new_npc_relationships">Relationships:</label><small>Must be a JSON object seed. New NPC imports copy this into <code>extended_data.relationships</code> for the relationship affinity system.</small><textarea name="npc_relationships" id="new_npc_relationships" rows="4"></textarea><label for="new_npc_occupation">Occupation & Role:</label><small>Current job, profession, duties, and position in society or organizations.</small><textarea name="npc_occupation" id="new_npc_occupation" rows="3"></textarea><label for="new_npc_skills">Expertise:</label><small>Special talents, combat abilities, technical knowledge, survival skills, and areas of expertise.</small><textarea name="npc_skills" id="new_npc_skills" rows="3"></textarea><label for="new_npc_speechstyle">Speech Style:</label><small>How this character speaks, including vocabulary, accent, mannerisms, and communication patterns.</small><textarea name="npc_speechstyle" id="new_npc_speechstyle" rows="3"></textarea><label for="new_npc_goals">Goals & Aspirations:</label><small>Long-term objectives, personal ambitions, and life goals</small><textarea name="npc_goals" id="new_npc_goals" rows="3"></textarea><!-- Voice & Meta Section --><h3 style="color: var(--synth-accent); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid #444;">Voice & Meta</h3><label for="new_voiceid">Voice ID:</label><small>Optional: Unified voice identifier.</small><input type="text" name="voiceid" id="new_voiceid"><label for="new_gender">Gender:</label><small>Optional: Gender for reference.</small><input type="text" name="gender" id="new_gender"><label for="new_race">Race:</label><small>Optional: Race for reference.</small><input type="text" name="race" id="new_race"><label for="new_refid">RefID:</label><small>Optional: In-game reference ID.</small><input type="text" name="refid" id="new_refid"><div class="modal-footer"><button type="submit" name="submit_individual" value="1" class="btn-save">Save</button><button type="button" onclick="closeNewEntryModal()" class="btn-base btn-cancel">Cancel</button></div></form></div></div></div><!-- Extended Profile View Modal --><div id="extendedProfileModal" class="modal-backdrop" style="display: none;"><div class="modal-container"><div class="modal-header"><h2 class="modal-title">Extended Profiles: <span id="extended-profile-npc-name"></span></h2></div><div class="modal-body"><div class="extended-profile-grid" style="display: grid; gap: 20px;"><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Static</h4><div id="profile-background" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Personality</h4><div id="profile-personality" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Appearance</h4><div id="profile-appearance" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Relationships</h4><div id="profile-relationships" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Occupation & Role</h4><div id="profile-occupation" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Expertise</h4><div id="profile-skills" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Speech Style</h4><div id="profile-speechstyle" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div><div class="profile-field"><h4 style="color: var(--synth-accent); margin: 0 0 8px 0; border-bottom: 1px solid #444; padding-bottom: 4px;">Goals & Aspirations</h4><div id="profile-goals" style="background: #2a2a2a; padding: 12px; border-radius: 4px; min-height: 40px; white-space: pre-wrap;"></div></div></div><div class="modal-footer"><button type="button" onclick="closeExtendedProfileModal()" class="btn-base btn-cancel">Close</button></div></div></div></div><script>
 function showToast(message, duration = 5000) {
  const toast = document.getElementById('toast');
  const messageSpan = toast.querySelector('.message');

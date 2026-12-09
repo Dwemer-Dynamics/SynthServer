@@ -1,10 +1,11 @@
 <?php
+require_once __DIR__ . '/../lib/autoload.php';
     require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."emote_moods.php");
 
-    global $FUNC_LIST;
-    global $responseTemplate;
-    global $structuredOutputTemplate;
-    global $grammar;
+    $FUNC_LIST = &\Synth\Bootstrap::ref('FUNC_LIST');
+    $responseTemplate = &\Synth\Bootstrap::ref('responseTemplate');
+    $structuredOutputTemplate = &\Synth\Bootstrap::ref('structuredOutputTemplate');
+    $grammar = &\Synth\Bootstrap::ref('grammar');
     $FUNC_LIST=[];
     $responseTemplate=[];
     $structuredOutputTemplate=array();
@@ -12,17 +13,17 @@
 
     if (!function_exists('synthIsDirectNarratorDialogue')) {
         function synthIsDirectNarratorDialogue() {
-            if (isset($GLOBALS["DIRECT_NARRATOR_DIALOGUE"])) {
-                return (bool)$GLOBALS["DIRECT_NARRATOR_DIALOGUE"];
+            if (\Synth\Bootstrap::has('DIRECT_NARRATOR_DIALOGUE')) {
+                return (bool)\Synth\Bootstrap::config("DIRECT_NARRATOR_DIALOGUE");
             }
 
-            return isset($GLOBALS["gameRequest"][0]) && $GLOBALS["gameRequest"][0] === "narrator_inputtext";
+            return isset(\Synth\Bootstrap::gameRequest()[0]) && \Synth\Bootstrap::gameRequest()[0] === "narrator_inputtext";
         }
     }
 
     if (!function_exists('synthIsVisionRequest')) {
         function synthIsVisionRequest() {
-            return isset($GLOBALS["gameRequest"][0]) && $GLOBALS["gameRequest"][0] === "vision";
+            return isset(\Synth\Bootstrap::gameRequest()[0]) && \Synth\Bootstrap::gameRequest()[0] === "vision";
         }
     }
 
@@ -36,16 +37,23 @@
                 return true;
             }
 
-            return isset($GLOBALS["FUNCTIONS_ARE_ENABLED"]) && $GLOBALS["FUNCTIONS_ARE_ENABLED"];
+            return \Synth\Bootstrap::has('FUNCTIONS_ARE_ENABLED') && \Synth\Bootstrap::config("FUNCTIONS_ARE_ENABLED");
         }
     }
 
     if (!function_exists('synthApplyJsonTemplateHooks')) {
         function synthApplyJsonTemplateHooks() {
-            if (isset($GLOBALS["HOOKS"]) && isset($GLOBALS["HOOKS"]["JSON_TEMPLATE"]) && is_array($GLOBALS["HOOKS"]["JSON_TEMPLATE"])) {
-                foreach ($GLOBALS["HOOKS"]["JSON_TEMPLATE"] as $hook) {
+            if (\Synth\Bootstrap::has('HOOKS') && isset(\Synth\Bootstrap::config('HOOKS')["JSON_TEMPLATE"]) && is_array(\Synth\Bootstrap::config("HOOKS")["JSON_TEMPLATE"])) {
+                foreach (\Synth\Bootstrap::config("HOOKS")["JSON_TEMPLATE"] as $hook) {
                     call_user_func($hook);
                 }
+            }
+            // Extension filter (API 1.1 dialogue.response.schema): may add fields to the answer format, never change one.
+            require_once dirname(__DIR__).'/managers/ExtensionManager/ExtensionManager.php';
+            $schemaFields = is_array(\Synth\Bootstrap::config("responseTemplate")) ? \Synth\Bootstrap::config("responseTemplate") : [];
+            $schemaResult = \Synth\Managers\ExtensionManager\ExtensionManager::filterHook(\Synth\Managers\ExtensionManager\Hooks::DIALOGUE_RESPONSE_SCHEMA, ['fields' => $schemaFields]);
+            foreach (array_diff_key($schemaResult['fields'], $schemaFields) as $schemaName => $schemaDescription) {
+                \Synth\Bootstrap::setAt('responseTemplate', $schemaName, $schemaDescription);
             }
         }
     }
@@ -60,10 +68,10 @@
 
     if (!function_exists('synthRefreshJsonResponseState')) {
         function synthRefreshJsonResponseState($loadExtensionCustomizers = false) {
-            global $FUNC_LIST;
-            global $responseTemplate;
-            global $structuredOutputTemplate;
-            global $grammar;
+            $FUNC_LIST = &\Synth\Bootstrap::ref('FUNC_LIST');
+            $responseTemplate = &\Synth\Bootstrap::ref('responseTemplate');
+            $structuredOutputTemplate = &\Synth\Bootstrap::ref('structuredOutputTemplate');
+            $grammar = &\Synth\Bootstrap::ref('grammar');
 
             $FUNC_LIST = [];
             $responseTemplate = [];
@@ -82,15 +90,15 @@
     if (!function_exists('synthGetNarratorJsonResponseStateSummary')) {
         function synthGetNarratorJsonResponseStateSummary(): array
         {
-            $actionTemplate = trim(strval($GLOBALS["responseTemplate"]["action"] ?? ""));
+            $actionTemplate = trim(strval(\Synth\Bootstrap::config("responseTemplate")["action"] ?? ""));
             $funcList = array_values(array_filter(
-                is_array($GLOBALS["FUNC_LIST"] ?? null) ? $GLOBALS["FUNC_LIST"] : [],
+                is_array(\Synth\Bootstrap::config("FUNC_LIST") ?? null) ? \Synth\Bootstrap::config("FUNC_LIST") : [],
                 function ($value) {
                     return trim(strval($value)) !== "";
                 }
             ));
 
-            $structuredActionProperty = $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"]["action"] ?? null;
+            $structuredActionProperty = \Synth\Bootstrap::config("structuredOutputTemplate")["json_schema"]["schema"]["properties"]["action"] ?? null;
             $structuredActionEnum = [];
             if (is_array($structuredActionProperty) && isset($structuredActionProperty["enum"]) && is_array($structuredActionProperty["enum"])) {
                 $structuredActionEnum = array_values(array_filter($structuredActionProperty["enum"], function ($value) {
@@ -101,7 +109,7 @@
             $hasOnlyTalkAction = count($funcList) === 1 && strcasecmp($funcList[0], "Talk") === 0;
 
             $needsRefresh = synthIsDirectNarratorDialogue() && (
-                empty($GLOBALS["PROMPT_ACTIONS_LIST"])
+                empty(\Synth\Bootstrap::config('PROMPT_ACTIONS_LIST'))
                 || empty($funcList)
                 || $actionTemplate === ""
                 || strcasecmp($actionTemplate, "Talk") === 0
@@ -110,11 +118,11 @@
             );
 
             return [
-                "request" => strtolower(trim(strval($GLOBALS["gameRequest"][0] ?? ''))),
-                "direct_flag" => !empty($GLOBALS["DIRECT_NARRATOR_DIALOGUE"]) ? '1' : '0',
-                "synth" => strval($GLOBALS["SYNTH_NAME"] ?? ''),
+                "request" => strtolower(trim(strval(\Synth\Bootstrap::gameRequest()[0] ?? ''))),
+                "direct_flag" => !empty(\Synth\Bootstrap::config('DIRECT_NARRATOR_DIALOGUE')) ? '1' : '0',
+                "synth" => strval(\Synth\Bootstrap::config("SYNTH_NAME") ?? ''),
                 "func_count" => count($funcList),
-                "prompt_actions_len" => strlen(strval($GLOBALS["PROMPT_ACTIONS_LIST"] ?? "")),
+                "prompt_actions_len" => strlen(strval(\Synth\Bootstrap::config("PROMPT_ACTIONS_LIST") ?? "")),
                 "response_action" => $actionTemplate,
                 "structured_action_count" => count($structuredActionEnum),
                 "has_only_talk_action" => $hasOnlyTalkAction,
@@ -158,10 +166,10 @@
                 return;
             }
 
-            $requestType = strtolower(trim(strval($GLOBALS["gameRequest"][0] ?? '')));
+            $requestType = strtolower(trim(strval(\Synth\Bootstrap::gameRequest()[0] ?? '')));
             $directNarratorDialogue = synthIsDirectNarratorDialogue();
             if (!$directNarratorDialogue) {
-                if ($requestType === 'narrator_inputtext' || strcasecmp(trim(strval($GLOBALS["SYNTH_NAME"] ?? '')), 'The Narrator') === 0) {
+                if ($requestType === 'narrator_inputtext' || strcasecmp(trim(strval(\Synth\Bootstrap::config("SYNTH_NAME") ?? '')), 'The Narrator') === 0) {
                     Logger::warn("[{$logContext}] Skipping narrator JSON refresh because synthIsDirectNarratorDialogue() is false (" . synthFormatNarratorJsonResponseStateSummary() . ")");
                 }
                 return;
@@ -190,81 +198,102 @@
     Function setActions() {
         $promptCharacterName = function_exists('synthGetPromptCharacterName')
             ? synthGetPromptCharacterName()
-            : ($GLOBALS["SYNTH_NAME"] ?? 'The Narrator');
+            : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator');
         // Initialize actions list
-        $GLOBALS["PROMPT_ACTIONS_LIST"] = "";
-        $GLOBALS["COMMAND_PROMPT_FUNCTIONS"] = $GLOBALS["COMMAND_PROMPT_FUNCTIONS"] ?? "";
-        $GLOBALS["FUNCTIONS"] = is_array($GLOBALS["FUNCTIONS"] ?? null) ? $GLOBALS["FUNCTIONS"] : [];
-        $GLOBALS["ENABLED_FUNCTIONS"] = is_array($GLOBALS["ENABLED_FUNCTIONS"] ?? null) ? $GLOBALS["ENABLED_FUNCTIONS"] : [];
-        $GLOBALS["FUNCTION_PARM_INSPECT"] = is_array($GLOBALS["FUNCTION_PARM_INSPECT"] ?? null) ? $GLOBALS["FUNCTION_PARM_INSPECT"] : [];
-        $GLOBALS["FUNCTION_PARM_MOVETO"] = is_array($GLOBALS["FUNCTION_PARM_MOVETO"] ?? null) ? $GLOBALS["FUNCTION_PARM_MOVETO"] : [];
+        \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', "");
+        \Synth\Bootstrap::set('COMMAND_PROMPT_FUNCTIONS', \Synth\Bootstrap::config("COMMAND_PROMPT_FUNCTIONS") ?? "");
+        \Synth\Bootstrap::set('FUNCTIONS', is_array(\Synth\Bootstrap::config("FUNCTIONS") ?? null) ? \Synth\Bootstrap::config("FUNCTIONS") : []);
+        \Synth\Bootstrap::set('ENABLED_FUNCTIONS', is_array(\Synth\Bootstrap::config("ENABLED_FUNCTIONS") ?? null) ? \Synth\Bootstrap::config("ENABLED_FUNCTIONS") : []);
+        \Synth\Bootstrap::set('FUNCTION_PARM_INSPECT', is_array(\Synth\Bootstrap::config("FUNCTION_PARM_INSPECT") ?? null) ? \Synth\Bootstrap::config("FUNCTION_PARM_INSPECT") : []);
+        \Synth\Bootstrap::set('FUNCTION_PARM_MOVETO', is_array(\Synth\Bootstrap::config("FUNCTION_PARM_MOVETO") ?? null) ? \Synth\Bootstrap::config("FUNCTION_PARM_MOVETO") : []);
         
         // Narration-style requests should not browse the full action catalog, but
         // they still need a stable Talk action in the response schema.
-        if (isset($GLOBALS["gameRequest"]) && in_array($GLOBALS["gameRequest"][0], ["narration", "vision"], true)) {
-            $GLOBALS["FUNC_LIST"] = ["Talk"];
+        if (\Synth\Bootstrap::has('gameRequest') && in_array(\Synth\Bootstrap::gameRequest()[0], ["narration", "vision"], true)) {
+            \Synth\Bootstrap::set('FUNC_LIST', ["Talk"]);
             return;
         }
 
         $shouldExposePromptActions = synthShouldExposePromptActions();
-        if ($shouldExposePromptActions && empty($GLOBALS["FUNCTIONS_ARE_ENABLED"])) {
-            $GLOBALS["FUNCTIONS_ARE_ENABLED"] = true;
+        if ($shouldExposePromptActions && empty(\Synth\Bootstrap::config('FUNCTIONS_ARE_ENABLED'))) {
+            \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
         }
 
         // Build actions list separately (not in PROMPT_HEAD)
         if ($shouldExposePromptActions) {
-            $GLOBALS["PROMPT_ACTIONS_LIST"] = "\n<available_actions_list>\n";
-            $GLOBALS["PROMPT_ACTIONS_LIST"] .= $GLOBALS["COMMAND_PROMPT_FUNCTIONS"];
+            \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', "\n<available_actions_list>\n");
+            \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . (\Synth\Bootstrap::config("COMMAND_PROMPT_FUNCTIONS")));
             
-            foreach ($GLOBALS["FUNCTIONS"] as $index => $function) {
+            foreach (\Synth\Bootstrap::config("FUNCTIONS") as $index => $function) {
                 if (!$function) {
                     continue;
                 }
                 
                 $fname=getFunctionCodeName($function["name"]);
 
-                if (!in_array($fname,$GLOBALS["ENABLED_FUNCTIONS"])) {
-                    error_log("[FUNCTIONS] Skipping disabled function: {$function["name"]} <$fname>");
+                if (!synth_jev_action_code_allowed(strval($fname))) continue;
+
+                if (!in_array($fname,\Synth\Bootstrap::config("ENABLED_FUNCTIONS"))) {
+                    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'FUNCTIONS', "Skipping disabled function: {$function["name"]} <$fname>");
                     continue;
                 } else {
-                    error_log("[FUNCTIONS] NOT Skipping function: {$function["name"]} <$fname>");
+                    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'FUNCTIONS', "NOT Skipping function: {$function["name"]} <$fname>");
                 }
 
                 $actionDescription = function_exists('synthGetPromptActionDescription')
                     ? synthGetPromptActionDescription($fname, $function["description"] ?? '')
                     : strval($function["description"] ?? '');
 
-                $GLOBALS["FUNC_LIST"][]=$function["name"];
+                \Synth\Bootstrap::append('FUNC_LIST', $function["name"]);
                 if ($fname == "Attack") {
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription})";
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="(available targets: ".implode(",",$GLOBALS["FUNCTION_PARM_INSPECT"]).")";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription})"));
+                    $attackTargets=\Synth\Bootstrap::config("FUNCTION_PARM_INSPECT");
+                    $attackEvent=\Synth\Bootstrap::requestEvent()['json'] ?? [];
+                    if (($attackEvent['protocol_version'] ?? 1)===2) {
+                        require_once dirname(__DIR__).'/lib/synth_attack_actions.php';
+                        $attackContext=synth_protocol_current_context(\Synth\Bootstrap::db(),$attackEvent);
+                        $attackActor=$attackContext ? synth_protocol_response_actor_identity(\Synth\Bootstrap::db(),$attackEvent,$attackContext) : null;
+                        $attackTargets=$attackActor ? array_column(synth_attack_targets($attackContext,$attackActor),'display_name') : [];
+                    }
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("(available targets: ".implode(",",$attackTargets)."; choose one exact name, otherwise do not attack)"));
                 } else if ($fname == "GiveCapsTo") {
                     require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
-                    $nativeCaps = ($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? 1) === 2;
+                    $nativeCaps = (\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1) === 2;
                     $capsAmount = !$nativeCaps && function_exists('getCapsFromMetadata') ? getCapsFromMetadata() : '';
                     $capsText = $nativeCaps ? ' Use only your owned observed Fallout4.esm MISC 0x0000000F inventory count; unavailable is unknown, not zero.'
                         : (trim(strval($capsAmount)) !== '' ? " You currently have {$capsAmount} caps." : "");
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}).{$capsText} Put the recipient in 'target' and the caps amount in 'amount'.";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}).{$capsText} Put the recipient in 'target' and the caps amount in 'amount'."));
                 } else if ($fname == "TakeCapsFromPlayer") {
-                    $paymentTarget = ($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? 1) === 2
+                    $paymentTarget = (\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1) === 2
                         ? " Put the captured player in 'target'; use only that player's observed caps inventory, not your own. Unavailable is unknown, not zero." : '';
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Only after the player agrees. Put the caps amount in 'amount'.{$paymentTarget}";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Only after the player agrees. Put the caps amount in 'amount'.{$paymentTarget}"));
                 } else if ($fname == "Consume") {
-                $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the exact item name from <inventory> in the 'target' field. Only use this for food, drinks, chems, or aid items already in inventory. Leave 'item' blank unless you need it as a fallback copy of the same item name. The spoken reply for this action happens after the item is consumed, so use it only when {$promptCharacterName} is actually going to use that item.";
+                \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the exact item name from <inventory> in the 'target' field. Only use this for food, drinks, chems, or aid items already in inventory. Leave 'item' blank unless you need it as a fallback copy of the same item name. The spoken reply for this action happens after the item is consumed, so use it only when {$promptCharacterName} is actually going to use that item."));
+                } else if ($fname == "Barter") {
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("
+AVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the player in 'target', the exact item name from your own <inventory> in 'item', and the price in caps as a whole number in 'amount'. Offer only an item you carry, one unit, at a fair price. Your spoken line is the pitch; the player confirms in a box."));
                 } else if ($fname == "GiveItemTo") {
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the recipient in 'target', exact inventory item name in 'item', and quantity in 'amount'.";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the recipient in 'target', exact inventory item name in 'item', and quantity in 'amount'."));
                 } else if ($fname == "PickupItem") {
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the exact nearby item RefID:ItemName in 'item'.";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the exact nearby item RefID:ItemName in 'item'."));
                 } else if ($fname == "TravelTo") {
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the destination location in 'target' or 'location'.";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription}). Put the destination location in 'target' or 'location'."));
                 } else {
-                    $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription})";
+                    \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: {$function["name"]} ({$actionDescription})"));
                 }
             }
             
-            $GLOBALS["PROMPT_ACTIONS_LIST"].="\nAVAILABLE ACTION: Talk (default action, used when no other action is suitable)\n</available_actions_list>";
-            $GLOBALS["FUNC_LIST"][]="Talk";
-            shuffle($GLOBALS["FUNC_LIST"]);
+            $jevPolicy = synth_jev_action_policy();
+            if ($jevPolicy !== null) {
+                $selectedName = $jevPolicy['code'] === 'Talk' ? 'Talk' : getFunctionDisplayName($jevPolicy['code']);
+                \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nThe current player intent was classified as "
+                    .json_encode($selectedName, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+                    .". Use that action if willing and its exact arguments are known; otherwise use Talk and explain or ask. "
+                    ."A requested action has not run yet. Never claim success before an action result."));
+            }
+            \Synth\Bootstrap::set('PROMPT_ACTIONS_LIST', \Synth\Bootstrap::config('PROMPT_ACTIONS_LIST') . ("\nAVAILABLE ACTION: Talk (default action, used when no other action is suitable)\n</available_actions_list>"));
+            \Synth\Bootstrap::append('FUNC_LIST', "Talk");
+            shuffle(\Synth\Bootstrap::ref('FUNC_LIST'));
         }
     }
     }
@@ -274,23 +303,23 @@
     Function setResponseTemplate() {
         $promptCharacterName = function_exists('synthGetPromptCharacterName')
             ? synthGetPromptCharacterName()
-            : ($GLOBALS["SYNTH_NAME"] ?? 'The Narrator');
-        $moods=normalizeEmoteMoods($GLOBALS["EMOTEMOODS"] ?? "");
+            : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator');
+        $moods=normalizeEmoteMoods(\Synth\Bootstrap::config("EMOTEMOODS") ?? "");
         shuffle($moods);
         $moodDescription = empty($moods)
             ? "choose exactly one mood while speaking, never combine moods"
             : "choose exactly one mood while speaking from this list, never combine moods: ".implode("|", $moods);
     
         // Auto-detect language from TTS config if LLM_LANG not set
-        if (!isset($GLOBALS["LLM_LANG"]) && isset($GLOBALS["LANG_LLM_XTTS"]) && $GLOBALS["LANG_LLM_XTTS"]) {
-            if (isset($GLOBALS["TTS"]["XTTSFASTAPI"]["language"])) {
-                $GLOBALS["LLM_LANG"] = $GLOBALS["TTS"]["XTTSFASTAPI"]["language"];
-            } elseif (isset($GLOBALS["TTS"]["OMNIVOICE"]["language"])) {
-                $GLOBALS["LLM_LANG"] = $GLOBALS["TTS"]["OMNIVOICE"]["language"];
-            } elseif (isset($GLOBALS["TTS"]["CHATTERBOX"]["language"])) {
-                $GLOBALS["LLM_LANG"] = $GLOBALS["TTS"]["CHATTERBOX"]["language"];
-            } elseif (isset($GLOBALS["TTS"]["POCKETTTS"]["language"])) {
-                $GLOBALS["LLM_LANG"] = $GLOBALS["TTS"]["POCKETTTS"]["language"];
+        if (!\Synth\Bootstrap::has('LLM_LANG') && \Synth\Bootstrap::has('LANG_LLM_XTTS') && \Synth\Bootstrap::config("LANG_LLM_XTTS")) {
+            if (isset(\Synth\Bootstrap::config('TTS')["XTTSFASTAPI"]["language"])) {
+                \Synth\Bootstrap::set('LLM_LANG', \Synth\Bootstrap::config("TTS")["XTTSFASTAPI"]["language"]);
+            } elseif (isset(\Synth\Bootstrap::config('TTS')["OMNIVOICE"]["language"])) {
+                \Synth\Bootstrap::set('LLM_LANG', \Synth\Bootstrap::config("TTS")["OMNIVOICE"]["language"]);
+            } elseif (isset(\Synth\Bootstrap::config('TTS')["CHATTERBOX"]["language"])) {
+                \Synth\Bootstrap::set('LLM_LANG', \Synth\Bootstrap::config("TTS")["CHATTERBOX"]["language"]);
+            } elseif (isset(\Synth\Bootstrap::config('TTS')["POCKETTTS"]["language"])) {
+                \Synth\Bootstrap::set('LLM_LANG', \Synth\Bootstrap::config("TTS")["POCKETTTS"]["language"]);
             }
         }
     
@@ -299,10 +328,10 @@
         if (synthIsVisionRequest()) {
             $listenerDesc = "leave blank unless {$promptCharacterName} directly addresses someone while explaining the current scene";
         } elseif (
-            isset($GLOBALS["gameRequest"]) &&
+            \Synth\Bootstrap::has('gameRequest') &&
             (
                 (function_exists('synthIsStrictResponsePromptContext') && synthIsStrictResponsePromptContext()) ||
-                in_array($GLOBALS["gameRequest"][0], ["rechat"], true)
+                in_array(\Synth\Bootstrap::gameRequest()[0], ["rechat"], true)
             )
         ) {
             $listenerDesc = function_exists('synthLoadManagedRechatListenerPrompt')
@@ -311,7 +340,7 @@
         }
     
         // Determine message description based on inline narration mode.
-        $inlineNarrationMode = strtolower(trim((string)($GLOBALS["INLINE_NARRATION_MODE"] ?? '')));
+        $inlineNarrationMode = strtolower(trim((string)(\Synth\Bootstrap::config("INLINE_NARRATION_MODE") ?? '')));
         if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
             $inlineNarrationMode = 'disabled';
         }
@@ -321,73 +350,72 @@
         $inlineNarrationEnabled = $inlineNarrationMode !== 'disabled';
         $messageDescription = "lines of dialogue";
         if (synthIsVisionRequest()) {
-            $messageDescription = "{$promptCharacterName}'s spoken explanation of the current scene. Describe only what is visibly present right now through {$GLOBALS["PLAYER_NAME"]}'s eyes, focusing on people, environment, objects, and immediate activity. Do not continue unrelated conversation, do not answer stale dialogue, and do not invent unseen details.";
+            $messageDescription = ("{$promptCharacterName}'s spoken explanation of the current scene. Describe only what is visibly present right now through " . \Synth\Bootstrap::config('PLAYER_NAME') . "'s eyes, focusing on people, environment, objects, and immediate activity. Do not continue unrelated conversation, do not answer stale dialogue, and do not invent unseen details.");
         } elseif ($inlineNarrationEnabled) {
             $messageDescription = "If needed, start with one brief third-person narration block in single asterisks, then put {$promptCharacterName}'s spoken text after it. Example: *She smiles* It's good to see you again, my friend! Do not wrap the entire reply in asterisks, and keep spoken dialogue outside the asterisks.";
         } elseif (synthIsDirectNarratorDialogue()) {
-            $messageDescription = "plain spoken dialogue addressed directly to {$GLOBALS["PLAYER_NAME"]}. Keep the spoken reply consistent with the chosen narrator action when you use one. Do not include third-person narration, scene description, stage directions, or text in asterisks.";
+            $messageDescription = ("plain spoken dialogue addressed directly to " . \Synth\Bootstrap::config('PLAYER_NAME') . ". Keep the spoken reply consistent with the chosen narrator action when you use one. Do not include third-person narration, scene description, stage directions, or text in asterisks.");
         }
     
-        if (isset($GLOBALS["FEATURES"]["MISC"]["JSON_DIALOGUE_FORMAT_REORDER"])&&($GLOBALS["FEATURES"]["MISC"]["JSON_DIALOGUE_FORMAT_REORDER"])) {
-            if (isset($GLOBALS["LANG_LLM_XTTS"])&&($GLOBALS["LANG_LLM_XTTS"])) {
-                $GLOBALS["responseTemplate"] = [
-                    "character"=>$GLOBALS["SYNTH_NAME"],
+        if (isset(\Synth\Bootstrap::config('FEATURES')["MISC"]["JSON_DIALOGUE_FORMAT_REORDER"])&&(\Synth\Bootstrap::config("FEATURES")["MISC"]["JSON_DIALOGUE_FORMAT_REORDER"])) {
+            if (\Synth\Bootstrap::has('LANG_LLM_XTTS')&&(\Synth\Bootstrap::config("LANG_LLM_XTTS"))) {
+                \Synth\Bootstrap::set('responseTemplate', [
+                    "character"=>\Synth\Bootstrap::config("SYNTH_NAME"),
                     "listener"=>$listenerDesc,
                     "message"=>$messageDescription,
                     "mood"=>$moodDescription,
-                    "action"=>implode("|",$GLOBALS["FUNC_LIST"]),
+                    "action"=>implode("|",\Synth\Bootstrap::config("FUNC_LIST")),
                     "target"=>"action target actor, #PLAYER_NAME#, PLAYER, me, or destination. Required for Attack, Follow, MoveTo, GiveItemTo, GiveCapsTo, Inspect, TravelTo, and similar target-based actions. For Consume, use the exact inventory item name in target. Leave blank when the chosen action does not need a target.",
-                    "item"=>"exact inventory item name for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
-                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo. Use a positive integer when needed.",
-                    "lang"=>isset($GLOBALS["LLM_LANG"])?$GLOBALS["LLM_LANG"]:"en|es|fr|de|it|pt|ru|zh-cn|ja|ko|ar|pl|tr|cs|nl|hu|hi",
-                ];
+                    "item"=>"exact inventory item name for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
+                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo or TakeItemFromPlayer. Use a positive integer when needed.",
+                    "lang"=>\Synth\Bootstrap::has('LLM_LANG')?\Synth\Bootstrap::config("LLM_LANG"):"en|es|fr|de|it|pt|ru|zh-cn|ja|ko|ar|pl|tr|cs|nl|hu|hi",
+                ]);
             } else {
-                $GLOBALS["responseTemplate"] = [
-                    "character"=>$GLOBALS["SYNTH_NAME"],
+                \Synth\Bootstrap::set('responseTemplate', [
+                    "character"=>\Synth\Bootstrap::config("SYNTH_NAME"),
                     "listener"=>$listenerDesc,
                     "message"=>$messageDescription,
                     "mood"=>$moodDescription,
-                    "action"=>implode("|",$GLOBALS["FUNC_LIST"]),
+                    "action"=>implode("|",\Synth\Bootstrap::config("FUNC_LIST")),
                     "target"=>"action target actor, #PLAYER_NAME#, PLAYER, me, or destination. Required for Attack, Follow, MoveTo, GiveItemTo, GiveCapsTo, Inspect, TravelTo, and similar target-based actions. For Consume, use the exact inventory item name in target. Leave blank when the chosen action does not need a target.",
-                    "item"=>"exact inventory item name for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
-                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo. Use a positive integer when needed."
-                ];
+                    "item"=>"exact inventory item name for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
+                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo or TakeItemFromPlayer. Use a positive integer when needed."
+                ]);
             }
         } else {
-            if (isset($GLOBALS["LANG_LLM_XTTS"])&&($GLOBALS["LANG_LLM_XTTS"])) {
-                $GLOBALS["responseTemplate"] = [
-                    "character"=>$GLOBALS["SYNTH_NAME"],
+            if (\Synth\Bootstrap::has('LANG_LLM_XTTS')&&(\Synth\Bootstrap::config("LANG_LLM_XTTS"))) {
+                \Synth\Bootstrap::set('responseTemplate', [
+                    "character"=>\Synth\Bootstrap::config("SYNTH_NAME"),
                     "listener"=>$listenerDesc,
                     "mood"=>$moodDescription,
-                    "action"=>implode("|",$GLOBALS["FUNC_LIST"]),
+                    "action"=>implode("|",\Synth\Bootstrap::config("FUNC_LIST")),
                     "target"=>"action target actor, #PLAYER_NAME#, PLAYER, me, or destination. Required for Attack, Follow, MoveTo, GiveItemTo, GiveCapsTo, Inspect, TravelTo, and similar target-based actions. For Consume, use the exact inventory item name in target. Leave blank when the chosen action does not need a target.",
-                    "item"=>"exact inventory item name for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
-                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo. Use a positive integer when needed.",
-                    "lang"=>isset($GLOBALS["LLM_LANG"])?$GLOBALS["LLM_LANG"]:"en|es|fr|de|it|pt|ru|zh-cn|ja|ko|ar|pl|tr|cs|nl|hu|hi",
+                    "item"=>"exact inventory item name for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
+                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo or TakeItemFromPlayer. Use a positive integer when needed.",
+                    "lang"=>\Synth\Bootstrap::has('LLM_LANG')?\Synth\Bootstrap::config("LLM_LANG"):"en|es|fr|de|it|pt|ru|zh-cn|ja|ko|ar|pl|tr|cs|nl|hu|hi",
                     "message"=>$messageDescription
-                ];
+                ]);
             } else {
-                $GLOBALS["responseTemplate"] = [
-                    "character"=>$GLOBALS["SYNTH_NAME"],
+                \Synth\Bootstrap::set('responseTemplate', [
+                    "character"=>\Synth\Bootstrap::config("SYNTH_NAME"),
                     "listener"=>$listenerDesc,
                     "mood"=>$moodDescription,
-                    "action"=>implode("|",$GLOBALS["FUNC_LIST"]),
+                    "action"=>implode("|",\Synth\Bootstrap::config("FUNC_LIST")),
                     "target"=>"action target actor, #PLAYER_NAME#, PLAYER, me, or destination. Required for Attack, Follow, MoveTo, GiveItemTo, GiveCapsTo, Inspect, TravelTo, and similar target-based actions. For Consume, use the exact inventory item name in target. Leave blank when the chosen action does not need a target.",
-                    "item"=>"exact inventory item name for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
-                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo. Use a positive integer when needed.",
+                    "item"=>"exact inventory item name for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. Leave blank when the chosen action does not need an item.",
+                    "amount"=>"caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo or TakeItemFromPlayer. Use a positive integer when needed.",
                     "message"=>$messageDescription
-                ];
+                ]);
             }
         }
 
         // emotions expression:
-        if (isset($GLOBALS['use_emotions_expression']) && $GLOBALS['use_emotions_expression']) {
-            if (!array_key_exists("emotion", $GLOBALS["responseTemplate"])) {
-                $GLOBALS["responseTemplate"]["emotion"] = 
-                "calm|surprised|aroused|desire|love|happy|amusement|gratitude|proud|anxious|fearful|panic|grieving|envious|jealous|sad|disappointed|ashamed|angry|offended|disgusted|sarcastic";
+        if (\Synth\Bootstrap::has('use_emotions_expression') && \Synth\Bootstrap::config('use_emotions_expression')) {
+            if (!array_key_exists("emotion", \Synth\Bootstrap::config("responseTemplate"))) {
+                \Synth\Bootstrap::setAt('responseTemplate', "emotion", "calm|surprised|aroused|desire|love|happy|amusement|gratitude|proud|anxious|fearful|panic|grieving|envious|jealous|sad|disappointed|ashamed|angry|offended|disgusted|sarcastic");
             }
-            if (!array_key_exists("emotion_intensity", $GLOBALS["responseTemplate"])) {
-                $GLOBALS["responseTemplate"]["emotion_intensity"] = "low|moderate|strong";
+            if (!array_key_exists("emotion_intensity", \Synth\Bootstrap::config("responseTemplate"))) {
+                \Synth\Bootstrap::setAt('responseTemplate', "emotion_intensity", "low|moderate|strong");
             }
         }
         
@@ -399,8 +427,8 @@
     Function setStructuredOutputTemplate() {
         $promptCharacterName = function_exists('synthGetPromptCharacterName')
             ? synthGetPromptCharacterName()
-            : ($GLOBALS["SYNTH_NAME"] ?? 'The Narrator');
-        $moods=normalizeEmoteMoods($GLOBALS["EMOTEMOODS"] ?? "");
+            : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator');
+        $moods=normalizeEmoteMoods(\Synth\Bootstrap::config("EMOTEMOODS") ?? "");
         shuffle($moods);
         $moodDescription = "choose exactly one mood while speaking, never combine moods";
         $listenerDescription = synthIsVisionRequest()
@@ -408,7 +436,7 @@
             : "specify who {$promptCharacterName} is talking to, comma separated, max two listeners, in addressing order";
 
         // Determine message description based on inline narration mode.
-        $inlineNarrationMode = strtolower(trim((string)($GLOBALS["INLINE_NARRATION_MODE"] ?? '')));
+        $inlineNarrationMode = strtolower(trim((string)(\Synth\Bootstrap::config("INLINE_NARRATION_MODE") ?? '')));
         if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
             $inlineNarrationMode = 'disabled';
         }
@@ -418,14 +446,14 @@
         $inlineNarrationEnabled = $inlineNarrationMode !== 'disabled';
         $messageDescription = "lines of {$promptCharacterName}'s dialogue";
         if (synthIsVisionRequest()) {
-            $messageDescription = "{$promptCharacterName}'s spoken explanation of the current scene. Describe only what is visibly present right now through {$GLOBALS["PLAYER_NAME"]}'s eyes, focusing on people, environment, objects, and immediate activity. Do not continue unrelated conversation, do not answer stale dialogue, and do not invent unseen details.";
+            $messageDescription = ("{$promptCharacterName}'s spoken explanation of the current scene. Describe only what is visibly present right now through " . \Synth\Bootstrap::config('PLAYER_NAME') . "'s eyes, focusing on people, environment, objects, and immediate activity. Do not continue unrelated conversation, do not answer stale dialogue, and do not invent unseen details.");
         } elseif ($inlineNarrationEnabled) {
             $messageDescription = "If needed, start with one brief third-person narration block in single asterisks, then put {$promptCharacterName}'s spoken text after it. Example: *She smiles* It's good to see you again, my friend! Do not wrap the entire reply in asterisks, and keep spoken dialogue outside the asterisks.";
         } elseif (synthIsDirectNarratorDialogue()) {
-            $messageDescription = "plain spoken dialogue addressed directly to {$GLOBALS["PLAYER_NAME"]}. Keep the spoken reply consistent with the chosen narrator action when you use one. Do not include third-person narration, scene description, stage directions, or text in asterisks.";
+            $messageDescription = ("plain spoken dialogue addressed directly to " . \Synth\Bootstrap::config('PLAYER_NAME') . ". Keep the spoken reply consistent with the chosen narrator action when you use one. Do not include third-person narration, scene description, stage directions, or text in asterisks.");
         }
 
-        $GLOBALS["structuredOutputTemplate"] = array(
+        \Synth\Bootstrap::set('structuredOutputTemplate', array(
             "type" => "json_schema",
             "json_schema" => array(
                 "name" => "response",
@@ -454,7 +482,7 @@
                                 "description" => $moodDescription,
                                 "enum" => $moods
                             ),
-                        "action" => empty($GLOBALS["FUNC_LIST"]) ? 
+                        "action" => empty(\Synth\Bootstrap::config('FUNC_LIST')) ? 
                             array(
                                 "type" => "string",
                                 "description" => "a valid action (refer to available actions list)"
@@ -462,7 +490,7 @@
                             array(
                                 "type" => "string",
                                 "description" => "a valid action (refer to available actions list)",
-                                "enum" => $GLOBALS["FUNC_LIST"]
+                                "enum" => \Synth\Bootstrap::config("FUNC_LIST")
                             ),
                         "target" => array(
                             "type" => "string",
@@ -470,11 +498,11 @@
                         ),
                         "item" => array(
                             "type" => "string",
-                "description" => "exact inventory item name for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. For Consume, leave item blank unless target is empty and item is the same exact inventory item name fallback."
+                "description" => "exact inventory item name for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem, or optional caps amount fallback for GiveCapsTo. For Consume, leave item blank unless target is empty and item is the same exact inventory item name fallback."
                         ),
                         "amount" => array(
                             "type" => "integer",
-                "description" => "caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo. Use a positive integer."
+                "description" => "caps amount or item quantity when the chosen action supports it. Required for GiveCapsTo or TakeCapsFromPlayer when an amount is known. Optional when action is GiveItemTo or TakeItemFromPlayer. Use a positive integer."
                         )
                     ),
                     "required" => [
@@ -490,46 +518,44 @@
                 ),
                 "strict" => true
             )
-        );
+        ));
 
         if (function_exists('synth_protocol_supports_caps_transfer')
-            && synth_protocol_supports_caps_transfer($GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [])) {
-            $GLOBALS['structuredOutputTemplate']['json_schema']['schema']['properties']['item']['description'] =
-                'Exact inventory item for GiveItemTo or Consume, exact nearby RefID:ItemName for PickupItem. '
+            && synth_protocol_supports_caps_transfer(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
+            \Synth\Bootstrap::setPath('structuredOutputTemplate', ['json_schema', 'schema', 'properties', 'item', 'description'], 'Exact inventory item for GiveItemTo or TakeItemFromPlayer or Consume, exact nearby RefID:ItemName for PickupItem. '
                 .'For Consume, leave blank unless target is empty and item is its exact inventory fallback. '
-                .'For GiveCapsTo or TakeCapsFromPlayer, this shared speech field must be the empty string; it is never an amount fallback.';
-            $GLOBALS['structuredOutputTemplate']['json_schema']['schema']['properties']['amount']['description'] =
-                'Required for GiveCapsTo or TakeCapsFromPlayer: integer 1..1000000, no more than the donor\'s owned observed caps count. Optional quantity for GiveItemTo.';
+                .'For GiveCapsTo or TakeCapsFromPlayer, this shared speech field must be the empty string; it is never an amount fallback.');
+            \Synth\Bootstrap::setPath('structuredOutputTemplate', ['json_schema', 'schema', 'properties', 'amount', 'description'], 'Required for GiveCapsTo or TakeCapsFromPlayer: integer 1..1000000, no more than the donor\'s owned observed caps count. Optional quantity for GiveItemTo or TakeItemFromPlayer.');
         }
 
-        if (isset($GLOBALS["LANG_LLM_XTTS"])&&($GLOBALS["LANG_LLM_XTTS"])) {
-            if (isset($GLOBALS["LLM_LANG"])) {
+        if (\Synth\Bootstrap::has('LANG_LLM_XTTS')&&(\Synth\Bootstrap::config("LANG_LLM_XTTS"))) {
+            if (\Synth\Bootstrap::has('LLM_LANG')) {
 
-                $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"] = array_merge(
-                    $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"], array(
+                \Synth\Bootstrap::setPath('structuredOutputTemplate', ["json_schema", "schema", "properties"], array_merge(
+                    \Synth\Bootstrap::config("structuredOutputTemplate")["json_schema"]["schema"]["properties"], array(
                         "lang" => array(
                             "type" => "string",
-                            "description" => "Language to use. Must be {$GLOBALS["LLM_LANG"]}"
+                            "description" => ("Language to use. Must be " . \Synth\Bootstrap::config('LLM_LANG'))
                         )
-                    ));
-                $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["required"][]="lang";
+                    )));
+                \Synth\Bootstrap::appendPath('structuredOutputTemplate', ["json_schema", "schema", "required"], "lang");
             } else {
-                $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"] = array_merge(
-                    $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"], array(
+                \Synth\Bootstrap::setPath('structuredOutputTemplate', ["json_schema", "schema", "properties"], array_merge(
+                    \Synth\Bootstrap::config("structuredOutputTemplate")["json_schema"]["schema"]["properties"], array(
                         "lang" => array(
                             "type" => "string",
                             "description" => "Language to use"
                         )
-                    ));
-                $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["required"][]="lang";    
+                    )));
+                \Synth\Bootstrap::appendPath('structuredOutputTemplate', ["json_schema", "schema", "required"], "lang");    
             }
 
         }
 
         // emotions expression:
-        if (isset($GLOBALS['use_emotions_expression']) && $GLOBALS['use_emotions_expression']) {
-            $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"] = array_merge(
-                $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["properties"], array(
+        if (\Synth\Bootstrap::has('use_emotions_expression') && \Synth\Bootstrap::config('use_emotions_expression')) {
+            \Synth\Bootstrap::setPath('structuredOutputTemplate', ["json_schema", "schema", "properties"], array_merge(
+                \Synth\Bootstrap::config("structuredOutputTemplate")["json_schema"]["schema"]["properties"], array(
                     "emotion" => array(
                         "type" => "string",
                         "description" => "The emotion expressed."
@@ -538,9 +564,9 @@
                         "type" => "string",
                         "description" => "The intensity of the emotion expressed, possible values 'low', 'moderate' or 'strong'."
                     )
-                ));
-            $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["required"][]="emotion";
-            $GLOBALS["structuredOutputTemplate"]["json_schema"]["schema"]["required"][]="emotion_intensity";
+                )));
+            \Synth\Bootstrap::appendPath('structuredOutputTemplate', ["json_schema", "schema", "required"], "emotion");
+            \Synth\Bootstrap::appendPath('structuredOutputTemplate', ["json_schema", "schema", "required"], "emotion_intensity");
         }
         
     }
@@ -551,7 +577,7 @@
     Function setGBNFGrammar() {
         // build the string for moods
         // should look like: ("\"playful\"" | "\"default\"" | ...)
-        $moods=normalizeEmoteMoods($GLOBALS["EMOTEMOODS"] ?? "");
+        $moods=normalizeEmoteMoods(\Synth\Bootstrap::config("EMOTEMOODS") ?? "");
         shuffle($moods);
 
         $moods_quoted = [];
@@ -567,17 +593,17 @@
         // build the string for actions
         // should look like: ("\"Talk\"" | "\"Attack\"" | ...)
         $actions_quoted = [];
-        foreach ($GLOBALS["FUNC_LIST"] as $n=>$action) {
+        foreach (\Synth\Bootstrap::config("FUNC_LIST") as $n=>$action) {
             $actions_quoted[] = '"\"'.$action.'\""';
         }
         $actions_str = "(".implode(' | ', $actions_quoted).")";
 
-        if (sizeof($GLOBALS["FUNC_LIST"]) == 0) {
+        if (sizeof(\Synth\Bootstrap::config("FUNC_LIST")) == 0) {
             $actions_str = "string";
         }
 
         // using a quoted heredoc to avoid having to escape everything
-        $GLOBALS["grammar"] = <<<'EOD'
+        \Synth\Bootstrap::set('grammar', <<<'EOD'
         root ::= "{" ws root-character "," ws root-listener "," ws root-message "," ws root-mood "," ws root-action "," ws root-target "," ws root-item "," ws root-amount "}" ws
         root-character ::= "\"character\"" ":" ws string
         root-listener ::= "\"listener\"" ":" ws string
@@ -597,11 +623,11 @@
 
         # Optional space: by convention, applied in this grammar after literal chars when allowed
         ws ::= ([ \t\n] ws)?
-        EOD;
+        EOD);
 
         // replace the mood and action templates with the strings built earlier
-        $GLOBALS["grammar"]=str_replace('{$MOODS}', $moods_str, $GLOBALS["grammar"]);
-        $GLOBALS["grammar"]=str_replace('{$ACTIONS}', $actions_str, $GLOBALS["grammar"]);
+        \Synth\Bootstrap::set('grammar', str_replace('{$MOODS}', $moods_str, \Synth\Bootstrap::config("grammar")));
+        \Synth\Bootstrap::set('grammar', str_replace('{$ACTIONS}', $actions_str, \Synth\Bootstrap::config("grammar")));
     }
     }
 

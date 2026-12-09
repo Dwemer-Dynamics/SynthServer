@@ -6,11 +6,11 @@ ini_set("log_errors", "1");
 
 $root = dirname(__DIR__);
 $path = $root . DIRECTORY_SEPARATOR;
-$GLOBALS["ENGINE_PATH"] = $path;
-$GLOBALS["SYNTH_RESPONSE_FORMAT"] = "json";
-$GLOBALS["SYNTH_RESPONSE_STREAMING"] = false;
-$GLOBALS["SYNTH_GAME_ID"] = "fo4";
-$GLOBALS["SYNTH_WORLD_NAME"] = "Commonwealth";
+\Synth\Bootstrap::set('ENGINE_PATH', $path);
+\Synth\Bootstrap::set('SYNTH_RESPONSE_FORMAT', "json");
+\Synth\Bootstrap::set('SYNTH_RESPONSE_STREAMING', false);
+\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
+\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
@@ -29,12 +29,12 @@ try {
         "run_db_updates" => false,
     ]);
 
-    $db = $GLOBALS["db"] ?? null;
+    $db = \Synth\Bootstrap::db() ?? null;
     if (!$db) {
         throw new RuntimeException("Database unavailable.");
     }
 
-    $modeRow = $db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_mode'");
+    $modeRow = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_mode')];
     $mode = strtoupper(trim((string)($modeRow["value"] ?? "STANDARD")));
     $allowedModes = [
         "STANDARD" => 0,
@@ -51,7 +51,7 @@ try {
         $mode = "STANDARD";
     }
 
-    $slotRow = $db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_profile_model'");
+    $slotRow = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_profile_model')];
     $profileModel = max(1, min(4, intval($slotRow["value"] ?? 1)));
     $slotLabels = [
         1 => "Standard",
@@ -69,6 +69,8 @@ try {
         "synth_profile_model" => $profileModel,
         "active_model_slot" => $profileModel,
         "model_slot_label" => $slotLabels[$profileModel] ?? "Standard",
+        "native_talk_model_slot" => 1,
+        "native_talk_ignores_model_slot" => true,
         "updated" => time(),
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL;
 } catch (Throwable $e) {

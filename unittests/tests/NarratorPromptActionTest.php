@@ -6,7 +6,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
 {
     public function testNarratorInputTextHidesDisabledNarratorPrivateActionsByDefault(): void
     {
-        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'phpunit.class.php';
+        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'phpunit.class.php';
 
         $db = new sql();
         $GLOBALS['db'] = $db;
@@ -54,7 +54,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
 
     public function testNarratorCheatmodeDoesNotExposeUnadvertisedActions(): void
     {
-        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'phpunit.class.php';
+        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'phpunit.class.php';
 
         $db = new sql();
         $GLOBALS['db'] = $db;
@@ -72,7 +72,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
         $GLOBALS['FEATURES']['MISC']['JSON_DIALOGUE_FORMAT_REORDER'] = false;
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['action.read_quests'];
         $GLOBALS['gameRequest'] = ['cheatmode', 100, 200, '<pick up the nearby wrench>'];
-        $db->execQuery("UPDATE synth.core_action SET is_activated = TRUE WHERE code_name = 'PickupItem'");
+        $db->execQuery("UPDATE public.core_action SET is_activated = TRUE WHERE code_name = 'PickupItem'");
 
         require __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'functions'.DIRECTORY_SEPARATOR.'json_response.php';
 
@@ -86,7 +86,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
 
     public function testNarratorPickupItemIsRejectedWhenCapabilityIsUnavailable(): void
     {
-        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'phpunit.class.php';
+        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'phpunit.class.php';
 
         $db = new sql();
         $GLOBALS['db'] = $db;
@@ -104,7 +104,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
         $GLOBALS['FEATURES']['MISC']['JSON_DIALOGUE_FORMAT_REORDER'] = false;
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['action.read_quests'];
         $GLOBALS['gameRequest'] = ['narrator_inputtext', 100, 200, 'pick up the nearby wrench'];
-        $db->execQuery("UPDATE synth.core_action SET is_activated = TRUE WHERE code_name = 'PickupItem'");
+        $db->execQuery("UPDATE public.core_action SET is_activated = TRUE WHERE code_name = 'PickupItem'");
 
         require __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'functions'.DIRECTORY_SEPARATOR.'json_response.php';
 
@@ -124,7 +124,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
 
     public function testNarratorGiveCapsIsRejectedWhenCapabilityIsUnavailable(): void
     {
-        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'phpunit.class.php';
+        require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Fixtures'.DIRECTORY_SEPARATOR.'phpunit.class.php';
 
         $db = new sql();
         $GLOBALS['db'] = $db;
@@ -142,7 +142,7 @@ final class NarratorPromptActionTest extends DatabaseTestCase
         $GLOBALS['FEATURES']['MISC']['JSON_DIALOGUE_FORMAT_REORDER'] = false;
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['action.read_quests'];
         $GLOBALS['gameRequest'] = ['narrator_inputtext', 100, 200, 'give RANGROO 1000 caps'];
-        $db->execQuery("UPDATE synth.core_action SET is_activated = TRUE WHERE code_name = 'GiveCapsTo'");
+        $db->execQuery("UPDATE public.core_action SET is_activated = TRUE WHERE code_name = 'GiveCapsTo'");
 
         require __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'functions'.DIRECTORY_SEPARATOR.'json_response.php';
 

@@ -70,8 +70,8 @@ function functionEditorGetParameterSchemaVariableTokens()
 function functionEditorGetParameterSchemaVariableValues()
 {
     return [
-        'player_name' => trim(strval($GLOBALS['PLAYER_NAME'] ?? '')),
-        'synth_name' => trim(strval($GLOBALS['SYNTH_NAME'] ?? '')),
+        'player_name' => trim(strval(\Synth\Bootstrap::config('PLAYER_NAME') ?? '')),
+        'synth_name' => trim(strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? '')),
     ];
 }
 
@@ -627,7 +627,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["action"])) {
                 $message = $errorMessage;
                 $messageType = "err";
             } else {
-                $transactionStarted = $GLOBALS["db"]->execQuery("BEGIN") !== false;
+                $transactionStarted = \Synth\Bootstrap::db()->execQuery("BEGIN") !== false;
                 $saved = false;
                 if ($transactionStarted) {
                     $saved = synthActionCatalogUpsertCustomTextFields($codeName, [
@@ -641,11 +641,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["action"])) {
                     }
                 }
 
-                if ($saved && $GLOBALS["db"]->execQuery("COMMIT") !== false) {
+                if ($saved && \Synth\Bootstrap::db()->execQuery("COMMIT") !== false) {
                     functionEditorRedirectWithNotice($codeName . " advanced options updated.", "ok", $isEmbed);
                 } else {
                     if ($transactionStarted) {
-                        $GLOBALS["db"]->execQuery("ROLLBACK");
+                        \Synth\Bootstrap::db()->execQuery("ROLLBACK");
                     }
                     $message = "Could not update advanced options.";
                     $messageType = "err";
@@ -785,15 +785,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["action"])) {
             $message = "Action catalog tables are not available yet. Run database updates first.";
             $messageType = "err";
         } else {
-            $baseRow = $GLOBALS["db"]->fetchOne("
+            $baseRow = \Synth\Bootstrap::db()->fetchOne("
                 SELECT 1 AS exists
-                FROM synth.core_action
+                FROM public.core_action
                 WHERE LOWER(code_name) = LOWER(" . synthActionCatalogSqlText($codeName) . ")
                 LIMIT 1
             ");
-            $customRow = $GLOBALS["db"]->fetchOne("
+            $customRow = \Synth\Bootstrap::db()->fetchOne("
                 SELECT 1 AS exists
-                FROM synth.core_action_custom
+                FROM public.core_action_custom
                 WHERE LOWER(code_name) = LOWER(" . synthActionCatalogSqlText($codeName) . ")
                 LIMIT 1
             ");
@@ -880,13 +880,13 @@ if ($catalogReady) {
         $whereParts[] = "v.game_function = FALSE";
     }
     if ($customFilter === "custom") {
-        $whereParts[] = "EXISTS (SELECT 1 FROM synth.core_action_custom c WHERE LOWER(c.code_name) = LOWER(v.code_name))";
+        $whereParts[] = "EXISTS (SELECT 1 FROM public.core_action_custom c WHERE LOWER(c.code_name) = LOWER(v.code_name))";
     } elseif ($customFilter === "base") {
-        $whereParts[] = "NOT EXISTS (SELECT 1 FROM synth.core_action_custom c WHERE LOWER(c.code_name) = LOWER(v.code_name))";
+        $whereParts[] = "NOT EXISTS (SELECT 1 FROM public.core_action_custom c WHERE LOWER(c.code_name) = LOWER(v.code_name))";
     }
 
     $whereSql = count($whereParts) > 0 ? ("WHERE " . implode(" AND ", $whereParts)) : "";
-    $rows = $GLOBALS["db"]->fetchAll("
+    $rows = \Synth\Bootstrap::db()->fetchAll("
         SELECT
             v.code_name,
             v.action_name,
@@ -902,12 +902,12 @@ if ($catalogReady) {
             v.script_proxy_program,
             EXISTS (
                 SELECT 1
-                FROM synth.core_action b
+                FROM public.core_action b
                 WHERE LOWER(b.code_name) = LOWER(v.code_name)
             ) AS has_base,
             EXISTS (
                 SELECT 1
-                FROM synth.core_action_custom c
+                FROM public.core_action_custom c
                 WHERE LOWER(c.code_name) = LOWER(v.code_name)
             ) AS is_custom
         FROM synth.combined_core_action v
@@ -931,10 +931,10 @@ if ($catalogReady) {
         return strcasecmp(strval($left["code_name"] ?? ''), strval($right["code_name"] ?? ''));
     });
 
-    $countAll = intval($GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM synth.combined_core_action")["c"] ?? 0);
-    $countEnabled = intval($GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM synth.combined_core_action WHERE is_activated = TRUE")["c"] ?? 0);
+    $countAll = intval(\Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM synth.combined_core_action")["c"] ?? 0);
+    $countEnabled = intval(\Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM synth.combined_core_action WHERE is_activated = TRUE")["c"] ?? 0);
     $countDisabled = max(0, $countAll - $countEnabled);
-    $activeActionRows = $GLOBALS["db"]->fetchAll("
+    $activeActionRows = \Synth\Bootstrap::db()->fetchAll("
         SELECT
             v.code_name,
             v.action_name,

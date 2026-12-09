@@ -11,9 +11,6 @@ synthRuntimeBootstrap($enginePath, [
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "action_catalog.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "core_profiles.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
 
 // Determine web root
 $scriptPath = $_SERVER['SCRIPT_NAME'];
@@ -49,7 +46,7 @@ function narratorManagementGetNarratorActions()
  return [];
  }
 
- $rows = $GLOBALS["db"]->fetchAll("
+ $rows = \Synth\Bootstrap::db()->fetchAll("
  SELECT
  v.code_name,
  v.action_name,
@@ -144,15 +141,7 @@ if (
  }
 
  $customPrompt = trim((string)($_POST['custom_prompt'] ?? ''));
- $setCustomPromptSql = $customPrompt === '' ? 'NULL' : $GLOBALS["db"]->escapeLiteral($customPrompt);
- $updatedAtSql = $GLOBALS["db"]->escapeLiteral(date('Y-m-d H:i:s'));
- $promptKeySql = $GLOBALS["db"]->escapeLiteral($promptKey);
- $result = $GLOBALS["db"]->execQuery(
- "UPDATE prompts
- SET custom_prompt = {$setCustomPromptSql},
- updated_at = {$updatedAtSql}
- WHERE prompt_key = {$promptKeySql}"
- );
+ $result = \Synth\Core\DbManager\Dao\PromptDao::current()->setCustom((string)$promptKey, $customPrompt === '' ? null : $customPrompt);
  echo json_encode([
  'success' => (bool)$result,
  'message' => $result ? 'Prompt saved successfully.' : 'Failed to save prompt.'
@@ -168,14 +157,7 @@ if (
  exit;
  }
 
- $updatedAtSql = $GLOBALS["db"]->escapeLiteral(date('Y-m-d H:i:s'));
- $promptKeySql = $GLOBALS["db"]->escapeLiteral($promptKey);
- $result = $GLOBALS["db"]->execQuery(
- "UPDATE prompts
- SET custom_prompt = NULL,
- updated_at = {$updatedAtSql}
- WHERE prompt_key = {$promptKeySql}"
- );
+ $result = \Synth\Core\DbManager\Dao\PromptDao::current()->setCustom((string)$promptKey, null);
  echo json_encode([
  'success' => (bool)$result,
  'message' => $result ? 'Custom prompt cleared.' : 'Failed to clear prompt.'
@@ -188,13 +170,13 @@ if (
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_narrator'])) {
  try {
  $roleplayName = Narrator::normalizeRoleplayName($_POST['roleplay_name'] ?? Narrator::DEFAULT_ROLEPLAY_NAME);
- $playerName = trim((string)($GLOBALS['PLAYER_NAME'] ?? ''));
+ $playerName = trim((string)(\Synth\Bootstrap::config('PLAYER_NAME') ?? ''));
  if ($playerName !== '' && strcasecmp($roleplayName, $playerName) === 0) {
  throw new InvalidArgumentException('Narrator roleplay name cannot match the player name.');
  }
- $escapedRoleplayName = $GLOBALS["db"]->escape($roleplayName);
- $matchingNpc = $GLOBALS["db"]->fetchOne(
- "SELECT npc_name FROM core_npc_master WHERE LOWER(npc_name) = LOWER('{$escapedRoleplayName}') LIMIT 1"
+ $escapedRoleplayName = \Synth\Bootstrap::db()->escape($roleplayName);
+ $matchingNpc = \Synth\Bootstrap::db()->fetchOne(
+ "SELECT npc_name FROM core_npc WHERE LOWER(npc_name) = LOWER('{$escapedRoleplayName}') LIMIT 1"
  );
  if ($matchingNpc) {
  throw new InvalidArgumentException('Narrator roleplay name cannot match an existing NPC name.');
@@ -343,24 +325,24 @@ $questCommentCooldown = $narrator->getInt('quest_comment_cooldown', 3);
 $hideFromContext = $narrator->getBool('hide_from_context', false);
 $inlineNarrationMode = strtolower(trim((string)($narrator->get('inline_narration_mode') ?? '')));
 if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
- if (isset($GLOBALS['INLINE_NARRATION_MODE']) && in_array(strtolower(trim((string)$GLOBALS['INLINE_NARRATION_MODE'])), ['disabled', 'narrator', 'npc', 'text_only'], true)) {
- $inlineNarrationMode = strtolower(trim((string)$GLOBALS['INLINE_NARRATION_MODE']));
+ if (\Synth\Bootstrap::has('INLINE_NARRATION_MODE') && in_array(strtolower(trim((string)\Synth\Bootstrap::config('INLINE_NARRATION_MODE'))), ['disabled', 'narrator', 'npc', 'text_only'], true)) {
+ $inlineNarrationMode = strtolower(trim((string)\Synth\Bootstrap::config('INLINE_NARRATION_MODE')));
  } else {
  $inlineNarrationMode = 'disabled';
  }
 }
 $removePlayerAutochatAsterisks = $narrator->getBool(
  'remove_player_autochat_asterisks',
- isset($GLOBALS['REMOVE_PLAYER_AUTOCHAT_ASTERISKS']) ? (bool)$GLOBALS['REMOVE_PLAYER_AUTOCHAT_ASTERISKS'] : true
+ \Synth\Bootstrap::has('REMOVE_PLAYER_AUTOCHAT_ASTERISKS') ? (bool)\Synth\Bootstrap::config('REMOVE_PLAYER_AUTOCHAT_ASTERISKS') : true
 );
 $preserveAsterisksInContext = $narrator->getBool('preserve_asterisks_in_context', false);
 $removeAsterisksFromPlayerInput = $narrator->getBool(
  'remove_asterisks_from_player_input',
- isset($GLOBALS['REMOVE_ASTERISKS_FROM_PLAYER_INPUT']) ? (bool)$GLOBALS['REMOVE_ASTERISKS_FROM_PLAYER_INPUT'] : true
+ \Synth\Bootstrap::has('REMOVE_ASTERISKS_FROM_PLAYER_INPUT') ? (bool)\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_PLAYER_INPUT') : true
 );
 $removeAsterisksFromNpcOutput = $narrator->getBool(
  'remove_asterisks_from_npc_output',
- isset($GLOBALS['REMOVE_ASTERISKS_FROM_NPC_OUTPUT']) ? (bool)$GLOBALS['REMOVE_ASTERISKS_FROM_NPC_OUTPUT'] : true
+ \Synth\Bootstrap::has('REMOVE_ASTERISKS_FROM_NPC_OUTPUT') ? (bool)\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_NPC_OUTPUT') : true
 );
 $diaryEnabled = $narrator->getBool('diary_enabled', false);
 $autoDiaryEnabled = $narrator->getBool('auto_diary_enabled', false);
@@ -385,7 +367,6 @@ $profileMgr = new CoreProfile();
 $allProfiles = $profileMgr->readAll();
 
 // Load connector data for display
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "llm_connector.class.php");
 $connectorMgr = new LLMConnector();
 $allConnectors = $connectorMgr->readAll();
 $ttsConnectorMgr = new TTSConnector();
@@ -410,18 +391,10 @@ foreach ($allProfiles as $prof) {
 // Get current profile data
 $currentProfileData = $profilesConnById[$profileId] ?? null;
 
-$advancedPromptOrderSql = [];
-foreach ($advancedPromptKeys as $index => $advancedPromptKey) {
- $advancedPromptOrderSql[] = "WHEN " . $GLOBALS["db"]->escapeLiteral($advancedPromptKey) . " THEN " . ($index + 1);
-}
+$advancedPrompts = \Synth\Core\DbManager\Dao\PromptDao::current()->rowsForKeys(array_values($advancedPromptKeys));
+require_once __DIR__.DIRECTORY_SEPARATOR.'narrator_private_definitions.php';
+$privateNarratorResult = narrator_private_handle_post();
 
-$advancedPromptRows = $GLOBALS["db"]->fetchAll(
- "SELECT prompt_key, default_prompt, custom_prompt, description
- FROM prompts
- WHERE prompt_key IN (" . implode(', ', array_map([$GLOBALS["db"], 'escapeLiteral'], $advancedPromptKeys)) . ")
- ORDER BY CASE prompt_key " . implode(' ', $advancedPromptOrderSql) . " ELSE 999 END"
-);
-$advancedPrompts = is_array($advancedPromptRows) ? $advancedPromptRows : [];
 $narratorActionRows = narratorManagementGetNarratorActions();
 $narratorActionStats = narratorManagementBuildNarratorActionStats($narratorActionRows);
 
@@ -1397,7 +1370,7 @@ if (!$isEmbed) {
  $isCustomPrompt = !empty($customPrompt);
  $activePrompt = $isCustomPrompt ? $customPrompt : $defaultPrompt;
  $preview = strlen($activePrompt) > 150 ? substr($activePrompt, 0, 150) . '...' : $activePrompt;
- ?><tr id="advanced-prompt-row-<?php echo htmlspecialchars($promptRow['prompt_key']); ?>"><td class="advanced-prompt-key-cell"><code><?php echo $promptKey; ?></code></td><td class="advanced-prompt-description-cell"><?php echo $description; ?></td><td><?php if ($isCustomPrompt): ?><span class="advanced-status-badge custom">Custom</span><?php else: ?><span class="advanced-status-badge default">Default</span><?php endif; ?></td><td class="advanced-prompt-content-cell"><div class="advanced-prompt-preview <?php echo $isCustomPrompt ? 'custom' : ''; ?>"><?php echo htmlspecialchars($preview); ?></div></td><td class="advanced-prompts-actions-cell"><button type="button" class="advanced-prompts-btn advanced-prompts-btn-edit" onclick="openNarratorPromptModal('<?php echo $promptKey; ?>')">Edit</button><?php if ($isCustomPrompt): ?><button type="button" class="advanced-prompts-btn advanced-prompts-btn-clear" onclick="clearNarratorPrompt('<?php echo $promptKey; ?>')">Clear</button><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="advanced-prompts-empty">No advanced narrator prompts were found.</div><?php endif; ?></div></details></div><div style="display:flex; justify-content:flex-start; margin-top:20px;"><button type="submit" class="btn-save" name="save_narrator" value="1">Save Narration Settings</button></div></form><div id="narratorAdvancedPromptModal" class="advanced-prompts-modal"><div class="advanced-prompts-modal-content"><div class="advanced-prompts-modal-header"><span class="advanced-prompts-modal-close" onclick="closeNarratorPromptModal()">&times;</span><h3>Edit Prompt: <span id="narratorAdvancedPromptModalKey"></span></h3></div><div class="advanced-prompts-modal-body"><div class="advanced-prompts-modal-group"><label>Description</label><p id="narratorAdvancedPromptModalDescription" style="color:#b0b0b0; margin:0;"></p></div><div class="advanced-prompts-modal-group"><label>Default Prompt (Read-Only)</label><div id="narratorAdvancedPromptModalDefault" class="advanced-prompts-readonly"></div></div><div class="advanced-prompts-modal-group"><label>Custom Prompt (Optional - Leave empty to use default)</label><textarea id="narratorAdvancedPromptModalCustom" class="advanced-prompts-textarea" placeholder="Enter your custom prompt here, or leave empty to use the default prompt..."></textarea></div></div><div class="advanced-prompts-modal-footer"><button type="button" class="advanced-prompts-modal-btn advanced-prompts-modal-btn-cancel" onclick="closeNarratorPromptModal()">Cancel</button><button type="button" class="advanced-prompts-modal-btn advanced-prompts-modal-btn-save" onclick="saveNarratorPrompt()">Save Custom Prompt</button></div></div></div></div></main><script>
+ ?><tr id="advanced-prompt-row-<?php echo htmlspecialchars($promptRow['prompt_key']); ?>"><td class="advanced-prompt-key-cell"><code><?php echo $promptKey; ?></code></td><td class="advanced-prompt-description-cell"><?php echo $description; ?></td><td><?php if ($isCustomPrompt): ?><span class="advanced-status-badge custom">Custom</span><?php else: ?><span class="advanced-status-badge default">Default</span><?php endif; ?></td><td class="advanced-prompt-content-cell"><div class="advanced-prompt-preview <?php echo $isCustomPrompt ? 'custom' : ''; ?>"><?php echo htmlspecialchars($preview); ?></div></td><td class="advanced-prompts-actions-cell"><button type="button" class="advanced-prompts-btn advanced-prompts-btn-edit" onclick="openNarratorPromptModal('<?php echo $promptKey; ?>')">Edit</button><?php if ($isCustomPrompt): ?><button type="button" class="advanced-prompts-btn advanced-prompts-btn-clear" onclick="clearNarratorPrompt('<?php echo $promptKey; ?>')">Clear</button><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="advanced-prompts-empty">No advanced narrator prompts were found.</div><?php endif; ?></div></details></div><div style="display:flex; justify-content:flex-start; margin-top:20px;"><button type="submit" class="btn-save" name="save_narrator" value="1">Save Narration Settings</button></div></form><?php narrator_private_render($webRoot, $privateNarratorResult); ?><div id="narratorAdvancedPromptModal" class="advanced-prompts-modal"><div class="advanced-prompts-modal-content"><div class="advanced-prompts-modal-header"><span class="advanced-prompts-modal-close" onclick="closeNarratorPromptModal()">&times;</span><h3>Edit Prompt: <span id="narratorAdvancedPromptModalKey"></span></h3></div><div class="advanced-prompts-modal-body"><div class="advanced-prompts-modal-group"><label>Description</label><p id="narratorAdvancedPromptModalDescription" style="color:#b0b0b0; margin:0;"></p></div><div class="advanced-prompts-modal-group"><label>Default Prompt (Read-Only)</label><div id="narratorAdvancedPromptModalDefault" class="advanced-prompts-readonly"></div></div><div class="advanced-prompts-modal-group"><label>Custom Prompt (Optional - Leave empty to use default)</label><textarea id="narratorAdvancedPromptModalCustom" class="advanced-prompts-textarea" placeholder="Enter your custom prompt here, or leave empty to use the default prompt..."></textarea></div></div><div class="advanced-prompts-modal-footer"><button type="button" class="advanced-prompts-modal-btn advanced-prompts-modal-btn-cancel" onclick="closeNarratorPromptModal()">Cancel</button><button type="button" class="advanced-prompts-modal-btn advanced-prompts-modal-btn-save" onclick="saveNarratorPrompt()">Save Custom Prompt</button></div></div></div></div></main><script>
 const narratorAdvancedPrompts = <?php
  $advancedPromptJs = [];
  foreach ($advancedPrompts as $promptRow) {

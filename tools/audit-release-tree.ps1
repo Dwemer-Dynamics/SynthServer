@@ -18,9 +18,10 @@ try {
     # Audit the proposed working tree, excluding tracked paths deliberately removed by this change.
     $tracked = @($trackedIndex | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 
-    # Keep the shared Herika feature layout; do not grow a second implementation tree.
+    # Target layout is docs/SERVER-FILE-LAYOUT.md (chevo-aligned): config/ and workers/ are allowed roots;
+    # these roots stay unused so there is one implementation tree.
     $legacyLayoutPaths = @($tracked | Where-Object {
-        $_ -match '^(?:public|src|config|resources|database|workers)/'
+        $_ -match '^(?:public|src|resources|database)/'
     })
     if ($legacyLayoutPaths.Count -gt 0) {
         Fail "noncanonical server layout: $($legacyLayoutPaths -join ', '); see docs/SERVER-FILE-LAYOUT.md"
@@ -36,6 +37,7 @@ try {
     }
 
     $forbiddenTrackedPatterns = @(
+        '^vendor/',
         '^unittests/vendor/',
         '^connector/vendor/',
         '^uploads/',
@@ -89,6 +91,8 @@ try {
     }
 
     $requiredFiles = @(
+        'composer.json',
+        'composer.lock',
         'main.php',
         'main_synth_pipeline.php',
         'gamedata.php',
@@ -102,12 +106,9 @@ try {
         'connector/openrouterjson.php',
         'functions/functions.php',
         'lib/core/core_profiles.class.php',
-        'lib/core/database_schema/core_profiles.sql',
         'processor/request.php',
         'prompts/prompts.php',
         'service/manager.php',
-        'debug/db_updates.php',
-        'data/database_default.sql',
         'ui/home.php',
         'ui/core/config_hub.php',
         'ui/tmpl/head.html',
