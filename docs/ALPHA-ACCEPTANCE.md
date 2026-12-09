@@ -206,6 +206,10 @@ See [PROTOCOL.md](PROTOCOL.md#actor-condition-radiation-addictions-effects-limbs
 - [ ] Flat in game: compare all seven SPECIAL base/current values with the next provider request, including an older-save load.
 - [ ] VR in headset: independently verify the same capture and prompt behavior.
 - [ ] Existing installation: review the biography repair dry run and back up the database before an explicitly authorized apply.
+- [ ] Automatic first biography (P13): with `BIOGRAPHY_AUTOFILL_ENABLED` on and a live Dynamic Profile connector, a blank
+      settler gets one biography after the set number of lines; a locked or templated NPC is never written. Untested live.
+- [ ] Backup dialogue connectors on native `/talk` (P13): with a failing primary connector and `LLM_FALLBACK_ENABLED`, the
+      reply comes from the backup with no repeated or lost line, flat and VR independently. Only fake-driver tests so far.
 
 ## Private narrator
 

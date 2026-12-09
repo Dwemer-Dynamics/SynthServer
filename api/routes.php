@@ -35,6 +35,8 @@ $synthApiRoutes = [
     'npc/view' => [['POST'], 'npc/view.php'],
     'books/read' => [['POST'], 'books/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
+    // The Locations page's catalog reads (P41); one handler answers the list and one location.
+    'locations/catalog' => [['GET', 'HEAD'], 'locations/catalog.php'],
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
     'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
@@ -54,6 +56,10 @@ $synthApiRoutes = [
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
 ];
+
+if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
     $messageIdText = $synthApiMessage[1];
@@ -88,6 +94,12 @@ if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1)
 // The World Knowledge library page's article writes (save, recoverable remove, recover); they answer their own gates.
 if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/worldknowledge-library/')) {
     require __DIR__ . '/v1/editing/worldknowledge-library.php';
+    return;
+}
+
+// The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
+if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+    require __DIR__ . '/v1/editing/action-catalog.php';
     return;
 }
 

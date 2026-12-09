@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
+
 ob_start();
 
 $enginePath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;

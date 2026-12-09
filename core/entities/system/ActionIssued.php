@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\ActionIssuedDao;
 use Synth\Core\Entities\Base\AbstractActionIssued;
 
 /** One row of core_action_issued. */
@@ -17,5 +18,20 @@ final class ActionIssued extends AbstractActionIssued
     public static function fromMapped(AbstractActionIssued $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /**
+     * The newest game timestamp of each action issued to $actor (v1 issues), by action code.
+     *
+     * @return array<string, mixed>
+     */
+    public static function lastGametsByAction(string $actor): array
+    {
+        $byAction = [];
+        foreach (ActionIssuedDao::current()->lastGametsByAction($actor) as $row) {
+            $byAction[(string) $row['action']] = $row['gamets'];
+        }
+
+        return $byAction;
     }
 }

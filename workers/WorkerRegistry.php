@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Synth\Workers;
 
 use InvalidArgumentException;
+use Synth\Workers\BiographyAutofill\BiographyAutofillWorker;
 use Synth\Workers\ExtensionEvents\ExtensionEventsWorker;
 use Synth\Workers\Memory\MemoryWorker;
 use Synth\Workers\Memory\MiddleTermWorker;
@@ -32,6 +33,7 @@ final class WorkerRegistry
         MiddleTermWorker::NAME => MiddleTermWorker::class,
         RelationshipWorker::NAME => RelationshipWorker::class,
         DynamicProfileWorker::NAME => DynamicProfileWorker::class,
+        BiographyAutofillWorker::NAME => BiographyAutofillWorker::class,
         Player2HealthWorker::NAME => Player2HealthWorker::class,
         SpeechWorker::NAME => SpeechWorker::class,
         ProfileAutofillWorker::NAME => ProfileAutofillWorker::class,
@@ -53,6 +55,7 @@ final class WorkerRegistry
             MiddleTermWorker::NAME,
             RelationshipWorker::NAME,
             DynamicProfileWorker::NAME,
+            BiographyAutofillWorker::NAME,
             Player2HealthWorker::NAME,
             ExtensionEventsWorker::NAME,
         ],

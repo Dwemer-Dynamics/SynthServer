@@ -95,13 +95,13 @@ final class DialogueManager
         catch (\Throwable) { $this->output->fail('provider_failed', 'history_unavailable'); return; }
         $this->utterances->recordInput($request, $request->playerName().': '.$request->text()
             .' (Talking to '.(\synth_control_everyone_input($request->event) ? 'everyone' : $character->displayName()).')');
-        $buffer = ''; $count = 0; $total = 0; $voiceNoted = false; $spoken = [];
+        $buffer = ''; $count = 0; $total = 0; $voiceNoted = false; $spoken = []; $committed = false;
         if ($turn->speech === null) {
             \Logger::info('[native-turn] The speaking profile has no TTS connector; the reply is delivered as text only.');
             $voiceNoted = true;
         }
         // Over-limit output stops provider consumption and ends the turn as an error; nothing is truncated.
-        $emit = function (string $text) use ($turn, &$count, &$voiceNoted, &$spoken): void {
+        $emit = function (string $text) use ($turn, &$count, &$voiceNoted, &$spoken, &$committed): void {
             $this->output->assertActive();
             // Extension filter (API 1.1 dialogue.reply.parsed): one parsed line; an empty text drops it. Never throws.
             $parsed = ExtensionManager::filterHook(Hooks::DIALOGUE_REPLY_PARSED, ['request_id' => strval($turn->request->event['request_id'] ?? ''),
@@ -110,6 +110,8 @@ final class DialogueManager
             if ($text === '') return;
             if ($count >= self::MAX_LINES) throw new \LengthException('provider_output_too_many_lines');
             if (mb_strlen($text) > self::MAX_LINE_CHARS) throw new \LengthException('provider_line_oversized');
+            // From here a line is recorded and sent, so the turn can no longer move to a backup connector.
+            $committed = true;
             $suffix = $this->output->allocateLine();
             $lineId = $turn->request->lineId($suffix);
             $this->utterances->recordLine($turn->request, $turn->character, $lineId, $text);
@@ -126,22 +128,34 @@ final class DialogueManager
             $count++;
             $spoken[] = $text;
         };
-        try {
-            $this->llm->stream($character->connector, $messages, function (string $delta) use (&$buffer, &$total, $emit): void {
+        // The profile's backup connectors (LLM_FALLBACK_ENABLED) are tried in order, each once, only while no line has left
+        // the server: after a provider failure or an empty reply. Over-limit output is the reply's fault and is not retried.
+        // Each attempt starts from the same messages with an empty buffer and is its own request-log entry.
+        $connectors = [$character->connector];
+        foreach ($character->fallbackConnectors as $backup) if ($this->llm->supports($backup)) $connectors[] = $backup;
+        $last = count($connectors) - 1;
+        foreach ($connectors as $attempt => $connector) {
+            if ($attempt > 0) \Logger::info("[native-turn] Trying the profile's backup dialogue connector {$attempt}; nothing was sent yet.");
+            $buffer = ''; $total = 0;
+            try {
+                $this->llm->stream($connector, $messages, function (string $delta) use (&$buffer, &$total, $emit): void {
+                    $this->output->assertActive();
+                    $total += strlen($delta);
+                    if ($total > self::MAX_OUTPUT_BYTES) throw new \LengthException('provider_output_oversized');
+                    $buffer .= $delta;
+                    foreach (self::takeSentences($buffer, false) as $line) $emit($line);
+                    if (mb_strlen($buffer) > self::MAX_LINE_CHARS) throw new \LengthException('provider_line_oversized');
+                });
                 $this->output->assertActive();
-                $total += strlen($delta);
-                if ($total > self::MAX_OUTPUT_BYTES) throw new \LengthException('provider_output_oversized');
-                $buffer .= $delta;
-                foreach (self::takeSentences($buffer, false) as $line) $emit($line);
-                if (mb_strlen($buffer) > self::MAX_LINE_CHARS) throw new \LengthException('provider_line_oversized');
-            });
-            $this->output->assertActive();
-            foreach (self::takeSentences($buffer, true) as $line) $emit($line);
-        } catch (\SYNTHProtocolCancelled $error) { throw $error; }
-        catch (\Throwable $error) {
-            $this->output->fail('provider_failed', in_array($error->getMessage(), self::FAILURES, true)
-                ? $error->getMessage() : 'provider_failed');
-            return;
+                foreach (self::takeSentences($buffer, true) as $line) $emit($line);
+            } catch (\SYNTHProtocolCancelled $error) { throw $error; }
+            catch (\Throwable $error) {
+                if (!$committed && !$error instanceof \LengthException && $attempt < $last) continue;
+                $this->output->fail('provider_failed', in_array($error->getMessage(), self::FAILURES, true)
+                    ? $error->getMessage() : 'provider_failed');
+                return;
+            }
+            if ($count > 0) break;
         }
         if ($count === 0) { $this->output->fail('provider_empty', 'provider_empty'); return; }
         // Own completion: no legacy relationship/inline side effects run for this route.
