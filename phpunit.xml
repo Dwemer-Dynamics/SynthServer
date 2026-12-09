@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Runs every automated test: new tests in tests/, the existing suites in unittests/ (disposable PostgreSQL needed). -->
+<!-- The one PHPUnit suite: every automated test under tests/<Area>/ (disposable PostgreSQL needed). -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          cacheResult="false"
-         colors="true">
+         colors="true"
+         defaultTestSuite="tests">
     <testsuites>
         <testsuite name="tests">
             <directory>tests</directory>
+            <exclude>tests/Loopback</exclude>
         </testsuite>
-        <testsuite name="unittests">
-            <directory>unittests/tests</directory>
+        <!-- Opt-in compiled-client check; only tests/Loopback/run-loopback-dialogue.sh runs it. -->
+        <testsuite name="loopback">
+            <directory>tests/Loopback</directory>
         </testsuite>
     </testsuites>
     <php>

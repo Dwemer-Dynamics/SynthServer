@@ -15,7 +15,7 @@ Legacy hooks (thin call-throughs): `functions/functions.php`, `managers/MessageH
 
 `Synth\Managers\ActionsManager\TwoStepActions` is the optional (off by default) second call that picks one
 negotiated action for an action-free reply. Contract, settings and limits: `docs/TWO-STEP-ACTIONS.md`;
-tests: `unittests/tests/TwoStepActionTest.php`.
+tests: `tests/ActionsManager/TwoStepActionTest.php`.
 
 Legacy hooks (thin call-throughs): `main_synth_pipeline.php` (`prepare`) and `lib/data_functions.php`
 (`filterActions`).

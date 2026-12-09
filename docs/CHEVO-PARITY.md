@@ -209,7 +209,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | --- | --- | --- |
 | `config/config.inc.tmpl.php` | Read by `ConfigManager/ConfigFile`. `conf/conf.sample.php` stays as a compatibility shim. | parity |
 | `extensions/` | `extensions/talk-awareness` is the reference extension, with its page in Config Hub. The `ext/relationship_system` hooks were removed in R03; the relationship extension code is in `managers/Relationships/Legacy`. | parity |
-| `tests/` and root `phpunit.xml` | `tests/` and `unittests/` under one root `phpunit.xml`, run in CI. | parity |
+| `tests/` and root `phpunit.xml` | `tests/<Area>/` under one root `phpunit.xml` and one `composer.json`, run in CI. | parity |
 | `lib/Logger` | `Synth\Lib\Logger` (classifier, level, caller, redaction, file sinks, a single error handler). | parity |
 | Startup (one composition root, PSR-4) | `lib/autoload.php` is the single autoloader entry and `Synth\Bootstrap` is the composition root. Config, DB and engine-path access go through `Bootstrap` accessors (#150–#187); the legacy function files load through Composer `files` (#198). | partial (`require_once` remains) |
 

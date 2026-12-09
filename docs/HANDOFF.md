@@ -634,19 +634,18 @@ protocol or database schema.
 - CI policy (2026-10-06): hosted `server.yml` runs the source-tree audit, the protocol
   manifest check and PHPUnit on disposable PostgreSQL. It builds no release package. The
   last hosted run before this note passed at `d171ec7`.
-- PHPUnit (`unittests/`, run `composer install --no-dev` in the root and `composer install` in
-  `unittests/` first) needs a **disposable** PostgreSQL with
+- PHPUnit (`tests/<Area>/`, run `composer install` in the root first) needs a **disposable** PostgreSQL with
   pgvector and the `dwemer` role, as in `.github/workflows/server.yml`. Never run it against a
   database that holds real data.
-- `unittests/tests/AutoGreetingRuntimeTest.php` reads the client source through
+- `tests/Conversation/AutoGreetingRuntimeTest.php` reads the client source through
   `SYNTH_CLIENT_ROOT` (default `../SYNTH`). If the client source is missing, the test is skipped.
 - The opt-in compiled-client loopback dialogue check runs outside PHPUnit discovery and CI:
-  `sudo bash SERVER/unittests/loopback/run-loopback-dialogue.sh CLIENT`. It builds the client's
+  `sudo bash SERVER/tests/Loopback/run-loopback-dialogue.sh CLIENT`. It builds the client's
   test driver and runs it against real `main.php`, a disposable PostgreSQL cluster and a
   loopback fake provider, all in private namespaces. It checks the duplicated receipt and the
   older and newer co-save loads, and that each `/talk` prompt carries the dynamic profile revision
   its save makes visible (published by the production profile worker against a loopback JSON
-  provider). See [unittests/loopback/README.md](../unittests/loopback/README.md)
+  provider). See [tests/Loopback/README.md](../tests/Loopback/README.md)
   for prerequisites and limits. It is not game evidence.
 - `ui/tests/stt-test.php` needs a locally supplied WAV (`debug/data/test.wav` or a CLI path).
   No sample or expected transcript ships. Without a sample it reports that the test is

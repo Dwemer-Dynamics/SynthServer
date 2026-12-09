@@ -34,7 +34,7 @@ client/server changes. A build or HTTP check does not prove in-game behavior.
   [schema conventions](docs/SCHEMA-MIGRATIONS.md#schema-conventions); `php tools/schema-check.php --offline`
   must pass.
 - Never commit `conf/conf.php`, credentials, logs, caches, generated audio, voice samples,
-  database dumps, `unittests/vendor/`, personal paths, or media without recorded provenance. The one
+  database dumps, `vendor/`, personal paths, or media without recorded provenance. The one
   database export is the curated, checksummed baseline install
   `core/dbmanager/migrations/Version20261117000000.fresh.sql` (schema and stock data only; provenance in
   [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md#fresh-install)).
@@ -107,10 +107,10 @@ git diff --check
 ```
 
 Run `php -l` on changed PHP files and the relevant PHPUnit tests against a disposable
-PostgreSQL database. To run one test file, from `unittests/` after `composer install`:
+PostgreSQL database. To run one test file, from the repository root after `composer install`:
 
 ```bash
-./vendor/bin/phpunit tests/NativeWaitActionTest.php
+./vendor/bin/phpunit tests/ActionsManager/NativeWaitActionTest.php
 ```
 
 `SYNTH_CLIENT_ROOT` applies to `AutoGreetingRuntimeTest`, not the example above: it points that

@@ -20,7 +20,7 @@ is never in-game evidence.
 
 ## Components
 
-Paths are relative to the repository root. Tests are in `unittests/tests/` unless shown
+Paths are relative to the repository root. Tests are in `tests/<Area>/` unless shown
 otherwise. "Nearest tests" are suites that exercise that code; they do not prove the whole
 feature. "No dedicated note" means the behavior is described only in the handoff, matrix or
 source comments.
@@ -30,7 +30,7 @@ source comments.
 | Ingress and protocol | [PROTOCOL.md](PROTOCOL.md), [json-data-transfer-audit.md](json-data-transfer-audit.md) | `main.php`, `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/synth_protocol_state.php`, `protocol/` | `JsonSchemaCatalogTest`, `RequestStreamingTest`; CI protocol manifest check |
 | Stored general settings (Doctrine read pilot) | [DOCTRINE-SETTINGS-PILOT.md](DOCTRINE-SETTINGS-PILOT.md) | `core/dbmanager/repositories/SettingsRepository.php`, `core/dbmanager/SharedSessionDriver.php`, `composer.json` | `SettingsRepositoryTest`, `WorldKnowledgeTest` |
 | Scoped settings (design only) | [CONFIG-SCOPES.md](CONFIG-SCOPES.md) | No code yet; replaces `synth.general_settings` readers and the profile/NPC override loaders | None yet |
-| Native v2 dialogue (`/talk`, speech receipts) | No dedicated note; [HANDOFF.md](HANDOFF.md), [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md) | `api/v2/routes.php`, `api/v2/dispatch.php`, `bootstrap.php`, `managers/`, `core/`, `drivers/` | `NativeDialogueTurnTest`; `unittests/loopback/` (opt-in) |
+| Native v2 dialogue (`/talk`, speech receipts) | No dedicated note; [HANDOFF.md](HANDOFF.md), [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md) | `api/v2/routes.php`, `api/v2/dispatch.php`, `bootstrap.php`, `managers/`, `core/`, `drivers/` | `NativeDialogueTurnTest`; `tests/Loopback/` (opt-in) |
 | Legacy dialogue pipeline | [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md), [MIGRATION-SOURCE-AUDIT.md](MIGRATION-SOURCE-AUDIT.md) | `main_synth_pipeline.php`, `processor/`, `prompts/`, `drivers/llm/` | `ResponseRuntimeRegressionTest`, `RequestStreamingTest` |
 | Characters and authored content | [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md), [FALLOUT-CATALOGUE-SQL.md](FALLOUT-CATALOGUE-SQL.md), [CHARACTER-COMPLETION.md](CHARACTER-COMPLETION.md), [NATIVE-NPC-PROFILE-OWNERSHIP.md](NATIVE-NPC-PROFILE-OWNERSHIP.md), [OBSERVED-EQUIPMENT.md](OBSERVED-EQUIPMENT.md) | `managers/WorldKnowledgeManager/Fallout/fallout_catalogue_sql.php`, `managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php`, `workers/Profiles/Native/synth_profile_jobs.php`, `lib/core/npc_master.class.php`, `tools/build-fallout-content-sql.py` | `FalloutCatalogueSqlTest`, `CharacterCompletionCatalogTest`, `EquipmentPromptTest` |
 | Location ancestry | [LOCATION-ANCESTRY.md](LOCATION-ANCESTRY.md) | `managers/ListenerManager/Native/synth_location.php`, `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/response.php` | `SocialTaskContractTest` |
@@ -56,7 +56,7 @@ source comments.
 | Release-tree audit and publication | [server-release-file-audit.md](server-release-file-audit.md), [PUBLIC-SNAPSHOT.md](PUBLIC-SNAPSHOT.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | `tools/audit-release-tree.ps1` | The audit itself |
 
 Cross-cutting status: [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md). Off-game client/server
-check: [unittests/loopback/README.md](../unittests/loopback/README.md).
+check: [tests/Loopback/README.md](../tests/Loopback/README.md).
 
 ## Documentation audit (2026-11-13)
 

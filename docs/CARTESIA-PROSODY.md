@@ -27,7 +27,7 @@ The existing plan digest already distinguishes mood and connector settings.
 
 ## Validation
 
-`unittests/tests/CartesiaProsodyTest.php` covers modern and legacy wire formats,
+`tests/TtsStudio/CartesiaProsodyTest.php` covers modern and legacy wire formats,
 English-only opt-in guidance, natural delivery, input bounds, actual driver requests
 through a fake HTTPS stream, captured worker settings and speech-cache identities.
 These tests need no credentials, provider network access or database.

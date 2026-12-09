@@ -212,15 +212,13 @@ tests use the shared test cluster `17/regress` on port **5433**. CI builds the s
 cluster on 5433 (see `.github/workflows/server.yml`):
 
 ```bash
-composer install --no-dev
-cd unittests
 composer install
 PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit
 ```
 
 The test server is `SYNTH_DB_HOST`/`SYNTH_DB_PORT` when set, otherwise `PGHOST`/`PGPORT`, otherwise
-`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. Both PHPUnit bootstraps
-(`tests/bootstrap.php`, `unittests/bootstrap.php`) **refuse to start**, before any connection, when
+`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. The PHPUnit bootstrap
+(`tests/bootstrap.php`) **refuses to start**, before any connection, when
 that is local port 5432 or the database is a live name (`dwemer`, `synth`). Otherwise they export
 the full `SYNTH_DB_*` settings and `SYNTH_TEST_ENVIRONMENT=1`, and every `php -S` server, worker and
 CLI child a test spawns takes its environment from `synthTestDatabaseEnvironment()`
