@@ -33,6 +33,8 @@ function synth_relationship_complete_interaction($db, int $jobId, string $token,
             || ($job['state']==='running' && $job['live']!=='t')) throw new SYNTHProtocolCancelled('interaction_lease_lost');
         $input=json_decode($job['input_payload'],true,flags:JSON_THROW_ON_ERROR);
         $parsed=synth_relationship_parse_interaction_result($modelText,$input);
+        // The author's pair lock and baselines apply before the result is stored, so the stored changes are what was published.
+        $parsed=synth_relationship_authored_interaction($db,$input,$parsed);
         $json=json_encode($parsed,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         if ($job['state']==='ready') {
             // Idempotent acknowledgement is not a new publication and does not reapply current actor policy.

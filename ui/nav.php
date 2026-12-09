@@ -65,6 +65,7 @@ $navigation['control'] = [
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/control_panel.php?tab=health', 'page' => 'system_health.php'],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'WorldKnowledge Audit', 'href' => '/control_panel.php?tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php'],
         ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/control_panel.php?tab=rellogs', 'page' => 'relationship_logs.php'],
+        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/control_panel.php?tab=relationships', 'page' => 'relationships.php'],
     ]],
     ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
         ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/control_panel.php?tab=audit', 'page' => 'audit.php'],
