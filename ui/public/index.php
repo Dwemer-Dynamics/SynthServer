@@ -3,10 +3,21 @@
 /**
  * Runs the Slim/Twig dashboard under the application's /ui path, next to the legacy ui/*.php pages.
  *
- * .htaccess (and router.php, which reads it) sends only extension-less paths such as /ui/about-style and the
- * /ui/assets/ files here. The bare /ui/ and every .php URL stay on the legacy pages, so no existing URL changes.
- * Pages are ported one at a time (docs/CHEVO-PARITY.md). Navigation is ui/nav.php; every page renders inside
- * layouts/shell.twig (through layouts/page.twig), the same shell the legacy pages draw with ui/tmpl/nav_bridge.php.
+ * .htaccess (and router.php, which reads it) sends extension-less paths such as /ui/configuration and the /ui/assets/
+ * files here. The bare /ui/ and every .php URL stay on the legacy pages until the UI cutover (R13); ui/index.php hands
+ * a /ui/?section=… request here, so the section pages already have their chevo URLs. Pages are ported one at a time
+ * (docs/CHEVO-PARITY.md): each port adds a row to a page table below, its legacy URLs to legacy-redirects.php and a
+ * `route` flag to its ui/nav.php tab. Navigation is ui/nav.php; every page renders inside layouts/shell.twig (through
+ * layouts/page.twig), the same shell the legacy pages draw with ui/tmpl/nav_bridge.php.
+ *
+ * Routes, as in chevo (abeiro/chevo ui/public/index.php):
+ *   /configuration?tab=<hub tab>               $configurationPages
+ *   /?section=home|roleplay|control[&tab=…]   $sectionPages (reached through ui/index.php until the cutover)
+ *   /tts-studio                                $studioPage
+ *   /entity/{entity}                           the read-only record browser, for any generic edit API entity
+ *   /about-style                               the theme token probe
+ * A tab with no page here yet opens its legacy page (302), and an unknown tab the section's legacy home, so an old
+ * or mistyped link never ends on an error.
  */
 declare(strict_types=1);
 
@@ -40,6 +51,9 @@ $synthUiRequestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/ui'), PHP
 $synthUiRequestPath = is_string($synthUiRequestPath) ? $synthUiRequestPath : '/ui';
 $synthAppBasePath = preg_match('~^(.*?)/ui(?:/|$)~', $synthUiRequestPath, $synthUiMatch) === 1 ? $synthUiMatch[1] : '';
 $synthUiBasePath = $synthAppBasePath . '/ui';
+// The API the page modules read (SynthUi.url): /api/v1 and its generic edit API.
+$synthApiRootPath = $synthAppBasePath . '/api/v1';
+$synthApiBasePath = $synthApiRootPath . '/edit';
 
 $app = AppFactory::create();
 $app->setBasePath($synthUiBasePath);
@@ -49,11 +63,14 @@ $twig = Twig::create(dirname(__DIR__) . '/templates', ['cache' => false]);
 $twigEnvironment = $twig->getEnvironment();
 $twigEnvironment->addGlobal('app_base_path', $synthAppBasePath);
 $twigEnvironment->addGlobal('ui_base_path', $synthUiBasePath);
-// The legacy theme (ui/css/synth-theme.css) is the one source of the --synth-* tokens; it is linked, not copied.
+$twigEnvironment->addGlobal('api_root_path', $synthApiRootPath);
+$twigEnvironment->addGlobal('api_base_path', $synthApiBasePath);
+// The legacy theme (ui/css/synth-theme.css) is linked, not copied; it imports the --synth-* tokens (ui/assets/css/tokens.css).
 $twigEnvironment->addGlobal('synth_theme_href', $synthAppBasePath . '/ui/css/synth-theme.css');
 // The navigation (ui/nav.php) through the legacy shell bridge, so both shells read the same lists the same way.
 require_once dirname(__DIR__) . '/tmpl/nav_bridge.php';
-$twigEnvironment->addGlobal('nav', synth_nav());
+$navigation = synth_nav();
+$twigEnvironment->addGlobal('nav', $navigation);
 $twigEnvironment->addGlobal('synth_dev_build', synth_nav_dev_build());
 // The session form token shared with the legacy pages. It is created only when a template asks for it.
 $twigEnvironment->addFunction(new TwigFunction('csrf_token', static fn(): string => synthManagementCsrfToken()));
@@ -84,7 +101,7 @@ $errorMiddleware->setErrorHandler(
 
 // Probe page: proves the Slim, Twig, guard and asset stack and shows the theme tokens the pages draw with. Read-only.
 $app->get('/about-style', static function (ServerRequestInterface $request, ResponseInterface $response): ResponseInterface {
-    $themeFile = dirname(__DIR__) . '/css/synth-theme.css';
+    $themeFile = dirname(__DIR__) . '/assets/css/tokens.css';
     $theme = is_file($themeFile) ? (string) file_get_contents($themeFile) : '';
     preg_match_all('~^\s*(--synth-[a-z0-9-]+)\s*:\s*([^;]+);~m', $theme, $matches, PREG_SET_ORDER);
     $tokens = [];
@@ -107,6 +124,150 @@ $app->get('/about-style', static function (ServerRequestInterface $request, Resp
             'Twig' => \Twig\Environment::VERSION,
         ],
     ])->withHeader('Cache-Control', 'no-store');
+});
+
+// Old bookmarks the Slim side still answers: the rows of ui/public/legacy-redirects.php keyed by a Slim path
+// (configuration, tts-studio, …). Each redirects (302, Cache-Control: no-store) before any page is chosen. The rows
+// keyed by a legacy script (system_health.php) are answered by that script itself (synth_legacy_redirect_send()).
+$legacyRedirect = static function (ServerRequestInterface $request) use ($synthUiBasePath): ?string {
+    $path = substr($request->getUri()->getPath(), strlen($synthUiBasePath));
+    $path = trim($path, '/');
+
+    return synth_legacy_redirect($path, $request->getQueryParams(), $synthUiBasePath);
+};
+
+// The pages, one entry each. /configuration pages are chosen by ?tab=, the root pages by ?section= and ?tab= (no
+// section is Home). Tabs, labels and menus are ui/nav.php's; a page sets nav_menu and nav_current to mark them. An
+// entry names:
+//   template   the page skeleton under ui/templates;
+//   menu, tab  the ui/nav.php menu and tab it marks (nav_menu, nav_current);
+//   no_store   the page shows live or private state, so the browser must not cache it;
+//   loader     the one server-side read the page needs, from $dataLoaders below.
+// Empty lists are sections with no ported page yet: every tab there opens its legacy page.
+$configurationPages = [];
+$sectionPages = [
+    'home' => [],
+    'roleplay' => [],
+    'control' => [
+        'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
+    ],
+];
+// TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
+$studioPage = null;
+
+// Where a tab with no page above lives today: the ui/nav.php list that holds the section's tabs and the section's
+// legacy home. A known tab opens its own href; anything else (an unknown or retired tab) the home.
+$legacyHomes = [
+    'configuration' => ['list' => 'hub', 'home' => '/core/config_hub.php'],
+    'home' => ['list' => null, 'home' => '/home.php'],
+    'roleplay' => ['list' => 'roleplay', 'home' => '/events-memories.php'],
+    'control' => ['list' => 'control', 'home' => '/control_panel.php'],
+    'tts-studio' => ['list' => 'hub', 'home' => '/core/config_hub.php?tab=xtts'],
+];
+$legacyLocation = static function (string $where, ?string $tab) use ($legacyHomes, $navigation, $synthUiBasePath): string {
+    $legacy = $legacyHomes[$where];
+    $target = $legacy['home'];
+    foreach ($legacy['list'] === null ? [] : ($navigation[$legacy['list']] ?? []) as $group) {
+        foreach ($group['items'] ?? [] as $item) {
+            // A `route` tab's href is a Slim URL; with no page here it would come straight back, so it goes home.
+            if ($tab !== null && ($item['key'] ?? null) === $tab && empty($item['route']) && isset($item['href'])) {
+                $target = (string) $item['href'];
+            }
+        }
+    }
+
+    return $synthUiBasePath . $target;
+};
+
+// The data a page reads while it renders, by name. Each gets the request and returns the template variables it sets,
+// plus no_store when its result must not be cached. Keep loaders cheap: no backups, scans or external calls.
+$dataLoaders = [
+    // The running server's build (.version_number.txt), shown under System Health.
+    'serverBuild' => static function (): array {
+        $file = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.version_number.txt';
+        $build = is_file($file) ? trim((string) file_get_contents($file, false, null, 0, 200)) : '';
+
+        return ['vars' => ['server_build' => preg_match('/^[A-Za-z0-9._+ -]{1,64}$/', $build) === 1 ? $build : '']];
+    },
+];
+
+$redirect = static function (ResponseInterface $response, string $location): ResponseInterface {
+    return $response->withStatus(302)->withHeader('Location', $location)->withHeader('Cache-Control', 'no-store');
+};
+$renderPage = static function (ServerRequestInterface $request, ResponseInterface $response, array $page, array $vars = []) use ($dataLoaders): ResponseInterface {
+    $loaded = isset($page['loader']) ? $dataLoaders[$page['loader']]($request) : [];
+    if (($page['no_store'] ?? false) || ($loaded['no_store'] ?? false)) {
+        $response = $response->withHeader('Cache-Control', 'no-store');
+    }
+
+    return Twig::fromRequest($request)->render($response, $page['template'], ($loaded['vars'] ?? []) + $vars + [
+        'nav_menu' => $page['menu'] ?? null,
+        'nav_current' => $page['tab'] ?? null,
+    ]);
+};
+$tabOf = static function (array $query): ?string {
+    $tab = $query['tab'] ?? null;
+
+    return is_string($tab) && $tab !== '' ? $tab : null;
+};
+
+// /?section=…&tab=… (no section is Home) and /configuration?tab=…
+$renderSection = static function (ServerRequestInterface $request, ResponseInterface $response) use (
+    $legacyRedirect, $redirect, $renderPage, $tabOf, $sectionPages, $configurationPages, $legacyLocation, $synthUiBasePath
+): ResponseInterface {
+    $location = $legacyRedirect($request);
+    if ($location !== null) {
+        return $redirect($response, $location);
+    }
+    $query = $request->getQueryParams();
+    $tab = $tabOf($query);
+    if ($request->getUri()->getPath() === $synthUiBasePath . '/configuration') {
+        $where = 'configuration';
+        $pages = $configurationPages;
+    } else {
+        $section = $query['section'] ?? 'home';
+        $where = is_string($section) && isset($sectionPages[$section]) ? $section : 'home';
+        $pages = $sectionPages[$where];
+    }
+    if ($tab !== null && isset($pages[$tab])) {
+        return $renderPage($request, $response, $pages[$tab]);
+    }
+
+    return $redirect($response, $legacyLocation($where, $tab));
+};
+
+$app->get('', $renderSection);
+$app->get('/', $renderSection);
+$app->get('/configuration', $renderSection);
+$app->get('/tts-studio', static function (ServerRequestInterface $request, ResponseInterface $response) use (
+    $legacyRedirect, $redirect, $renderPage, $studioPage, $legacyLocation
+): ResponseInterface {
+    $location = $legacyRedirect($request);
+    if ($location !== null) {
+        return $redirect($response, $location);
+    }
+    if ($studioPage === null) {
+        return $redirect($response, $legacyLocation('tts-studio', null));
+    }
+
+    return $renderPage($request, $response, $studioPage);
+});
+// The read-only record browser of one generic edit API entity (EntityCatalog). The name is checked against the
+// catalog here, so an unknown entity is a plain 404 and never reaches the page; the page reads /api/v1/edit itself.
+$app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
+    ServerRequestInterface $request,
+    ResponseInterface $response,
+    array $arguments
+) use ($renderPage): ResponseInterface {
+    $entity = (string) $arguments['entity'];
+    if (!in_array($entity, \Synth\Core\DbManager\Editor\EntityCatalog::genericNames(), true)) {
+        throw new HttpNotFoundException($request);
+    }
+
+    return $renderPage($request, $response, ['template' => 'entity.twig', 'no_store' => true], [
+        'entity' => $entity,
+        'entity_label' => \Synth\Core\DbManager\Editor\EntityCatalog::get($entity)['label'] ?? $entity,
+    ]);
 });
 
 // UI assets: a file under ui/assets whose type is listed in $assetTypes, addressed by its path there

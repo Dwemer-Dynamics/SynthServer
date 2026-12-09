@@ -3,6 +3,13 @@
 // belong to their own owners, and conf/conf.php is optional (the runtime reads the tracked sample, the environment
 // and an operator override when present) and is never copied, backed up or emptied here.
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+
+// The Slim/Twig section pages (/ui/?section=home|roleplay|control&tab=…, chevo's URLs) share this path with the legacy
+// dashboard until the UI cutover. A GET or HEAD that names a section is theirs; everything else stays here.
+if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true) && isset($_GET['section'])) {
+ require __DIR__ . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'index.php';
+ return;
+}
 error_reporting(E_ERROR);
 
 // The bare landing URL goes straight to Home, before any session, configuration or database work.

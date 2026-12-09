@@ -113,6 +113,62 @@ if (!function_exists('synth_nav')) {
         return ['menu' => null, 'current' => null];
     }
 
+    /**
+     * Where an old dashboard URL now lives, by ui/public/legacy-redirects.php: the full new URL (starting with $uiBase),
+     * or null when no rule names this path and query. $path is relative to ui/ (control_panel.php, configuration).
+     */
+    function synth_legacy_redirect(string $path, array $query, string $uiBase): ?string
+    {
+        static $table = null;
+        if ($table === null) {
+            $loaded = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'legacy-redirects.php';
+            $table = is_array($loaded) ? $loaded : [];
+        }
+        $tab = isset($query['tab']) && is_string($query['tab']) ? $query['tab'] : null;
+        foreach ($table[$path] ?? [] as $rule) {
+            if (isset($rule['tab']) && $rule['tab'] !== $tab) {
+                continue;
+            }
+            $to = (string) $rule['to'];
+            parse_str((string) parse_url($to, PHP_URL_QUERY), $fixed);
+            $carried = array_diff_key($query, array_flip($rule['drop'] ?? ['tab', 'embed']), $fixed);
+            $carried = array_filter($carried, static fn ($value): bool => is_string($value));
+            if ($carried !== []) {
+                $to .= (str_contains($to, '?') ? '&' : '?') . http_build_query($carried, '', '&', PHP_QUERY_RFC3986);
+            }
+
+            return rtrim($uiBase, '/') . $to;
+        }
+
+        return null;
+    }
+
+    /**
+     * For an old ui/*.php script: answers 302 (Cache-Control: no-store) and ends the request when its URL has moved to
+     * a Slim/Twig page. Call it before any output, session or database work. Only GET and HEAD are redirected.
+     */
+    function synth_legacy_redirect_send(?array $server = null, ?array $query = null): void
+    {
+        $server = $server ?? $_SERVER;
+        $method = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
+        if ($method !== 'GET' && $method !== 'HEAD') {
+            return;
+        }
+        $script = synth_nav_script($server);
+        $scriptName = str_replace('\\', '/', (string) ($server['SCRIPT_NAME'] ?? ''));
+        $position = strpos($scriptName, '/ui/');
+        if ($script === '' || $position === false) {
+            return;
+        }
+        $location = synth_legacy_redirect($script, $query ?? $_GET, substr($scriptName, 0, $position) . '/ui');
+        if ($location === null) {
+            return;
+        }
+        header('Location: ' . $location, true, 302);
+        header('Cache-Control: no-store');
+        exit;
+    }
+
     /** True for a development build (.version_number.txt contains "dev"): the wordmark then reads SYNTH DEV. */
     function synth_nav_dev_build(): bool
     {
