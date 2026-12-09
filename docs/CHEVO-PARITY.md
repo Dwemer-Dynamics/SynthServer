@@ -409,7 +409,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | chevo page | Synthserver page | Status | Package |
 | --- | --- | --- | --- |
 | Profiles, Prompts Manager | `ui/core/core_profiles.php`, `ui/prompts_manager.php` | parity (port) | P35 |
-| NPC Biographies, Descriptions | `ui/npc_upload.php`, `ui/description_upload.php` | parity (port) | P38 |
+| NPC Biographies, Descriptions | `/ui/configuration?tab=npcbio\|items` (P38): stock and your rows in one list with a Source column, Edit copy of a stock row, Undo after a delete. CSV upload, export and delete-all stay on the legacy pages until R13 | ported | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
@@ -422,7 +422,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Soulgaze gallery and Looks | `image_gallery.php`, `pipvision_gallery.php`: no Looks, portrait or describe | partial | P26, P37 |
 | NPC list and editor | `ui/core/npc_master.php`: no context selections, dynamic profile or thought overrides | partial | P39 |
 | Narrators | `ui/core/narrator_management.php`: no roster, retire or pairing | partial | P24 |
-| Oghma Infinium | WorldKnowledge pages: no source column, recovery or dynamic rules | partial | P38, P25 |
+| Oghma Infinium | `/ui/configuration?tab=worldknowledge` (P38): Source column (Stock, Custom, Removed), Edit copy of a stock article, recoverable remove and recover. CSV, export and catalog sync stay on the legacy page; dynamic (quest-driven) rules need P25's backend | partial | P38, P25 |
 | Action Catalog | `ui/function_editor.php`: a different model | partial | P42 (D3) |
 | Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |

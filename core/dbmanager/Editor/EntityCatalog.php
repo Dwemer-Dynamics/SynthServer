@@ -18,7 +18,8 @@
  * claims, worker jobs, memory batch/summary/control internals, diary and middle-term inputs/results, relationship
  * evaluations, queues and revisions, actor identities and runtime actors, audit and log tables, speech, media and
  * visual results, character generation jobs, catalog versions, config settings and presets (config is its own
- * entity), prompts, the bundled biography templates and item descriptions, and pronunciations. Each has a
+ * entity), prompts and pronunciations. The bundled (stock) biography templates and item descriptions are listed read-only,
+ * so the library pages can show them beside your own. Each has a
  * dedicated owner or guarded route; a later package adds an entity here only with its own review.
  */
 declare(strict_types=1);
@@ -27,6 +28,7 @@ namespace Synth\Core\DbManager\Editor;
 
 use Synth\Core\Entities\Base\AbstractContextEvent;
 use Synth\Core\Entities\Base\AbstractFaction;
+use Synth\Core\Entities\Base\AbstractItemDescription;
 use Synth\Core\Entities\Base\AbstractItemDescriptionCustom;
 use Synth\Core\Entities\Base\AbstractIttConnector;
 use Synth\Core\Entities\Base\AbstractLlmConnector;
@@ -38,6 +40,7 @@ use Synth\Core\Entities\Base\AbstractMemory;
 use Synth\Core\Entities\Base\AbstractMessageQueueEntry;
 use Synth\Core\Entities\Base\AbstractNpc;
 use Synth\Core\Entities\Base\AbstractNpcActor;
+use Synth\Core\Entities\Base\AbstractNpcBiographyTemplate;
 use Synth\Core\Entities\Base\AbstractNpcBiographyTemplateCustom;
 use Synth\Core\Entities\Base\AbstractNpcHistory;
 use Synth\Core\Entities\Base\AbstractNpcProfileRule;
@@ -201,12 +204,26 @@ final class EntityCatalog
             'writable' => true,
             'touch' => ['updated_at'],
         ],
+        'item-description' => [
+            'class' => AbstractItemDescription::class,
+            'label' => 'Item descriptions (stock)',
+            'description' => 'The item names and descriptions shipped with SYNTH. Read only: your own description of the same '
+                . 'item (item-description-custom) is used instead. The key is baseid then plugin.',
+            'writable' => false,
+        ],
         'item-description-custom' => [
             'class' => AbstractItemDescriptionCustom::class,
             'label' => 'Item descriptions (yours)',
             'description' => 'Your own name and description for an item, used instead of the bundled one. '
                 . 'The key is baseid then plugin.',
             'writable' => true,
+        ],
+        'npc-biography-template' => [
+            'class' => AbstractNpcBiographyTemplate::class,
+            'label' => 'Biography templates (stock)',
+            'description' => 'The biography templates shipped with SYNTH. Read only: your own template with the same NPC name '
+                . '(npc-biography-template-custom) is used instead. The key is the NPC name.',
+            'writable' => false,
         ],
         'npc-biography-template-custom' => [
             'class' => AbstractNpcBiographyTemplateCustom::class,
