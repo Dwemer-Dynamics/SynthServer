@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'worldknowledge_retrieval.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'worldknowledge_topic.php';
-require_once dirname(__DIR__, 3).'/lib/quest_access.php';
+require_once dirname(__DIR__, 3).'/managers/QuestManager/Native/quest_access.php';
 
 /** Report which already-applied configuration layer supplied a World Knowledge setting.
  *  A native caller passes its admitted NPC and profile rows instead of the request globals. */

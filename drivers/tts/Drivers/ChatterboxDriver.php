@@ -10,10 +10,10 @@ namespace {
 
 namespace {
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/speech_cache.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/speech_cache.php';
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/provider_stream.php';
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/voice_clone_resolver.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/drivers/llm/Native/provider_stream.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/voice_clone_resolver.php';
 
 
 function chatterbox_insert_noise($inputString, $noiseArray) {

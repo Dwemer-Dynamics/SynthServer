@@ -12,7 +12,7 @@ if (is_file($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php")) {
     require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.php");
 }
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
+require_once($rootPath . "managers/ContextManager/Native/utils_game_timestamp.php");
 
 $dbSettings = synthDbConnectionSettings('synth');
 $host = $dbSettings['host'];

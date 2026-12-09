@@ -15,11 +15,11 @@ $url = 'core/config_hub.php';
 $rootPath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 $configFilepath = $rootPath . "conf" . DIRECTORY_SEPARATOR;
 
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($rootPath . "drivers/llm/Native/model_dynmodel.php");
 require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "settings.php");
 // Load configuration files in the correct order
 require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . "conf.sample.php");  // Should contain defaults
-require_once($rootPath . 'lib/quickstart_service_choices.php');
+require_once($rootPath . 'managers/TtsStudio/Native/quickstart_service_choices.php');
 
 function synthQuickstartMiniMeDefaultUrl(): string {
     return 'http://127.0.0.1:8082/';
@@ -403,7 +403,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['qs_action'])) {
         if (synthRuntimeNeedsDbUpdates()) {
             throw new RuntimeException("SYNTH database is not ready.");
         }
-        require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "llm_randomizer.php");
+        require_once($rootPath . "drivers/llm/Native/llm_randomizer.php");
         $qsReady = true;
     } catch (Throwable $_e) {
         $qsReady = false;
@@ -575,7 +575,7 @@ $rootPath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 $configFilepath = __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."conf".DIRECTORY_SEPARATOR;
 $configFilepath = realpath($configFilepath) . DIRECTORY_SEPARATOR;
 
-require_once($rootPath . "lib" . DIRECTORY_SEPARATOR . "llm_randomizer.php");
+require_once($rootPath . "drivers/llm/Native/llm_randomizer.php");
 require_once($rootPath . "conf" . DIRECTORY_SEPARATOR . 'conf_loader.php');
 $db = \Synth\Bootstrap::db();
 

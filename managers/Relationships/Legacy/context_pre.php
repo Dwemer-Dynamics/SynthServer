@@ -26,7 +26,7 @@ require_once __DIR__ . '/../../../lib/autoload.php';
 $relationshipContextStartTime = \Synth\Bootstrap::config("startTime") ?? microtime(true);
 \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'context_pre', "TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $relationshipContextStartTime));
 
-require_once \Synth\Bootstrap::enginePath() . "lib/relationship_runtime.php";
+require_once \Synth\Bootstrap::enginePath() . "managers/Relationships/Native/relationship_runtime.php";
 
 // Master toggle - if disabled, skip everything in this file
 if (!synthRelationshipSettingEnabled()) {
@@ -37,7 +37,7 @@ require_once \Synth\Bootstrap::enginePath() . "lib/logger.php";
 
 // Native requests use only their saved canonical graph. Never start or consult the legacy profile worker.
 if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)===2) {
-    require_once \Synth\Bootstrap::enginePath().'lib/synth_relationship_prompt.php';
+    require_once \Synth\Bootstrap::enginePath().'managers/Relationships/Native/synth_relationship_prompt.php';
     try {
         $relationshipContext=synth_relationship_prompt_context(\Synth\Bootstrap::db(),strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
     } catch (SYNTHProtocolCancelled $error) {

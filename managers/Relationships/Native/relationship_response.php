@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__.'/relationship_runtime.php';
-require_once dirname(__DIR__, 3).'/lib/request.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
 require_once __DIR__.'/synth_relationship_responder.php';
 
 // Relationship directives are metadata, never partial words for subtitles or speech synthesis.
@@ -64,7 +64,7 @@ function synth_relationship_capture_route(?string $lineToken, string $listener, 
     $entry=&$capture['entries'][intval($parts[2])];
     $event=\Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (($event['payload']['kind'] ?? '')==='bored' && in_array('dialogue.ambient_npc',$event['capabilities'] ?? [],true)) {
-        require_once dirname(__DIR__, 3).'/lib/synth_ambient_npc.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_ambient_npc.php';
         $ambient=synth_ambient_npc_projection($event);
         if ($ambient!==null) $listener=$ambient['listener']['display_name'];
     }
@@ -151,7 +151,7 @@ function synth_relationship_store_response($db, array $event, string $body): voi
                     || ($speakers[$name]['playthrough_id'] ?? null)!==$responder['identity']['playthrough_id']) return;
                 $routing=synth_relationship_resolve_route($speakers[$name],$entry['route'] ?? null,$snapshot['payload']);
                 if (($event['payload']['kind'] ?? '')==='bored' && in_array('dialogue.ambient_npc',$event['capabilities'] ?? [],true)) {
-                    require_once dirname(__DIR__, 3).'/lib/synth_ambient_npc.php';
+                    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_ambient_npc.php';
                     $routing=synth_ambient_npc_frozen_route($connection,$event,$speakers[$name],$entry['route'] ?? null,$body);
                 }
                 $entries[]=['speaker'=>$speakers[$name],'text'=>$entry['text'],'routing'=>$routing];
@@ -161,7 +161,7 @@ function synth_relationship_store_response($db, array $event, string $body): voi
             // Keep the full immutable candidate, including stripped directives. Its exact stored wire freezes the
             // delivery dependencies; a missing enrollment can never turn a marked line into legacy evidence later.
             if (in_array('dialogue.delivery_receipts',$event['capabilities'] ?? [],true)) {
-                require_once dirname(__DIR__, 3).'/lib/synth_rechat_routes.php';
+                require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
                 $lines=synth_rechat_completed_lines($body,$event);
                 if ($lines===null) return;
                 $delivery=[];

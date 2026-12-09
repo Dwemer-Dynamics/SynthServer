@@ -19,8 +19,8 @@ try {
         'load_stt_connector' => false,
         'load_itt_connector' => false,
     ]);
-    require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-    require_once($path . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+    require_once($path . "managers/ServerStatus/Native/auditing.php");
+    require_once($path . "drivers/llm/Native/model_dynmodel.php");
     require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
 } catch (Throwable $e) {
     http_response_code(500);

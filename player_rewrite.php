@@ -25,7 +25,7 @@ synthRuntimeBootstrap($enginePath, [
     'run_db_updates' => false,
 ]);
 require_once $enginePath . "lib/logger.php";
-require_once $enginePath . "lib/model_dynmodel.php";
+require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
 require_once $enginePath . "prompts/command_prompt.php";
 require_once $enginePath . "lib/chat_helper_functions.php";
 require_once $enginePath . "lib/data_functions.php";

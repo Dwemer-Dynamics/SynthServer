@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_worker.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_worker.php';
 
 final class NativePlayerGiftTest extends TestCase
 {

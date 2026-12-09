@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 class Narrator
 {
@@ -309,7 +309,7 @@ class Narrator
     public function loadCharacterIntoGlobals(): void
     {
         $allSettings = $this->getAll();
-        require_once dirname(__DIR__, 3).'/lib/synth_profile_state.php';
+        require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
         $allSettings=synth_profile_effective_data($this->db,$allSettings,true);
         
         // Routing always uses the canonical name; prompts may use the roleplay alias.

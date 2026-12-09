@@ -7,6 +7,6 @@
         \Synth\Bootstrap::set('db', new sql());
     }
 
-    require_once $enginePath . 'lib/player2_health.php';
+    require_once $enginePath . 'workers/Player2/Native/player2_health.php';
     synthPlayer2HealthTick();
 });

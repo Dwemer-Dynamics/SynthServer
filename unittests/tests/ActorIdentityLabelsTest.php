@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/DatabaseTestCase.php';
-require_once dirname(__DIR__, 2) . '/lib/synth_actor_identity_labels.php';
+require_once dirname(__DIR__, 2) . '/managers/CharacterManager/Native/synth_actor_identity_labels.php';
 
 final class ActorIdentityLabelsTest extends DatabaseTestCase
 {

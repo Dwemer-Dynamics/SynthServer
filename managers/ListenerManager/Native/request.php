@@ -496,7 +496,7 @@ function synth_adapt_json_input_payload_for_pipeline(array &$gameRequest): array
 
     $display = $player !== "" ? "{$player}: {$text}" : $text;
     // An explicit public turn names its audience; its responder stays the transport target below.
-    require_once dirname(__DIR__, 3).'/lib' . "/synth_control.php";
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
     if (synth_control_everyone_input(\Synth\Bootstrap::requestEvent()["json"] ?? [])) {
         $display .= " (Talking to everyone)";
     } elseif ($target !== "" && strcasecmp($target, "The Narrator") !== 0) {

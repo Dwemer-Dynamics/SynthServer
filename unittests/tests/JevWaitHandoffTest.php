@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
 
 /** Real HTTP/decode/admission/production sql/response; fictional input and injected JEV only. */
 final class JevWaitHandoffTest extends DatabaseTestCase

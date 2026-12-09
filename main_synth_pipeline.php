@@ -40,12 +40,12 @@ $path = dirname((__FILE__)) . DIRECTORY_SEPARATOR;
 \Synth\Bootstrap::set('ENGINE_PATH', $path);
 
 require_once($path . "lib/runtime_bootstrap.php");
-require_once($path . "lib/request.php");
-require_once($path . "lib/response.php");
-require_once($path . "lib/synth_protocol_state.php");
-require_once($path . "lib/synth_equipment_prompt.php");
-require_once($path . "lib/synth_npc_identity.php");
-require_once($path . "lib/player_tts_helpers.php");
+require_once($path . "managers/ListenerManager/Native/request.php");
+require_once($path . "managers/MessageHandler/Native/response.php");
+require_once($path . "managers/MessageHandler/Native/synth_protocol_state.php");
+require_once($path . "managers/PromptManager/Native/synth_equipment_prompt.php");
+require_once($path . "managers/CharacterManager/Native/synth_npc_identity.php");
+require_once($path . "managers/TtsStudio/Native/player_tts_helpers.php");
 synthRuntimeBootstrap($path, [
     'load_general_settings' => true,
     'load_stt_connector' => true,
@@ -53,22 +53,22 @@ synthRuntimeBootstrap($path, [
     'load_narrator' => true,
     'run_db_updates' => false,
 ]);
-require_once($path . "lib/player2_health.php");
-require_once($path . "lib/auditing.php");
-require_once($path . "lib/model_dynmodel.php");
-require_once($path . "lib/minimet5_service.php");
+require_once($path . "workers/Player2/Native/player2_health.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
+require_once($path . "drivers/llm/Native/model_dynmodel.php");
+require_once($path . "drivers/llm/Native/minimet5_service.php");
 require_once($path . "lib/data_functions.php");
 require_once($path . "lib/chat_helper_functions.php");
-require_once($path . "lib/lazy_xml.php");
-require_once($path . "lib/memory_helper_vectordb.php");
-require_once($path . "lib/llm_randomizer.php");
-require_once($path . "lib/utils_game_timestamp.php");
+require_once($path . "drivers/llm/Native/lazy_xml.php");
+require_once($path . "managers/MemoryManager/Native/memory_helper_vectordb.php");
+require_once($path . "drivers/llm/Native/llm_randomizer.php");
+require_once($path . "managers/ContextManager/Native/utils_game_timestamp.php");
 require_once($path . "lib/logger.php");
-require_once($path . "lib/save_rollback.php");
+require_once($path . "managers/SaveState/Native/save_rollback.php");
 require_once($path . "processor/captured_dialogue.php");
 
 // New profile system
-require_once($path . "lib/semaphore_manager.class.php");
+require_once($path . "managers/ServerStatus/Native/semaphore_manager.class.php");
 
 // Normalize the structured JSON request into the internal $gameRequest tuple.
 $cooldownPeriod = 600;
@@ -296,7 +296,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     \Synth\Bootstrap::set('SYNTH_PROTOCOL_REQUEST_CLAIMED', true);
     if (in_array($wireEvent['type'] ?? '', ['init', 'context', 'activate', 'cancel', 'halt'], true)) {
         if (($wireEvent['type'] ?? '')==='context' && in_array('social.tasks.v1',$wireEvent['capabilities'] ?? [],true)) {
-            require_once $path.'lib/synth_social_tasks.php';
+            require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
             \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', synth_social_offers($db,$wireEvent));
         }
         // The negotiated init ACK reports the audience reset it committed; its stored body is what replays return.
@@ -306,12 +306,12 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     }
     synth_protocol_assert_request_active();
     if (in_array($wireEvent['type'] ?? '',['social_task_request','social_task_progress'],true)) {
-        require_once $path.'lib/synth_social_tasks.php';
+        require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
         try {
             $task=$wireEvent['type']==='social_task_request'
                 ? synth_social_admit($db,$wireEvent) : synth_social_progress($db,$wireEvent);
             if ($wireEvent['type']==='social_task_progress' && ($wireEvent['payload']['phase'] ?? '')==='arrived') {
-                require_once $path.'lib/synth_social_response.php';
+                require_once $path.'managers/ActionsManager/Native/synth_social_response.php';
                 synth_social_emit_arrival($db,$wireEvent,$task,rtrim($path,DIRECTORY_SEPARATOR));
             } else {
                 \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', [$task]);
@@ -329,7 +329,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     // Speech receipts and explicit conversation intent (/talk) never reach this pipeline: main.php dispatches
     // them to api/v2. Unmarked typed text keeps the existing action-capable route unchanged.
     if (($wireEvent['type'] ?? '') === 'control') {
-        require_once $path.'lib/synth_control.php';
+        require_once $path.'managers/ContextManager/Native/synth_control.php';
         $controlState = ['detail'=>synth_control_status($db)];
         try {
             $controlAudience = synth_control_audience_status($db, $wireEvent);
@@ -344,7 +344,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     }
     $transcript = null;
     if (($wireEvent['type'] ?? '') === 'input_audio') {
-        require_once($path . 'lib/synth_stt_pipeline.php');
+        require_once($path . 'drivers/stt/Native/synth_stt_pipeline.php');
         try {
             $transcript = synth_protocol_transcribe_media($wireEvent['payload']['media']);
         } catch (SYNTHSpeechNotRecognized $error) {
@@ -367,14 +367,14 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             exit;
         }
         // Explicit Auto Chat intent is an instruction for the player's line, never a command: no raw-intent shortcut.
-        require_once $path.'lib/synth_autochat.php';
+        require_once $path.'managers/Conversation/Rechat/synth_autochat.php';
         $synthAutoChat = synth_autochat_selected($wireEvent);
         if (!$synthAutoChat && in_array('social.tasks.v1',$wireEvent['capabilities'] ?? [],true)) {
-            require_once $path.'lib/synth_social_tasks.php';
+            require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
             $taskText=$wireEvent['type']==='input_audio' ? $transcript : ($wireEvent['payload']['text'] ?? '');
             if (is_string($taskText) && synth_social_parse_directive($taskText,strval(\Synth\Bootstrap::config('SYNTH_INPUT_TARGET') ?? ''))!==null) {
                 try {
-                    require_once $path.'lib/synth_dialogue_policy.php';
+                    require_once $path.'managers/ContextManager/Native/synth_dialogue_policy.php';
                     synth_dialogue_capture_origin_policy($db,$wireEvent,$GLOBALS,
                         strval($wireEvent['payload']['control']['mode'] ?? 'STANDARD'),$transcript);
                     $task=synth_social_admit_from_input($db,$wireEvent,$transcript);
@@ -414,7 +414,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
         }
     }
     if (($wireEvent['type'] ?? '') === 'diary_request') {
-        require_once $path.'lib/synth_diary_jobs.php';
+        require_once $path.'workers/Memory/Native/synth_diary_jobs.php';
         try {
             $body=synth_diary_admit_request($db);
             header('Content-Type: application/x-ndjson; charset=utf-8');
@@ -475,7 +475,7 @@ require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
 
 // Capture settings before any target profile overrides; rechat inherits the original owned mode, not today's global mode.
 if (!empty(\Synth\Bootstrap::claimedRequest())) {
-    require_once $path.'lib/synth_dialogue_policy.php';
+    require_once $path.'managers/ContextManager/Native/synth_dialogue_policy.php';
     try {
         synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],$GLOBALS,
             strval(\Synth\Bootstrap::config('SYNTH_EXECUTION_MODE') ?? 'STANDARD'),
@@ -777,7 +777,7 @@ if (($gameRequest[0] ?? '') === 'bored' && empty(\Synth\Bootstrap::config('SYNTH
 }
 
 if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
-    require_once $path.'lib/synth_ambient_npc.php';
+    require_once $path.'managers/ContextManager/Native/synth_ambient_npc.php';
     try {
         $loadedAmbientProfile=synth_ambient_npc_load_profile($db,\Synth\Bootstrap::requestEvent()['json']);
         $currentNpcData=$loadedAmbientProfile['character'];$currentProfileData=$loadedAmbientProfile['profile'];
@@ -785,7 +785,7 @@ if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
     } catch (SYNTHProtocolCancelled $error) {throw $error;}
     catch (Throwable $error) {synth_protocol_emit_terminal_error('ambient_profile_unavailable','The captured ambient speaker is unavailable.');exit;}
 } elseif (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
-    require_once $path.'lib/synth_rechat_profile.php';
+    require_once $path.'managers/Conversation/Rechat/synth_rechat_profile.php';
     try {
         $loadedRechatProfile=synth_rechat_load_profile($db,\Synth\Bootstrap::requestEvent()['json']);
         $currentNpcData=$loadedRechatProfile['character'];
@@ -1006,7 +1006,7 @@ $OVERRIDES["MINIME_T5"] = \Synth\Bootstrap::has('MINIME_T5') ? \Synth\Bootstrap:
 
             if (!empty(\Synth\Bootstrap::config('AUTOFILL_CUSTOM_PROFILES'))) {
                 require_once __DIR__ . DIRECTORY_SEPARATOR . "ui" . DIRECTORY_SEPARATOR . "cmd" . DIRECTORY_SEPARATOR . "ai_profile_generation_service.php";
-                require_once __DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "profile_autofill_async.php";
+                require_once __DIR__ . DIRECTORY_SEPARATOR . "workers/Profiles/Native/profile_autofill_async.php";
                 if (aiProfileShouldAttemptAutofill($currentNpcData, $npcMaster)) {
                     $trigger = aiProfileGetAutofillTrigger($currentNpcData, $npcMaster);
                     $queuedProfileJob = synthSpawnProfileAutofillWorker([
@@ -2104,7 +2104,7 @@ if (in_array('Training', \Synth\Bootstrap::config("ENABLED_FUNCTIONS")) && isset
 if (($wireEvent['type'] ?? '')==='trigger'
     && in_array($wireEvent['payload']['kind'] ?? '',['player_reaction','companion_combat_comment'],true)
     && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'])) {
-    require_once __DIR__.'/lib/player_reaction.php';
+    require_once __DIR__.'/managers/ContextManager/Native/player_reaction.php';
     synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
         strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
 }
@@ -2385,7 +2385,7 @@ if (!$synthAutoChat && synth_gift_menu_try_handoff($db, \Synth\Bootstrap::reques
 // catalog are ready, while the immutable capture can still pass its freshness
 // checks. A clear follower command completes an action-only response before
 // history, quest, memory or dialogue work; the verified result drives speech.
-require_once __DIR__.'/lib/synth_jev_actions.php';
+require_once __DIR__.'/managers/ActionsManager/Native/synth_jev_actions.php';
 synth_jev_prepare_actions($db, \Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null);
 Synth\Managers\ActionsManager\TwoStepActions::prepare(\Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null);
 if (synth_wait_try_jev_handoff($db, \Synth\Bootstrap::requestEvent()['json'] ?? [], $transcript ?? null)) exit;
@@ -2418,7 +2418,7 @@ $rpgCommentEventMap = [
 $rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
 
 if (!empty($rpgCommentEventType)) {
-    require_once $path.'lib/rpg_comment.php';
+    require_once $path.'managers/ActionsManager/Native/rpg_comment.php';
     try {
         $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? []);
     } catch (Throwable $error) {
@@ -2541,8 +2541,8 @@ error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime
 
 // Mode-specific response behavior keeps private and projected speech distinct.
 // Owned continuations inherit the proven chain root's captured-group audience (Close or Everyone).
-require_once __DIR__.'/lib/synth_rechat_routes.php';
-require_once __DIR__.'/lib/synth_control.php';
+require_once __DIR__.'/managers/Conversation/Rechat/synth_rechat_routes.php';
+require_once __DIR__.'/managers/ContextManager/Native/synth_control.php';
 $rechatRootAudience = synth_rechat_root_audience($db, \Synth\Bootstrap::requestEvent()['json'] ?? []);
 if (\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "WHISPER") {
     if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
@@ -2713,7 +2713,7 @@ if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)!==2) {
         \Synth\Bootstrap::config("SYNTH_NAME") ?? ""
     );
 }
-require_once __DIR__ . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "compact_context_history.php";
+require_once __DIR__ . DIRECTORY_SEPARATOR . "managers/ContextManager/Native/compact_context_history.php";
 $compactHistoryBlock = '';
 $compactHistoryEnabled = synthShouldCompactNpcContextHistory(\Synth\Bootstrap::config("SYNTH_NAME") ?? "");
 // Keep live dialogue verbatim. A summary only enters the prompt when the current
@@ -2745,7 +2745,7 @@ if ($compactHistoryEnabled) {
 $contextDataFull = array_merge($contextDataWorld, $contextDataHistoric);
 // Keep verified current-chain speech out of historical compaction and global eventlog windows.
 if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) {
-    require_once __DIR__.'/lib/synth_rechat_history.php';
+    require_once __DIR__.'/managers/Conversation/Rechat/synth_rechat_history.php';
     try {
         $chainHistory=synth_rechat_history($db,\Synth\Bootstrap::requestEvent()['json']);
         $contextDataFull[]=['role'=>'user','content'=>"Current conversation data: original player input and completed server replies along this reply's ancestry. "
@@ -2771,7 +2771,7 @@ Logger::phaseStart("prompt_dynamic_context_build", [
 ]);
 $dynamicBiography = buildDynamicBiography($GLOBALS);
 $worldPrompt = buildWorldPrompt($gameRequest[2] ?? 0);
-require_once(__DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'visual_context.php');
+require_once(__DIR__ . DIRECTORY_SEPARATOR . 'managers/VisualContext/Native/visual_context.php');
 $visualContextPrompt = synthBuildVisualContextPrompt(
     function_exists('synthLatestWorldContextPayload')
         ? (synthLatestWorldContextPayload() ?: [])
@@ -2802,7 +2802,7 @@ if (\Synth\Bootstrap::has('PROFILE_PROMPT')) {
 
 // Native narratives belong to the selected actor's saved history, not the mutable base profile.
 if (synth_npc_native_request()) {
-    require_once __DIR__.'/lib/synth_middleterm.php';
+    require_once __DIR__.'/managers/MemoryManager/Native/synth_middleterm.php';
     $nativeNarrative=synth_middleterm_visible(\Synth\Bootstrap::db(),strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
     if ($nativeNarrative!==null) {
         $dynamicBiography.="\n<middle_term_memory>\n#Past events\n{$nativeNarrative['narrative']}\n</middle_term_memory>";
@@ -2830,7 +2830,7 @@ if ($gameRequest[0] === "vision") {
 
 // Ensure actions and nearby sections are added to PROMPT_HEAD before building system prompt
 require_once(__DIR__.DIRECTORY_SEPARATOR."functions".DIRECTORY_SEPARATOR."json_response.php");
-require_once(__DIR__.DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."prompt_composition.php");
+require_once(__DIR__.DIRECTORY_SEPARATOR."managers/PromptManager/Native/prompt_composition.php");
 
 // JSON response validation and action schemas depend on the current request,
 // actor and negotiated capabilities. Rebuild them for every turn so long-lived
@@ -2892,7 +2892,7 @@ if ($equipmentPrompt === '' && $audienceSnapshot !== null) {
         . "</current_observed_equipment>";
 }
 $nearbySections .= $equipmentPrompt;
-require_once __DIR__.'/lib/synth_character_forms.php';
+require_once __DIR__.'/managers/CharacterManager/Native/synth_character_forms.php';
 $nearbySections .= synth_character_form_prompt($equipmentActorStates,$targetIdentity);
 $nearbySections .= synth_protocol_current_combat_target_prompt($turnActorStates, $targetIdentity, $playerIdentity,
     synth_combat_contacts_supported(\Synth\Bootstrap::requestEvent()['json'] ?? []));
@@ -3145,7 +3145,7 @@ $contextData = synth_append_combat_observer_context(
 
 // The accepted current utterance is not historical context. Append it once after
 // the cue/memory blocks, whether prior history is compact, expanded, or empty.
-require_once __DIR__.'/lib/synth_wait_actions.php';
+require_once __DIR__.'/managers/ActionsManager/Native/synth_wait_actions.php';
 $waitObserver=synth_wait_observer_message(\Synth\Bootstrap::requestEvent()['json']??[],
     $equipmentActorStates,$targetIdentity);
 if($waitObserver!==[]) {

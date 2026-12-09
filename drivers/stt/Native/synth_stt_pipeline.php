@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'media_store.php';
+require_once dirname(__DIR__, 3).'/drivers/tts/Native/media_store.php';
 
 // An accepted service response with no recognized text is a completed no-work request.
 final class SYNTHSpeechNotRecognized extends RuntimeException {}

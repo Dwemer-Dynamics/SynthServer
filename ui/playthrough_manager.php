@@ -16,8 +16,8 @@ $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . (\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "playthrough_schema.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/SaveState/Native/playthrough_schema.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "db_connection_settings.php");
 
 // Determine web root (match other core pages)

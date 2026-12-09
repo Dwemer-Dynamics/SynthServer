@@ -10,11 +10,11 @@ namespace {
 
 namespace {
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/speech_cache.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/speech_cache.php';
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/provider_stream.php';
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/voice_clone_resolver.php';
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/cartesia_generation.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/drivers/llm/Native/provider_stream.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/voice_clone_resolver.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/cartesia_generation.php';
 
 /**
  * Cartesia TTS Implementation

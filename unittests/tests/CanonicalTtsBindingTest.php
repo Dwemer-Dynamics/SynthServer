@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_tts.php';
+require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts.php';
 require_once __DIR__.'/DaoTestDoubles.php';
 
 final class CanonicalTtsBindingTest extends TestCase {

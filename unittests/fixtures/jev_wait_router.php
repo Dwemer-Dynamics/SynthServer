@@ -6,9 +6,9 @@ if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || getenv('SYNTH_DB_NAME')
 ini_set('display_errors','0');error_reporting(E_ALL);
 $root=dirname(__DIR__,2);
 require_once $root.'/lib/postgresql.class.php';
-require_once $root.'/lib/request.php';
-require_once $root.'/lib/response.php';
-require_once $root.'/lib/player_tts_helpers.php';
+require_once $root.'/managers/ListenerManager/Native/request.php';
+require_once $root.'/managers/MessageHandler/Native/response.php';
+require_once $root.'/managers/TtsStudio/Native/player_tts_helpers.php';
 
 try {
     $normalized=synth_decode_event_from_request();

@@ -9,14 +9,14 @@ $webRoot = rtrim($webRoot, '/');
 // Load necessary files for returnLines() function
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "conf" . DIRECTORY_SEPARATOR . "conf_loader.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 @include_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_studio_provider_detection.php");
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "tts_pronunciation.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "tts_pronunciation_preview.php");
+require_once($enginePath . "managers/TtsStudio/Native/tts_pronunciation.php");
+require_once($enginePath . "managers/TtsStudio/Native/tts_pronunciation_preview.php");
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."profile_loader.php");
 

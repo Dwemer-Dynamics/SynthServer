@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__.'/synth_diary_state.php';
-require_once dirname(__DIR__, 3).'/lib/response.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/response.php';
 
 // Unfinished siblings keep the batch live; a terminal partial success still needs a fresh save checkpoint.
 function synth_diary_aggregate_status(array $states,bool $partialSupported): string

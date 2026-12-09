@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_equipment_prompt.php';
+require_once dirname(__DIR__, 3).'/managers/PromptManager/Native/synth_equipment_prompt.php';
 
 // Caller supplies only its accepted immutable observation. Labels, dialogue and
 // stale biography fields cannot establish an actor's identity or present body.

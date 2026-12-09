@@ -2,7 +2,7 @@
 
 require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_middleterm.php';
 require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_middleterm_approval.php';
-require_once dirname(__DIR__, 3).'/lib/synth_worker_origin.php';
+require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_worker_origin.php';
 
 // Revalidate the exact frozen source versions and prior chain while the caller owns a short request transaction.
 function synth_middleterm_validate_input($db, array $row): array

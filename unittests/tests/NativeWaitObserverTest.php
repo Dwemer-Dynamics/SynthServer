@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-require_once dirname(__DIR__,2).'/lib/synth_wait_actions.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_wait_actions.php';
 
 final class NativeWaitObserverTest extends PHPUnit\Framework\TestCase
 {

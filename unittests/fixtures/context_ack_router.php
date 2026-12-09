@@ -6,7 +6,7 @@ if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || getenv('SYNTH_DB_NAME')
 $root=dirname(__DIR__,2);
 if (str_starts_with($_SERVER['REQUEST_URI']??'','/lock-check')) {
     require_once $root.'/lib/postgresql.class.php';
-    require_once $root.'/lib/request.php';
+    require_once $root.'/managers/ListenerManager/Native/request.php';
     $event=json_decode(file_get_contents('php://input'),true,32,JSON_THROW_ON_ERROR);
     $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>$event]+$event;
     $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=($_SERVER['HTTP_X_FIXTURE_CLAIMED']??'1')==='1';

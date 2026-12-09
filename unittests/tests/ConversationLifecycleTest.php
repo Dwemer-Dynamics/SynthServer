@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/request.php';
-require_once dirname(__DIR__, 2) . '/lib/response.php';
+require_once dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2) . '/managers/Conversation/ConversationManager.php';
 require_once dirname(__DIR__, 2) . '/api/v2/dispatch.php';
 require_once __DIR__ . '/DaoTestDoubles.php';
@@ -29,7 +29,7 @@ final class ConversationLifecycleTest extends TestCase
 
     private function accepted(array $event): bool
     {
-        $script = 'require '.var_export(dirname(__DIR__, 2).'/lib/request.php', true).';echo json_encode(synth_protocol_validate_event(json_decode('
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php', true).';echo json_encode(synth_protocol_validate_event(json_decode('
             .var_export(json_encode($event), true).',true))===null?"NULL":"ACCEPTED");';
         $output = strval(shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script)));
         return str_contains($output, 'ACCEPTED');

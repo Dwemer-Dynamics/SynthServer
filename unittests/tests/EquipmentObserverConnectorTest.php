@@ -44,7 +44,7 @@ final class EquipmentObserverConnectorTest extends TestCase
         restore_error_handler();
         require_once dirname(__DIR__, 2) . '/lib/data_functions.php';
         require_once dirname(__DIR__, 2) . '/lib/core/llm_connector.class.php';
-        require_once dirname(__DIR__, 2) . '/lib/synth_equipment_prompt.php';
+        require_once dirname(__DIR__, 2) . '/managers/PromptManager/Native/synth_equipment_prompt.php';
         require_once dirname(__DIR__, 2) . '/functions/functions.php';
         require_once dirname(__DIR__, 2) . '/functions/json_response.php';
         require_once dirname(__DIR__, 2) . '/connector/openrouterjson.php';

@@ -445,7 +445,7 @@ function buildDynamicBiography(array $FOLLOWER_CONF, bool $forLetter = false, bo
         'SYNTH_GOALS' => 'Goals'
     ];
     // Authored expertise stays in the background once; Skills are only the exact actor's snapshot SPECIAL values.
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_biography.php';
+    require_once dirname(__DIR__, 3).'/managers/CharacterManager/Native/synth_biography.php';
     $FOLLOWER_CONF['SYNTH_BACKGROUND'] = synth_biography_background(strval($FOLLOWER_CONF['SYNTH_BACKGROUND'] ?? ''),
         strval($FOLLOWER_CONF['SYNTH_SKILLS'] ?? ''));
     $FOLLOWER_CONF['SYNTH_SKILLS'] = ($FOLLOWER_CONF['SYNTH_NAME'] ?? '') === 'The Narrator' ? ''

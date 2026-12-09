@@ -15,9 +15,9 @@ synthRuntimeBootstrap($enginePath, [
 ]);
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "synth_tts.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "managers/ServerStatus/Native/auditing.php");
+require_once($enginePath . "managers/TtsStudio/Native/synth_tts.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "prompt.includes.php");

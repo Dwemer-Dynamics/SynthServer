@@ -222,7 +222,7 @@ function synthModeExtractRequestedMode(array $gameRequest, string $receivedData)
 // Legacy global mode write through the shared audience gate; it commits before any later service call.
 function synthModeWriteGlobal($db, string $mode): void
 {
-    require_once __DIR__.'/../lib/synth_control.php';
+    require_once __DIR__.'/../managers/ContextManager/Native/synth_control.php';
     try {
         synth_control_write_global_mode($db, $mode);
     } catch (Throwable $error) {

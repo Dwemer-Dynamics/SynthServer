@@ -21,8 +21,8 @@ final class TwoStepActionTest extends TestCase
         $GLOBALS['SYNTH_ACTION_CATALOG_DB_READY'] = false;
         $GLOBALS['db'] = null;
         require_once dirname(__DIR__, 2).'/lib/logger.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
-        require_once dirname(__DIR__, 2).'/lib/request.php';
+        require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
         require_once dirname(__DIR__, 2).'/functions/functions.php';
         require_once dirname(__DIR__, 2).'/managers/ActionsManager/TwoStepActions.php';
         restore_error_handler();
@@ -266,7 +266,7 @@ final class TwoStepActionTest extends TestCase
         $file = dirname(__DIR__, 2).'/managers/ActionsManager/CompanionOrders.php';
         if (!is_file($file)) $this->markTestSkipped('CompanionOrders arrives with the companion-orders change');
         require_once $file;
-        require_once dirname(__DIR__, 2).'/lib/synth_wait_actions.php';
+        require_once dirname(__DIR__, 2).'/managers/ActionsManager/Native/synth_wait_actions.php';
         $actor = ['form_id'=>'0x00001234','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'p1','display_name'=>'Codsworth'];
         $this->assertNull(\Synth\Managers\ActionsManager\CompanionOrders::claimReplyLine('r1', $actor), 'no line encoded yet');
         \Synth\Managers\ActionsManager\CompanionOrders::noteReplyLine(['request_id'=>'r1','line_id'=>'line:one','payload'=>['speaker'=>$actor]]);

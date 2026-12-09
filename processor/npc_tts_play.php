@@ -15,10 +15,10 @@ $path = $root . DIRECTORY_SEPARATOR;
 \Synth\Bootstrap::set('AUDIT_RUNID_REQUEST', 'external_npc_tts');
 
 require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php';
-require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'request.php';
-require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'response.php';
-require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'synth_protocol_state.php';
-require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'synth_tts.php';
+require_once $path . 'managers/ListenerManager/Native/request.php';
+require_once $path . 'managers/MessageHandler/Native/response.php';
+require_once $path . 'managers/MessageHandler/Native/synth_protocol_state.php';
+require_once $path . 'managers/TtsStudio/Native/synth_tts.php';
 require_once $path . 'lib' . DIRECTORY_SEPARATOR . 'logger.php';
 
 synthRuntimeBootstrap($path, [

@@ -10,9 +10,9 @@ namespace {
 
 namespace {
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/speech_cache.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/managers/TtsStudio/Native/speech_cache.php';
 
-require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/lib/provider_stream.php';
+require_once dirname(SYNTH_TTS_SCRIPT_DIR) . '/drivers/llm/Native/provider_stream.php';
 
 $localPath = SYNTH_TTS_SCRIPT_DIR . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 require_once($localPath . "lib".DIRECTORY_SEPARATOR."runtime_bootstrap.php");

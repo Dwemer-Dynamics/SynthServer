@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Match the existing 384-dimensional embedding service without accepting SQL-shaped or nonfinite values.
 function synth_memory_vector_json(array $vector): string
@@ -346,7 +346,7 @@ function synth_memory_build_batch(array $rows, int $minimumEvents, int $interval
 // Resolve coverage, scheduling and execution to the same proven responder under the native owner lock.
 function synth_memory_response_context($connection, $db, array $event): ?array
 {
-    require_once dirname(__DIR__, 3).'/lib/synth_rechat_routes.php';
+    require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
     $scene=synth_rechat_response_scene_locked($connection,$event);
     if ($scene!==null) {
         $actor=synth_protocol_response_actor_identity($db,$event,$scene);

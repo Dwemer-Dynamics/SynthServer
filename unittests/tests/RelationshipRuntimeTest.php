@@ -2,18 +2,18 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'relationship_runtime.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_relationship.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'relationship_response.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_relationship_jobs.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_relationship_worker.php';
-require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_relationship_dispatch.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction_model.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction_queue.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction_worker.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_interaction_dispatch.php';
-require_once dirname(__DIR__,2).'/lib/synth_relationship_prompt.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/Relationships/Native/relationship_runtime.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/Relationships/Native/synth_relationship.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'managers/Relationships/Native/relationship_response.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'workers/Relationships/Native/synth_relationship_jobs.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'workers/Relationships/Native/synth_relationship_worker.php';
+require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'workers/Relationships/Native/synth_relationship_dispatch.php';
+require_once dirname(__DIR__,2).'/managers/Relationships/Native/synth_relationship_interaction.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_interaction_model.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_interaction_queue.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_interaction_worker.php';
+require_once dirname(__DIR__,2).'/workers/Relationships/Native/synth_relationship_interaction_dispatch.php';
+require_once dirname(__DIR__,2).'/managers/Relationships/Native/synth_relationship_prompt.php';
 
 final class RelationshipRuntimeTest extends TestCase
 {

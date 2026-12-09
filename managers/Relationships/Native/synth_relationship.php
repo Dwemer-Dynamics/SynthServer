@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 require_once __DIR__.'/relationship_runtime.php';
 require_once __DIR__.'/relationship_response.php';
 require_once __DIR__.'/synth_relationship_result_state.php';

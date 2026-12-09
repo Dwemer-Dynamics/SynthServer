@@ -1,6 +1,6 @@
 <?php
 require_once(__DIR__ . '/../../../../lib/logger.php');
-require_once(__DIR__ . '/../../../../lib/synth_command_payload.php');
+require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 
 \Synth\Bootstrap::set('active_profile', md5("The Narrator"));

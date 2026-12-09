@@ -3,9 +3,9 @@
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'core'.DIRECTORY_SEPARATOR.'action_catalog.php';
-require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'synth_command_payload.php';
-require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'narrator_actions.php';
-require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'lib'.DIRECTORY_SEPARATOR.'response.php';
+require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'managers/ActionsManager/Native/synth_command_payload.php';
+require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'managers/ActionsManager/Native/narrator_actions.php';
+require_once __DIR__.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'managers/MessageHandler/Native/response.php';
 
 final class ActionCatalogTest extends TestCase
 {
@@ -99,7 +99,7 @@ final class ActionCatalogTest extends TestCase
         $GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE']['TakeCapsFromPlayer']=array_replace(
             $GLOBALS['SYNTH_ACTION_CATALOG_ROWS_BY_CODE']['GiveCapsTo'],['code_name'=>'TakeCapsFromPlayer','action_name'=>'Take_Caps_From_Player']);
         require_once dirname(__DIR__,2).'/lib/logger.php';restore_error_handler();
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         require_once dirname(__DIR__,2).'/functions/functions.php';
         $definition=findFunctionByName('GiveCapsTo');
         $this->assertIsArray($definition);
@@ -154,8 +154,8 @@ final class ActionCatalogTest extends TestCase
 
     public function testPlayerPaymentContractCannotReuseNpcGivingCapsOrNpcFunds(): void
     {
-        require_once dirname(__DIR__,2).'/lib/request.php';
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $event=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/init-player-caps.json'),true);
         $this->assertTrue(synth_protocol_supports_player_caps($event));
         $this->assertSame($event,synth_protocol_validate_event($event));
@@ -239,7 +239,7 @@ final class ActionCatalogTest extends TestCase
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES'] = ['action.unequip_item'];
         $this->assertFalse(synthActionCodeIsNegotiated('EquipItem'));
         $this->assertTrue(synthActionCodeIsNegotiated('UnequipItem'));
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $GLOBALS['SYNTH_CLIENT_CAPABILITIES']=['action.consume'];
         $GLOBALS['SYNTH_REQUEST_EVENT']=['json'=>['protocol_version'=>2,'runtime_variant'=>'flat','capabilities'=>['action.consume']]];
         $this->assertFalse(synthActionCodeIsNegotiated('Consume'));
@@ -376,8 +376,8 @@ final class ActionCatalogTest extends TestCase
 
     public function testCapsIntentRequiresExactObservedCurrencyAndIntegerAmount(): void
     {
-        require_once dirname(__DIR__,2).'/lib/request.php';
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $actor=['form_id'=>'0x0001A4D7','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save:caps'];
         $target=array_replace($actor,['form_id'=>'0x00000014']);
         $action=['name'=>'give_caps_to','capability'=>'action.give_caps_to','server_code'=>'GiveCapsTo',
@@ -432,8 +432,8 @@ final class ActionCatalogTest extends TestCase
 
     public function testRechatMutationIsRejectedBeforeIntentOrEmissionDatabaseAccess(): void
     {
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
-        require_once dirname(__DIR__,2).'/lib/synth_rechat_emission.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/Conversation/Rechat/synth_rechat_emission.php';
         foreach (['CheckInventory','Inspect','InspectSurroundings','ReadQuests','EndConversation'] as $code)
             $this->assertTrue(synth_rechat_action_code_allowed($code));
         foreach (['GiveItemTo'=>'give_item_to','GiveCapsTo'=>'give_caps_to','Consume'=>'consume','EquipItem'=>'equip_item',
@@ -483,8 +483,8 @@ final class ActionCatalogTest extends TestCase
 
     public function testTransferIntentRejectsUnnormalizedArgumentsBeforeWrites(): void
     {
-        require_once dirname(__DIR__,2).'/lib/request.php';
-        require_once dirname(__DIR__,2).'/lib/synth_protocol_state.php';
+        require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+        require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/synth_protocol_state.php';
         $actor=['form_id'=>'0x0001A4D7','origin_plugin'=>'Fallout4.esm','playthrough_id'=>'save:one'];
         $target=array_replace($actor,['form_id'=>'0x00000014']);
         $action=['name'=>'give_item_to','capability'=>'action.give_item_to','actor'=>$actor,'target'=>$target,

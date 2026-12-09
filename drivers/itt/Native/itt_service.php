@@ -1,6 +1,6 @@
 <?php
 
-require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'visual_context.php');
+require_once(dirname(__DIR__, 3).'/managers/VisualContext/Native/visual_context.php');
 require_once(dirname(__DIR__, 3) . '/drivers/itt/IttWrapper.php');
 
 if (!function_exists('synthIttBuildHints')) {

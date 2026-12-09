@@ -5,7 +5,7 @@ require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_diary_sta
 // Admission and its replayable reply commit together; queued is never a generation-complete claim.
 function synth_diary_admit_request($db): string
 {
-    require_once dirname(__DIR__, 3).'/lib/response.php';
+    require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/response.php';
     return $db->withNativeRequestLock(static function($connection,array $event) use($db) {
         synth_protocol_validate_payload('diary_request',$event['payload'],$event['protocol_version']);
         synth_diary_assert_owner($connection,$event);
@@ -59,7 +59,7 @@ function synth_diary_automation_available($db,array $event,array $binding,string
 function synth_diary_prepare_npc($db, array $identity): ?int
 {
     require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_diary_config.php';
-    require_once dirname(__DIR__, 3).'/lib/llm_randomizer.php';
+    require_once dirname(__DIR__, 3).'/drivers/llm/Native/llm_randomizer.php';
     return $db->withNativeRequestLock(static function($connection,array $event) use($db,$identity) {
         synth_diary_assert_owner($connection,$event);
         $binding=synth_diary_npc_binding($db,$event,$identity);
@@ -101,7 +101,7 @@ function synth_diary_enqueue_narrator($db): ?int
 function synth_diary_prepare_narrator($db): ?int
 {
     require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_diary_config.php';
-    require_once dirname(__DIR__, 3).'/lib/llm_randomizer.php';
+    require_once dirname(__DIR__, 3).'/drivers/llm/Native/llm_randomizer.php';
     return $db->withNativeRequestLock(static function($connection,array $event) use($db) {
         synth_diary_assert_owner($connection,$event);
         $binding=synth_diary_narrator_binding($db,$event);

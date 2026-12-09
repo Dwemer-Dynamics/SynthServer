@@ -1,6 +1,6 @@
 <?php 
 require_once(__DIR__ . '/../../../../lib/logger.php');
-require_once(__DIR__ . '/../../../../lib/synth_command_payload.php');
+require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 \Synth\Bootstrap::set('CURRENT_CONNECTOR', DMgetCurrentModel());
 \Synth\Bootstrap::set('SYNTH_NO_EXAMPLES', true); // When no assistant entry in history, will try ti provide a bogus example.

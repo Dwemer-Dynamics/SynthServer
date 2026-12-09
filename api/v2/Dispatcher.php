@@ -11,9 +11,9 @@ use Synth\Managers\LocationManager\LocationCatalog;
 use Synth\Managers\LocationManager\LocationStore;
 use Synth\Managers\NpcRegistration\RuntimeActorService;
 
-require_once dirname(__DIR__, 2).'/lib/request.php';
-require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
-require_once dirname(__DIR__, 2).'/lib/player2_health.php';
+require_once dirname(__DIR__, 2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
+require_once dirname(__DIR__, 2).'/workers/Player2/Native/player2_health.php';
 require_once dirname(__DIR__, 2).'/bootstrap.php';
 
 final class Dispatcher
@@ -51,7 +51,7 @@ final class Dispatcher
             $output->claimed($owner);
             $output->assertActive();
             if ($route === 'narrator') { $app->privateNarrator($output, $owner, $legacy)->handle($event); return; }
-            if ($route === 'conversation') { require_once dirname(__DIR__, 2).'/lib/synth_control.php'; synth_control_note_talk_slot($app->db, $event); $app->dialogue($output, $owner, $legacy)->converse($event); return; }
+            if ($route === 'conversation') { require_once dirname(__DIR__, 2).'/managers/ContextManager/Native/synth_control.php'; synth_control_note_talk_slot($app->db, $event); $app->dialogue($output, $owner, $legacy)->converse($event); return; }
             try { $state = $app->receipts($owner)->receipt($event); }
             catch (\DomainException $error) {
                 $output->terminal(in_array($error->getMessage(), ['receipt_conflict', 'receipt_owner_mismatch'], true)

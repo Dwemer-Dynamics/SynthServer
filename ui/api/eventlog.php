@@ -12,8 +12,8 @@ require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."profile_loader.php");
 
 require_once(LIB_PATH .DIRECTORY_SEPARATOR."logger.php");
 require_once(LIB_PATH .DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."utils_game_timestamp.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."eventlog_helper.php");
+require_once(BASE_PATH . "/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(BASE_PATH . "/managers/MessageHandler/Native/eventlog_helper.php");
 
 $db = \Synth\Bootstrap::db() ?? new sql();
 \Synth\Bootstrap::set('db', $db);

@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__.'/synth_memory.php';
-require_once dirname(__DIR__, 3).'/lib/provider_stream.php';
+require_once dirname(__DIR__, 3).'/drivers/llm/Native/provider_stream.php';
 require_once __DIR__.'/synth_diary_state.php';
 
 // Optional vector work stays outside SQL locks; provider failure leaves text recall available.

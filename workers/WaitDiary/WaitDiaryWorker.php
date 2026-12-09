@@ -41,8 +41,8 @@ final class WaitDiaryWorker extends RuntimeWorker
         require_once $enginePath . 'prompts/command_prompt.php';
         require_once $enginePath . 'lib/chat_helper_functions.php';
         require_once $enginePath . 'lib/data_functions.php';
-        require_once $enginePath . 'lib/dynamic_update_util.php';
-        require_once $enginePath . 'lib/synth_diary_jobs.php';
+        require_once $enginePath . 'workers/Profiles/Native/dynamic_update_util.php';
+        require_once $enginePath . 'workers/Memory/Native/synth_diary_jobs.php';
     }
 
     /**

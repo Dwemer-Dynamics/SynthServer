@@ -7,7 +7,7 @@ final class ResponseFailureTest extends TestCase
     private function response(string $before, string $after = ''): array
     {
         $root = dirname(__DIR__, 2);
-        $code = 'require '.var_export($root.'/lib/response.php', true).';'
+        $code = 'require_once '.var_export($root.'/managers/MessageHandler/Native/response.php', true).';'
             .'$event=json_decode(file_get_contents('.var_export($root.'/protocol/v2/fixtures/valid/input-text.json', true).'),true);'
             .'$GLOBALS["SYNTH_REQUEST_EVENT"]=["json"=>$event]+$event;'
             .'$GLOBALS["SYNTH_RESPONSE_FORMAT"]="json";'

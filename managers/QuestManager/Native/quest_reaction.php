@@ -43,7 +43,7 @@ function synthBindQuestReaction($db, array $event, array $context): ?array
         || $event['payload']['actor']['playthrough_id']!==$target['playthrough_id']) {
         throw new DomainException('quest_reaction_owner_invalid');
     }
-    require_once dirname(__DIR__, 3).'/lib/observation_reaction.php';
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/observation_reaction.php';
     if (!synthObservationReactionAudienceAvailable($context)) return null;
     try { $previousPayload=\Synth\Core\DbManager\Dao\RuntimeContextDao::current($db)->previousQuestContextPayload(strval($event['session_id']),intval($event['generation']),
         intval($event['context_sequence']),intval($previousSequence)); }

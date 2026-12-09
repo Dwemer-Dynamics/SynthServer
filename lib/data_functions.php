@@ -3,17 +3,17 @@
 require_once(__DIR__."/utils.php");
 // used for openai_token_count table
 
-require_once(__DIR__."/utils_game_timestamp.php");
-require_once(__DIR__."/lazy_xml.php");
-require_once(__DIR__."/model_dynmodel.php");
-require_once(__DIR__."/emote_moods.php");
+require_once(dirname(__DIR__) . "/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(dirname(__DIR__) . "/drivers/llm/Native/lazy_xml.php");
+require_once(dirname(__DIR__) . "/drivers/llm/Native/model_dynmodel.php");
+require_once(dirname(__DIR__) . "/managers/CharacterManager/Native/emote_moods.php");
 require_once(__DIR__."/core/activity_status.php");
 require_once(__DIR__."/core/game_plugins.php");
 require_once(__DIR__."/core/npc_master.class.php");
-require_once(__DIR__."/prompt_injections.php");
-require_once(__DIR__."/memory_ranking.php");
-require_once(__DIR__."/synth_protocol_state.php");
-require_once(__DIR__."/synth_memory_recall.php");
+require_once(dirname(__DIR__) . "/managers/PromptManager/Native/prompt_injections.php");
+require_once(dirname(__DIR__) . "/managers/MemoryManager/Native/memory_ranking.php");
+require_once(dirname(__DIR__) . "/managers/MessageHandler/Native/synth_protocol_state.php");
+require_once(dirname(__DIR__) . "/managers/MemoryManager/Native/synth_memory_recall.php");
 
 // Function groups moved out of this file.
 require_once dirname(__DIR__).'/managers/CharacterManager/Native/data_identity.php';

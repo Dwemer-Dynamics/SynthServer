@@ -36,7 +36,7 @@
  *   require_once(__DIR__."/../ext/relationship_system/postrequest.php");
  */
 
-require_once \Synth\Bootstrap::enginePath() . "lib/relationship_runtime.php";
+require_once \Synth\Bootstrap::enginePath() . "managers/Relationships/Native/relationship_runtime.php";
 
 // Native evidence is accepted only by final protocol completion. Its dedicated lanes run in the service manager.
 if ((\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? 1)===2) return;

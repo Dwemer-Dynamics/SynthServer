@@ -2,9 +2,9 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__,2).'/lib/tts_pronunciation.php';
-require_once dirname(__DIR__,2).'/lib/response.php';
-require_once dirname(__DIR__,2).'/lib/synth_tts_plan.php';
+require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/tts_pronunciation.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
+require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/synth_tts_plan.php';
 
 final class FalloutPronunciationTest extends TestCase
 {

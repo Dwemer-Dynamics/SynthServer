@@ -1,9 +1,9 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib/request.php';
+require_once dirname(__DIR__, 3).'/managers/ListenerManager/Native/request.php';
 require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_memory.php';
 require_once dirname(__DIR__, 3).'/managers/MemoryManager/Native/synth_memory_recall.php';
-require_once dirname(__DIR__, 3).'/lib/synth_worker_origin.php';
+require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_worker_origin.php';
 
 // Rehydrate only the stored ingress event that owns this job, never a caller-supplied/latest snapshot.
 // The summary is published without an embedding; the memory-embedding worker adds it outside the job.

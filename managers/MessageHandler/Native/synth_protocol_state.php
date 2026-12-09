@@ -1,10 +1,10 @@
 <?php
 
-require_once dirname(__DIR__, 3).'/lib'.'/synth_player_gifts.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_gift_menu.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_player_gifts.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_gift_menu.php';
 
 require_once dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'game_plugins.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_wait_actions.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_wait_actions.php';
 
 // Converts the database BYTEA text representation used for deterministic response replay.
 function synth_protocol_decode_bytea($value): string
@@ -135,12 +135,12 @@ function synth_protocol_assert_request_active(): void
     $request = strval($event['request_id']);
     $generation = intval($event['generation']);
     if (\Synth\Bootstrap::has('SYNTH_MIDDLETERM_JOB_LEASE')) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_middleterm_jobs.php';
+        require_once dirname(__DIR__, 3).'/workers/Memory/Native/synth_middleterm_jobs.php';
         synth_middleterm_assert_lease($db);
     }
     $speechLease=\Synth\Bootstrap::config('SYNTH_TTS_JOB_LEASE') ?? null;
     if (is_array($speechLease)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_tts_jobs.php';
+        require_once dirname(__DIR__, 3).'/managers/TtsStudio/Native/synth_tts_jobs.php';
         synth_tts_assert_job_lease($db,$speechLease);
     }
     $jobs = \Synth\Core\DbManager\Dao\WorkerJobDao::current($db);
@@ -654,11 +654,11 @@ function synth_protocol_persist_context($db, array $event, string $sessionId): v
     if (($event['protocol_version'] ?? 1) === 2) {
         synth_protocol_persist_quest_history($db, $event);
         synth_protocol_persist_quest_events($db, $event);
-        require_once dirname(__DIR__, 3).'/lib'.'/player_event.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/player_event.php';
         synthPersistPlayerEvent($db, $event);
-        require_once dirname(__DIR__, 3).'/lib'.'/actor_event.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/actor_event.php';
         synthPersistActorEvents($db, $event);
-        require_once dirname(__DIR__, 3).'/lib'.'/observed_dialogue.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/observed_dialogue.php';
         synthPersistObservedDialogue($db, $event);
         require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingHistory.php';
         \Synth\Managers\BookManager\ReadingHistory::persist($db, $event);
@@ -1396,7 +1396,7 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
     $workerJobs = \Synth\Core\DbManager\Dao\WorkerJobDao::current($db);
     // Mode writes, audience preferences and Everyone input order on the global audience gate before the session
     // lock. Its raw connection is captured before BEGIN; nothing may reconnect inside the transaction.
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_control.php';
+    require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_control.php';
     $audienceGate = synth_control_audience_gate($event);
     $audienceConnection = $audienceGate === null ? null : $db->getCatalogueSqlConnection();
 
@@ -1405,7 +1405,7 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
     }
     try {
         if ($audienceConnection !== null) {
-            require_once dirname(__DIR__, 3).'/lib'.'/synth_audience_control.php';
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_audience_control.php';
             synth_audience_lock_gate($audienceConnection, $audienceGate);
         }
         $executions->lockSession($session);
@@ -1499,7 +1499,7 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
                 throw new DomainException('unknown_context_snapshot');
             }
             if (is_array($event['payload']) && isset($event['payload']['capture_id'])) {
-                require_once dirname(__DIR__, 3).'/lib' . '/visual_context_request.php';
+                require_once dirname(__DIR__, 3).'/managers/VisualContext/Native/visual_context_request.php';
                 synth_visual_bound_capture($db, $event);
             }
             // First canonical claim of Everyone: the client's non-player responder must be a captured audience
@@ -1507,7 +1507,7 @@ function synth_protocol_claim_request($db, array $event, bool $explicitOwner = f
             // session lock and row lock that order every reset. The current preference is not re-read here.
             // Replays returned above; admitted turns are never re-checked. There is no directed fallback.
             if (synth_control_everyone_input($event)) {
-                require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+                require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
                 $captured = synth_protocol_original_context($db, $event);
                 if (!is_array($captured['payload'] ?? null) || !synth_rechat_everyone_responder($captured['payload']))
                     throw new DomainException('audience_target_not_captured');
@@ -1638,10 +1638,10 @@ function synth_protocol_record_action_intent($db, array $action): void
     if (!$event) {
         throw new RuntimeException('Action intent has no protocol request context.');
     }
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_attack_actions.php';
+    require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_attack_actions.php';
     $attack=(($event['protocol_version'] ?? 1)===2) && (($action['name'] ?? '')==='attack' || ($action['capability'] ?? '')==='action.attack' || ($action['server_code'] ?? '')==='Attack');
     if ($attack && empty(\Synth\Bootstrap::claimedRequest())) throw new LogicException('attack_emission_claim_required');
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_wait_actions.php';
+    require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_wait_actions.php';
     $wait=synth_wait_action_is_intent($action) && (($event['protocol_version'] ?? 1)===2
         || ($action['name'] ?? '')==='release_wait' || ($action['server_code'] ?? '')==='ReleaseWait');
     if ($wait && empty(\Synth\Bootstrap::claimedRequest())) throw new LogicException('wait_emission_claim_required');
@@ -1694,7 +1694,7 @@ function synth_protocol_record_action_intent($db, array $action): void
                 || in_array($action['server_code'] ?? $action['name'] ?? '',['ReadQuests','read_quests'],true))
             && !synth_protocol_player_journal_action_allowed()) throw new DomainException('private_quest_journal_not_shared');
         if (synth_protocol_owns_rechat($event)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_emission.php';
+            require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_emission.php';
             synth_rechat_assert_action_emission($db,$event,$action);
         }
         if ($transfer) {
@@ -1716,8 +1716,8 @@ function synth_protocol_record_action_intent($db, array $action): void
                 \Synth\Managers\ActionsManager\TradeOffer::validate($event,$action,$context);
             }
             if ($playerItem) {
-                require_once dirname(__DIR__, 3).'/lib'.'/synth_player_gifts.php';
-require_once dirname(__DIR__, 3).'/lib'.'/synth_gift_menu.php';
+                require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_player_gifts.php';
+require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_gift_menu.php';
                 synth_player_item_validate($db,$event,$action,$context);
             }
             if ($caps && !synth_protocol_caps_inventory_allows($context,$action[$taking?'target':'actor'],((array)$action['arguments'])['amount']))
@@ -1990,7 +1990,7 @@ function synth_protocol_bind_action_result($db, array $wireEvent, array &$gameRe
         $taking=in_array($row['action_name'],['TakeCapsFromPlayer','TakeItemFromPlayer'],true);
         $caps=$row['action_name']==='TakeCapsFromPlayer' || $row['action_name']==='GiveCapsTo';
         if (!$caps) $transferArguments['amount'] = $transferArguments['amount'] ?? 1;
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_command_payload.php';
+        require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_command_payload.php';
         if (!synthNativeTransferParametersValid($transferArguments,$caps)) throw new RuntimeException('action_transfer_arguments_unavailable');
         $result['detail'] = json_encode(['item'=>$caps?'Caps':$transferArguments['item'],'requested_amount'=>$transferArguments['amount'],
             'recipient'=>$row[$taking?'actor_name':'target_name'],
@@ -2036,7 +2036,7 @@ function synth_protocol_complete_request($db, string $state, string $contentType
     synth_protocol_record_outcome($db, $event['json'] ?? $event, $state, $contentType, $body, $errorCode);
     if ($state==='complete' && ($event['json']['protocol_version'] ?? 1)===2
         && !empty(\Synth\Bootstrap::config('SYNTH_RELATIONSHIP_RESPONSE_CAPTURE')['accepted'])) {
-        require_once dirname(__DIR__, 3).'/lib'.'/relationship_response.php';
+        require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
         synth_relationship_store_response($db,$event['json'],$body);
     }
 }
@@ -2121,7 +2121,7 @@ function synth_protocol_owned_response_role(): ?string
             && (in_array($event['type'] ?? '',['input_text','input_audio','action_result','trigger'],true)
                 || (($event['type'] ?? '')==='activate' && ($event['payload']['source'] ?? '')==='manual')) ? 'npc' : null;
     }
-    require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_prepare.php';
+    require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
     $selection=synth_rechat_prepared_selection(\Synth\Bootstrap::db(),$event);
     if (!in_array($selection['role'],['npc','narrator'],true)) throw new LogicException('rechat_response_role_terminal');
     return $selection['role'];
@@ -2155,7 +2155,7 @@ function synth_protocol_response_actor_identity($db, array $event, array $contex
 {
     if (($event['protocol_version'] ?? 1)!==2) return null;
     if (synth_protocol_owns_rechat($event)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_prepare.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         $selection=synth_rechat_prepared_selection($db,$event);
         return $selection['role']==='npc' ? $selection['identity'] : null;
     }
@@ -2189,7 +2189,7 @@ function synth_protocol_resolve_speaker_identity($db, string $speaker): ?array
     $event = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
         ? \Synth\Bootstrap::requestEvent()['json'] : [];
     if (synth_protocol_owns_rechat($event)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_prepare.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         $selection=synth_rechat_prepared_selection($db,$event);
         if ($selection['role']==='npc') {
             // A captured NPC may itself be named Player or The Narrator; the explicit role wins.
@@ -2428,11 +2428,11 @@ function synth_protocol_current_context($db, array $event): ?array
         $context=synth_protocol_listener_private_context($context);
     if (in_array('dialogue.rechat.scene',$event['capabilities'] ?? [],true)
         && (synth_protocol_owns_rechat($event) || ($event['type'] ?? '')==='action_result')) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         $context=synth_rechat_scene_context($db,$event) ?? $context;
     }
     if ($context!==null && !isset($context['scene_context_sequence']) && synth_protocol_owns_rechat($event)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_routes.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_routes.php';
         // Without a fresh scene no Close or Everyone bystander is proven to still hear.
         if (synth_rechat_root_audience($db,$event)!==null) $context['payload']['audience']=[];
     }
@@ -2441,7 +2441,7 @@ function synth_protocol_current_context($db, array $event): ?array
             || (($event['type'] ?? '')==='trigger' && ($event['payload']['kind'] ?? '')==='rechat'))
         && (!isset($context['scene_context_sequence']) || ($event['type'] ?? '')==='action_result')
         && in_array('action.inventory_observation',$event['capabilities'] ?? [],true)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_action_inventory.php';
+        require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_action_inventory.php';
         $context['payload']=synth_protocol_action_inventory_view($db,$event,$context['payload']);
         $context['inventory_source']='accepted_action_ancestry';
     }
@@ -2456,7 +2456,7 @@ function synth_protocol_quest_response_is_narrator($db, array $event): bool
         return ($event['payload']['control']['mode'] ?? '')==='NARRATOR';
     }
     if (synth_protocol_owns_rechat($event)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_prepare.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         return (synth_rechat_prepared_selection($db,$event)['role'] ?? '')==='narrator';
     }
     return false;
@@ -2465,7 +2465,7 @@ function synth_protocol_quest_response_is_narrator($db, array $event): bool
 // Internal prompt data is a reader-specific projection, never the raw player journal for NPCs.
 function synth_protocol_quest_prompt_context($db, array $event, array $context, ?array $reader=null, bool $narrator=false): array
 {
-    require_once dirname(__DIR__, 3).'/lib'.'/quest_knowledge.php';
+    require_once dirname(__DIR__, 3).'/managers/QuestManager/Native/quest_knowledge.php';
     $view=synthQuestKnowledgeView($db,$event,$context,$reader,$narrator);
     // Older automatic prompt readers cannot reuse a raw reaction projection.
     \Synth\Bootstrap::set('SYNTH_TURN_QUEST_PROMPT', [
@@ -2597,7 +2597,7 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
         return true;
     }
     if (($wireEvent['payload']['kind'] ?? '')==='bored' && in_array('dialogue.ambient_npc',$wireEvent['capabilities'] ?? [],true)) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_ambient_npc.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_ambient_npc.php';
         $ambient=synth_ambient_npc_prepare($db,$wireEvent);
         if ($ambient===null) {$stopReason='ineligible';return false;}
         \Synth\Bootstrap::set('SYNTH_AMBIENT_NPC_EXCHANGE', $ambient);
@@ -2605,7 +2605,7 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
     $ownedPreparation=null;
     if (synth_protocol_owns_rechat($wireEvent)) {
         if (!$db || !method_exists($db,'withNativeRequestLock')) throw new RuntimeException('owned_rechat_requires_claim');
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_rechat_prepare.php';
+        require_once dirname(__DIR__, 3).'/managers/Conversation/Rechat/synth_rechat_prepare.php';
         try {$ownedPreparation=synth_rechat_prepare_continuation($db,$wireEvent);}
         catch (SYNTHRechatSceneChanged $error) {
             $stopReason='ineligible';
@@ -2643,19 +2643,19 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
     $questReaction=null;
     $playerReaction=null;
     if ($kind==='player_reaction' || $kind==='companion_combat_comment') {
-        require_once dirname(__DIR__, 3).'/lib'.'/player_reaction.php';
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/player_reaction.php';
         $playerReaction=$kind==='player_reaction' ? synthBindPlayerReaction($db,$wireEvent,$context)
             : synthBindCompanionCombatComment($db,$wireEvent,$context);
         if ($playerReaction===null) return false;
         $internalType=$playerReaction['kind']==='level_up'?'rpg_lvlup':'combatend';
     }
     if ($kind==='quest_updated') {
-        require_once dirname(__DIR__, 3).'/lib'.'/quest_reaction.php';
+        require_once dirname(__DIR__, 3).'/managers/QuestManager/Native/quest_reaction.php';
         $questReaction=synthBindQuestReaction($db,$wireEvent,$context);
         if ($questReaction===null) return false;
     }
     if ($kind === 'auto_greeting') {
-        require_once(dirname(__DIR__, 3).'/lib' . DIRECTORY_SEPARATOR . 'auto_greeting.php');
+        require_once(dirname(__DIR__, 3).'/managers/Conversation/Rechat/auto_greeting.php');
         if (!class_exists('NpcMaster') || !function_exists('synthBuildAutoGreetingDirective')) {
             throw new RuntimeException('auto_greeting_runtime_unavailable');
         }
@@ -2748,7 +2748,7 @@ function synth_protocol_bind_profile_refresh($db, array $wireEvent, array &$game
         throw new RuntimeException('profile_refresh_capability_required');
     }
     if (($wireEvent['protocol_version'] ?? 1)===2) {
-        require_once dirname(__DIR__, 3).'/lib'.'/synth_profile_scope.php';
+        require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_scope.php';
         $bindings=synth_profile_refresh_bindings($db,$wireEvent,true);
         if (!$bindings) return false;
         $gameRequest[0]='updateprofiles_batch_async';

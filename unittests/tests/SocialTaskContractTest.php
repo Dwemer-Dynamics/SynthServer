@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
-require_once dirname(__DIR__,2).'/lib/synth_social_tasks.php';
+require_once dirname(__DIR__,2).'/managers/ActionsManager/Native/synth_social_tasks.php';
 
 final class SocialTaskContractTest extends TestCase {
     public function testSharedLiteralCommandVectorsAndByteLimits(): void {
@@ -45,19 +45,19 @@ final class SocialTaskContractTest extends TestCase {
         }
     }
     public function testSocialWireFixturesUseTheClosedNativeIngressContract(): void {
-        require_once dirname(__DIR__,2).'/lib/request.php';$root=dirname(__DIR__,2);
+        require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';$root=dirname(__DIR__,2);
         foreach(['social-task-request','social-task-on-return','social-task-started','social-task-spoken','context-location-identity','context-location-ancestry'] as $name) {
             $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/'.$name.'.json'),true,flags:JSON_THROW_ON_ERROR);
             $this->assertSame($event,synth_protocol_validate_event($event),$name);
         }
         foreach(['social-task-no-capability','social-task-vr','social-task-unknown-field','social-task-no-spoken-proof','social-task-proof-before-spoken','social-task-bad-revision','context-location-no-capability',
             'context-location-ancestry-no-capability','context-location-ancestry-no-ref','context-location-ancestry-depth','context-location-ancestry-mismatch'] as $name) {
-            $script='require '.var_export($root.'/lib/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($root.'/protocol/v2/fixtures/invalid/'.$name.'.json',true).'),true)); echo "unexpected";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).'; synth_protocol_validate_event(json_decode(file_get_contents('.var_export($root.'/protocol/v2/fixtures/invalid/'.$name.'.json',true).'),true)); echo "unexpected";';
             $out=shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));$error=json_decode($out,true,flags:JSON_THROW_ON_ERROR);$this->assertFalse($error['ok'],$name);
         }
     }
     public function testLocationAncestryStaysPluginLocalAndNeverGuessesParents(): void {
-        require_once dirname(__DIR__,2).'/lib/synth_location.php';
+        require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/synth_location.php';
         $entry=static fn($plugin,$local,$name)=>['origin_plugin'=>$plugin,'local_form_id'=>$local,'display_name'=>$name];
         $world=['location'=>'Basement','cell'=>'CellarA','worldspace'=>'','weather'=>'','interior'=>true,'game_time_ticks'=>1,
             'location_ref'=>['form_id'=>'0xFE002801','origin_plugin'=>'Tiny.esl'],'location_ancestry'=>['end'=>'unresolved','chain'=>[

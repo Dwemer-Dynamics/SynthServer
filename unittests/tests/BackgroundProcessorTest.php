@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/lib/background_processor.php';
+require_once dirname(__DIR__, 2) . '/workers/Supervisor/Native/background_processor.php';
 
 final class BackgroundProcessorTest extends TestCase
 {

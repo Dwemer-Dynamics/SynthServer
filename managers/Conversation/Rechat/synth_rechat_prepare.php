@@ -86,7 +86,7 @@ function synth_rechat_prepare_continuation($db, array $event): array
                 $serverPolicy=json_decode($saved['policy'],true,flags:JSON_THROW_ON_ERROR);
                 $socialOrigin=false;
                 if (($origin['type'] ?? '')==='social_task_progress') {
-                    require_once dirname(__DIR__, 3).'/lib'.'/synth_social_tasks.php';
+                    require_once dirname(__DIR__, 3).'/managers/ActionsManager/Native/synth_social_tasks.php';
                     if (!synth_social_arrival_parent_valid($connection,$origin))
                         throw new LogicException('social_rechat_origin_unavailable');
                     $socialOrigin=true;

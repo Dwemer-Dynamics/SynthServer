@@ -5,7 +5,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-require_once __DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'npc_tts_status.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'managers/TtsStudio/Native/npc_tts_status.php';
 
 $cacheKey = strval($_GET['cache_key'] ?? '');
 $status = synth_read_npc_tts_status($cacheKey, __DIR__);
@@ -18,7 +18,7 @@ if (isset($status['_job_id']) || (($status['status'] ?? '') === 'ready' && is_ar
         synthRuntimeBootstrap(__DIR__, ['run_db_updates' => false]);
         $db = \Synth\Bootstrap::db() ?? null;
         if (isset($status['_job_id'])) {
-            require_once __DIR__.'/lib/synth_tts_worker.php';
+            require_once __DIR__.'/managers/TtsStudio/Native/synth_tts_worker.php';
             $status=synth_tts_resolve_job_status($db,$status);
         }
         if (($status['status'] ?? '')==='ready') {

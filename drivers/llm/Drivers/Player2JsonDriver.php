@@ -9,10 +9,10 @@ use SYNTHProtocolCancelled;
 // Provider logic moved from connector/player2json.php. The stateful open/process/close/fast_request API and behaviour are
 // unchanged; connector/player2json.php remains as a thin hook so call sites and config keep working.
 require_once __DIR__ . '/../../../lib/autoload.php';
-require_once dirname(__DIR__, 3) . '/lib/provider_stream.php';
+require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 $enginePath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."tokenizer_helper_functions.php");
+require_once($enginePath . "managers/ServerStatus/Native/tokenizer_helper_functions.php");
 
 class Player2JsonDriver
 {
@@ -246,7 +246,7 @@ class Player2JsonDriver
         }
         $this->_is_streaming = false; 
 
-        require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "player2_health.php");
+        require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "workers/Player2/Native/player2_health.php");
         synthPlayer2HealthMarkUsed($this->_url);
 
     }
@@ -710,7 +710,7 @@ class Player2JsonDriver
         $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
 
         if ($this->_functionName) {
-            require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "synth_command_payload.php");
+            require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");
             $parameterArr = json_decode($this->_parameterBuff, true);
             if (is_array($parameterArr)) {
                 $parameter = $parameterArr;

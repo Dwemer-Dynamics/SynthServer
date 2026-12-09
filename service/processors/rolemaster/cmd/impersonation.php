@@ -1,6 +1,6 @@
 <?php 
 require_once(__DIR__ . '/../../../../lib/logger.php');
-require_once(__DIR__ . '/../../../../lib/synth_command_payload.php');
+require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 if (!empty(\Synth\Bootstrap::config('argv')[3])) {
     $speech=\Synth\Bootstrap::db()->escape(\Synth\Bootstrap::config("argv")[3]);

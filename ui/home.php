@@ -19,10 +19,10 @@ $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "fallout_stats.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "eventlog_helper.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "synth_diary_browser.php");
+require_once($enginePath . "managers/WorldKnowledgeManager/Fallout/fallout_stats.php");
+require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/MemoryManager/Native/synth_diary_browser.php");
 
 // Viewing Home is read-only: no log rotation on GET/HEAD and no worker start (main.php owns the worker).
 synthRuntimeBootstrap($enginePath, [

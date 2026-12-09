@@ -9,7 +9,7 @@ use RuntimeException;
 
 // Provider logic moved from connector/koboldcppjson.php. The stateful open/process/close/fast_request API and behaviour are
 // unchanged; connector/koboldcppjson.php remains as a thin hook so call sites and config keep working.
-require_once dirname(__DIR__, 3) . '/lib/provider_stream.php';
+require_once dirname(__DIR__, 3) . '/drivers/llm/Native/provider_stream.php';
 
 /* kolboldcpp connector */
 

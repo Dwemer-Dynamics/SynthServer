@@ -15,7 +15,7 @@ try {
     // The body is decoded and validated once. Explicit native dialogue (conversation intent and speech
     // receipts) is dispatched here; all other events, the CLI and in-process tests keep the legacy pipeline.
     if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
-        require_once $root . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "request.php";
+        require_once $root . DIRECTORY_SEPARATOR . "managers/ListenerManager/Native/request.php";
         $synthIngressEvent = synth_decode_wire_event();
         $synthApiPath = $root . DIRECTORY_SEPARATOR . "api" . DIRECTORY_SEPARATOR . "v2" . DIRECTORY_SEPARATOR;
         require_once $synthApiPath . "routes.php";
@@ -29,7 +29,7 @@ try {
     }
     // Legacy game traffic (and the CLI) is the self-healing path that keeps automatic memories running even when
     // the user never opens the SYNTH home page. Explicit native dialogue never loads or probes the manager helper.
-    require_once $root . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "background_processor.php";
+    require_once $root . DIRECTORY_SEPARATOR . "workers/Supervisor/Native/background_processor.php";
     synthEnsureBackgroundProcessorRunning(true);
     require $root . DIRECTORY_SEPARATOR . "main_synth_pipeline.php";
 } catch (SYNTHProtocolCancelled $e) {

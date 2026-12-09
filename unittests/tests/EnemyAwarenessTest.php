@@ -2,8 +2,8 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/response.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
 require_once __DIR__.'/DaoTestDoubles.php';
 
 final class EnemyAwarenessTest extends TestCase
@@ -189,7 +189,7 @@ final class EnemyAwarenessTest extends TestCase
             if($case==='vr')$event['runtime_variant']='vr';
             if($case==='v1'){$event['schema']='synth.event.v1';$event['protocol_version']=1;unset($event['context_sequence']);}
             unset($value,$owner);
-            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
             $this->assertStringNotContainsString('ACCEPTED',$output,$case);$this->assertFalse(json_decode($output,true)['ok'] ?? true,$case);
             if(!in_array($case,['missing-cap','missing-turn-cap','missing-target-cap','vr','v1'],true))

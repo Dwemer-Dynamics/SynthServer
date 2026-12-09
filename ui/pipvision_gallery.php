@@ -6,7 +6,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
     'load_stt_connector' => false,
 ]);
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'visual_context.php');
+require_once($enginePath . 'managers/VisualContext/Native/visual_context.php');
 
 $isEmbed = strval($_GET['embed'] ?? '') === '1';
 $message = '';

@@ -6,9 +6,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR;
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'request.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'media_store.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'visual_context_request.php';
+require_once $enginePath . 'managers/ListenerManager/Native/request.php';
+require_once $enginePath . 'drivers/tts/Native/media_store.php';
+require_once $enginePath . 'managers/VisualContext/Native/visual_context_request.php';
 
 function synthIttRespond(int $statusCode, bool $ok, array $request, array $extra = []): void
 {
@@ -63,10 +63,10 @@ try {
         'run_db_updates' => false,
     ]);
     require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php';
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'visual_context.php';
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'synth_protocol_state.php';
+    require_once $enginePath . 'managers/VisualContext/Native/visual_context.php';
+    require_once $enginePath . 'managers/MessageHandler/Native/synth_protocol_state.php';
     if ($isDescribe) {
-        require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'itt_service.php';
+        require_once $enginePath . 'drivers/itt/Native/itt_service.php';
     }
     Logger::bootstrapRequestId('itt-' . $request['request_id']);
 

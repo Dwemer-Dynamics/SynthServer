@@ -2,14 +2,14 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/compact_context_history.php';
+require_once __DIR__ . '/../../managers/ContextManager/Native/compact_context_history.php';
 
 final class CompactNpcContextHistoryTest extends TestCase
 {
     public function testCurrentNativeInputIsSeparateFromCompactAndExpandedHistory(): void
     {
-        require_once __DIR__.'/../../lib/prompt_composition.php';
-        require_once __DIR__.'/../../lib/synth_equipment_prompt.php';
+        require_once __DIR__.'/../../managers/PromptManager/Native/prompt_composition.php';
+        require_once __DIR__.'/../../managers/PromptManager/Native/synth_equipment_prompt.php';
         $utterance = 'RANGROO: hey';
         $head = [['role'=>'system','content'=>'Roleplay as Nick Valentine.']];
         $prior = [['role'=>'user','content'=>$utterance]];
@@ -44,7 +44,7 @@ final class CompactNpcContextHistoryTest extends TestCase
         }
         $this->assertSame([], synthCurrentPlayerInputMessages(['protocol_version'=>1,'type'=>'input_text'], ['inputtext',0,0,$utterance]));
         $this->assertSame([], synthCurrentPlayerInputMessages(['protocol_version'=>2,'type'=>'input_text'], ['inputtext',0,0,'  ']));
-        require_once __DIR__.'/../../lib/request.php';
+        require_once __DIR__.'/../../managers/ListenerManager/Native/request.php';
         $normalized = ['inputtext',0,0,json_encode(['player'=>'RANGROO','npc'=>'Nick Valentine','text'=>'Where is Diamond City?'])];
         synth_adapt_json_input_payload_for_pipeline($normalized);
         $this->assertSame([['role'=>'user','content'=>'RANGROO: Where is Diamond City? (Talking to Nick Valentine)']],
@@ -155,7 +155,7 @@ final class CompactNpcContextHistoryTest extends TestCase
 
     public function testCompactPromptInfoDefaultsOnAndCanPreserveOriginalPrompt(): void
     {
-        require_once __DIR__ . '/../../lib/prompt_composition.php';
+        require_once __DIR__ . '/../../managers/PromptManager/Native/prompt_composition.php';
         $schema = json_decode(file_get_contents(__DIR__ . '/../../conf/conf_schema.json'), true);
         $this->assertTrue($schema['PROMPT_HEAD_MARKDOWN_ENABLED']['default']);
         require_once __DIR__ . '/../../lib/settings.php';
@@ -167,7 +167,7 @@ final class CompactNpcContextHistoryTest extends TestCase
 
     public function testCompactPromptInfoKeepsHierarchyFieldsAndHyphenLists(): void
     {
-        require_once __DIR__ . '/../../lib/prompt_composition.php';
+        require_once __DIR__ . '/../../managers/PromptManager/Native/prompt_composition.php';
         $xml = "<world>\n<worldspace>The Commonwealth</worldspace>\n<location>Diamond City</location>\n</world>\n"
             . "<character>\n<personality>Direct</personality>\n<equipment>\n#Current Equipment\n"
             . "• Rifle\n</equipment>\n</character>\n"

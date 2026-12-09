@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/tts_pronunciation.php';
+require_once dirname(__DIR__,2).'/managers/TtsStudio/Native/tts_pronunciation.php';
 
 final class FalloutPronunciationDatabaseTest extends DatabaseTestCase
 {

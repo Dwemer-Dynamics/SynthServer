@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/fallout_catalogue_sql.php';
+require_once dirname(__DIR__,2).'/managers/WorldKnowledgeManager/Fallout/fallout_catalogue_sql.php';
 
 /** Real disposable PostgreSQL, with bounded failure injection for version/commit handling. */
 final class FalloutCatalogueSqlTestAdapter extends SynthFalloutCatalogueSqlConnection

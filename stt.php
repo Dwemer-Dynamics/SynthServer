@@ -10,7 +10,7 @@ synthRuntimeBootstrap($path, [
     'load_stt_connector' => true,
     'run_db_updates' => false,
 ]);
-require_once($path . "lib" .DIRECTORY_SEPARATOR."auditing.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
 require_once($path . "lib" .DIRECTORY_SEPARATOR."logger.php");
 
 function synthSttRespond(int $statusCode, bool $ok, string $text = '', string $error = ''): void

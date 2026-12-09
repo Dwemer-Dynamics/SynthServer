@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__.'/DatabaseTestCase.php';
-require_once dirname(__DIR__,2).'/lib/request.php';
-require_once dirname(__DIR__,2).'/lib/response.php';
+require_once dirname(__DIR__,2).'/managers/ListenerManager/Native/request.php';
+require_once dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__,2).'/tests/Fixtures/phpunit.class.php';
 
 final class CombatContactsFixtureDatabase extends sql
@@ -281,7 +281,7 @@ final class CombatContactsTest extends DatabaseTestCase
             unset($state);$invalid[$case]=$event;
         }
         foreach($invalid as $name=>$event) {
-            $script='require '.var_export($root.'/lib/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
+            $script='require_once '.var_export($root.'/managers/ListenerManager/Native/request.php',true).';synth_protocol_validate_event(json_decode('.var_export(json_encode($event),true).',true));echo "ACCEPTED";';
             $output=(string)shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($script));
             $this->assertStringNotContainsString('ACCEPTED',$output,$name);
             $this->assertFalse(json_decode($output,true)['ok']??true,$name);
@@ -320,7 +320,7 @@ final class CombatContactsTest extends DatabaseTestCase
     {
         $root=dirname(__DIR__,2);
         require_once $root.'/lib/data_functions.php';require_once $root.'/lib/chat_helper_functions.php';
-        require_once $root.'/lib/auditing.php';
+        require_once $root.'/managers/ServerStatus/Native/auditing.php';
         $keys=['gameRequest','startTime','FORCED_STOP','PLAYER_NAME','FEATURES','TTSFUNCTION','TTS','HOOKS','DEBUG_DATA','TRACK',
             'SCRIPTLINE_LISTENER','SCRIPTLINE_EXPRESSION','SCRIPTLINE_ANIMATION','SYNTH_RESPONSE_FORMAT','SYNTH_DEFERRED_TTS',
             'PRESERVE_ASTERISKS_IN_CONTEXT','INLINE_NARRATION_MODE','TTS_NPC_ORIGINAL_VOICE','PATCH_OVERRIDE_VOICE','SYNTH_NATIVE_ACTOR_STATES',
@@ -391,7 +391,7 @@ final class CombatContactsTest extends DatabaseTestCase
 
     public function testDisabledInputCannotBypassItsExistingGateForDirectIdentification(): void
     {
-        require_once dirname(__DIR__,2).'/lib/auditing.php';
+        require_once dirname(__DIR__,2).'/managers/ServerStatus/Native/auditing.php';
         $source=file_get_contents(dirname(__DIR__,2).'/main_synth_pipeline.php');
         $start=strpos($source,'// Check if this event has been disabled before either direct or model responses.');
         $end=strpos($source,'// One 60-second RPG window',$start);

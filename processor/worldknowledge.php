@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_runtime.php';
-require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_forced_context.php';
-require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_vocabulary.php';
-require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'eventlog_helper.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/WorldKnowledgeManager/Native/worldknowledge_forced_context.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/WorldKnowledgeManager/Native/worldknowledge_vocabulary.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/MessageHandler/Native/eventlog_helper.php';
 
 \Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', '');
 \Synth\Bootstrap::set('WORLDKNOWLEDGE_INJECTED_TOPICS', []);
@@ -31,8 +31,8 @@ if (!function_exists('synthWorldKnowledgeNativeDialogueRows')) {
             || !is_string($event['session_id'] ?? null) || !is_string($event['request_id'] ?? null)
             || !is_string($event['turn_id'] ?? null)
             || !in_array($event['runtime_variant'] ?? '', ['flat', 'vr'], true)) return [];
-        require_once __DIR__ . '/../lib/synth_protocol_state.php';
-        require_once __DIR__ . '/../lib/synth_ingress.php';
+        require_once __DIR__ . '/../managers/MessageHandler/Native/synth_protocol_state.php';
+        require_once __DIR__ . '/../managers/ListenerManager/Native/synth_ingress.php';
         $limit = max(1, min(6, $limit));
         try {
             return $db->withNativeRequestLock(static function ($connection, array $owner) use ($db, $event, $chatOnly, $limit): array {
@@ -270,7 +270,7 @@ if ($topics === [] && $retrieval['fallback_eligible'] && $fallbackEnabled && $fa
     $trace['fallback']['attempted'] = true;
     $fallbackStarted = hrtime(true);
     try {
-        require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'worldknowledge_llm_service.php';
+        require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'managers/WorldKnowledgeManager/Native/worldknowledge_llm_service.php';
         $language = trim(strval(\Synth\Bootstrap::config('CORE_LANG') ?? 'en')) ?: 'en';
         $fallbackText = $trace['context_fallback']['attempted'] && $previousExchange !== ''
             ? "Previous exchange:\n{$previousExchange}\nCurrent follow-up:\n{$inputText}"

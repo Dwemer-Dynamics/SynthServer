@@ -14,14 +14,14 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
-require_once($enginePath . "lib/synth_biography.php");
+require_once($enginePath . "managers/CharacterManager/Native/synth_biography.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "eventlog_helper.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "synth_actor_identity_labels.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
+require_once($enginePath . "managers/CharacterManager/Native/synth_actor_identity_labels.php");
 require_once($enginePath . "ext" . DIRECTORY_SEPARATOR . "relationship_system" . DIRECTORY_SEPARATOR . "npc_save_handler.php");
 
 \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
