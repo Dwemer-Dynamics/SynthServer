@@ -1181,6 +1181,50 @@ function synth_protocol_persist_activation($db, array $event, string $sessionId)
     \Synth\Core\DbManager\Dao\ActorActivationDao::current($db)->upsertActive($sessionId, intval($event['generation']), $actorId, strval($event['payload']['source']));
 }
 
+// The declaration of a recorded intent's action, whether the intent stored its server code or its wire name.
+function synth_protocol_declared_action(string $actionName): ?\Synth\Managers\ActionsManager\ActionDeclaration
+{
+    return \Synth\Managers\ActionsManager\ActionRegistry::find($actionName)
+        ?? \Synth\Managers\ActionsManager\ActionRegistry::findByWireName($actionName);
+}
+
+// Stores the receipt of a bound action result once and, for a confirmed DirectorCommand, runs the director. Runs after
+// admission has committed, never inside its transaction. A narrator action's receipt belongs to the narrator.
+function synth_protocol_record_action_receipt($db, array $wireEvent, array $row, array $result): void
+{
+    $declared = synth_protocol_declared_action(strval($row['action_name'] ?? ''));
+    if ($declared === null || ($wireEvent['protocol_version'] ?? 1) !== 2) {
+        return;
+    }
+    $receipt = \Synth\Managers\ActionsManager\ActionReceipt::fromResult($declared, $result);
+    $actorName = $declared->family === 'cheats'
+        ? (function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator')
+        : strval($row['actor_name'] ?? '');
+    $gameSeconds = \Synth\Managers\ActionsManager\ActionEligibility::gameSeconds(\Synth\Bootstrap::gameRequest()[2] ?? null) ?? 0;
+    $written = \Synth\Managers\ActionsManager\ActionReceipt::record($db, [
+        'action_id' => strval($result['action_id']),
+        'origin_request_id' => strval($wireEvent['request_id'] ?? ''),
+        'session_id' => synth_protocol_session_id($wireEvent),
+        'generation' => intval($wireEvent['generation'] ?? 0),
+        'actor_name' => $actorName,
+        'actor_form_id' => $declared->family === 'cheats' ? null : ($row['actor_form_id'] ?? null),
+        'action' => $declared->code,
+        'outcome' => $receipt['outcome'],
+        'reason' => $receipt['reason'],
+        'game_seconds' => $gameSeconds,
+    ]);
+    if ($written && $declared->code === 'DirectorCommand' && \Synth\Managers\ActionsManager\ActionReceipt::confirms($receipt)
+        && ($result['status'] ?? '') === 'succeeded') {
+        // The player said Yes: only now does the server hand the instruction to the director.
+        $arguments = is_array($row['arguments'] ?? null) ? $row['arguments'] : json_decode(strval($row['arguments'] ?? '{}'), true);
+        $instruction = is_array($arguments) ? trim(strval($arguments['instruction'] ?? '')) : '';
+        if ($instruction !== '') {
+            require_once dirname(__DIR__, 2).'/ActionsManager/Native/narrator_actions.php';
+            synthExecuteNarratorDirectorCommand(['instruction' => $instruction]);
+        }
+    }
+}
+
 function synth_protocol_persist_action_result($db, array $event, string $sessionId): void
 {
     \Synth\Bootstrap::forget('SYNTH_WAIT_ADMITTED_OUTCOME');
@@ -1198,6 +1242,11 @@ function synth_protocol_persist_action_result($db, array $event, string $session
             || intval($origin['context_sequence']) !== $event['context_sequence']) {
             throw new DomainException('action_context_mismatch');
         }
+    }
+    // A player-confirmed action is answered only by a confirm result with its receipt, and only it may be.
+    $declared = synth_protocol_declared_action(strval($intent['action_name'] ?? ''));
+    if (($declared !== null && $declared->needsPlayerConfirm()) !== (($result['schema'] ?? '') === 'synth.action.confirm-result.v2')) {
+        throw new DomainException('action_confirm_mismatch');
     }
     $waitOutcome=null;
     if (($event['protocol_version']??1)===2 && in_array($intent['action_name']??'',['WaitHere','wait_here','ReleaseWait','release_wait'],true))
@@ -1865,6 +1914,7 @@ function synth_protocol_bind_action_result($db, array $wireEvent, array &$gameRe
         }
     }
     $result = $wireEvent['payload']['result'];
+    synth_protocol_record_action_receipt($db, $wireEvent, $row, $result);
     if (($wireEvent['protocol_version']??1)===2 && in_array($row['action_name'],['WaitHere','wait_here','ReleaseWait','release_wait'],true))
         $result['detail']=synth_wait_result_context($db,$wireEvent)['message'];
     // This path can run before anything has registered the Composer autoloader; load the class the way the other callers do.

@@ -1808,6 +1808,9 @@ function synthDeleteUnexpectedBaseActionCatalogRows($rowsByCode, $updateCustomRo
     }
 }
 
+// The catalog rows by code name. A built-in action's row is its declaration (managers/ActionsManager) with its Action
+// Editor row merged over it (ActionRegistry::rows: text and activation only). Any other action is read from the
+// combined view, as before: its custom row, else its base row.
 function synthGetActionCatalogRowsByCode()
 {
     if (\Synth\Bootstrap::has('SYNTH_ACTION_CATALOG_ROWS_BY_CODE')) {
@@ -1819,8 +1822,7 @@ function synthGetActionCatalogRowsByCode()
         return \Synth\Bootstrap::config("SYNTH_ACTION_CATALOG_ROWS_BY_CODE");
     }
 
-    $rows = \Synth\Bootstrap::db()->fetchAll("
-        SELECT
+    $columns = "
             code_name,
             action_name,
             description,
@@ -1833,11 +1835,49 @@ function synthGetActionCatalogRowsByCode()
             metadata,
             game_function,
             import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-    ");
+            script_proxy_program";
+    $customRows = \Synth\Bootstrap::db()->fetchAll("SELECT {$columns} FROM public.core_action_custom");
+    $baseRows = \Synth\Bootstrap::db()->fetchAll("SELECT {$columns} FROM public.core_action");
 
-    foreach ($rows as $row) {
+    $declaredCodeByLowerCode = [];
+    foreach (\Synth\Managers\ActionsManager\ActionRegistry::codes() as $declaredCode) {
+        $declaredCodeByLowerCode[strtolower($declaredCode)] = $declaredCode;
+    }
+
+    $baseByLowerCode = [];
+    foreach ((array) $baseRows as $row) {
+        $lowerCode = strtolower(trim(strval($row['code_name'] ?? '')));
+        if ($lowerCode !== '') {
+            $baseByLowerCode[$lowerCode] = $row;
+        }
+    }
+
+    $declaredOverrides = [];
+    $otherRows = [];
+    foreach ((array) $customRows as $row) {
+        $lowerCode = strtolower(trim(strval($row['code_name'] ?? '')));
+        if ($lowerCode === '') {
+            continue;
+        }
+        if (isset($declaredCodeByLowerCode[$lowerCode])) {
+            $declaredOverrides[$declaredCodeByLowerCode[$lowerCode]] = synthActionCatalogEditedFields($row, $baseByLowerCode[$lowerCode] ?? null);
+            continue;
+        }
+        $otherRows[$lowerCode] = $row;
+    }
+    foreach ($baseByLowerCode as $lowerCode => $row) {
+        if (!isset($declaredCodeByLowerCode[$lowerCode]) && !isset($otherRows[$lowerCode])) {
+            $otherRows[$lowerCode] = $row;
+        }
+    }
+
+    foreach (\Synth\Managers\ActionsManager\ActionRegistry::rows($declaredOverrides) as $codeName => $row) {
+        $row['action_name'] = synthNormalizeActionCatalogDisplayActionName(strval($row['action_name']));
+        $row['parameters_json'] = synthActionCatalogNormalizeParameterSchema($row['parameters_json']);
+        \Synth\Bootstrap::setAt('SYNTH_ACTION_CATALOG_ROWS_BY_CODE', $codeName, $row);
+    }
+
+    foreach ($otherRows as $row) {
         $codeName = trim(strval($row['code_name'] ?? ''));
         if ($codeName === '') {
             continue;
@@ -1864,6 +1904,34 @@ function synthGetActionCatalogRowsByCode()
     }
 
     return \Synth\Bootstrap::config("SYNTH_ACTION_CATALOG_ROWS_BY_CODE");
+}
+
+// The fields of a built-in action's Action Editor row that the user really edited. The editor copies the whole stored
+// base row when it saves a toggle, so text equal to that base row is the shipped text, not an edit, and is left out:
+// the declaration's own text then stands. Activation is always kept.
+function synthActionCatalogEditedFields(array $customRow, ?array $baseRow): array
+{
+    $edited = $customRow;
+    if ($baseRow === null) {
+        return $edited;
+    }
+    foreach (['action_name', 'description', 'return_message'] as $field) {
+        if (strval($customRow[$field] ?? '') === strval($baseRow[$field] ?? '')) {
+            unset($edited[$field]);
+        }
+    }
+    $customParameters = synthActionCatalogDecodeJson($customRow['parameters_json'] ?? [], []);
+    $baseParameters = synthActionCatalogDecodeJson($baseRow['parameters_json'] ?? [], []);
+    $customProperties = is_array($customParameters['properties'] ?? null) ? $customParameters['properties'] : [];
+    foreach (is_array($baseParameters['properties'] ?? null) ? $baseParameters['properties'] : [] as $name => $property) {
+        if (isset($customProperties[$name]) && is_array($customProperties[$name]) && is_array($property)
+            && strval($customProperties[$name]['description'] ?? '') === strval($property['description'] ?? '')) {
+            unset($customProperties[$name]['description']);
+        }
+    }
+    $edited['parameters_json'] = ['properties' => $customProperties];
+
+    return $edited;
 }
 
 function synthGetActionCatalogRow($codeName)

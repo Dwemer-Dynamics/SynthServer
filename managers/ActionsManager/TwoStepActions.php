@@ -100,7 +100,8 @@ final class TwoStepActions
                 || !in_array(\synthActionCapabilityForCode($code), $event['capabilities'] ?? [], true)
                 || !\synthActionCodeIsNegotiated($code)
                 || !\synth_jev_action_code_allowed($code)
-                || !self::ordersAllow($event, $code)) {
+                || !self::ordersAllow($event, $code)
+                || !ActionResolver::offerable($code, $event, $event['capabilities'] ?? [])) {
                 continue;
             }
             $properties = [];
@@ -331,11 +332,7 @@ final class TwoStepActions
      */
     public static function question(array $catalog, array $messages): ChoiceQuestion
     {
-        $options = [];
-        foreach ($catalog as $code => $entry) {
-            $description = trim(preg_replace('/\R+/u', ' ', strval($entry['description'])) ?? '');
-            $options[] = ['id' => (string) $code, 'description' => $description === '' ? (string) $code : $description];
-        }
+        $options = ActionResolver::options(array_map(static fn (array $entry): string => strval($entry['description']), $catalog));
 
         return new ChoiceQuestion(
             purpose: self::PURPOSE,

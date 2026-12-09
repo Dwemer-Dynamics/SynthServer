@@ -298,10 +298,24 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
     }
     if ($capability==='action.open_inventory' && ($event['protocol_version'] ?? 1)===2 && !synth_gift_menu_request_allowed($event,$db)) return null;
     $actor = synth_protocol_response_speaker(strval($line['speaker'] ?? ''));
+    // A player-confirmed action (managers/ActionsManager: the narrator's cheat actions) is carried out by the game for
+    // the player once the player says Yes, so its actor is the captured player; nobody else may send one.
+    $declared = \Synth\Managers\ActionsManager\ActionRegistry::find($serverCode);
+    $playerConfirm = $declared !== null && $declared->needsPlayerConfirm();
+    if ($playerConfirm) {
+        $captured = is_array($actor) && ($actor['kind'] ?? '') === 'narrator' ? synth_protocol_current_context($db,$event) : null;
+        $actor = is_array($captured['player'] ?? null) ? $captured['player'] : null;
+    }
     if (!$actor || isset($actor['kind'])) {
         return null;
     }
     $targetName = trim(strval($line['target'] ?? $line['metadata']['target'] ?? ''));
+    if ($serverCode === 'DirectorCommand') {
+        // The director takes free text; its legacy target slot carries the instruction, never an actor.
+        $instruction = trim(strval($line['instruction'] ?? $line['metadata']['instruction'] ?? ''));
+        if ($instruction === '') $line['instruction'] = $targetName;
+        $targetName = '';
+    }
     $nativeTarget = ($event['protocol_version'] ?? 1)===2;
     $consumeItem = null;
     if ($nativeTarget && $capability === 'action.consume') {
@@ -450,6 +464,23 @@ function synth_protocol_action_from_legacy_line(array $line): ?array
     if ($nativeTarget && $capability==='action.attack') {
         try { synth_attack_validate($db,$event,$action); } catch (DomainException) { return null; }
     }
+    if ($declared !== null) {
+        // Eligibility: a game-time cooldown, or a confirmation the game cannot ask for, sends nothing.
+        $admission = \Synth\Managers\ActionsManager\ActionResolver::admit($serverCode,
+            $playerConfirm ? (function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator')
+                : strval($actor['display_name'] ?? ''),
+            $playerConfirm ? null : (isset($actor['form_id']) ? strval($actor['form_id']) : null), $db);
+        if (!$admission['admitted']) return null;
+    }
+    if ($playerConfirm) {
+        foreach (['item_baseid' => 'item_form_id', 'location_refid' => 'location_form_id'] as $legacyKey => $wireKey) {
+            $formId = trim(strval($line[$legacyKey] ?? $line['metadata'][$legacyKey] ?? ''));
+            if (preg_match('/^0x[0-9A-Fa-f]{8}$/D', $formId) === 1) $arguments[$wireKey] = $formId;
+        }
+        $action['arguments'] = (object)$arguments;
+        $action['confirmation'] = \Synth\Managers\ActionsManager\ActionResolver::confirmation($declared, $arguments, $targetName);
+        $action['deadline_ms'] = \Synth\Managers\ActionsManager\ActionResolver::CONFIRM_DEADLINE_MS;
+    }
     synth_protocol_record_action_intent($db, $action);
     if (synth_jev_action_policy() !== null) \Synth\Bootstrap::setAt('SYNTH_JEV_ACTION_POLICY', 'emitted', true);
     unset($action['server_code']);
@@ -595,6 +626,8 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($actorCondition) $statusPayload['actor_condition'] = true;
     // Confirmed NPC sales: granted only to a flat init that negotiated the whole contract.
     if (($event['type'] ?? '')==='init' && \Synth\Managers\ActionsManager\TradeOffer::supported($event)) $statusPayload['trade_confirmation'] = true;
+    if ($status === 'init_accepted' && ($event['type'] ?? '')==='init'
+        && \Synth\Managers\ActionsManager\ActionEligibility::confirmAvailable($event, $event['capabilities'] ?? [])) $statusPayload['player_confirm'] = true;
     if ($privateNarrator) $statusPayload['private_narrator'] = true;
     if ($companionComments) $statusPayload['companion_combat_comments'] = true;
     if ($combatTargets) $statusPayload['combat_targets'] = true;

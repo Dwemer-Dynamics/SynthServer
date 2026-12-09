@@ -2897,6 +2897,8 @@ $nearbySections .= synth_character_form_prompt($equipmentActorStates,$targetIden
 $nearbySections .= synth_protocol_current_combat_target_prompt($turnActorStates, $targetIdentity, $playerIdentity,
     synth_combat_contacts_supported(\Synth\Bootstrap::requestEvent()['json'] ?? []));
 $nearbySections .= synth_enemy_awareness_prompt(\Synth\Bootstrap::requestEvent()['json'] ?? [],$turnActorStates,$targetIdentity,$playerIdentity);
+// What really happened to this NPC's recent actions (receipts and refusals), so it never claims one that did not.
+$nearbySections .= \Synth\Managers\ContextManager\NpcActionOutcomes::forCurrentRequest();
 if ($turnActorStates !== []) {
     $promptActorStates = synth_protocol_prompt_actor_states(
         $turnActorStates,
