@@ -320,8 +320,25 @@ function synthPostProcessNarratorActions(array $actions): array
         }
 
         $parameters = synthNarratorActionParameterArray($decoded);
+        $declared = \Synth\Managers\ActionsManager\ActionRegistry::find($action);
+        if ($declared !== null && $declared->needsPlayerConfirm()) {
+            // Cheat actions run only after the player's Yes (owner decision, 2026-12-08). A game that cannot ask the
+            // player (v1, VR, no action.player_confirm) gets nothing, and the refusal is kept for the next turn.
+            $admission = \Synth\Managers\ActionsManager\ActionResolver::admit($action,
+                function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator');
+            if (!$admission['admitted']) {
+                continue;
+            }
+        }
         if ($action === 'DirectorCommand') {
-            synthExecuteNarratorDirectorCommand($parameters);
+            // Sent to the game as a confirmation; the server runs the director only on the confirming receipt
+            // (synth_protocol_record_action_receipt).
+            $instruction = trim(strval($parameters['instruction'] ?? ($parameters['target'] ?? '')));
+            if ($instruction === '') {
+                synthNarratorActionFailure('DirectorCommand', 'instruction is required');
+                continue;
+            }
+            $processed[$key] = synthEncodeActionLine('The Narrator', 'DirectorCommand', ['instruction' => $instruction]);
             continue;
         }
 
