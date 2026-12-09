@@ -42,5 +42,7 @@ return [
         ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
         ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
         ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
+        // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
+        ['tab' => 'player', 'to' => '/configuration?tab=player'],
     ],
 ];

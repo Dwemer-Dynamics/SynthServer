@@ -221,7 +221,7 @@ if (!function_exists('synth_nav')) {
         $home = $menuKey === 'home';
 
         $html = '<div class="synth-navbar-wrapper"><nav class="synth-navbar synth-top-nav" aria-label="Main navigation">';
-        $html .= '<a class="synth-top-brand' . ($home ? ' is-current' : '') . '" href="' . synth_nav_e($uiBase . '/home.php')
+        $html .= '<a class="synth-top-brand' . ($home ? ' is-current' : '') . '" href="' . synth_nav_e($uiBase . '/?section=home')
             . '" title="SYNTH Home"' . ($home ? ' aria-current="page"' : '') . '>'
             . '<img src="' . synth_nav_e($uiBase . '/images/synth-navbar.png') . '" alt="SYNTH Home" width="40" height="40">'
             . '<span class="synth-brand-wordmark" aria-hidden="true">SYNTH' . ($devBuild ? ' DEV' : '') . '</span></a>';
@@ -244,7 +244,7 @@ if (!function_exists('synth_nav')) {
         $html .= '<details class="synth-top-menu synth-top-all" data-synth-menu><summary class="synth-top-link">'
             . '<span aria-hidden="true">☰</span> Pages</summary><div class="synth-top-panel synth-top-panel-all">'
             . '<section class="synth-top-section"><p class="synth-top-section-head">SYNTH</p><ul><li>'
-            . synth_nav_render_top_item(['key' => 'home', 'icon' => '🏠', 'label' => 'Home', 'href' => '/home.php'], $home ? 'home' : null, $uiBase)
+            . synth_nav_render_top_item(['key' => 'home', 'icon' => '🏠', 'label' => 'Home', 'href' => '/?section=home'], $home ? 'home' : null, $uiBase)
             . '</li></ul></section>';
         foreach ($navigation['menus'] ?? [] as $menu) {
             $on = ($menu['key'] ?? null) === $menuKey;

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\PluginsDao;
 use Synth\Core\Entities\Base\AbstractPlugins;
 
 /** One row of core_plugins. */
@@ -17,5 +18,11 @@ final class Plugins extends AbstractPlugins
     public static function fromMapped(AbstractPlugins $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /** How many game plugins (mods) the game reported. */
+    public static function count(): int
+    {
+        return PluginsDao::current()->dashboardCount();
     }
 }
