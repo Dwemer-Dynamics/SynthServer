@@ -64,6 +64,7 @@ use Synth\Core\DbManager\Dao\MemoryBatchSummarySourceDao;
 use Synth\Core\DbManager\Dao\MemoryDao;
 use Synth\Core\DbManager\Dao\MemoryLogDao;
 use Synth\Core\DbManager\Dao\MemoryEditAuditDao;
+use Synth\Core\DbManager\Dao\McpAccessPolicyDao;
 use Synth\Core\DbManager\Dao\MemorySummaryDao;
 use Synth\Core\DbManager\Dao\MemorySummaryRevisionDao;
 use Synth\Core\DbManager\Dao\MiddletermControlRevisionDao;
@@ -189,6 +190,7 @@ final class Database
         MemoryBatchSummarySourceDao::class,
         MemoryBatchDao::class,
         MemoryEditAuditDao::class,
+        McpAccessPolicyDao::class,
         MemorySummaryDao::class,
         MemorySummaryRevisionDao::class,
         MiddletermControlRevisionDao::class,
