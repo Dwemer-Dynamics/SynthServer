@@ -61,6 +61,12 @@ if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-conse
     return;
 }
 
+// An NPC's private thought on one Event Log line (managers/PrivateThoughts): loopback-only GET, answers its own gates.
+if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/private-thought.php';
+    return;
+}
+
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {
     require __DIR__ . '/v1/editing/index.php';
     return;

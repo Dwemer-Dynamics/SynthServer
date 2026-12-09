@@ -28,6 +28,8 @@ class OpenRouterJsonDriver
     protected $_fid;
     protected $_buffer;
     protected $_stopProc;
+    // The first finish reason the provider reported in this stream, for managers/PrivateThoughts.
+    protected $_privateFinishReason;
     public $_extractedbuffer;
     protected $_rawbuffer;
     protected $_forcedClose=false;
@@ -393,6 +395,7 @@ class OpenRouterJsonDriver
     {
 
         $this->init_connector($customParms);
+        $this->_privateFinishReason=null;
         // Timeout state belongs to this stream, including reused PHP workers.
         \Synth\Bootstrap::set('patch_openrouter_timeout', time());
 
@@ -927,7 +930,7 @@ class OpenRouterJsonDriver
 
         \Synth\Bootstrap::setAt('DEBUG_DATA', "full", ($data));
 
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         $headers = array(
             'Content-Type: application/json',
@@ -1069,7 +1072,7 @@ class OpenRouterJsonDriver
             $line = synth_provider_line($this->primary_handler);
         }
         
-        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", $line, FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/debugStream.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::streamChunk((string)$line), FILE_APPEND);
         $this->_rawbuffer.=$line;
         
         // Check for error response
@@ -1086,6 +1089,9 @@ class OpenRouterJsonDriver
         }
         
         $data=json_decode(substr($line, 6), true);
+        if ($this->_privateFinishReason === null && isset($data["choices"][0]["finish_reason"]) && is_string($data["choices"][0]["finish_reason"])) {
+            $this->_privateFinishReason = $data["choices"][0]["finish_reason"];
+        }
 
         if ($this->_is_reasoning)
             $buffer_preamble=4096; // some reasoning models output CoT part before JSON
@@ -1101,7 +1107,7 @@ class OpenRouterJsonDriver
                 \Synth\Bootstrap::set('SYNTH_LLM_RAW_TEXT', $this->_buffer);
                 // Check to see if we've received something that looks like it starts with a JSON object
                 if (strlen($this->_buffer)>$buffer_preamble && strpos($this->_buffer, '{') === false) { 
-                    Logger::error("{$this->name} Error decoding JSON from LLM {$this->_model} output: can't find JSON start mark after reading {$buffer_preamble} characters. LLM didn't output proper JSON object or there is a long non-JSON preamble. url:{$this->_url} buffer:{$this->_buffer} ");
+                    Logger::error("{$this->name} Error decoding JSON from LLM {$this->_model} output: can't find JSON start mark after reading {$buffer_preamble} characters. LLM didn't output proper JSON object or there is a long non-JSON preamble. url:{$this->_url} buffer:".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$this->_buffer)." ");
                     return -1;
                 }
 
@@ -1167,6 +1173,12 @@ class OpenRouterJsonDriver
     }
 
     // Method to close the data processing operation
+    /** The first finish reason the provider reported for this call ("stop", "length", ...), or null when it sent none. */
+    public function privateFinishReason(): ?string
+    {
+        return is_string($this->_privateFinishReason) ? $this->_privateFinishReason : null;
+    }
+
     public function close($callName='')
     {
         if (($this->primary_handler instanceof SynthProviderStream || is_resource($this->primary_handler))) {
@@ -1211,7 +1223,7 @@ class OpenRouterJsonDriver
                 }
         }
         // Write the buffer to the log file without timestamp separators
-        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", $this->_buffer . "\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log", \Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile((string)$this->_buffer) . "\n", FILE_APPEND);
         file_put_contents(dirname(__DIR__, 3) . "/log/output_from_llm.log","\n== ".date(DATE_ATOM)." END\n\n", FILE_APPEND);
         return $this->_buffer;
     }
@@ -1503,7 +1515,7 @@ class OpenRouterJsonDriver
 
         $context = stream_context_create($options);
         
-        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".var_export($data,true)."\n=\n", FILE_APPEND);
+        file_put_contents(dirname(__DIR__, 3) . "/log/context_sent_to_llm_fast.log",date(DATE_ATOM)."\n=\n".\Synth\Drivers\Llm\Logging\PrivateReplyAudit::forFile(var_export($data,true))."\n=\n", FILE_APPEND);
 
         try {
             if (PHP_SAPI === 'cli' && getenv('PHPUNIT_TEST') && \Synth\Bootstrap::has('mockConnectorSend')) {
