@@ -1,10 +1,16 @@
 # Memory workers
 
-- `MemoryWorker`: the registered `memory` worker; launches `service/memory_dispatch.php`.
-- `MiddleTermWorker`: the registered `middleterm` worker; runs the manager task `middleterm`.
-- `MemoryRunner`: the memory work itself. `dispatch()` runs one native memory dispatch pass; `runJob()` runs one
-  persisted job (`service/memory_worker.php <job-id>`). Both service scripts are thin hooks.
+- `MiddleTermWorker`: the registered `middleterm` worker. Each unit is one `synth_middleterm_dispatch()` call, run in
+  the worker process; after the units it launches `service/task_dispatch.php middleterm-legacy` once for the legacy
+  store's half (legacy narratives and `core_memory` compaction).
+- `MemoryWorker`: the former name `memory`, now `memory-context` ([`../MemoryContext/`](../MemoryContext/)) under its old
+  name, in no lane.
+- `MemoryRunner`: one native memory dispatch pass (`service/memory_dispatch.php`) and one persisted job
+  (`service/memory_worker.php <job-id>`). Both service scripts are thin hooks.
 - `Native/`: memory job and dispatch (`synth_memory_worker`, `synth_memory_dispatch`), diary jobs
   (`synth_diary_jobs`), middle-term jobs (`synth_middleterm_jobs`), and the legacy middle-term task
   (`middleterm_task.php`, `middleterm_generate.php`, formerly `service/processors/middleterm/`).
   Recall, ranking, diary state and middle-term policy are in `managers/MemoryManager/Native/`.
+
+The other steps of the memory chain have their own folders: `MemoryContext/`, `MemorySources/`, `MemoryEmbedding/`
+and `WaitDiary/`.

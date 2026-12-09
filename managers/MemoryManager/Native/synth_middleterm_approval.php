@@ -177,3 +177,18 @@ function synth_middleterm_regeneration_status($db,array $event,int $actorId,int 
                 (intval($row['job_attempts'])>0?'retrying':'pending')));
     return $status;
 }
+
+// Read-only review of one saved narrative's regeneration plan for the memory admin (MemorySync), through the same saved
+// scope check as approval: the result's plan_sha256 and target control_revision are what a later approval must repeat.
+function synth_middleterm_regeneration_preview($db,array $input): array
+{
+    $scope=synth_middleterm_scope_input(['operation'=>'detail']+$input);
+    return $db->withManagementTransaction(static function($connection) use($db,$scope) {
+        $row=synth_middleterm_dao(static fn()=>\Synth\Core\DbManager\Dao\RuntimeContextDao::current($db)->approvalScope($scope['session_id'],
+            $scope['generation'],$scope['context_sequence'],$scope['actor_identity_id']),'Unable to read regeneration approval scope.');
+        if (!$row) throw new OutOfBoundsException('Regeneration approval scope or actor is unavailable.');
+        $event=['protocol_version'=>2,'session_id'=>$row['session_id'],'generation'=>intval($row['generation']),
+            'context_sequence'=>intval($row['snapshot_sequence']),'runtime_variant'=>$row['runtime_variant']];
+        return synth_middleterm_regeneration_plan($db,$event,intval($scope['actor_identity_id']),intval($scope['narrative_id']));
+    });
+}

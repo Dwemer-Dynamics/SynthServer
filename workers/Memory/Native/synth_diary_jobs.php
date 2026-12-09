@@ -31,7 +31,7 @@ function synth_diary_admit_request($db): string
         if ($event['payload']['include_player']) {
             if (synth_diary_enqueue_character($db,null,'player')===null) ++$disabled;else ++$queued;
         }
-        $disabledReason=$event['payload']['reason']!=='manual' ? 'no existing profile, role policy, cooldown, pending result or no diary connector'
+        $disabledReason=$event['payload']['reason']!=='manual' ? 'no existing profile, role policy, cooldown, pending result, no diary connector or no consent'
             : ($event['payload']['include_player'] ? 'role setting or no diary connector' : 'no diary connector');
         $body=synth_protocol_encode_ack($queued ? 'diary_queued' : 'diary_disabled',
             ['detail'=>"Queued: $queued; disabled ($disabledReason): $disabled. Generation runs in the background."]);
@@ -75,6 +75,12 @@ function synth_diary_prepare_npc($db, array $identity): ?int
             static fn(int $id)=>\Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->driverAndMaxTokens($id),
             static fn()=>null,intval(LLMRandomizer::getConnectorIdForField($profile,'diary_connector_id')));
         if ($settings===null) return null;
+        // An automatic (wait or sleep) NPC diary needs the player's standing consent for this exact destination; without it
+        // nothing is frozen, queued or sent (no_consent). Manual diaries need none (managers/Diary/DiaryConsent).
+        if (!\Synth\Managers\Diary\DiaryConsent::holds(intval($npc['id'] ?? 0),$event['payload']['reason'],$settings['connector_id'])) {
+            Logger::info('[diary] Automatic NPC diary skipped: no_consent.');
+            return null;
+        }
         return synth_diary_capture_npc($db,$identity,$settings['prompt'],$settings['connector_id'],
             $settings['max_tokens'],$settings['history_limit'],$settings['prompt_head'],$automation);
     },2000);
@@ -242,12 +248,25 @@ function synth_diary_run_job($db, int $jobId, ?callable $generate=null, ?callabl
             $binding=$input['diary_role']!=='npc' ? synth_diary_player_owned_binding($db,$event,$input['diary_role'])
                 : synth_diary_npc_binding($db,$event,$input['binding']['identity']);
             if (synth_protocol_canonical_json($binding)!==synth_protocol_canonical_json($input['binding'])) throw new LogicException('Diary job binding changed.');
-            synth_diary_lock_binding($db,$binding);
+            $locked=synth_diary_lock_binding($db,$binding);
             $jobs=\Synth\Core\DbManager\Dao\WorkerJobDao::current($db);
             if (!$jobs->lockAdvisoryKey('synth.diary.actor:'.$job['actor_identity_id'])) throw new RuntimeException('Unable to lock diary actor.');
-            return synth_diary_dao(static fn()=>$jobs->claimDiary($jobId,bin2hex(random_bytes(16))),'Unable to claim diary job.');
+            // Consent can be revoked, or spent by a destination change, after admission: checked again before any provider call.
+            $consented=$input['diary_role']!=='npc' || \Synth\Managers\Diary\DiaryConsent::holds(intval($locked['id'] ?? 0),
+                strval($input['owner']['payload']['reason'] ?? 'manual'),synth_diary_input_connector($input)['id'] ?? null);
+            $claimed=synth_diary_dao(static fn()=>$jobs->claimDiary($jobId,bin2hex(random_bytes(16))),'Unable to claim diary job.');
+            return $claimed ? ['token'=>$claimed,'consented'=>$consented] : null;
         },2000);
         if (!$token) return false;
+        if (!$token['consented']) {
+            // Close the job without a provider call or a diary row.
+            $db->withNativeRequestLock(static function($connection) use($db,$jobId,$token) {
+                if (!\Synth\Core\DbManager\Dao\WorkerJobDao::current($db)->failDiaryAttempt($jobId,$token['token'],true,'no_consent')) throw new RuntimeException('Unable to retain diary refusal.');
+            },2000);
+            Logger::info('[diary] Automatic NPC diary job closed: no_consent.');
+            return false;
+        }
+        $token=$token['token'];
         \Synth\Bootstrap::set('SYNTH_DIARY_JOB_LEASE', ['id'=>$jobId,'token'=>$token]);
         try {
             $checkpoints=\Synth\Core\DbManager\Dao\DiaryJobResultDao::current($db);
@@ -264,8 +283,8 @@ function synth_diary_run_job($db, int $jobId, ?callable $generate=null, ?callabl
             $vector=$checkpoints->embeddingState($jobId);
             if (!$vector || $vector['valid']!=='t') throw new LogicException('Diary embedding checkpoint invalid.');
             if ($vector['embedding_attempted']!=='t') {
-                $embedding=synth_memory_optional_embedding($value['content'],
-                    $embed ?? ($generate===null ? 'synth_memory_fetch_embedding' : null));
+                // Without an explicit embedder the diary is published without a vector; the memory-embedding worker adds it.
+                $embedding=synth_memory_optional_embedding($value['content'],$embed);
                 if ($embedding!==null) $embedding=synth_memory_vector_json($embedding);
                 $embeddingTextHash=$embedding===null ? null : hash('sha256',$value['content']);
                 $db->withNativeRequestLock(static function($connection) use($db,$jobId,$embedding,$embeddingTextHash) {

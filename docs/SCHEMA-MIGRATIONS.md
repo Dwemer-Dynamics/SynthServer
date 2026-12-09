@@ -248,9 +248,9 @@ The baseline, its manifest and every existing table stay as they are.
 | Id | Decision |
 |---|---|
 | D1 | Conventions apply to new work only. Existing `core_*` and other legacy names stay; nothing is renamed. **Amended for API keys by D5**: the connectors' `api_badge_id` is renamed `local_api_key_id` and `api_key_id` is added. |
-| D2 | New tables are named `synth_meta.<domain>_<noun>` (for example `synth_meta.snapshot_versions`). |
+| D2 | New tables follow the CHIM 4 (chevo) layout: `public.core_<domain>_<noun>` (for example `public.core_memory_edit_audit`, `public.core_extension_store`). `synth_meta` holds only the migration ledger and other schema metadata. **Replaces the earlier `synth_meta.<domain>_<noun>` rule** (owner decision 2026-11-17: SYNTH aligns to chevo's ORM entities and `core_*` names). |
 | D3 | The manifest has one entry per migration (`migrations/schema-manifest.json`), never a combined entry. |
-| D4 | The ORM pilot (`GeneralSetting`, see [DOCTRINE-SETTINGS-PILOT.md](DOCTRINE-SETTINGS-PILOT.md)) is frozen. No new ORM entities; new persistence code uses DBAL repositories. |
+| D4 | Every new table gets a read-only Doctrine mapping in `core/entities/base/Abstract<Name>.php`, a system class in `core/entities/system/<Name>.php` and a DAO in `core/dbmanager/dao/<Name>Dao.php` registered in `Database::DAOS` (see [tools/schema/README.md](../tools/schema/README.md)). New code calls the system class, never the DAO directly; writes stay in DAO statements, so Doctrine never flushes. **Replaces the earlier frozen-pilot rule** ("no new ORM entities; DBAL repositories"). |
 | D5 | API keys are global by default (the shared `dwemer` database's `api_keys` table, the CHIM 4 server's store) with SYNTH-only keys in `synth.core_api_badge`; a connector names one key in one store through `api_key_id` (uuid) or `local_api_key_id` (integer), or none for the provider's global key. See [Shared API keys](#shared-api-keys). **Supersedes the earlier "no shared `api_keys` yet".** |
 | D6 | The first schema migration is the shared API key cutover (D5). Snapshot version metadata (see the paused snapshots under [Limits](#limits)) follows. |
 
@@ -265,7 +265,7 @@ then the first migration, which is the shared API key cutover (D5, draft pull re
 2. Which PostgreSQL major the manifest should target. The baseline structure was generated on PostgreSQL 15; SYNTH
    is validated on 17 by local disposable-cluster checks only (no hosted CI pass exists). The drift check reports the server major and does not refuse
    another one. ChimServer keeps one manifest per reviewed major; SYNTH has one.
-3. Acceptance of D2 (`synth_meta.<domain>_<noun>`). Until it is accepted, no new table should be created.
+3. Resolved: D2 now follows chevo's `public.core_*` names (see the table above).
 
 ## Shared API keys
 

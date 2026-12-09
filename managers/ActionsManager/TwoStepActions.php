@@ -16,8 +16,16 @@ declare(strict_types=1);
 
 namespace Synth\Managers\ActionsManager;
 
+use Synth\Drivers\Llm\Logging\DatabaseLlmRequestRecorder;
+use Synth\Managers\DecisionManager\ChoiceQuestion;
+use Synth\Managers\DecisionManager\ChoiceResult;
+use Synth\Managers\DecisionManager\TypedChoice;
+
 final class TwoStepActions
 {
+    /** The decision purpose; its request-log rows are decision.action.two_step. */
+    public const PURPOSE = 'action.two_step';
+
     /** Largest completion the second call may produce. */
     private const MAX_TOKENS = 128;
     /** Longest answer text that is parsed. */
@@ -284,29 +292,64 @@ final class TwoStepActions
      */
     public static function completeWith(array $connector, \Closure $config, array $messages): string
     {
-        require_once dirname(__DIR__, 2) . '/core/contracts/dialogue.php';
-        $assertActive = static function (): void {
-            \synth_protocol_assert_request_active();
-        };
-        $driver = new \Synth\Drivers\Llm\LlmWrapper([new \Synth\Drivers\Llm\PlayerRewriteDriver(
-            $assertActive,
-            static fn (array $row): array => [
-                'max_tokens' => self::MAX_TOKENS,
-                'temperature' => 0.0,
-            ] + $config($row),
-            65536,
-            null,
-            self::budgetMs() / 1000
-        )]);
-        if (!$driver->supports($connector)) {
-            throw new \DomainException('provider_unsupported');
-        }
-        $text = '';
-        $driver->stream($connector, $messages, static function (string $chunk) use (&$text): void {
-            $text .= $chunk;
-        });
+        return TypedChoice::chatCompletion($connector, $config, $messages, self::budgetMs(), self::MAX_TOKENS, self::PURPOSE);
+    }
 
-        return $text;
+    /**
+     * Reads which catalogue action an answer names, without its arguments: an offered code, NONE for "none" or Talk,
+     * and null for anything else. The same strict reading as parse(), so both steps agree on one answer.
+     *
+     * @param array<string, array<string, mixed>> $catalog From catalog().
+     */
+    public static function pickedCode(string $text, array $catalog): ?string
+    {
+        if (strlen($text) > self::MAX_ANSWER_BYTES) {
+            return null;
+        }
+        $text = trim($text);
+        if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/Ds', $text, $match) === 1) {
+            $text = $match[1];
+        }
+        $answer = json_decode($text, true);
+        if (!is_array($answer) || array_is_list($answer) || !is_string($answer['action'] ?? null)) {
+            return null;
+        }
+        $code = trim($answer['action']);
+        if (isset($catalog[$code])) {
+            return $code;
+        }
+
+        return in_array($code, ['none', 'Talk'], true) ? ChoiceQuestion::NONE : null;
+    }
+
+    /**
+     * The closed choice of the first step: the negotiated catalogue codes plus none, asked with the existing prompt,
+     * read with pickedCode(), and no policy (no action) as the fallback.
+     *
+     * @param array<string, array<string, mixed>> $catalog From catalog().
+     * @param list<array{role: string, content: string}> $messages From messages().
+     */
+    public static function question(array $catalog, array $messages): ChoiceQuestion
+    {
+        $options = [];
+        foreach ($catalog as $code => $entry) {
+            $description = trim(preg_replace('/\R+/u', ' ', strval($entry['description'])) ?? '');
+            $options[] = ['id' => (string) $code, 'description' => $description === '' ? (string) $code : $description];
+        }
+
+        return new ChoiceQuestion(
+            purpose: self::PURPOSE,
+            instruction: 'Map what the NPC just agreed to do onto exactly one game action, or none.',
+            context: [],
+            options: $options,
+            fallback: ChoiceQuestion::NO_POLICY,
+            allowNone: true,
+            timeoutMs: self::budgetMs(),
+            maxOptions: ChoiceQuestion::EXTENDED_MAX_OPTIONS,
+            floorMode: ChoiceQuestion::FLOOR_NONE,
+            chatMessages: $messages,
+            readChatAnswer: static fn (string $text): ?string => self::pickedCode($text, $catalog),
+        );
     }
 
     /**
@@ -340,12 +383,29 @@ final class TwoStepActions
             }
             \synth_protocol_assert_request_active();
             $messages = self::messages($catalog, $state['utterance'], $reply, strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
-            $answer = ($complete ?? self::complete(...))($messages);
-            \synth_protocol_assert_request_active();
+            // Step one: the action code as a closed choice on the decision service's chat lane (one provider call).
+            $call = $complete ?? self::complete(...);
+            $result = (new TypedChoice(
+                complete: static function (array $prompt) use ($call): string {
+                    $answer = $call($prompt);
+                    \synth_protocol_assert_request_active();
+                    return is_string($answer) ? $answer : '';
+                },
+                recorder: new DatabaseLlmRequestRecorder(),
+                connectorId: intval(\Synth\Bootstrap::config('CORE_CONNECTOR_TWO_STEP') ?? 0) ?: null,
+            ))->choose(self::question($catalog, $messages));
             if ((hrtime(true) - $start) / 1000000 > $budget) {
                 throw new \RuntimeException('timeout');
             }
-            $picked = is_string($answer) ? self::parse($answer, $catalog) : null;
+            if (!$result->isFromModel() && $result->reason !== ChoiceResult::REASON_INVALID_ANSWER) {
+                throw new \RuntimeException($result->reason === ChoiceResult::REASON_TIMEOUT ? 'timeout' : strval($result->detail));
+            }
+            // Step two: the existing argument fill reads the same answer; it must agree on the code.
+            $picked = $result->chosen !== ChoiceQuestion::NONE && is_string($result->answer)
+                ? self::parse($result->answer, $catalog) : null;
+            if ($picked !== null && $picked['code'] !== $result->chosen) {
+                $picked = null;
+            }
             $reason = $picked === null ? 'none' : 'selected';
         } catch (\SYNTHProtocolCancelled $error) {
             throw $error;

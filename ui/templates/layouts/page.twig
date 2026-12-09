@@ -1,0 +1,40 @@
+{#
+  Page skeleton for a Slim/Twig dashboard page. A page extends this layout and fills its blocks:
+
+    {% extends 'layouts/page.twig' %}
+    {% set page = {class: 'about-style-page', title: 'Theme tokens', note: 'One line on what the page is for.'} %}
+    {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/about-style.css">{% endblock %}
+    {% block page_body %}…{% endblock %}
+
+  page:
+    class  the page's own scope class on the root.
+    title  the document title and the page's heading.
+    note   a one-line purpose under the heading; omit for none.
+
+  The theme tokens come from the legacy ui/css/synth-theme.css (synth_theme_href), never a copy. The navigation and
+  the shared page shell are not drawn yet (SYNTH Full Parity Plan, P08); this layout is the minimal document they will
+  wrap.
+#}
+{% set page = {class: '', title: 'SYNTH', note: null}|merge(page|default({})) %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ page.title }} - SYNTH{% endblock %}</title>
+    <link rel="stylesheet" href="{{ synth_theme_href }}">
+    {% block styles %}{% endblock %}
+</head>
+<body>
+<main class="synth-ui-page{{ page.class ? ' ' ~ page.class : '' }}">
+    {% block page_head %}
+    <header class="synth-ui-page-head">
+        <h1>{{ page.title }}</h1>
+        {% if page.note %}<p>{{ page.note }}</p>{% endif %}
+    </header>
+    {% endblock %}
+    {% block page_body %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

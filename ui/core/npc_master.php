@@ -2189,7 +2189,67 @@ document.addEventListener('DOMContentLoaded', () => {
  <input type="checkbox" id="middle_term_enabled" name="middle_term_enabled" value="1" <?= $mtmChecked ? "checked" : "" ?> data-profile-default="<?= $profileMtmEnabled ? '1' : '0' ?>"></label><small class="hint">Saves a list of recent events after every 10 memory summaries. Will be used for NPC context.<?= $mtmFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="individual_memory_enabled" class="label-with-toggle">Individual Memory Bank
  <input type="checkbox" id="individual_memory_enabled" name="individual_memory_enabled" value="1" <?= $imbChecked ? "checked" : "" ?> data-profile-default="0"></label><small class="hint">When enabled, this NPC will build and recall memories from their own scoped memory bank instead of global memory summaries.</small></div><div class="form-item"><label for="auto_diary_enabled" class="label-with-toggle">Auto Diary
  <input type="checkbox" id="auto_diary_enabled" name="auto_diary_enabled" value="1" <?= $adChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryEnabled ? '1' : '0' ?>"></label><small class="hint">Automatically generate diary entries for this NPC when they are nearby during sleep/wait events.<?= $adFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="auto_diary_wait_enabled" class="label-with-toggle">Auto Diary Wait
- <input type="checkbox" id="auto_diary_wait_enabled" name="auto_diary_wait_enabled" value="1" <?= $adWaitChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryWaitEnabled ? '1' : '0' ?>"></label><small class="hint">When Auto Diary is enabled, this controls whether diary entries are created during wait events. If disabled, auto diary will only trigger on sleep events.<?= $adWaitFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="salutation_after_a_while" class="label-with-toggle">Auto Greeting
+ <input type="checkbox" id="auto_diary_wait_enabled" name="auto_diary_wait_enabled" value="1" <?= $adWaitChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryWaitEnabled ? '1' : '0' ?>"></label><small class="hint">When Auto Diary is enabled, this controls whether diary entries are created during wait events. If disabled, auto diary will only trigger on sleep events.<?= $adWaitFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><?php if (!empty($editItem['id'])): ?><div class="form-item span-2" id="wait-diary-consent" data-npc-id="<?= intval($editItem['id']) ?>"><label>Diary consent</label><div class="wait-consent-row" data-scope="party_wait"><label class="label-with-toggle">After waiting <input type="checkbox" class="wait-consent-toggle" aria-label="Consent to automatic diaries after waiting" disabled></label><small class="hint wait-consent-preview">Loading...</small></div><div class="wait-consent-row" data-scope="nearby_sleep"><label class="label-with-toggle">After sleeping <input type="checkbox" class="wait-consent-toggle" aria-label="Consent to automatic diaries after sleeping" disabled></label><small class="hint wait-consent-preview">Loading...</small></div><small class="hint">Automatic diaries are written only with your consent for the connector shown, and only while the switches above allow them. Changing this NPC's name or profile, the profile's diary connector or that connector withdraws it. Saved at once; not part of Save.</small></div><script>
+(function () {
+ const box = document.getElementById('wait-diary-consent');
+ if (!box) {
+ return;
+ }
+ const url = <?= json_encode($webRoot . '/api/index.php/v1/diary/wait-consent', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+ const npcId = Number(box.dataset.npcId);
+ async function call(path, body) {
+ try {
+ const response = await fetch(url + path, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
+ headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Synth-Request': 'wait-consent'},
+ body: JSON.stringify(body)});
+ return await response.json();
+ } catch (error) {
+ return null;
+ }
+ }
+ function show(row, answer) {
+ const toggle = row.querySelector('.wait-consent-toggle');
+ const preview = row.querySelector('.wait-consent-preview');
+ if (!answer || !answer.ok) {
+ preview.textContent = (answer && answer.error) ? answer.error : 'Consent status unavailable.';
+ toggle.disabled = true;
+ return;
+ }
+ row.dataset.fingerprint = answer.consent_fingerprint || '';
+ toggle.checked = answer.granted === true;
+ toggle.disabled = !answer.connector;
+ if (!answer.connector) {
+ preview.textContent = 'No diary connector on this NPC\'s profile.';
+ return;
+ }
+ const c = answer.connector;
+ preview.textContent = 'Sends to ' + (c.label || ('connector ' + c.id)) + ' (' + [c.driver, c.model, c.host].filter(Boolean).join(', ')
+ + '). Fingerprint ' + String(answer.consent_fingerprint).slice(0, 12) + '...' + (answer.granted ? (answer.granted_via === 'upgrade' ? ' Kept on by the upgrade.' : ' Granted.') : ' Not granted.');
+ }
+ box.querySelectorAll('.wait-consent-row').forEach(function (row) {
+ const scope = row.dataset.scope;
+ call('', {npc_id: npcId, scope: scope}).then(function (answer) { show(row, answer); });
+ row.querySelector('.wait-consent-toggle').addEventListener('change', function (event) {
+ const body = {npc_id: npcId, scope: scope};
+ if (event.target.checked) {
+ body.consent = true;
+ body.consent_fingerprint = row.dataset.fingerprint;
+ }
+ event.target.disabled = true;
+ call(event.target.checked ? '/grant' : '/revoke', body).then(function (answer) {
+ if (answer && answer.ok) {
+ show(row, answer);
+ return;
+ }
+ call('', {npc_id: npcId, scope: scope}).then(function (fresh) {
+ show(row, fresh);
+ row.querySelector('.wait-consent-preview').textContent = ((answer && answer.error) ? answer.error + ' ' : '') + row.querySelector('.wait-consent-preview').textContent;
+ });
+ });
+ });
+ });
+})();
+</script><?php endif; ?><div class="form-item"><label for="salutation_after_a_while" class="label-with-toggle">Auto Greeting
 <input type="checkbox" id="salutation_after_a_while" name="salutation_after_a_while" value="1" <?= $salChecked ? "checked" : "" ?> data-profile-default="<?= $profileSalEnabled ? '1' : '0' ?>"></label><small class="hint">NPC will automatically greet you after you have been away for a while.</small></div><div class="form-item span-2"><label for="prompt_head">Prompt Head Override</label><textarea id="prompt_head" name="prompt_head" placeholder="High-level system instructions injected before the core."><?= htmlspecialchars($editItem["prompt_head"] ?? "") ?></textarea><small class="hint">System preamble inserted before other sections. Do not worry if it is empty, as will pull from global settings prompt head.</small></div><div class="form-item span-2"><label for="core">Short description</label><textarea id="core" name="core" placeholder="Unchanging rules, boundaries, and core identity."><?= htmlspecialchars($editItem["core"] ?? "") ?></textarea><small class="hint">Core NPC description. 1-2 sentences describing the character.</small></div><div class="form-item span-2"><label for="npc_static_bio">Background</label><textarea id="npc_static_bio" name="npc_static_bio" placeholder="Fixed background, history, and facts."><?= htmlspecialchars($editItem["npc_static_bio"] ?? "") ?></textarea><small class="hint">Historical facts and background information.</small></div><div class="form-item span-2"><label for="appearance">Appearance</label><textarea id="appearance" name="appearance" placeholder="Physical appearance."><?= htmlspecialchars($editItem["appearance"] ?? "") ?></textarea><small class="hint">Physical appearance. Keep it limited to character cosmetics, not equipment.</small></div><div class="dynamic-profile-section span-2"><div class="form-item"><label for="personality">Personality</label><textarea id="personality" name="personality" placeholder="Personality traits and speaking characteristics."><?= htmlspecialchars($editItem["personality"] ?? "") ?></textarea><small class="hint">Traits and quirks that guide tone and behavior.</small></div><div class="form-item"><label for="occupation">Occupation</label><textarea id="occupation" name="occupation" placeholder="Role, job, affiliations."><?= htmlspecialchars($editItem["occupation"] ?? "") ?></textarea><small class="hint">Primary role or job. Include relevant guilds or factions.</small></div><div class="form-item"><label for="skills">Expertise</label><textarea id="skills" name="skills" placeholder="Strengths, abilities, and specialties."><?= htmlspecialchars($editItem["skills"] ?? "") ?></textarea><small class="hint">Included in Background. Live SPECIAL values come from the current game snapshot.</small></div><div class="form-item"><label for="speechstyle">Speech Style</label><textarea id="speechstyle" name="speechstyle" placeholder="Dialect, cadence, verbal tics."><?= htmlspecialchars($editItem["speechstyle"] ?? "") ?></textarea><small class="hint">How the NPC speaks their dialogue.</small></div><div class="form-item"><label for="goals">Goals</label><textarea id="goals" name="goals" placeholder="Short and long-term objectives."><?= htmlspecialchars($editItem["goals"] ?? "") ?></textarea><small class="hint">Motivations and goals for the NPC.</small></div><div class="form-item span-2"><label for="emote_moods">Emote Moods Override</label><textarea id="emote_moods" name="emote_moods" placeholder="Allowed mood/emote set (comma-separated)."><?= htmlspecialchars($editItem["emote_moods"] ?? "") ?></textarea><small class="hint">Whitelist of mood/emote cues the NPC may use (e.g., calm, angry, playful). <strong>Overrides</strong> the global EMOTEMOODS setting. Leave empty to use global default.</small></div><?php
  include($enginePath . "ext" . DIRECTORY_SEPARATOR . "relationship_system" . DIRECTORY_SEPARATOR . "relationship_editor.php");
  $mtmLatest = '';
