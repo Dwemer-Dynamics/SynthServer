@@ -36,10 +36,15 @@ if ($LASTEXITCODE -ne 0 -or $vendorStage -notmatch '^/tmp/synthserver-vendor\.[A
     throw "Failed to create the dependency staging directory; nothing was deployed."
 }
 try {
-    & wsl.exe -d $Distro -- sudo install -m 0644 -o nobody -g nogroup `
-        "$sourceLinux/composer.json" "$sourceLinux/composer.lock" "$vendorStage/"
+    # composer.json classmaps application folders, so Composer runs in a copy of the source tree without secrets,
+    # Git metadata or existing vendor trees.
+    & wsl.exe -d $Distro -- sudo rsync -a --chmod=D0700,F0600 --exclude=.git --exclude=/vendor/ --exclude=unittests/vendor/ `
+        --exclude=.env --exclude='.env.*' --exclude=conf/conf.php --include=/conf/conf_loader.php `
+        --exclude='/conf/conf_*.php' "$sourceLinux/" "$vendorStage/"
+    if ($LASTEXITCODE -ne 0) { throw "Failed to copy the checkout into the dependency staging directory; nothing was deployed." }
+    & wsl.exe -d $Distro -- sudo test -f "$vendorStage/composer.json" -a -f "$vendorStage/composer.lock"
     if ($LASTEXITCODE -ne 0) { throw "composer.json or composer.lock is missing from the checkout; nothing was deployed." }
-    & wsl.exe -d $Distro -- sudo chown nobody:nogroup $vendorStage
+    & wsl.exe -d $Distro -- sudo chown -R nobody:nogroup $vendorStage
     if ($LASTEXITCODE -ne 0) { throw "Failed to prepare the dependency staging directory; nothing was deployed." }
     $composer = @('sudo', '-u', 'nobody', 'env', "COMPOSER_HOME=$vendorStage/.composer",
         "COMPOSER_CACHE_DIR=$vendorStage/.cache", 'composer', "--working-dir=$vendorStage")
