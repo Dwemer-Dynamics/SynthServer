@@ -78,6 +78,10 @@ workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
 old connector and key pages themselves stay reachable until the cutover (R13).
 
+World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
+`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
+Editor, which stays the place that changes an action's text and activation, so nothing redirects.
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

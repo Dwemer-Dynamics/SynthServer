@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\ContextEventDao;
 use Synth\Core\Entities\Base\AbstractContextEvent;
 
 /** One row of core_context_event. */
@@ -17,5 +18,11 @@ final class ContextEvent extends AbstractContextEvent
     public static function fromMapped(AbstractContextEvent $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /** The newest game timestamp the event log holds (the game clock as the server last saw it), or null. */
+    public static function latestGamets(): ?int
+    {
+        return ContextEventDao::current()->maxGamets();
     }
 }

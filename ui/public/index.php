@@ -156,6 +156,8 @@ $configurationPages = [
     'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
     'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
     'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    // P42: the read-only Action Catalog over the action registry (managers/ActionsManager/ActionCatalog).
+    'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
 ];
 $sectionPages = [
     'home' => [],

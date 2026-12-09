@@ -81,6 +81,12 @@ if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1)
     return;
 }
 
+// The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
+if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+    require __DIR__ . '/v1/editing/action-catalog.php';
+    return;
+}
+
 if ($route === 'edit' || str_starts_with($route, 'edit/')) {
     require __DIR__ . '/v1/editing/index.php';
     return;

@@ -52,6 +52,7 @@ $navigation['hub'] = [
         ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/core/config_hub.php?tab=worldknowledge', 'page' => 'worldknowledge_upload.php'],
         ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/core/config_hub.php?tab=items', 'page' => 'description_upload.php'],
         ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/core/config_hub.php?tab=actions', 'page' => 'function_editor.php'],
+        ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
         ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/core/config_hub.php?tab=prompts', 'page' => 'prompts_manager.php'],
         ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
         ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
@@ -139,7 +140,7 @@ $navigation['synth'] = [
         $pick('hub', ['npcbio'])
     )],
     ['key' => 'places-lore', 'menu' => 'world', 'label' => 'Places & Lore', 'items' => $pick('hub',
-        ['worldknowledge', 'items', 'actions'])],
+        ['worldknowledge', 'items', 'actions', 'actioncatalog'])],
     ['key' => 'settings', 'menu' => 'settings', 'label' => 'Settings', 'items' => array_merge(
         $pick('settings', ['globals']),
         $pick('hub', ['prompts', 'serverplugins', 'extensions'])
