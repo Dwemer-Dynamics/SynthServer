@@ -141,7 +141,8 @@ function synth_jev_action_request(array $event, ?string $transcript, array $acto
         if (!is_string($code) || !isset(synthCanonicalActionCodeSet()[$code])
             || !in_array($code, \Synth\Bootstrap::config('ENABLED_FUNCTIONS') ?? [], true)
             || !in_array(synthActionCapabilityForCode($code), $event['capabilities'], true)
-            || !synthActionCodeIsNegotiated($code)) continue;
+            || !synthActionCodeIsNegotiated($code)
+            || !\Synth\Managers\ActionsManager\ActionResolver::offerable($code, $event, $event['capabilities'])) continue;
         $description = synthGetPromptActionDescription($code, $definition['description'] ?? '');
         $criteria[$code] = mb_strcut($description, 0, 240, 'UTF-8');
     }
@@ -185,12 +186,12 @@ function synth_jev_action_answer(array $reply, array $criteria, float $threshold
 function synth_jev_action_question(array $body, int $budget, float $threshold): ChoiceQuestion
 {
     $question = $body['questions']['action'];
-    $options = [];
-    foreach ($question['criteria'] as $code=>$description) {
-        if ($code === 'abstain') continue;
-        // An option needs a one-line description; an action without one is named by its code.
-        $description = trim(preg_replace('/\R+/u', ' ', strval($description)) ?? '');
-        $options[] = ['id'=>strval($code), 'description'=>$description === '' ? strval($code) : $description];
+    // Declared actions come from the action registry's option list; Talk is Jev's own conversation option.
+    $actions = array_diff_key($question['criteria'], ['abstain'=>true, 'Talk'=>true]);
+    $options = \Synth\Managers\ActionsManager\ActionResolver::options($actions);
+    if (isset($question['criteria']['Talk'])) {
+        $talk = trim(preg_replace('/\R+/u', ' ', strval($question['criteria']['Talk'])) ?? '');
+        $options[] = ['id'=>'Talk', 'description'=>$talk === '' ? 'Talk' : $talk];
     }
     return new ChoiceQuestion(
         purpose: SYNTH_JEV_ACTION_PURPOSE,
