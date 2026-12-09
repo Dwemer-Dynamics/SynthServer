@@ -760,7 +760,7 @@ final class NativeMemoryRecoveryTest extends DatabaseTestCase
                 .'synth_memory_process_job($GLOBALS["db"],'.$this->jobId.',static function(){'
                 .'file_put_contents('.var_export($marker,true).',"generated\n",FILE_APPEND);return "Accepted process summary.";},'
                 .'static function(){exit(23);});exit(24);';
-            $process=proc_open([PHP_BINARY,'-r',$script],[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+            $process=proc_open([PHP_BINARY,'-r',$script],[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
             $this->assertIsResource($process);
             stream_get_contents($pipes[1]);stream_get_contents($pipes[2]);
             fclose($pipes[1]);fclose($pipes[2]);

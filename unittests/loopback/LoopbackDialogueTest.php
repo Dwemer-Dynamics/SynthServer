@@ -107,7 +107,7 @@ final class LoopbackDialogueTest extends DatabaseTestCase
         $this->assertNotFalse($this->connection);
         $this->log=tempnam(sys_get_temp_dir(),'synth-loopback-http-');
         $this->llmDir=sys_get_temp_dir().'/synth-loopback-llm-'.bin2hex(random_bytes(6));mkdir($this->llmDir,0700);
-        $environment=getenv();unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
         $llm=$this->startServer(dirname(__DIR__).'/fixtures/loopback_llm_router.php',$environment+['SYNTH_LOOPBACK_LLM_DIR'=>$this->llmDir]);
         // The profile worker's fast_request expects one non-streamed chat.completion: "<prefix> <field>." per call.
         file_put_contents($this->llmDir.'/profile_router.php',<<<'PHP'

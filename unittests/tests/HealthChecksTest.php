@@ -158,7 +158,7 @@ STUB);
         $socket = stream_socket_server('tcp://127.0.0.1:0');
         $port = (int)substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
         fclose($socket);
-        $process = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $root);
+        $process = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $root, synthTestDatabaseEnvironment());
         try {
             for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
                 usleep(100000);

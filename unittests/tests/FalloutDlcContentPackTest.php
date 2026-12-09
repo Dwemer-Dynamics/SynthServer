@@ -60,7 +60,7 @@ final class FalloutDlcContentPackTest extends DatabaseTestCase
             .'synthRuntimeApplySchemaMigrations($root);'
             .'exit(synthRuntimeNeedsDbUpdates()?1:0);';
         $process=proc_open([PHP_BINARY,'-r',$bootstrap],
-            [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+            [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
         self::assertIsResource($process);
         fclose($pipes[0]);
         $output=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);

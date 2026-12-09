@@ -46,7 +46,7 @@ final class NotifyWakeInitTest extends DatabaseTestCase
         $autoload=dirname(__DIR__,2).'/vendor/autoload.php';
         if(!is_file($autoload))$this->markTestSkipped('vendor/autoload.php is required to run bin/notify-server.php');
         $this->notify=proc_open([PHP_BINARY,dirname(__DIR__,2).'/bin/notify-server.php','--port='.$this->wsPort,'--internal-port='.$this->internalPort],
-            [1=>['pipe','w'],2=>['pipe','w']],$pipes);
+            [1=>['pipe','w'],2=>['pipe','w']],$pipes,null,synthTestDatabaseEnvironment());
         $this->assertIsResource($this->notify);
         for($i=0;$i<100;++$i){$probe=@stream_socket_client('tcp://127.0.0.1:'.$this->internalPort,$errno,$error,0.05);if($probe){fclose($probe);return;}usleep(50000);}
         $this->fail('The notification channel did not start');

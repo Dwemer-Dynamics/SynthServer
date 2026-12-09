@@ -379,7 +379,7 @@ final class MessageQueueTest extends DatabaseTestCase
         $internalPort = $this->freePort();
         putenv('SYNTH_NOTIFY_INTERNAL_PORT=' . $internalPort);
         $this->notify = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/bin/notify-server.php', '--port=' . $webSocketPort, '--internal-port=' . $internalPort],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, synthTestDatabaseEnvironment());
         $this->assertIsResource($this->notify);
         for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $internalPort); $i++) {
             usleep(50000);
