@@ -120,6 +120,9 @@
     },
     "reading_events": {
       "type": "boolean"
+    },
+    "player_confirm": {
+      "type": "boolean"
     }
   }
 }

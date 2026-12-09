@@ -105,19 +105,33 @@ function synth_protocol_validate_action_result($value, string $field, int $versi
     }
     $transfer = ($value['schema'] ?? '') === 'synth.action.transfer-result.v2';
     $observed = $transfer || ($value['schema'] ?? '') === 'synth.action.result.v2';
-    synth_protocol_expect_exact_keys(
-        $value,
-        $transfer ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory', 'recipient_inventory']
-            : ($observed ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory']
-            : ['schema', 'action_id', 'idempotency_key', 'status', 'detail']),
-        [],
-        $field
-    );
+    // A player-confirmed action's result always carries the receipt; the v2 results may carry one.
+    $confirm = $version === 2 && ($value['schema'] ?? '') === 'synth.action.confirm-result.v2';
+    if ($confirm) {
+        synth_protocol_expect_exact_keys($value, ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'receipt'], [], $field);
+    } else {
+        synth_protocol_expect_exact_keys(
+            $value,
+            $transfer ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory', 'recipient_inventory']
+                : ($observed ? ['schema', 'action_id', 'idempotency_key', 'status', 'detail', 'inventory']
+                : ['schema', 'action_id', 'idempotency_key', 'status', 'detail']),
+            $observed && $version === 2 ? ['receipt'] : [],
+            $field
+        );
+    }
+    if (array_key_exists('receipt', $value)) {
+        try {
+            $value['receipt'] = \Synth\Managers\ActionsManager\ActionReceipt::validate($value['receipt']);
+        } catch (InvalidArgumentException) {
+            synth_protocol_fail('invalid_action_receipt', 422, [['field' => $field.'.receipt', 'issue' => 'invalid']]);
+        }
+        if ($value['receipt']['reason'] === null) unset($value['receipt']['reason']);
+    }
     $statuses = [
         'succeeded', 'rejected', 'unavailable', 'timed_out', 'cancelled', 'failed',
         'unsupported_without_esp', 'unsupported_runtime',
     ];
-    $valid = ($value['schema'] === 'synth.action.result.v1' || ($version === 2 && $observed))
+    $valid = ($value['schema'] === 'synth.action.result.v1' || ($version === 2 && ($observed || $confirm)))
         && synth_protocol_valid_id($value['action_id'])
         && synth_protocol_valid_id($value['idempotency_key'])
         && in_array($value['status'], $statuses, true)
@@ -1065,6 +1079,13 @@ function synth_protocol_validate_event(array $event): array
     if (isset($seen['action.trade_confirmation']) && ($version!==2 || $event['runtime_variant']!=='flat'
         || !isset($seen['action.barter'],$seen['action.player_caps_inventory'],$seen['action.give_item_to'],$seen['action.transfer_inventory'],
             $seen['action.inventory_observation'],$seen['dialogue.turn_ownership']))) synth_protocol_fail('invalid_trade_capability',422);
+    // The game asks the player before a narrator cheat action and answers with a receipt (managers/ActionsManager).
+    if (isset($seen['action.player_confirm']) && ($version!==2 || $event['runtime_variant']!=='flat'
+        || !isset($seen['dialogue.turn_ownership']))) synth_protocol_fail('invalid_player_confirm_capability',422);
+    if ($event['type'] === 'action_result' && ($event['payload']['result']['schema'] ?? '') === 'synth.action.confirm-result.v2'
+        && ($version !== 2 || $event['runtime_variant'] !== 'flat' || intval($event['context_sequence'] ?? 0) < 1
+            || !isset($seen['action.player_confirm'], $seen['dialogue.turn_ownership'])))
+        synth_protocol_fail('invalid_player_confirm_capability', 422);
     if ((isset($seen['social.tasks.v1']) || in_array($event['type'],['social_task_request','social_task_progress'],true)) && !synth_social_supported($event))
         synth_protocol_fail('invalid_social_capability',422);
     if ($event['type'] === 'location_catalog' && !\Synth\Managers\LocationManager\LocationCatalog::isSupported($event))
