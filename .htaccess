@@ -29,8 +29,8 @@ RewriteRule ^api/v1(?:/.*)?$ api/index.php [L,QSA]
 RewriteRule ^api/index\.php(?:/v1(?:/.*)?)?$ - [L]
 
 # Dashboard pages and endpoints. Include-only helpers are left out (ui/profile_loader.php, ui/nav.php), as are
-# ui/tests, ui/core/tests, ui/tools, ui/tmp, ui/data, ui/tmpl and ui/lib, except the exact scripts the dashboard
-# itself opens.
+# ui/tests, ui/core/tests, ui/tools, ui/tmp, ui/data, ui/tmpl and ui/lib, except the exact scripts and files
+# the dashboard itself opens.
 RewriteRule ^ui/?$ - [L]
 RewriteRule ^ui/(?!(?:profile_loader|nav)\.php$)[A-Za-z0-9_-]+\.php$ - [L]
 RewriteRule ^ui/core/[A-Za-z0-9_-]+\.php$ - [L]
@@ -43,6 +43,8 @@ RewriteRule ^ui/core/tests/(?:apikey_test|llmtest)\.php$ - [L]
 
 # Dashboard static assets.
 RewriteRule ^ui/(?:css|js|images|addons/pmstt)/.+\.(?:css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf)$ - [L,NC]
+# The bundled Bootstrap the legacy pages load (ui/tmpl/head.html, quickstart): these two files only, nothing else in ui/lib.
+RewriteRule ^ui/lib/ui/bootstrap/bootstrap\.(?:min\.css|bundle\.min\.js)$ - [L]
 
 # Generated media the dashboard plays or shows: cached speech and the image gallery and portraits.
 RewriteRule ^soundcache/.+\.(?:wav|mp3|ogg)$ - [L,NC]

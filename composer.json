@@ -46,7 +46,8 @@
             "Synth\\Lib\\": "lib/"
         },
         "classmap": [
-            "core/dbmanager/Legacy/"
+            "core/dbmanager/Legacy/",
+            "core/dbmanager/repositories/ApiBadgeRepository.php"
         ],
         "exclude-from-classmap": [
             "lib/legacy_logger.php",
