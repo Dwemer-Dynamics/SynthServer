@@ -7,6 +7,8 @@
  * - POST gallery/upload                      multipart: csrf_token, picture (one JPEG or PNG, at most 20 MB, checked by content).
  * - POST gallery/delete                      {csrf_token, path}
  * - POST gallery/reimagine/{gpt|replicate|openrouter}  {csrf_token, path, hint?}: one provider call, only when pressed.
+ * - POST gallery/animate                     {csrf_token, path, hint?}: a short MP4 through OpenRouter and Replicate (R13e),
+ *                                            only when pressed.
  *
  * Gates: the management guard for every route; a POST also takes the edit API's write gate (LocalAccess and
  * "X-Synth-Request: edit-api") and the dashboard session token. Answers are never cached; a failure logs only the exception
@@ -19,6 +21,7 @@ require_once dirname(__DIR__, 3) . '/lib/management_request_guard.php';
 require_once dirname(__DIR__, 3) . '/lib/RequestBody.php';
 require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
 
+use Synth\Managers\ImageGallery\Animate;
 use Synth\Managers\ImageGallery\ImageGallery;
 use Synth\Managers\ImageGallery\Reimagine;
 
@@ -43,7 +46,8 @@ if (!isset($route, $method)) {
         synthApiRefuse(400, 'This route takes no query options.', 'unknown_parameter');
         return;
     }
-    $provider = str_starts_with($route, 'gallery/reimagine/') ? substr($route, strlen('gallery/reimagine/')) : null;
+    $provider = str_starts_with($route, 'gallery/reimagine/') ? substr($route, strlen('gallery/reimagine/'))
+        : ($route === 'gallery/animate' ? 'animate' : null);
     $body = [];
     if ($route === 'gallery/upload') {
         // PHP drops the whole form when it exceeds post_max_size, token included; say so instead of "page expired".
@@ -87,22 +91,24 @@ if (!isset($route, $method)) {
             synthApiSend(200, ['ok' => true]);
             return;
         }
-        if ($provider === null || !isset(Reimagine::PROVIDERS[$provider])) {
+        if ($provider === null || ($provider !== 'animate' && !isset(Reimagine::PROVIDERS[$provider]))) {
             synthApiRefuse(404, 'No such route.', 'not_found');
             return;
         }
-        // The provider may take a few minutes.
-        @set_time_limit(300);
+        // The provider may take a few minutes; a video longer.
+        @set_time_limit($provider === 'animate' ? 600 : 300);
         synthRuntimeBootstrap($root . DIRECTORY_SEPARATOR, ['load_general_settings' => true]);
         \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
-        synthApiSend(200, ['ok' => true, 'path' => (new Reimagine($gallery))->run($provider, $body['path'], trim((string) ($body['hint'] ?? '')))]);
+        $hint = trim((string) ($body['hint'] ?? ''));
+        synthApiSend(200, ['ok' => true, 'path' => $provider === 'animate' ? (new Animate($gallery))->run($body['path'], $hint)
+            : (new Reimagine($gallery))->run($provider, $body['path'], $hint)]);
     } catch (\InvalidArgumentException $invalid) {
         synthApiRefuse(400, $invalid->getMessage(), 'invalid');
     } catch (\Throwable $error) {
         \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'gallery', $route . ' failed: ' . get_class($error));
         if ($provider !== null) {
             synthApiRefuse(502, $error->getMessage() === 'provider_key' ? 'The provider refused the API key. Check it under API Keys.'
-                : 'The provider did not return a picture. Try again, or check the key and your provider account.', 'provider_failed');
+                : 'The provider did not return a ' . ($provider === 'animate' ? 'video' : 'picture') . '. Try again, or check the key and your provider account.', 'provider_failed');
             return;
         }
         synthApiRefuse(500, $write ? 'The gallery change failed.' : 'The gallery could not be read.', 'internal');

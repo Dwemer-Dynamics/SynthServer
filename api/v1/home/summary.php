@@ -5,7 +5,9 @@
  *
  * - GET home/summary    the dashboard figures: event count and newest event time, the five newest dialogue lines, the
  *                       latest reported world state, the quests the game reported, location and mod counts, and the
- *                       recorded LLM requests (Ok and total) over 24h, 72h, 7d and lifetime.
+ *                       recorded LLM requests (Ok and total) over 24h, 72h, 7d and lifetime; R13e added the word cloud
+ *                       (the most used words of the newest 500 dialogue lines) and the Fallout stats the game last
+ *                       imported ({category: {stat: value}}, empty when no save reported them).
  * - GET player/summary  the player's background and voice (player-scope settings), what the game last reported (stats,
  *                       inventory, equipment, skills, survival), the newest player diary entries, the
  *                       reported quests and the newest book, magazine, holotape and terminal reads.
@@ -20,6 +22,7 @@ require_once dirname(__DIR__, 3) . '/lib/autoload.php';
 require_once dirname(__DIR__, 3) . '/lib/management_request_guard.php';
 require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
 require_once dirname(__DIR__, 3) . '/managers/ConfigManager/ConfigManager.php';
+require_once dirname(__DIR__, 3) . '/managers/WorldKnowledgeManager/Fallout/fallout_stats.php';
 
 use Synth\Core\Entities\System\AuditRequest;
 use Synth\Core\Entities\System\ContextEvent;
@@ -57,7 +60,18 @@ if (!isset($route, $method)) {
                 'locations' => LocationLegacy::count(),
                 'mods' => Plugins::count(),
                 'llm_requests' => AuditRequest::outcomeCounts(),
+                'words' => ContextEvent::dialogueWords(),
             ];
+            // The Fallout stats (conf scope, written by the game's stats import), by category. As the classic Home: none until a
+            // save reported one, then every stat with 0 for those it did not report.
+            $saved = array_filter(ConfigManager::shared()->getMany('conf', synthFalloutStatNames()), 'is_numeric');
+            $stats = [];
+            foreach ($saved === [] ? [] : synthFalloutStatCategories() as $category => $names) {
+                foreach ($names as $name) {
+                    $stats[$category][$name] = max(0, (int) ($saved[$name] ?? 0));
+                }
+            }
+            $answer['fallout_stats'] = $stats === [] ? new \stdClass() : $stats;
         } else {
             $voiceKeys = ['tts_connector_id', 'tts_voice_override', 'tts_elevenlabs_model_id', 'tts_elevenlabs_speed',
                 'tts_elevenlabs_stability', 'tts_elevenlabs_similarity_boost', 'tts_elevenlabs_style',
