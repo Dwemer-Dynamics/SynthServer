@@ -38,7 +38,8 @@ and markup characters and are cut to 80 characters; they are shown as labels, ne
 A live scan is stored as the NPC's newest (`core_npc_perception`, one row per playthrough, form ID and lower-case plugin,
 migration `Version20261209210000`). When the live read fails, the stored scan is shown while it is from the same session and
 at most 60 seconds old, and is checked again first. Any failure shows nothing. The section lists at most 24 tags, nearest
-first, with Fallout 4 distances in metres (70 units per metre). Nothing goes to history or memory. There is no setting yet.
+first, with Fallout 4 distances in metres (70 units per metre). Nothing goes to history or memory. The general setting `NPC_PERCEPTION_ENABLED`
+(Context group, default on) skips the game read and the section.
 
 ## NpcActionOutcomes
 
