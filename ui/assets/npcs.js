@@ -1,0 +1,697 @@
+/**
+ * SYNTH NPCs (templates/npcs.twig): chevo's NPC list and editor (abeiro/chevo npc-editor.js), ported as behaviour.
+ *
+ * List: GET /api/v1/edit/npc pages of 48 by name, with q (search), filter[profile_id|npc_favorite|lock_profile] and
+ * prefix[npc_name] (the letter row); First, Previous, a ten-number window, Next and Last. The view lives in the address
+ * (q, profile, favorite, locked, letter, page, npc) so a reload or a shared link opens the same list and NPC.
+ *
+ * Editor (a dialog, also ?npc=<id> or ?npc=new): chevo's tabs General, Roleplay, Relationships, Background Life, History
+ * and Info. Save sends only the changed columns with PATCH /edit/npc/{id} ({purpose: EDIT}); a new NPC is POST /edit/npc.
+ * The per-NPC overrides are stored where the server reads them:
+ * - Private thoughts (P11): extended_data.PRIVATE_THOUGHTS_ENABLED (true, false or absent for Inherit);
+ * - Dynamic profile: the dynamic_profile column (1, 0 or null) and metadata.DYNAMIC_PROFILE_FIELDS (absent: the profile's);
+ * GET /edit/npc/{id}/settings explains what Inherit means for each. Authored relationships (P12) use the playthrough routes
+ * of docs/AUTHORED-RELATIONSHIPS.md with the NPC's actor identity as the source. Background Life waits for P28; history
+ * restore, bulk actions, import and export, pictures and AI generation stay on the classic page (ui/core/npc_master.php).
+ */
+SynthUi.page('npcs', ctx => {
+    'use strict';
+    const {root, h, api, status, toast, signal, url, guard} = ctx;
+    const $ = selector => root.querySelector(selector);
+    const PAGE = 48;
+    const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    const THOUGHTS = 'PRIVATE_THOUGHTS_ENABLED';
+    const DYNAMIC_FIELDS = ['personality', 'occupation', 'skills', 'speechstyle', 'goals'];
+    const SOURCES = {npc: 'this NPC', profile: 'its profile', global: 'Global Settings', default: 'the SYNTH default'};
+    const TYPES = ['neutral', 'friend', 'close_friend', 'ally', 'lover', 'family', 'rival', 'enemy', 'acquaintance', 'employer', 'employee'];
+
+    const filters = $('[data-filters]');
+    const lettersBox = $('[data-letters]');
+    const line = $('[data-status]');
+    const cards = $('[data-cards]');
+    const pager = $('[data-pager]');
+    const clear = $('[data-clear]');
+    const dialog = $('[data-editor]');
+    const form = $('[data-editor-form]');
+    const editorTitle = $('[data-editor-title]');
+    const editorLine = $('[data-editor-status]');
+    const tabsBox = $('[data-editor-tabs]');
+    const panelsBox = $('[data-editor-panels]');
+    const saveButton = $('[data-editor-save]');
+
+    const params = new URLSearchParams(window.location.search);
+    const view = {
+        q: (params.get('q') ?? '').slice(0, 128),
+        profile: /^[1-9][0-9]{0,9}$/.test(params.get('profile') ?? '') ? params.get('profile') : '',
+        favorite: params.get('favorite') === '1' ? '1' : '',
+        locked: params.get('locked') === '1' ? '1' : '',
+        letter: LETTERS.includes(params.get('letter') ?? '') ? params.get('letter') : '',
+        page: /^[1-9][0-9]{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1,
+    };
+    let profiles = [];
+    let listRequest = 0;
+    let editor = null;
+
+    const remember = () => {
+        const next = new URLSearchParams(window.location.search);
+        Object.entries(view).forEach(([key, value]) => {
+            if (value === '' || (key === 'page' && value === 1)) next.delete(key); else next.set(key, String(value));
+        });
+        if (editor) next.set('npc', editor.id === null ? 'new' : String(editor.id)); else next.delete('npc');
+        const query = next.toString();
+        window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+    };
+    const profileName = id => profiles.find(profile => String(profile.id) === String(id))?.label || (id ? 'Profile ' + id : 'No profile');
+    const failure = (error, fallback) => (error?.unknown && error.status >= 500 ? fallback + ' The server did not confirm it; reload to check.' : error?.message || fallback);
+
+    // ---- List ----
+
+    const syncFilters = () => {
+        filters.elements.q.value = view.q;
+        filters.elements.profile.value = view.profile;
+        filters.elements.favorite.checked = view.favorite === '1';
+        filters.elements.locked.checked = view.locked === '1';
+        clear.hidden = !(view.q || view.profile || view.favorite || view.locked || view.letter);
+        const letter = (label, value) => {
+            const active = view.letter === value;
+            const button = h('button', {type: 'button', class: 'npcs-letter' + (active ? ' is-active' : ''), 'aria-pressed': active ? 'true' : 'false', text: label});
+            button.addEventListener('click', () => { view.letter = value; view.page = 1; loadList(); });
+            return button;
+        };
+        lettersBox.replaceChildren(letter('All', ''), ...LETTERS.map(value => letter(value, value)));
+    };
+
+    const card = npc => {
+        const open = h('button', {type: 'button', class: 'npcs-card-open', 'aria-label': 'Edit ' + npc.npc_name},
+            h('span', {class: 'npcs-card-name', text: npc.npc_name}),
+            h('span', {class: 'npcs-card-meta synth-muted', text: [npc.race, npc.occupation].filter(Boolean).join(' · ') || profileName(npc.profile_id)}),
+            h('span', {class: 'npcs-card-bio', text: String(npc.core || npc.npc_static_bio || 'No summary yet.').slice(0, 220)}));
+        open.addEventListener('click', () => openEditor(npc.id));
+        const favorite = Number(npc.npc_favorite) === 1;
+        const star = h('button', {type: 'button', class: 'npcs-star' + (favorite ? ' is-active' : ''), 'aria-pressed': favorite ? 'true' : 'false',
+            title: favorite ? 'Remove from favorites' : 'Add to favorites', 'aria-label': (favorite ? 'Remove ' : 'Add ') + npc.npc_name + (favorite ? ' from favorites' : ' to favorites'), text: favorite ? '★' : '☆'});
+        star.addEventListener('click', async () => {
+            star.disabled = true;
+            try {
+                await api.json(url.edit('/npc/' + npc.id), {method: 'PATCH', body: {npc_favorite: favorite ? 0 : 1}, purpose: api.EDIT, signal});
+                toast(npc.npc_name + (favorite ? ' removed from favorites.' : ' added to favorites.'));
+                loadList();
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+                star.disabled = false;
+                toast(failure(error, 'The favorite could not be saved.'), {kind: 'error'});
+            }
+        });
+        return h('article', {class: 'npcs-card'}, open, h('div', {class: 'npcs-card-foot'},
+            h('span', {class: 'npcs-card-profile', text: profileName(npc.profile_id)}),
+            Number(npc.lock_profile) === 1 ? h('span', {class: 'synth-pill is-warning', title: 'The game does not overwrite this NPC', text: 'Locked'}) : null,
+            npc.dynamic_profile === 1 ? h('span', {class: 'synth-pill is-ok', title: 'Dynamic profile on for this NPC', text: 'Dynamic'}) : null,
+            star));
+    };
+
+    const pageButton = (label, target, pages, current, aria) => {
+        const button = h('button', {type: 'button', class: 'btn-sm' + (current ? ' is-active' : ''), text: label, 'aria-label': aria,
+            disabled: target < 1 || target > pages || current, 'aria-current': current ? 'page' : null});
+        button.addEventListener('click', () => { view.page = target; loadList(); $('.npcs-filters')?.scrollIntoView({block: 'start'}); });
+        return button;
+    };
+
+    const loadList = async () => {
+        const request = ++listRequest;
+        syncFilters();
+        remember();
+        root.setAttribute('aria-busy', 'true');
+        const query = new URLSearchParams({limit: String(PAGE), offset: String((view.page - 1) * PAGE), order: 'npc_name'});
+        if (view.q) query.set('q', view.q);
+        if (view.profile) query.set('filter[profile_id]', view.profile);
+        if (view.favorite) query.set('filter[npc_favorite]', '1');
+        if (view.locked) query.set('filter[lock_profile]', '1');
+        if (view.letter) query.set('prefix[npc_name]', view.letter);
+        let data;
+        try {
+            data = await api.json(url.edit('/npc') + '?' + query.toString(), {signal});
+        } catch (error) {
+            if (error?.name === 'AbortError' || request !== listRequest) return;
+            root.removeAttribute('aria-busy');
+            status(line, 'The NPCs could not be loaded: ' + failure(error, 'unknown error.'), 'error');
+            return;
+        }
+        if (request !== listRequest) return;
+        const total = Number.isSafeInteger(data.total) ? data.total : 0;
+        const pages = Math.max(1, Math.ceil(total / PAGE));
+        // A bookmarked page past the end opens the last page, once.
+        if (view.page > pages && total > 0) { view.page = pages; loadList(); return; }
+        root.removeAttribute('aria-busy');
+        const items = Array.isArray(data.items) ? data.items : [];
+        cards.replaceChildren(...items.map(card));
+        const first = (view.page - 1) * PAGE + 1;
+        status(line, total ? 'Showing ' + first + '–' + (first + items.length - 1) + ' of ' + total + ' NPCs' + (pages > 1 ? ' · page ' + view.page + ' of ' + pages : '')
+            : (view.q || view.profile || view.favorite || view.locked || view.letter ? 'No NPCs match these filters.' : 'No NPCs yet. They appear once the game registers them, or add one with New NPC.'));
+        pager.hidden = pages <= 1;
+        const start = Math.max(1, Math.min(view.page - 4, pages - 9));
+        const numbers = [];
+        for (let n = start; n <= Math.min(pages, start + 9); n++) numbers.push(pageButton(String(n), n, pages, n === view.page, 'Page ' + n));
+        pager.replaceChildren(pageButton('« First', 1, pages, false, 'First page'), pageButton('‹ Previous', view.page - 1, pages, false, 'Previous page'),
+            ...numbers, pageButton('Next ›', view.page + 1, pages, false, 'Next page'), pageButton('Last »', pages, pages, false, 'Last page'),
+            h('span', {class: 'synth-muted npcs-pager-count', text: 'Page ' + view.page + ' of ' + pages}));
+    };
+
+    filters.addEventListener('submit', event => {
+        event.preventDefault();
+        view.q = filters.elements.q.value.trim().slice(0, 128);
+        view.profile = filters.elements.profile.value;
+        view.favorite = filters.elements.favorite.checked ? '1' : '';
+        view.locked = filters.elements.locked.checked ? '1' : '';
+        view.page = 1;
+        loadList();
+    });
+    filters.addEventListener('change', event => {
+        if (event.target.name !== 'q') filters.requestSubmit();
+    });
+    clear.addEventListener('click', () => {
+        Object.assign(view, {q: '', profile: '', favorite: '', locked: '', letter: '', page: 1});
+        loadList();
+    });
+    clear.setAttribute('role', 'button');
+    clear.setAttribute('tabindex', '0');
+    clear.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); clear.click(); } });
+
+    // ---- Editor ----
+
+    const TABS = [
+        {key: 'general', label: 'General'},
+        {key: 'roleplay', label: 'Roleplay'},
+        {key: 'relationships', label: 'Relationships'},
+        {key: 'life', label: 'Background Life'},
+        {key: 'history', label: 'History'},
+        {key: 'info', label: 'Info'},
+    ];
+    // Record columns by tab, in chevo's order; kind: text (default), textarea, profile, flag (0/1 checkbox).
+    const FIELDS = {
+        general: [
+            {name: 'npc_name', label: 'NPC name', required: true, maxlength: 128, help: 'The name the game reports. Renaming an NPC the game registered can make it register again under its game name.'},
+            {name: 'profile_id', label: 'Profile', kind: 'profile', help: 'Connectors and prompts this NPC uses. Lock the NPC so profile rules and the game keep this choice.'},
+            {name: 'lock_profile', label: 'Lock this NPC', kind: 'flag', help: 'The game and profile rules do not overwrite a locked NPC.'},
+            {name: 'npc_favorite', label: 'Favorite', kind: 'flag'},
+            {name: 'voiceid', label: 'Voice ID', maxlength: 256},
+            {name: 'gender', label: 'Gender', maxlength: 64},
+            {name: 'race', label: 'Race', maxlength: 128, help: 'Fallout race or species, such as Human, Ghoul, Synth or Super Mutant.'},
+            {name: 'refid', label: 'Ref ID', maxlength: 16, help: 'The in-game reference id (hex).'},
+            {name: 'worldknowledge_tags', label: 'World Knowledge tags', help: 'Comma-separated knowledge classes, such as minutemen,diamond_city.'},
+            {name: 'tags', label: 'Tags'},
+            {name: 'prompt_head', label: 'Prompt head', kind: 'textarea', rows: 3, help: 'Only for this NPC: replaces the profile\'s prompt head. Empty uses the profile\'s.'},
+        ],
+        roleplay: [
+            {name: 'core', label: 'Summary bio', kind: 'textarea', rows: 4},
+            {name: 'npc_static_bio', label: 'Backstory', kind: 'textarea', rows: 6, help: 'The dynamic profile never changes the backstory.'},
+            {name: 'appearance', label: 'Appearance', kind: 'textarea', rows: 3},
+            {name: 'personality', label: 'Personality', kind: 'textarea', rows: 3},
+            {name: 'occupation', label: 'Occupation', kind: 'textarea', rows: 2},
+            {name: 'skills', label: 'Skills', kind: 'textarea', rows: 2},
+            {name: 'speechstyle', label: 'Speech style', kind: 'textarea', rows: 2},
+            {name: 'goals', label: 'Goals', kind: 'textarea', rows: 3},
+            {name: 'emote_moods', label: 'Emote moods', kind: 'textarea', rows: 2},
+        ],
+        relationships: [
+            {name: 'relationships', label: 'Relationships (legacy text)', kind: 'textarea', rows: 4, help: 'The old name-keyed notes. Authored relationships below are per playthrough and take precedence in the prompt.'},
+        ],
+    };
+    const RECORD_FIELDS = Object.values(FIELDS).flat();
+
+    const valueOf = (field, control) => {
+        if (field.kind === 'flag') return control.checked ? 1 : 0;
+        if (field.kind === 'profile') return control.value === '' ? null : Number(control.value);
+        const text = control.value;
+        return text.trim() === '' && !field.required ? null : text;
+    };
+    const fieldControl = field => {
+        const id = 'npc-field-' + field.name;
+        let control;
+        if (field.kind === 'flag') {
+            control = h('input', {type: 'checkbox', id, name: field.name});
+            return {control, node: h('label', {class: 'npcs-field npcs-check'}, control, h('span', {text: field.label}),
+                field.help ? h('small', {class: 'synth-muted', text: field.help}) : null)};
+        }
+        if (field.kind === 'profile') {
+            control = h('select', {id, name: field.name}, h('option', {value: '', text: 'No profile'}),
+                ...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        } else if (field.kind === 'textarea') {
+            control = h('textarea', {id, name: field.name, rows: field.rows || 3, spellcheck: 'true'});
+        } else {
+            control = h('input', {type: 'text', id, name: field.name, maxlength: field.maxlength || null, required: Boolean(field.required), autocomplete: 'off', spellcheck: 'false'});
+        }
+        return {control, node: h('label', {class: 'npcs-field' + (field.kind === 'textarea' ? ' is-wide' : ''), for: id},
+            h('span', {text: field.label + (field.required ? ' *' : '')}), control,
+            field.help ? h('small', {class: 'synth-muted', text: field.help}) : null)};
+    };
+
+    const tristate = (name, label, options) => h('select', {name, 'aria-label': label}, ...options.map(([value, text]) => h('option', {value, text})));
+    const objectOf = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+    const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const when = value => { const d = new Date(String(value ?? '')); return Number.isNaN(d.getTime()) ? String(value ?? '') : d.toLocaleString(); };
+
+    // The override controls of General: private thoughts and the dynamic profile, explained by the settings read.
+    const overrideBox = () => {
+        const thoughts = tristate('private_thoughts', 'Private thoughts', [['', 'Inherit'], ['on', 'On'], ['off', 'Off']]);
+        const dynamic = tristate('dynamic_profile', 'Dynamic profile', [['', 'Inherit'], ['1', 'Yes'], ['0', 'No']]);
+        const fieldBoxes = DYNAMIC_FIELDS.map(name => h('input', {type: 'checkbox', name: 'dynamic_field', value: name}));
+        const notes = {thoughts: h('small', {class: 'synth-muted'}), dynamic: h('small', {class: 'synth-muted'}), fields: h('small', {class: 'synth-muted'})};
+        const node = h('fieldset', {class: 'npcs-overrides is-wide'}, h('legend', {text: 'Memory and behaviour'}),
+            h('label', {class: 'npcs-field'}, h('span', {text: '💭 Private thoughts'}), thoughts, notes.thoughts),
+            h('label', {class: 'npcs-field'}, h('span', {text: '♻️ Dynamic profile'}), dynamic, notes.dynamic),
+            h('fieldset', {class: 'npcs-field npcs-dynamic-fields'}, h('legend', {text: 'Dynamic profile fields'}),
+                h('div', {class: 'npcs-checks'}, fieldBoxes.map(box => h('label', {class: 'npcs-check'}, box, h('span', {text: box.value})))), notes.fields));
+        return {node, thoughts, dynamic, fieldBoxes, notes};
+    };
+
+    const explainOverrides = () => {
+        const {overrides, settings} = editor;
+        if (!settings) {
+            const text = editor.id === null ? 'Saved with the NPC. Inherit follows its profile, then Global Settings.' : 'What Inherit means could not be read.';
+            Object.values(overrides.notes).forEach(note => { note.textContent = text; });
+            return;
+        }
+        const pt = settings.private_thoughts;
+        overrides.notes.thoughts.textContent = 'Asks for a short unspoken thought with eligible lines; only this NPC reads it back later. Inherit: '
+            + (pt.inherited.value ? 'on' : 'off') + ' (from ' + (SOURCES[pt.inherited.source] || pt.inherited.source) + ').';
+        const dyn = settings.dynamic_profile;
+        overrides.notes.dynamic.textContent = 'Yes updates the ticked fields from what this NPC lived and keeps a short "recent developments" note. '
+            + 'Now ' + (dyn.value ? 'on' : 'off') + ' (from ' + (SOURCES[dyn.source] || dyn.source) + ').';
+        const fields = settings.dynamic_profile_fields;
+        overrides.notes.fields.textContent = 'Pick one to three. None ticked uses the profile\'s: '
+            + (fields.source === 'profile' && fields.value.length ? fields.value.join(', ') : fields.source === 'profile' ? 'none set' : 'see the profile') + '.';
+    };
+
+    // Changed record columns, plus metadata and extended_data rebuilt with the override keys changed.
+    const changes = () => {
+        if (!editor) return {};
+        const out = {};
+        for (const field of RECORD_FIELDS) {
+            const value = valueOf(field, editor.controls[field.name]);
+            const before = field.kind === 'flag' ? (Number(editor.record[field.name]) === 1 ? 1 : 0) : editor.record[field.name] ?? null;
+            if (value !== before) out[field.name] = value;
+        }
+        const {overrides, record} = editor;
+        const dynamic = overrides.dynamic.value === '' ? null : Number(overrides.dynamic.value);
+        if (dynamic !== (record.dynamic_profile ?? null)) out.dynamic_profile = dynamic;
+
+        const extended = {...objectOf(record.extended_data)};
+        if (overrides.thoughts.value === '') delete extended[THOUGHTS]; else extended[THOUGHTS] = overrides.thoughts.value === 'on';
+        if (!sameJson(extended, objectOf(record.extended_data))) out.extended_data = extended;
+
+        const metadata = {...objectOf(record.metadata)};
+        const ticked = overrides.fieldBoxes.filter(box => box.checked).map(box => box.value);
+        if (ticked.length) metadata.DYNAMIC_PROFILE_FIELDS = ticked; else delete metadata.DYNAMIC_PROFILE_FIELDS;
+        if (!sameJson(metadata, objectOf(record.metadata))) out.metadata = metadata;
+        return out;
+    };
+    const dirty = () => Object.keys(changes()).length > 0;
+    const refreshSave = () => { if (editor) saveButton.disabled = editor.busy || !dirty(); };
+
+    const fillForm = () => {
+        const {record, controls, overrides} = editor;
+        for (const field of RECORD_FIELDS) {
+            const control = controls[field.name];
+            if (field.kind === 'flag') control.checked = Number(record[field.name]) === 1;
+            else control.value = record[field.name] === null || record[field.name] === undefined ? '' : String(record[field.name]);
+        }
+        const own = objectOf(record.extended_data)[THOUGHTS];
+        overrides.thoughts.value = own === undefined || own === null || own === '' ? '' : (own === true || ['1', 'true', 'on', 'yes'].includes(String(own).toLowerCase()) ? 'on' : 'off');
+        overrides.dynamic.value = record.dynamic_profile === null || record.dynamic_profile === undefined ? '' : String(record.dynamic_profile ? 1 : 0);
+        const fields = objectOf(record.metadata).DYNAMIC_PROFILE_FIELDS;
+        overrides.fieldBoxes.forEach(box => { box.checked = Array.isArray(fields) && fields.includes(box.value); });
+        editorTitle.textContent = editor.id === null ? 'New NPC' : record.npc_name || 'NPC ' + editor.id;
+        refreshSave();
+    };
+
+    const selectTab = (key, focus) => {
+        editor.tab = key;
+        tabsBox.querySelectorAll('[role="tab"]').forEach(tab => {
+            const on = tab.dataset.tab === key;
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+            if (on && focus) tab.focus();
+        });
+        panelsBox.querySelectorAll('[role="tabpanel"]').forEach(panel => { panel.hidden = panel.dataset.panel !== key; });
+        try { window.localStorage.setItem('synth.npcs.tab', key); } catch { /* storage blocked: General next time */ }
+        if (key === 'history') loadHistory();
+        if (key === 'relationships') loadRelationships();
+    };
+
+    const buildEditor = () => {
+        const controls = {};
+        const panels = {};
+        tabsBox.replaceChildren(...TABS.map(tab => {
+            const button = h('button', {type: 'button', role: 'tab', id: 'npc-tab-' + tab.key, 'data-tab': tab.key, 'aria-controls': 'npc-panel-' + tab.key, text: tab.label});
+            button.addEventListener('click', () => selectTab(tab.key, false));
+            return button;
+        }));
+        panelsBox.replaceChildren(...TABS.map(tab => {
+            const panel = h('section', {role: 'tabpanel', id: 'npc-panel-' + tab.key, 'data-panel': tab.key, 'aria-labelledby': 'npc-tab-' + tab.key, class: 'npcs-panel', hidden: true});
+            panels[tab.key] = panel;
+            return panel;
+        }));
+        for (const [tab, fields] of Object.entries(FIELDS)) {
+            panels[tab].append(...fields.map(field => {
+                const {control, node} = fieldControl(field);
+                controls[field.name] = control;
+                return node;
+            }));
+        }
+        const overrides = overrideBox();
+        panels.general.insertBefore(overrides.node, controls.prompt_head.closest('label'));
+        panels.relationships.append(h('div', {class: 'npcs-authored is-wide', 'data-authored': ''}));
+        panels.life.append(h('div', {class: 'synth-callout is-wide'},
+            h('p', {text: 'Background Life (enrollment, auto actions, letters, home and requests) is not in SYNTH yet. It arrives with the Background Life work; nothing here changes it.'})));
+        panels.history.append(h('div', {class: 'is-wide', 'data-history': ''}));
+        panels.info.append(h('div', {class: 'is-wide', 'data-info': ''}));
+        return {controls, panels, overrides};
+    };
+
+    const fillInfo = () => {
+        const {record, panels} = editor;
+        const rows = [['NPC id', record.id], ['Actor identity', record.actor_identity_id], ['Playthrough scope', record.scope_playthrough_id],
+            ['Last updated (game time)', record.gamets_last_updated], ['Change hash', record.md5]];
+        panels.info.querySelector('[data-info]').replaceChildren(
+            h('dl', {class: 'npcs-info'}, rows.map(([label, value]) => [h('dt', {text: label}), h('dd', {class: 'synth-mono', text: value === null || value === undefined || value === '' ? '—' : String(value)})])),
+            h('p', {class: 'synth-muted', text: 'Set by the game registration path; read only. Metadata and extended data hold the overrides set on General.'}),
+            h('details', {}, h('summary', {text: 'Metadata'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.metadata ?? null, null, 2)})),
+            h('details', {}, h('summary', {text: 'Extended data'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.extended_data ?? null, null, 2)})),
+            h('p', {}, h('a', {href: url.ui('/core/npc_master.php'), text: 'Open the classic NPC page'}),
+                h('span', {class: 'synth-muted', text: ' for bulk actions, import and export, pictures, AI generation, diary and memory switches.'})));
+    };
+
+    const loadHistory = async () => {
+        if (!editor || editor.id === null || editor.historyLoaded) {
+            if (editor?.id === null) editor.panels.history.querySelector('[data-history]').replaceChildren(h('p', {class: 'synth-muted', text: 'History starts once the NPC is saved and the game saves with it nearby.'}));
+            return;
+        }
+        editor.historyLoaded = true;
+        const box = editor.panels.history.querySelector('[data-history]');
+        const id = editor.id;
+        box.replaceChildren(h('p', {class: 'synth-muted', text: 'Loading history…'}));
+        try {
+            const data = await api.json(url.edit('/npc-history') + '?' + new URLSearchParams({'filter[npc_id]': String(id), order: '-history_id', limit: '25'}).toString(), {signal});
+            if (!editor || editor.id !== id) return;
+            const items = Array.isArray(data.items) ? data.items : [];
+            box.replaceChildren(h('p', {class: 'synth-muted', text: items.length
+                    ? 'The newest ' + items.length + ' of ' + data.total + ' snapshots, taken when the game saves. Restore stays on the classic page.'
+                    : 'No snapshots yet. SYNTH takes one when the game saves.'}),
+                ...items.map(item => h('details', {class: 'npcs-history'},
+                    h('summary', {}, h('strong', {text: when(item.created)}), h('span', {class: 'synth-muted', text: ' · ' + profileName(item.profile_id) + (item.gamets_last_updated ? ' · game time ' + item.gamets_last_updated : '')})),
+                    h('dl', {class: 'npcs-info'}, ['core', 'personality', 'occupation', 'skills', 'speechstyle', 'goals'].filter(name => item[name])
+                        .map(name => [h('dt', {text: name}), h('dd', {text: String(item[name])})])))));
+        } catch (error) {
+            if (error?.name === 'AbortError' || !editor || editor.id !== id) return;
+            editor.historyLoaded = false;
+            box.replaceChildren(h('p', {class: 'synth-callout', role: 'alert', text: 'History could not be read: ' + failure(error, 'unknown error.')}));
+        }
+    };
+
+    // ---- Authored relationships (P12) ----
+
+    const relationshipsBase = () => url.edit('/playthrough/' + encodeURIComponent(editor.settings.relationships.playthrough_id) + '/relationships/' + editor.settings.relationships.character_id);
+
+    const loadRelationships = async () => {
+        if (!editor || editor.relationshipsLoaded) return;
+        const box = editor.panels.relationships.querySelector('[data-authored]');
+        const head = h('h3', {class: 'npcs-subhead', text: 'Authored relationships'});
+        if (editor.id === null || !editor.settings || !editor.settings.relationships) {
+            box.replaceChildren(head, h('p', {class: 'synth-muted', text: editor.id === null || editor.settings
+                ? 'Authored relationships need the NPC\'s game identity. They open here once the game has registered this NPC in a playthrough.'
+                : 'Authored relationships could not be read.'}));
+            return;
+        }
+        editor.relationshipsLoaded = true;
+        const id = editor.id;
+        box.replaceChildren(head, h('p', {class: 'synth-muted', text: 'Loading…'}));
+        let data;
+        try {
+            data = await api.json(relationshipsBase() + '?limit=200', {signal});
+        } catch (error) {
+            if (error?.name === 'AbortError' || !editor || editor.id !== id) return;
+            editor.relationshipsLoaded = false;
+            box.replaceChildren(head, h('p', {class: 'synth-callout', role: 'alert', text: 'Relationships could not be read: ' + failure(error, 'unknown error.')}));
+            return;
+        }
+        if (!editor || editor.id !== id) return;
+        const items = Array.isArray(data.items) ? data.items : [];
+        const pairEditor = h('div', {class: 'npcs-pair', 'data-pair': '', hidden: true});
+        const list = items.length ? h('table', {class: 'npcs-pairs'},
+            h('thead', {}, h('tr', {}, ['Toward', 'Stance', 'Type', 'Affinity', ''].map(text => h('th', {scope: 'col', text})))),
+            h('tbody', {}, items.map(item => {
+                const edit = h('button', {type: 'button', class: 'btn-sm', text: 'Edit', 'aria-label': 'Edit the relationship toward ' + item.target_name});
+                edit.addEventListener('click', () => openPair(item.target_character_id, pairEditor));
+                return h('tr', {}, h('td', {text: item.target_name}), h('td', {text: item.relation_detail || '—'}), h('td', {text: item.baseline_type}),
+                    h('td', {text: String(item.baseline_affinity) + (item.automatic_updates_locked ? ' · locked' : '')}), h('td', {}, edit));
+            })))
+            : h('p', {class: 'synth-muted', text: 'No authored relationships for this NPC in this playthrough yet.'});
+
+        // A new pair: pick another NPC of the same playthrough by name.
+        const pick = h('form', {class: 'npcs-pick', role: 'search'},
+            h('label', {}, h('span', {text: 'Add toward'}), h('input', {type: 'search', name: 'q', maxlength: 128, placeholder: 'Another NPC\'s name', autocomplete: 'off'})),
+            h('button', {type: 'submit', class: 'btn-sm', text: 'Find'}), h('div', {class: 'npcs-pick-results', 'data-results': ''}));
+        pick.addEventListener('submit', async event => {
+            event.preventDefault();
+            const results = pick.querySelector('[data-results]');
+            const q = pick.elements.q.value.trim();
+            if (!q) return;
+            try {
+                const found = await api.json(url.edit('/npc') + '?' + new URLSearchParams({q: q.slice(0, 128), limit: '20', order: 'npc_name'}).toString(), {signal});
+                const targets = (found.items || []).filter(npc => npc.actor_identity_id !== null && Number(npc.actor_identity_id) !== editor.settings.relationships.character_id);
+                results.replaceChildren(...(targets.length ? targets.map(npc => {
+                    const choose = h('button', {type: 'button', class: 'btn-sm', text: npc.npc_name});
+                    choose.addEventListener('click', () => { results.replaceChildren(); openPair(Number(npc.actor_identity_id), pairEditor); });
+                    return choose;
+                }) : [h('span', {class: 'synth-muted', text: 'No registered NPC matches.'})]));
+            } catch (error) {
+                if (error?.name !== 'AbortError') results.replaceChildren(h('span', {class: 'synth-muted', text: failure(error, 'The search failed.')}));
+            }
+        });
+        box.replaceChildren(head, h('p', {class: 'synth-muted', text: 'How ' + (editor.record.npc_name || 'this NPC') + ' sees others in playthrough '
+            + editor.settings.relationships.playthrough_id + '. Each direction is its own row; the evaluator never rewrites your text.'}), list, pick, pairEditor);
+    };
+
+    // One directed pair: GET, then PUT all six fields with expected_revision.
+    const openPair = async (target, box) => {
+        const id = editor.id;
+        const base = relationshipsBase() + '/' + target;
+        box.hidden = false;
+        box.replaceChildren(h('p', {class: 'synth-muted', text: 'Loading the pair…'}));
+        let data;
+        try {
+            data = await api.json(base, {signal});
+        } catch (error) {
+            if (error?.name !== 'AbortError') box.replaceChildren(h('p', {class: 'synth-callout', role: 'alert', text: failure(error, 'The pair could not be read.')}));
+            return;
+        }
+        if (!editor || editor.id !== id) return;
+        const item = data.item;
+        const types = h('datalist', {id: 'npc-relationship-types'}, TYPES.map(type => h('option', {value: type})));
+        const pairForm = h('form', {class: 'npcs-pair-form', novalidate: true},
+            h('h4', {text: (data.source_name || 'This NPC') + ' → ' + (data.target_name || 'NPC ' + target)}),
+            h('label', {class: 'npcs-field is-wide'}, h('span', {text: 'Stance'}), h('input', {type: 'text', name: 'relation_detail', maxlength: 512}),
+                h('small', {class: 'synth-muted', text: 'How this NPC sees the other, in a sentence. Shown in the prompt.'})),
+            h('label', {class: 'npcs-field is-wide'}, h('span', {text: 'Notes'}), h('textarea', {name: 'custom_info', rows: 3, maxlength: 4096}),
+                h('small', {class: 'synth-muted', text: 'What this NPC knows about the other. Shown in the prompt.'})),
+            h('label', {class: 'npcs-field is-wide'}, h('span', {text: 'Private notes'}), h('textarea', {name: 'private_notes', rows: 2, maxlength: 4096}),
+                h('small', {class: 'synth-muted', text: 'For you only; never sent to the AI.'})),
+            h('label', {class: 'npcs-field'}, h('span', {text: 'Type'}), h('input', {type: 'text', name: 'baseline_type', list: 'npc-relationship-types', maxlength: 50, required: true}), types),
+            h('label', {class: 'npcs-field'}, h('span', {text: 'Baseline affinity (-100 to 100)'}), h('input', {type: 'number', name: 'baseline_affinity', min: -100, max: 100, step: 1, required: true})),
+            h('label', {class: 'npcs-field npcs-check'}, h('input', {type: 'checkbox', name: 'automatic_updates_locked'}), h('span', {text: 'Lock: the evaluator may not change this pair'})),
+            h('p', {class: 'synth-muted npcs-pair-status', role: 'status'}),
+            h('div', {class: 'npcs-pair-actions'}, h('button', {type: 'submit', class: 'btn-save', text: 'Save relationship'}), h('button', {type: 'button', 'data-cancel': '', text: 'Close'})));
+        const el = pairForm.elements;
+        el.relation_detail.value = item.relation_detail;
+        el.custom_info.value = item.custom_info;
+        el.private_notes.value = item.private_notes;
+        el.baseline_type.value = item.baseline_type;
+        el.baseline_affinity.value = String(item.baseline_affinity);
+        el.automatic_updates_locked.checked = item.automatic_updates_locked === true;
+        let revision = item.revision;
+        pairForm.querySelector('[data-cancel]').addEventListener('click', () => { box.hidden = true; box.replaceChildren(); });
+        pairForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const note = pairForm.querySelector('.npcs-pair-status');
+            const affinity = Number(el.baseline_affinity.value);
+            if (!Number.isInteger(affinity) || affinity < -100 || affinity > 100 || !/^[a-z][a-z0-9_-]{0,49}$/.test(el.baseline_type.value.trim())) {
+                status(note, 'Type is lower-case letters, digits, _ or -; affinity a whole number from -100 to 100.', 'error');
+                return;
+            }
+            const body = {relation_detail: el.relation_detail.value, custom_info: el.custom_info.value, private_notes: el.private_notes.value,
+                automatic_updates_locked: el.automatic_updates_locked.checked, baseline_affinity: affinity, baseline_type: el.baseline_type.value.trim(), expected_revision: revision};
+            status(note, 'Saving…');
+            const answer = await api.send(base, {method: 'PUT', body, purpose: api.EDIT, signal}).catch(error => ({error}));
+            if (answer.error) { if (answer.error.name !== 'AbortError') status(note, answer.error.message, 'error'); return; }
+            if (answer.ok && answer.data?.ok) {
+                revision = answer.data.item?.revision ?? revision;
+                status(note, answer.data.changed ? 'Saved.' : 'Nothing changed.');
+                if (answer.data.changed) { toast('Relationship saved.'); editor.relationshipsLoaded = false; loadRelationships(); }
+                return;
+            }
+            if (answer.data?.code === 'stale_revision' && answer.data.item) revision = answer.data.item.revision;
+            status(note, answer.data?.error || 'The relationship could not be saved.', 'error');
+        });
+        box.replaceChildren(pairForm);
+        el.relation_detail.focus();
+    };
+
+    // ---- Open, save, close ----
+
+    const openEditor = async target => {
+        if (editor && !(await closeEditor())) return;
+        const id = target === 'new' ? null : Number(target);
+        const built = buildEditor();
+        editor = {id, record: {}, settings: null, busy: false, tab: 'general', historyLoaded: false, relationshipsLoaded: false, ...built};
+        remember();
+        status(editorLine, id === null ? '' : 'Loading…');
+        saveButton.disabled = true;
+        $('[data-editor-delete]')?.remove();
+        if (!dialog.open) dialog.showModal();
+        let tab = 'general';
+        try { tab = window.localStorage.getItem('synth.npcs.tab') || 'general'; } catch { tab = 'general'; }
+        if (id === null) {
+            editor.record = {npc_name: '', lock_profile: 1, npc_favorite: 0, dynamic_profile: null, metadata: null, extended_data: null};
+            fillForm();
+            explainOverrides();
+            selectTab('general', false);
+            editor.controls.npc_name.focus();
+            return;
+        }
+        const current = editor;
+        try {
+            const [record, settings] = await Promise.all([
+                api.json(url.edit('/npc/' + id), {signal}),
+                api.json(url.edit('/npc/' + id + '/settings'), {signal}).catch(error => { if (error?.name === 'AbortError') throw error; return null; }),
+            ]);
+            if (editor !== current) return;
+            editor.record = record.item ?? record;
+            editor.settings = settings?.settings ? {...settings.settings, relationships: settings.relationships} : null;
+        } catch (error) {
+            if (error?.name === 'AbortError' || editor !== current) return;
+            status(editorLine, error.status === 404 ? 'This NPC no longer exists.' : 'The NPC could not be read: ' + failure(error, 'unknown error.'), 'error');
+            return;
+        }
+        status(editorLine, editor.settings ? '' : 'Inherited values could not be read; saving still works.', editor.settings ? undefined : 'error');
+        fillForm();
+        explainOverrides();
+        fillInfo();
+        const remove = h('button', {type: 'button', class: 'danger', 'data-editor-delete': '', text: 'Delete'});
+        remove.addEventListener('click', deleteNpc);
+        $('.npcs-editor-actions').prepend(remove);
+        selectTab(TABS.some(entry => entry.key === tab) ? tab : 'general', false);
+        editorTitle.focus();
+    };
+
+    // Resolves true once the dialog is closed; unsaved edits ask first.
+    const closeEditor = async () => {
+        if (!editor) return true;
+        if (editor.busy) return false;
+        if (dirty() && !window.confirm('Discard the unsaved changes to this NPC?')) return false;
+        editor = null;
+        if (dialog.open) dialog.close();
+        remember();
+        return true;
+    };
+
+    const deleteNpc = async () => {
+        if (!editor || editor.id === null || editor.busy) return;
+        const name = editor.record.npc_name || 'this NPC';
+        if (Number(editor.record.lock_profile) === 1) {
+            status(editorLine, name + ' is locked. Unlock it on General and save before deleting.', 'error');
+            return;
+        }
+        if (!window.confirm('Delete ' + name + '? Its actors are deleted too. This cannot be undone here.')) return;
+        editor.busy = true;
+        status(editorLine, 'Deleting…');
+        try {
+            await api.json(url.edit('/npc/' + editor.id), {method: 'DELETE', purpose: api.EDIT, signal});
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            editor.busy = false;
+            status(editorLine, failure(error, 'The NPC could not be deleted.'), 'error');
+            return;
+        }
+        editor = null;
+        dialog.close();
+        toast(name + ' deleted.');
+        loadList();
+    };
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!editor || editor.busy) return;
+        if (!editor.controls.npc_name.value.trim()) {
+            selectTab('general', false);
+            editor.controls.npc_name.focus();
+            status(editorLine, 'An NPC needs a name.', 'error');
+            return;
+        }
+        const ticked = editor.overrides.fieldBoxes.filter(box => box.checked).length;
+        if (ticked > 3 && !window.confirm('More than three dynamic profile fields can make the NPC drift. Save anyway?')) return;
+        const body = changes();
+        if (!Object.keys(body).length) return;
+        editor.busy = true;
+        saveButton.disabled = true;
+        status(editorLine, 'Saving…');
+        const current = editor;
+        try {
+            const answer = editor.id === null
+                ? await api.json(url.edit('/npc'), {method: 'POST', body, purpose: api.EDIT, signal})
+                : await api.json(url.edit('/npc/' + editor.id), {method: 'PATCH', body, purpose: api.EDIT, signal});
+            const saved = answer.item ?? answer;
+            current.busy = false;
+            toast((saved.npc_name || 'NPC') + ' saved.');
+            loadList();
+            if (editor !== current) return;
+            if (current.id === null) { editor = null; openEditor(saved.id); return; }
+            editor.record = saved;
+            fillForm();
+            fillInfo();
+            const settings = await api.json(url.edit('/npc/' + editor.id + '/settings'), {signal}).catch(() => null);
+            if (editor !== current) return;
+            if (settings?.settings) editor.settings = {...settings.settings, relationships: settings.relationships};
+            explainOverrides();
+            status(editorLine, 'Saved.');
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            current.busy = false;
+            refreshSave();
+            status(editorLine, failure(error, 'The NPC could not be saved.'), 'error');
+        }
+    });
+    form.addEventListener('input', refreshSave);
+    form.addEventListener('change', refreshSave);
+    $('[data-editor-close]').addEventListener('click', () => closeEditor());
+    dialog.addEventListener('cancel', event => { event.preventDefault(); closeEditor(); });
+    tabsBox.addEventListener('keydown', event => {
+        if (!editor) return;
+        const index = TABS.findIndex(tab => tab.key === editor.tab);
+        const next = {ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1}[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        selectTab(TABS[(next + TABS.length) % TABS.length].key, true);
+    });
+    root.querySelector('[data-npc-new]')?.addEventListener('click', () => openEditor('new'));
+    const release = guard(() => Boolean(editor) && (editor.busy || dirty()));
+
+    // ---- Start ----
+
+    (async () => {
+        try {
+            const data = await api.json(url.edit('/profile') + '?limit=500&order=label', {signal});
+            profiles = (data.items || []).map(item => ({id: item.id, label: item.label}));
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            profiles = [];
+            toast('Profiles could not be read; the list shows profile numbers.', {kind: 'error'});
+        }
+        const select = filters.elements.profile;
+        select.append(...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        await loadList();
+        const wanted = params.get('npc');
+        if (wanted === 'new' || /^[1-9][0-9]{0,9}$/.test(wanted ?? '')) openEditor(wanted);
+    })();
+
+    return () => { release(); listRequest++; editor = null; };
+});

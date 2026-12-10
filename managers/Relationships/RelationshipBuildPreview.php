@@ -260,7 +260,7 @@ final class RelationshipBuildPreview
     /** One preview at a time on this server: the model call is the costly part. */
     private static function acquire()
     {
-        $handle = @fopen(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'synth-relationship-build-preview.lock', 'c');
+        $handle = @fopen(\Synth\Lib\RuntimeTemp::path('synth-relationship-build-preview.lock'), 'c');
         if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
             if ($handle !== false) {
                 fclose($handle);
