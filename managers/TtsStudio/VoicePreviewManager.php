@@ -89,6 +89,48 @@ final class VoicePreviewManager
      */
     public function preview(int $npcId, string $text): array
     {
+        return $this->bounded($text, function (string $text) use ($npcId): array {
+            $npc = $this->findNpc($npcId) ?? throw new VoicePreviewException(404, 'unknown_npc', 'Unknown NPC.');
+            $connector = $this->connectorFor($npc);
+            [$voice, $usedFallback] = $this->voiceFor($npc, $connector);
+            return ['path' => $this->speak((string) ($npc['npc_name'] ?? 'NPC'), $voice, $text), 'usedFallback' => $usedFallback];
+        });
+    }
+
+    /**
+     * Speaks $text with one voice ID through one saved TTS connector, for TTS Studio's Audition. Nothing is saved or
+     * assigned to an NPC; the voice resolves to its local sample as dialogue resolves it.
+     *
+     * @return array{audio:string,usedFallback:bool} WAV bytes; usedFallback is always false.
+     * @throws VoicePreviewException with the status and fixed text the route sends.
+     */
+    public function audition(int $connectorId, string $voice, string $text): array
+    {
+        if (!VoiceSampleStore::isValidId($voice)) {
+            throw new VoicePreviewException(400, 'invalid_input', 'Choose a voice ID to audition.');
+        }
+        return $this->bounded($text, function (string $text) use ($connectorId, $voice): array {
+            $this->loadLegacyClasses();
+            if (synth_tts_is_temporary_silent_voice($voice)) {
+                throw new VoicePreviewException(422, 'no_voice', 'This voice ID is a silent marker and has nothing to audition.');
+            }
+            $connector = (new TTSConnector())->getById($connectorId);
+            if (!is_array($connector) || empty($connector['id'])) {
+                throw new VoicePreviewException(404, 'unknown_connector', 'Unknown TTS connector.');
+            }
+            $this->applyConnector($connector, 'This TTS connector cannot speak. Check it in TTS Connectors.');
+            return ['path' => $this->speak('TTS Studio', $voice, $text), 'usedFallback' => false];
+        });
+    }
+
+    /**
+     * Runs one speech call under the one-preview lock, the time limits and the file clean-up, and reads the audio back.
+     *
+     * @param callable(string):array{path:string,usedFallback:bool} $speak
+     * @return array{audio:string,usedFallback:bool}
+     */
+    private function bounded(string $text, callable $speak): array
+    {
         $text = $this->cleanText($text);
         $lock = $this->takeLock();
         $this->registerShutdownCleanup();
@@ -96,11 +138,9 @@ final class VoicePreviewManager
         try {
             @set_time_limit(45);
             @ini_set('default_socket_timeout', self::SOCKET_TIMEOUT_SECONDS);
-            $npc = $this->findNpc($npcId) ?? throw new VoicePreviewException(404, 'unknown_npc', 'Unknown NPC.');
-            $connector = $this->connectorFor($npc);
-            [$voice, $usedFallback] = $this->voiceFor($npc, $connector);
-            $audioPath = $this->speak($npc, $voice, $text);
-            return ['audio' => $this->readAudio($audioPath), 'usedFallback' => $usedFallback];
+            $spoken = $speak($text);
+            $audioPath = $spoken['path'];
+            return ['audio' => $this->readAudio($audioPath), 'usedFallback' => $spoken['usedFallback']];
         } catch (VoicePreviewException $failure) {
             throw $failure;
         } catch (Throwable $error) {
@@ -155,12 +195,27 @@ final class VoicePreviewManager
         if ($driver === '' || $driver === 'none') {
             throw new VoicePreviewException(422, 'tts_not_configured', 'No TTS connector is configured for this NPC. Set one up in TTS Connectors first.');
         }
-        $connectors->setOldGlobals($connector);
+        $this->applyConnector($connector, 'The TTS connector for this NPC is not available.');
+        return $connector;
+    }
+
+    /**
+     * Makes $connector the configured TTS connector of this request, refusing one SYNTH has no driver for.
+     *
+     * @param array<string,mixed> $connector
+     * @throws VoicePreviewException 422 with $unavailable when the connector cannot speak.
+     */
+    private function applyConnector(array $connector, string $unavailable): void
+    {
+        $driver = strtolower(trim((string) ($connector['driver'] ?? '')));
+        if ($driver === '' || $driver === 'none') {
+            throw new VoicePreviewException(422, 'tts_not_configured', $unavailable);
+        }
+        (new TTSConnector())->setOldGlobals($connector);
         $function = (string) (\Synth\Bootstrap::config('TTSFUNCTION') ?? '');
         if (preg_match('/^[a-z0-9_-]+$/Di', $function) !== 1 || !\Synth\Drivers\Tts\TtsProviderRegistry::has($function)) {
-            throw new VoicePreviewException(422, 'tts_not_configured', 'The TTS connector for this NPC is not available.');
+            throw new VoicePreviewException(422, 'tts_not_configured', $unavailable);
         }
-        return $connector;
     }
 
     /**
@@ -182,13 +237,10 @@ final class VoicePreviewManager
     }
 
     /**
-     * Calls the configured TTS driver once and returns the path the driver wrote the audio to.
-     *
-     * @param array<string,mixed> $npc
+     * Calls the configured TTS driver once as speaker $name and returns the path the driver wrote the audio to.
      */
-    private function speak(array $npc, string $voice, string $text): string
+    private function speak(string $name, string $voice, string $text): string
     {
-        $name = (string) ($npc['npc_name'] ?? 'NPC');
         \Synth\Bootstrap::set('SYNTH_NAME', $name);
         \Synth\Bootstrap::set('PATCH_OVERRIDE_VOICE', synth_resolve_tts_voice_reference($voice, [
             'root' => rtrim($this->enginePath, DIRECTORY_SEPARATOR), 'actor_name' => $name, 'sync_sample' => false,
@@ -278,8 +330,13 @@ final class VoicePreviewManager
     private function loadLegacyClasses(): void
     {
         $lib = $this->enginePath . 'lib' . DIRECTORY_SEPARATOR;
-        foreach (['logger', 'model_dynmodel', 'data_functions', 'chat_helper_functions', 'voice_clone_resolver', 'synth_tts'] as $file) {
+        foreach (['logger', 'data_functions', 'chat_helper_functions'] as $file) {
             require_once $lib . $file . '.php';
+        }
+        // The TTS helpers left lib/ in R03; they are loaded from their current homes.
+        require_once $this->enginePath . 'drivers' . DIRECTORY_SEPARATOR . 'llm' . DIRECTORY_SEPARATOR . 'Native' . DIRECTORY_SEPARATOR . 'model_dynmodel.php';
+        foreach (['voice_clone_resolver', 'synth_tts'] as $file) {
+            require_once $this->enginePath . 'managers' . DIRECTORY_SEPARATOR . 'TtsStudio' . DIRECTORY_SEPARATOR . 'Native' . DIRECTORY_SEPARATOR . $file . '.php';
         }
         foreach (['tts_connector', 'npc_master', 'core_profiles'] as $file) {
             require_once $lib . 'core' . DIRECTORY_SEPARATOR . $file . '.class.php';
