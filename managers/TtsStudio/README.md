@@ -12,7 +12,8 @@ Inspects the stored voice samples under `data/voices` and previews an NPC's save
 
 Routes: `api/v1/voice/samples.php` (list), `api/v1/voice/preview.php` (preview and audition) and
 `api/v1/tts/voice-sample-audio.php` (one stored sample as WAV, for Play sample). All three are dashboard routes behind
-the management guard and the dashboard session token. Imports
+the management guard and the dashboard session token. `api/v1/tts/pronunciations.php` lists and edits the pronunciation
+rules through `Native/tts_pronunciation.php` (`SynthTtsPronunciationDictionary`), with the edit API's write gate. Imports
 (`vsx.php`, `VoiceSampleImport`) call `VoiceSampleStore::assertAudible()` so a silent decode is refused before storage.
 
 `VoicePreviewManager` reads NPC, profile and connector rows through the legacy `NpcMaster`, `CoreProfile` and
