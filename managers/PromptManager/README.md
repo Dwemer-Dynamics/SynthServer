@@ -55,7 +55,7 @@ runtime configuration under its legacy name; none is a plain global any more. Sa
 ## TurnCueInjections
 
 `TurnCueInjections::apply()` puts the turn's late cues into `PROMPTS` after `TurnPrompts` built it: the native player
-reaction facts, the world reaction fact (`ContextManagerWorldEventComment`), the random narration, the ambient NPC
+reaction facts, the world reaction fact (`ContextManager\WorldEventComment`), the random narration, the ambient NPC
 exchange or Narrator bored comment, and the Narrator welcome.
 Moved unchanged from `main_synth_pipeline.php` (R14a). New cues go here or through `Bootstrap::setPath('PROMPTS', ...)`,
 never as `$PROMPTS[...] =` in the pipeline: a plain global of that name would hide the whole table.
