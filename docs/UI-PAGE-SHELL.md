@@ -222,7 +222,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
-| `core/narrator_management.php` (+ `narrator_private_definitions.php`) | the private narrator library (immutable revisions) | Narration header (Private narrators) |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
@@ -247,7 +246,10 @@ R13b's fourth part added Narration and the Action Editor's owner-scoped edits:
 
 - `/ui/configuration?tab=narrator` (`narrator.twig`, `assets/narrator.js`): every narrator setting the classic page had,
   over `GET`/`PATCH /api/v1/narrator/settings` (`managers/Narrator/NarratorSettings`, edit API write gate), links to the
-  narration prompts in the Prompts Manager, and the narrator actions' switches.
+  narration prompts in the Prompts Manager, and the narrator actions' switches. R13c added the private narrator library
+  (named narrators only the player hears; each save is a new immutable revision, Retire keeps the revisions saves use) over
+  `GET`/`POST /api/v1/narrator/private` and `POST /api/v1/narrator/private/{id}/retire` (`managers/Narrator/PrivateNarratorLibrary`,
+  edit API write gate and the session token) and deleted `ui/core/narrator_management.php`, which answers 302 to Narration.
 - Action Catalog: Details edits an action's prompt name, description, return message and activation
   (`PATCH /api/v1/edit/action-catalog/{code}`, `managers/ActionsManager/ActionOverrides`). By the owner's decision the Action
   Editor is text and activation only: R13c deleted `function_editor.php` (parameters, configuration, custom actions), and its
