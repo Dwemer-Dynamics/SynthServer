@@ -5,8 +5,7 @@
 
   Variables: nav_menu and nav_current name the page's menu and tab (ui/nav.php keys) for the bar and the row; omit
   both for a page in no menu. The theme is the legacy ui/css/synth-theme.css (synth_theme_href), never a copy; its
-  --synth-* tokens are ui/assets/css/tokens.css, which it imports. The banner behind the bar is ui/css/navbar.css, as on
-  the legacy pages. A page's module script in the scripts block is `defer` too, so it runs after the library.
+  --synth-* tokens are ui/assets/css/tokens.css, which it imports. The banner behind the bar is ui/css/navbar.css. A page's module script in the scripts block is `defer` too, so it runs after the library.
 
   Styles: the theme (which imports ui/assets/css/tokens.css), the bar, the shared primitives (ui/assets/app.css), the
   page's own styles, then page-shell.css. Scripts: top-nav.js, the SynthUi library (ui/assets/lib, in its load order),

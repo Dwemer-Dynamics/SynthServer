@@ -1,8 +1,8 @@
 /*
   SYNTH design tokens: the one place each shared value is defined (chevo's ui/assets/css/tokens.css, in SYNTH colours).
 
-  ui/css/synth-theme.css imports this file first, so every page that links the theme (legacy ui/*.php through
-  tmpl/head.html, the pages that link it themselves, and the Slim/Twig layouts/shell.twig) gets the same values.
+  ui/css/synth-theme.css imports this file first, so every page that links the theme (the connector test tools through
+  tmpl/tool_head.php, the pages that link it themselves, and the Slim/Twig layouts/shell.twig) gets the same values.
   The colour, radius and control tokens are the ones synth-theme.css always defined (moved here unchanged); the
   space, extra radius and font steps below name values already in use in SYNTH CSS. Add no new colours here:
   the Pip-Boy green accent ramp is --synth-accent-rgb, and status colours are not brand colours.

@@ -11,7 +11,7 @@ $BODY_CLASS = 'synth-embedded';
 
 ob_start();
 
-include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
+include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/tool_head.php");
 
 $debugPaneLink = false;
 

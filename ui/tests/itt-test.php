@@ -49,7 +49,7 @@ if ($uiPos !== false) {
     $webRoot = rtrim(substr($scriptPath, 0, $uiPos), '/');
 }
 ob_start();
-include(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.html');
+include(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'tool_head.php');
 ?>
 <link rel="stylesheet" href="<?php echo htmlspecialchars($webRoot, ENT_QUOTES, 'UTF-8'); ?>/ui/css/main.css">
 <style>
