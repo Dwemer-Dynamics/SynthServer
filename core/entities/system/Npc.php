@@ -61,6 +61,12 @@ final class Npc extends AbstractNpc
         return NpcDao::current()->switchProfile($source, $target, $includeLocked);
     }
 
+    /** Gender and race of the NPC with this reference id (the gallery's Reimagine hint), or null. @return array<string, mixed>|null */
+    public static function genderAndRaceByRefid(string $refid): ?array
+    {
+        return NpcDao::current()->genderAndRaceByRefid($refid);
+    }
+
     /** Sets one NPC's portrait (a path under data/pictures); false when the NPC does not exist. */
     public static function setPortrait(int $id, string $portrait): bool
     {

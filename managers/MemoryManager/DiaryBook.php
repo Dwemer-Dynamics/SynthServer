@@ -2,8 +2,11 @@
 
 /**
  * The Roleplay page's diary books: the diary entries (core_memory rows of source_type 'diary', without sent letters and
- * journal notes) of one NPC, oldest first, each dated in the Fallout calendar. Read-only; the same rows as the legacy
+ * journal notes) of one NPC, oldest first, each dated in the Fallout calendar. The same rows as the legacy
  * ui/diary_book.php, but a name must match one of an entry's people exactly, not as a substring.
+ *
+ * R13d moved the older diary log's tools here (formerly ui/diarylog.php): editing and deleting one entry, Delete all diaries
+ * (the typed words DELETE_ALL_PHRASE) and the CSV export.
  */
 declare(strict_types=1);
 
@@ -16,6 +19,9 @@ final class DiaryBook
 {
     /** A book shows at most this many entries (the newest ones). */
     public const LIMIT = 1000;
+    public const DELETE_ALL_PHRASE = 'DELETE ALL DIARIES';
+    public const MAX_TOPIC = 200;
+    public const MAX_TEXT = 20000;
 
     /** Everyone with diary entries and how many, most first. @return list<array{name: string, entries: int}> */
     public function authors(): array
@@ -52,5 +58,65 @@ final class DiaryBook
         $truncated = count($entries) > self::LIMIT;
 
         return ['npc' => $npc, 'entries' => array_reverse(array_slice($entries, 0, self::LIMIT)), 'truncated' => $truncated];
+    }
+
+    /**
+     * Rewrites one entry's topic and text; false when there is no such diary entry.
+     * @throws \InvalidArgumentException when the text is empty or either is too long
+     */
+    public function edit(int $rowid, mixed $topic, mixed $text): bool
+    {
+        if (!is_string($topic) || !is_string($text) || trim($text) === '' || mb_strlen($topic) > self::MAX_TOPIC || mb_strlen($text) > self::MAX_TEXT) {
+            throw new \InvalidArgumentException('Send a topic of at most ' . self::MAX_TOPIC . ' characters and a text of 1 to ' . self::MAX_TEXT . '.');
+        }
+        if (Memory::diaryEntry($rowid) === null) {
+            return false;
+        }
+        Memory::updateDiaryEntry($rowid, trim($topic), trim($text));
+
+        return true;
+    }
+
+    /** Deletes one entry; false when there is no such diary entry. */
+    public function delete(int $rowid): bool
+    {
+        if (Memory::diaryEntry($rowid) === null) {
+            return false;
+        }
+        Memory::deleteDiaryEntry($rowid);
+
+        return true;
+    }
+
+    /**
+     * Deletes every diary entry, sent letter and journal note (the classic log's Delete all). Not undoable.
+     * @return array{deleted: int}
+     * @throws \InvalidArgumentException when the typed words do not match
+     */
+    public function deleteAll(mixed $confirm): array
+    {
+        if ($confirm !== self::DELETE_ALL_PHRASE) {
+            throw new \InvalidArgumentException('Type ' . self::DELETE_ALL_PHRASE . ' to delete every diary entry.');
+        }
+
+        return ['deleted' => Memory::deleteAllDiaryEntries()];
+    }
+
+    /**
+     * Writes the diary entries as CSV to $out, oldest first: one NPC's book, or every entry.
+     * @param resource $out
+     */
+    public function exportCsv($out, ?string $npc = null): void
+    {
+        fputcsv($out, ['rowid', 'fallout_date', 'time_utc', 'people', 'location', 'topic', 'text'], ',', '"', '');
+        $journal = new AdventureJournal();
+        $rows = $npc !== null ? $this->book($npc)['entries'] : array_map(static fn (array $row): array => ['rowid' => (int) $row['rowid'],
+            'topic' => (string) ($row['topic'] ?? ''), 'text' => (string) ($row['content'] ?? ''), 'people' => (string) ($row['people'] ?? ''),
+            'location' => (string) ($row['location'] ?? ''), 'date' => $journal->dateTimeOf($row['gamets'] ?? null),
+            'localts' => $row['localts'] === null ? null : (int) $row['localts']], Memory::diaryEntriesAll());
+        foreach ($rows as $row) {
+            fputcsv($out, [$row['rowid'], $row['date'] ?? '', (int) ($row['localts'] ?? 0) > 0 ? gmdate('Y-m-d H:i:s', (int) $row['localts']) : '',
+                $row['people'] ?? $npc, $row['location'], $row['topic'], $row['text']], ',', '"', '');
+        }
     }
 }

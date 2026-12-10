@@ -78,6 +78,11 @@ P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
 default tab; `control_panel.php?tab=srvlogs` answers 302 there, as does the retired `ui/server_logs.php`.
 
+Control Panel > Data & Tools > Image Gallery (R13d) is `/ui/?section=control&tab=gallery` (`control-gallery.twig`,
+`assets/gallery.js`, `managers/ImageGallery/README.md`): the gallery's pictures and videos, Upload (JPEG or PNG, checked by
+content, at most 20 MB), Delete and the Reimagine tools (GPT, Replicate, OpenRouter; one paid provider call per press). It
+replaced `ui/image_gallery.php` and the `ui/cmd/gallery_*` scripts; the Animate tool was not ported.
+
 Control Panel > Data & Tools > Database (P44) is `/ui/?section=control&tab=database` (`control-database.twig`,
 `assets/database.js`, `assets/database.css` on top of `control.css`), over `/api/v1/edit/database`
 (`managers/DatabaseBackups/README.md`): backups (make, list, download, delete), restore, a size report with VACUUM
@@ -211,8 +216,13 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   `/api/v1/edit/memory-edits`. Delete all memory summaries (R13b) takes the typed words DELETE ALL MEMORY SUMMARIES,
   checked again by the server, and cannot be undone.
 - `?section=roleplay&tab=diaries[&npc=Name]` (`roleplay-diaries.twig`, `assets/roleplay-diaries.js`): a shelf of every NPC
-  with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`). Read-only; it marks the
-  Diaries menu. `ui/diaries.php` (the archive, its filters and the automatic diary consent) stays, linked from the header.
+  with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`); it marks the Diaries menu.
+  R13d moved the older diary log's tools here and deleted `ui/diarylog.php`: Edit and Delete of the open entry
+  (`PATCH`/`DELETE /api/v1/roleplay/diaries/{rowid}`), Delete all (typed words DELETE ALL DIARIES) and Export
+  (`GET /api/v1/roleplay/diaries.csv[?npc=]`). The calendar view was not ported.
+- `?section=roleplay&tab=diaryarchive` (`roleplay-diary-archive.twig`, `assets/roleplay-diary-archive.js`, R13d): the Diaries
+  menu's archive of written diaries with the author, role, playthrough and text filters (`/api/v1/roleplay/diary-archive`).
+  It replaced `ui/diaries.php`; the per-NPC diary consent is on the NPC editor's Info tab.
 - `?section=roleplay&tab=pipvision` (`roleplay-pipvision.twig`, `assets/roleplay-pipvision.js`): the PipVision captures
   (`/api/v1/roleplay/pipvision`), filtered to the kept looks (locked), used or unused ones; a capture's flags and legacy
   description change, or it is deleted, through `/api/v1/edit/pipvision/{id}`.
@@ -234,8 +244,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
-| `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
-| `image_gallery.php` | image tools | Audio & Image Cache |
 | `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
 
 R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
