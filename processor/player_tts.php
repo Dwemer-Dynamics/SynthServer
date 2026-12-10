@@ -118,17 +118,17 @@ if (!class_exists('TTSConnector')) {
     }
 
 $origTTS = \Synth\Bootstrap::config("TTSFUNCTION") ?? '';
-$hadTtsFunctionAlias = array_key_exists("TTS_FUNCTION", $GLOBALS);
+$hadTtsFunctionAlias = \Synth\Bootstrap::exists('TTS_FUNCTION');
 $origTtsFunctionAlias = \Synth\Bootstrap::config("TTS_FUNCTION") ?? null;
-$hadCurrentTtsConnectorId = array_key_exists("SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID", $GLOBALS);
+$hadCurrentTtsConnectorId = \Synth\Bootstrap::exists('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID');
 $origCurrentTtsConnectorId = \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID") ?? null;
 $origName = \Synth\Bootstrap::config("SYNTH_NAME") ?? '';
-$hadSpeechRole = array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS);
+$hadSpeechRole = \Synth\Bootstrap::exists('SYNTH_SPEECH_ROLE');
 $origSpeechRole = \Synth\Bootstrap::config('SYNTH_SPEECH_ROLE') ?? null;
-$hadPatchOverrideVoice = array_key_exists("PATCH_OVERRIDE_VOICE", $GLOBALS);
-$hadPatchOverrideVoiceId = array_key_exists("PATCH_OVERRIDE_VOICE_ID", $GLOBALS);
-$hadPatchOverrideLanguage = array_key_exists("PATCH_OVERRIDE_TTS_LANGUAGE", $GLOBALS);
-$hadPatchOverrideTtsOptions = array_key_exists("PATCH_OVERRIDE_TTS_OPTIONS", $GLOBALS);
+$hadPatchOverrideVoice = \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE');
+$hadPatchOverrideVoiceId = \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE_ID');
+$hadPatchOverrideLanguage = \Synth\Bootstrap::exists('PATCH_OVERRIDE_TTS_LANGUAGE');
+$hadPatchOverrideTtsOptions = \Synth\Bootstrap::exists('PATCH_OVERRIDE_TTS_OPTIONS');
 $oldPatchOverrideVoice = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE") ?? null;
 $oldPatchOverrideVoiceId = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE_ID") ?? null;
 $oldPatchOverrideLanguage = \Synth\Bootstrap::config("PATCH_OVERRIDE_TTS_LANGUAGE") ?? null;
@@ -240,8 +240,8 @@ try {
     if ($hasPlayerTtsConnector) {
         Logger::info("[Player TTS] Generating playable player speech via {$currentConnector['driver']}.");
         $playerTtsStatus = "generating";
-        $hadScriptlineListener = array_key_exists("SCRIPTLINE_LISTENER", $GLOBALS);
-        $hadScriptlineListenerAtomic = array_key_exists("SCRIPTLINE_LISTENER_ATOMIC", $GLOBALS);
+        $hadScriptlineListener = \Synth\Bootstrap::exists('SCRIPTLINE_LISTENER');
+        $hadScriptlineListenerAtomic = \Synth\Bootstrap::exists('SCRIPTLINE_LISTENER_ATOMIC');
         $oldScriptlineListener = \Synth\Bootstrap::config("SCRIPTLINE_LISTENER") ?? null;
         $oldScriptlineListenerAtomic = \Synth\Bootstrap::config("SCRIPTLINE_LISTENER_ATOMIC") ?? null;
 

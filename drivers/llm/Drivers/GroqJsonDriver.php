@@ -457,7 +457,7 @@ class GroqJsonDriver
 
     public function process()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         // Seed the parser before appending the first provider chunk; never overwrite that chunk.
         if (isset(\Synth\Bootstrap::config('PATCH')["PREAPPEND"])) {
@@ -589,7 +589,7 @@ class GroqJsonDriver
 
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         if ($this->_functionName) {
             require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");
