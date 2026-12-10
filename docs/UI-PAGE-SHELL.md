@@ -77,6 +77,13 @@ P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
 default tab; `control_panel.php?tab=srvlogs` answers 302 there and `ui/server_logs.php` stays until R13.
 
+Control Panel > Data & Tools > Database (P44) is `/ui/?section=control&tab=database` (`control-database.twig`,
+`assets/database.js`, `assets/database.css` on top of `control.css`), over `/api/v1/edit/database`
+(`managers/DatabaseBackups/README.md`): backups (make, list, download, delete), restore, a size report with VACUUM
+(ANALYZE), and the game-data reset. Delete, restore and reset ask for a typed confirmation; restore and reset are refused
+while a game session is live and make a safety backup first. It is a new tab beside Database Manager (the DwemerDistro
+dashboard's page), so nothing redirects. Playthrough copies stay with the paused legacy snapshots.
+
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the

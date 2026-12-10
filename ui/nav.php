@@ -97,6 +97,7 @@ $navigation['control'] = [
         ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'page' => 'cache_browser.php', 'route' => true],
         ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/control_panel.php?tab=playthrough', 'page' => 'playthrough_manager.php'],
         ['key' => 'dbmgr', 'icon' => '🗄️', 'label' => 'Database Manager', 'href' => '/control_panel.php?tab=dbmgr'],
+        ['key' => 'database', 'icon' => '💾', 'label' => 'Database', 'href' => '/?section=control&tab=database', 'route' => true],
     ]],
 ];
 
