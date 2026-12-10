@@ -662,6 +662,8 @@ function synth_protocol_persist_context($db, array $event, string $sessionId): v
         synthPersistObservedDialogue($db, $event);
         require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingHistory.php';
         \Synth\Managers\BookManager\ReadingHistory::persist($db, $event);
+        require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEventHistory.php';
+        \Synth\Managers\ContextManager\WorldEventHistory::persist($db, $event);
         // Finish the new checkpoint inside admission's transaction/lock. These facts belong to
         // this capture; subsequent dialogue/worker writes must never move an acknowledged frontier.
         if (!$contexts->finalizeHistoryFrontier($sessionId, $generation, $sequence, $playthroughId, strval($event['request_id']))) {
@@ -1040,7 +1042,7 @@ function synth_protocol_persist_observation_history(
     $db, array $event, string $type, string $data, string $people, string $location, array $party, int $gamets
 ): void {
     if (($event['protocol_version'] ?? 1) !== 2
-        || !in_array($type, ['world_context', 'nearby_items', 'points_of_interest', 'quest_observation', 'quest_events', 'player_event', 'reading_event', 'actor_equipment'], true)
+        || !in_array($type, ['world_context', 'nearby_items', 'points_of_interest', 'quest_observation', 'quest_events', 'player_event', 'reading_event', 'world_event', 'actor_equipment'], true)
         || intval($event['payload']['snapshot_sequence'] ?? 0) < 1) {
         throw new InvalidArgumentException('Native observation requires an owned context sequence.');
     }
@@ -2487,7 +2489,7 @@ function synth_protocol_prompt_snapshot($db): ?array
     $context = synth_protocol_current_context($db, $event);
     $payload = is_array($context['payload'] ?? null) ? $context['payload'] : [];
     // Native source records are audit evidence, not witnessed prompt context. Read the owned history projection instead.
-    unset($payload['actor_events'],$payload['quest_events'],$payload['observed_dialogue'],$payload['reading_event']);
+    unset($payload['actor_events'],$payload['quest_events'],$payload['observed_dialogue'],$payload['reading_event'],$payload['world_events']);
     if (!synth_protocol_quest_response_is_narrator($db,$event)) {
         unset($payload['active_quests'],$payload['active_quests_observation']);
     } else {

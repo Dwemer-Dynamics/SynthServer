@@ -31,6 +31,8 @@ return [
         ['tab' => 'cache', 'to' => '/?section=control&tab=cache'],
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
+        // P34, Server Logs; server_logs.php still answers until R13.
+        ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
     ],
     // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
     // the cutover (R13); only their Configuration hub tabs move.
@@ -46,5 +48,10 @@ return [
         ['tab' => 'items', 'to' => '/configuration?tab=items'],
         // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
+        // P41: Locations has no legacy page; its hub tab opens the Slim page.
+        ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
+        // P39: the NPC list and editor. ui/core/npc_master.php itself stays reachable until R13 (bulk actions, import and
+        // export, pictures, history restore, diary and memory controls), linked from the new page.
+        ['tab' => 'npc', 'to' => '/configuration?tab=npc'],
     ],
 ];

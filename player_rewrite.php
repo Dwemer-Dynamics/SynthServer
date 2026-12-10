@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/lib/autoload.php';
+
 if (PHP_SAPI !== "cli") {
     if (!headers_sent()) {
         header('Content-Type: application/json; charset=utf-8');

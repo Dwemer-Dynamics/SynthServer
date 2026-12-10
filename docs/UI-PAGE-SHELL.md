@@ -73,6 +73,10 @@ styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
 API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
 still answer, because they hold clean-up actions not ported yet.
 
+P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig`, `assets/server-logs.js`, data
+from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
+default tab; `control_panel.php?tab=srvlogs` answers 302 there and `ui/server_logs.php` stays until R13.
+
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
@@ -93,6 +97,29 @@ a pager and an edit dialog. Biographies and Descriptions read and write the edit
 the read-only `npc-biography-template` and `item-description`); World Knowledge reads `worldknowledge-article` and writes
 through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
 delete-all and the catalog sync stay on the legacy pages until the cutover.
+
+World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`locations.twig`, `assets/locations.js`,
+`assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
+Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
+
+World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
+`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
+Editor, which stays the place that changes an action's text and activation, so nothing redirects.
+
+World > Characters > SYNTH NPCs (P39) is `/ui/configuration?tab=npc` (`npcs.twig`, `assets/npcs.js`, `assets/npcs.css`):
+chevo's NPC list and editor. The list pages the edit API's `npc` entity 48 at a time by name, with search, the Profile,
+Favorites and Locked filters and the name letters (`prefix[npc_name]`, a list parameter added to the edit API for it),
+and First, Previous, a ten-number window, Next and Last. The view and the open NPC (`&npc=<id>` or `&npc=new`) live in
+the address. The editor dialog has chevo's tabs: General (record fields plus the Private thoughts and Dynamic profile
+overrides, stored in `extended_data.PRIVATE_THOUGHTS_ENABLED`, the `dynamic_profile` column and
+`metadata.DYNAMIC_PROFILE_FIELDS`), Roleplay, Relationships (the legacy text, and the authored relationships of
+[AUTHORED-RELATIONSHIPS.md](AUTHORED-RELATIONSHIPS.md) for the NPC's actor identity), Background Life (a placeholder
+until the Background Life work), History (the newest save snapshots, read only) and Info.
+`GET /api/v1/edit/npc/{id}/settings` (`api/v1/editing/npc-settings.php`, read only, the edit API's read guard) says what
+Inherit means for each override and which playthrough the NPC's relationships belong to. The hub tab answers 302 there;
+`ui/core/npc_master.php` stays reachable, linked from the page, for bulk actions, import and export, pictures, history
+restore, AI generation and the diary and memory switches until R13. Context Selections are not ported: SYNTH has no
+per-NPC prompt section store yet.
 
 ## Page shell: `ui/assets/page-shell.css`
 

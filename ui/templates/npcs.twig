@@ -1,0 +1,49 @@
+{#
+  World > Characters > SYNTH NPCs (/ui/configuration?tab=npc): chevo's NPC list and editor (abeiro/chevo app.twig with
+  npc-editor.js) on the SYNTH page shell. The list pages the edit API's npc entity by name with search, the profile,
+  Favorite and Locked filters and the name letters; a card opens the editor dialog (also ?npc=<id>), whose tabs follow
+  chevo's: General, Roleplay, Relationships, Background Life, History and Info. ui/assets/npcs.js fills it from
+  /api/v1/edit (npc, profile, npc-history) plus GET /edit/npc/{id}/settings and the authored relationships routes.
+
+  The classic page (ui/core/npc_master.php) keeps what is not ported yet: bulk actions, import and export, pictures,
+  history restore, AI generation, diary and memory switches. Background Life is a placeholder until P28.
+#}
+{% extends 'layouts/page.twig' %}
+{% set page = {key: 'npcs', class: 'npcs-page', title: 'SYNTH NPCs', note: 'The characters SYNTH voices in the Commonwealth: biography, voice, profile and per-NPC overrides.'} %}
+{% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/npcs.css">{% endblock %}
+{% block page_head %}
+{% import 'components/ui.twig' as ui %}
+{% set actions %}<button type="button" class="btn-primary" data-npc-new>New NPC</button><a class="button" href="{{ ui_base_path }}/core/npc_master.php">Classic page</a>{% endset %}
+{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}
+{% endblock %}
+{% block page_body %}
+{% import 'components/ui.twig' as ui %}
+<form class="npcs-filters" data-filters role="search" aria-label="Filter NPCs">
+    <label class="npcs-grow">Search<input type="search" name="q" maxlength="128" autocomplete="off" placeholder="Name, biography or tags"></label>
+    <label>Profile<select name="profile"><option value="">Any profile</option></select></label>
+    <label class="npcs-check"><input type="checkbox" name="favorite" value="1"> Favorites</label>
+    <label class="npcs-check"><input type="checkbox" name="locked" value="1"> Locked</label>
+    <div class="npcs-filter-actions"><button type="submit" class="btn-primary">Apply</button><a class="button" data-clear hidden>Clear</a></div>
+</form>
+<div class="npcs-letters" role="group" aria-label="Filter by first letter" data-letters></div>
+<p class="synth-status" data-status role="status" tabindex="-1">Loading NPCs…</p>
+<div class="npcs-grid" data-cards></div>
+<nav class="npcs-pager" aria-label="NPC pages" data-pager hidden></nav>
+
+<dialog class="npcs-editor" data-editor aria-labelledby="npc-editor-title">
+    <form method="dialog" novalidate data-editor-form>
+        <div class="npcs-editor-head">
+            <h2 id="npc-editor-title" data-editor-title tabindex="-1">NPC</h2>
+            <div class="npcs-editor-actions">
+                <button type="submit" value="save" class="btn-save" data-editor-save>Save</button>
+                <button type="button" data-editor-close>Close</button>
+            </div>
+        </div>
+        <p class="synth-status npcs-editor-status" data-editor-status role="status"></p>
+        <div class="npcs-tabs" role="tablist" aria-label="NPC editor sections" data-editor-tabs></div>
+        <div class="npcs-panels" data-editor-panels></div>
+    </form>
+</dialog>
+{{ ui.toast() }}
+{% endblock %}
+{% block scripts %}<script src="{{ ui_base_path }}/assets/npcs.js" defer></script>{% endblock %}

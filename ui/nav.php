@@ -29,7 +29,7 @@ $navigation = [
     'settings' => [
         ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/core/config_hub.php?tab=globals', 'page' => 'global_settings.php'],
         ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/core/config_hub.php?tab=profiles', 'page' => 'core/core_profiles.php'],
-        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/core/config_hub.php?tab=npc', 'page' => 'core/npc_master.php', 'default' => true],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
     ],
@@ -51,7 +51,9 @@ $navigation['hub'] = [
         ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/configuration?tab=npcbio', 'page' => 'npc_upload.php', 'route' => true],
         ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/configuration?tab=worldknowledge', 'page' => 'worldknowledge_upload.php', 'route' => true],
         ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'page' => 'description_upload.php', 'route' => true],
+        ['key' => 'locations', 'icon' => '📍', 'label' => 'Locations', 'href' => '/configuration?tab=locations', 'route' => true],
         ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/core/config_hub.php?tab=actions', 'page' => 'function_editor.php'],
+        ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
         ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/core/config_hub.php?tab=prompts', 'page' => 'prompts_manager.php'],
         ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
         ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
@@ -62,7 +64,7 @@ $navigation['hub'] = [
 // Manager is the DwemerDistro dashboard's page, so it has none here (control_panel.php builds its URL).
 $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
-        ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/control_panel.php?tab=srvlogs', 'page' => 'server_logs.php', 'default' => true],
+        ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/?section=control&tab=srvlogs', 'page' => 'server_logs.php', 'default' => true, 'route' => true],
         ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/?section=control&tab=requests', 'page' => 'request_logs.php', 'route' => true],
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'page' => 'system_health.php', 'route' => true],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'World Knowledge Audit', 'href' => '/?section=control&tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php', 'route' => true],
@@ -139,7 +141,7 @@ $navigation['synth'] = [
         $pick('hub', ['npcbio'])
     )],
     ['key' => 'places-lore', 'menu' => 'world', 'label' => 'Places & Lore', 'items' => $pick('hub',
-        ['worldknowledge', 'items', 'actions'])],
+        ['worldknowledge', 'items', 'locations', 'actions', 'actioncatalog'])],
     ['key' => 'settings', 'menu' => 'settings', 'label' => 'Settings', 'items' => array_merge(
         $pick('settings', ['globals']),
         $pick('hub', ['prompts', 'serverplugins', 'extensions'])

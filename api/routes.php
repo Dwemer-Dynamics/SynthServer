@@ -35,6 +35,8 @@ $synthApiRoutes = [
     'npc/view' => [['POST'], 'npc/view.php'],
     'books/read' => [['POST'], 'books/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
+    // The Locations page's catalog reads (P41); one handler answers the list and one location.
+    'locations/catalog' => [['GET', 'HEAD'], 'locations/catalog.php'],
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
     'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
@@ -49,11 +51,18 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
+    'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
+    'control/server-logs/assist' => [['GET', 'HEAD', 'POST'], 'control/server-logs.php'],
     // Home and the Player page (P40): their reads, and the player background save.
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
 ];
+
+if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
     $messageIdText = $synthApiMessage[1];
@@ -78,6 +87,12 @@ if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
     return;
 }
 
+// What one NPC inherits, for the NPC editor (private thoughts, dynamic profile, its relationships playthrough); read only.
+if (preg_match('#^edit/npc/[^/]+/settings$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/npc-settings.php';
+    return;
+}
+
 // Authored relationships of a playthrough (docs/AUTHORED-RELATIONSHIPS.md): list, pair read and replace, player attitude and
 // build preview. They hold private notes, so they answer their own gates.
 if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1) {
@@ -88,6 +103,12 @@ if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1)
 // The World Knowledge library page's article writes (save, recoverable remove, recover); they answer their own gates.
 if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/worldknowledge-library/')) {
     require __DIR__ . '/v1/editing/worldknowledge-library.php';
+    return;
+}
+
+// The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
+if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+    require __DIR__ . '/v1/editing/action-catalog.php';
     return;
 }
 

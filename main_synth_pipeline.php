@@ -1524,7 +1524,7 @@ if (synth_protocol_owns_rechat(\Synth\Bootstrap::requestEvent()['json'] ?? [])) 
     $sessionKey = \Synth\Bootstrap::has('RECHAT_RESOLVED_TARGET')
         ? synthBuildServerSideRechatSessionKey(\Synth\Bootstrap::config("RECHAT_RESOLVED_TARGET"))
         : md5(\Synth\Bootstrap::config("SYNTH_NAME") . "_" . floor(time() / 120));
-    $budgetFile = sys_get_temp_dir() . "/synth_rechat_" . $sessionKey . ".json";
+    $budgetFile = \Synth\Lib\RuntimeTemp::path("synth_rechat_" . $sessionKey . ".json");
     $budgetStateWindow = 120;
     $budgetState = null;
 
