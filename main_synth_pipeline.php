@@ -2024,76 +2024,9 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . "managers" . DIRECTORY_SEPARATOR . 
     . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "postrequest.php";
 
 
-if (sizeof($talkedSoFar) == 0) {
-    if (sizeof($alreadysent) > 0) { // AI only issued commands
-
-        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
-        if (($gameRequest[0] ?? "") === "cheatmode") {
-            $cheatAck = "Done.";
-            $ackEmitted=false;
-            $ackLines=synth_character_constrain_lines([$cheatAck],synth_character_current_speech_policy(),$ackEmitted);
-            $cheatAck=$ackLines[0] ?? '';
-            if ($cheatAck!=='') {
-            synth_buffer_speech_response_line(
-                \Synth\Bootstrap::config("SYNTH_NAME") ?? "The Narrator",
-                $cheatAck,
-                "",
-                \Synth\Bootstrap::config("PLAYER_NAME") ?? "",
-                "",
-                "",
-                1.0
-            );
-            $talkedSoFar[] = $cheatAck;
-            Logger::info("[CHEATMODE] Action-only response acknowledged with spoken line.");
-            }
-        }
-
-    } else { // Fail request? or maybe an invalid command was issued
-
-        //returnLines(array($randomSentence));
-        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
-
-    }
-} else {
-
-    if (sizeof($alreadysent) > 0) { // AI only issued commands
-        \Synth\Core\DbManager\Dao\LogDao::current($db)->insert(time(), (string)nl2br((json_encode(\Synth\Bootstrap::config("DEBUG_DATA"), JSON_PRETTY_PRINT))), (string)(print_r($alreadysent, true)), (string)nl2br(("$receivedData in " . (microtime(true) - $startTime) . " secs ")));
-    }
-
-    if (!$ERROR_TRIGGERED) {
-        if ($gameRequest[0] == "diary") {
-
-
-        } else {
-
-            if (php_sapi_name()!="cli" || getenv('PHPUNIT_TEST'))	{
-                if (in_array($gameRequest[0],["inputtext","inputtext_s"]))
-                    // logMemory(\Synth\Bootstrap::config("SYNTH_NAME"), \Synth\Bootstrap::config("PLAYER_NAME"), "{$lastPlayerLine[0]["data"]} \n\r {\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2],$gameRequest[1]);
-                    ;
-                else {
-                    // Speech table will take care
-                    //logMemory(\Synth\Bootstrap::config("SYNTH_NAME"), \Synth\Bootstrap::config("PLAYER_NAME"), "{\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ", $talkedSoFar), $momentum, $gameRequest[2]);
-                    ;
-                }
-            }
-
-            // Update speech table with LLM-generated text for AUTOCHAT mode
-            // Native Auto Chat already stored its exact owned row; never the broad name/gamets speech rewrite.
-            if (!$synthAutoChat && \Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && \Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") === "AUTOCHAT"
-                && in_array($gameRequest[0], ["inputtext", "inputtext_s"])
-                && sizeof($talkedSoFar) > 0) {
-
-                $transformedSpeech = trim((string)$player_rewrite_speech);
-                $playerName = (string)\Synth\Bootstrap::config("PLAYER_NAME");
-                $currentGamets = intval($gameRequest[2]);
-
-                // Update the most recent player speech entry with the LLM-generated text
-                \Synth\Core\DbManager\Dao\SpeechDao::current($db)->rewritePendingPlayerSpeech($playerName, $transformedSpeech, $currentGamets);
-                Logger::info("[AUTOCHAT] Updated speech table with LLM-generated player text");
-            }
-        }
-    }
-}
+// Outcome bookkeeping after the model call (managers/DialogueManager).
+\Synth\Managers\DialogueManager\TurnResponse::recordOutcome($turnContext, $talkedSoFar, $alreadysent, $receivedData, $ERROR_TRIGGERED,
+    $player_rewrite_speech);
 
 
 
@@ -2109,58 +2042,8 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
 
 
 // POST PROCESS TASKS
-SemaphoreManager::release("MAIN");
-
-
-while(!getenv("PHPUNIT_TEST") && ob_get_length() && ob_end_flush());
-$synthResponseEmittedBeforePostrequest = false;
-if (synth_json_response_enabled()) {
-    Logger::phaseStart("plugin_response_emit", [
-        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
-        "streaming" => !empty(\Synth\Bootstrap::config('SYNTH_RESPONSE_STREAMING')),
-    ]);
-    synth_emit_buffered_json_response();
-    @flush();
-    Logger::phaseEnd("plugin_response_emit", [
-        "status" => "ok",
-        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
-    ], "info");
-
-    // The speaker's private thought goes with its first emitted line (managers/PrivateThoughts); the text is never logged.
-    try {
-        $privateThoughtOutcome = \Synth\Managers\PrivateThoughts\PrivateThoughts::attachNoted();
-        if ($privateThoughtOutcome !== "off") {
-            Logger::info("[private-thoughts] " . $privateThoughtOutcome);
-        }
-    } catch (Throwable $privateThoughtsError) {
-        Logger::error("[private-thoughts] not attached (" . get_class($privateThoughtsError) . ")");
-    }
-
-    if (function_exists("fastcgi_finish_request")) {
-        Logger::debug("[plugin-response] Closing client response before deferred post-response work via fastcgi_finish_request");
-        @fastcgi_finish_request();
-    } else if (!empty(\Synth\Bootstrap::config('SYNTH_DEFERRED_TTS'))) {
-        Logger::warn("[plugin-response] fastcgi_finish_request unavailable; deferred TTS will still run before the HTTP connection fully closes");
-    }
-
-    if (function_exists("synth_generate_deferred_tts")) {
-        synth_protocol_assert_request_active();
-        synth_generate_deferred_tts();
-    }
-
-    Logger::phaseEnd("turn", [
-        "status" => "json_emitted",
-        "type" => $gameRequest[0] ?? "",
-        "lines" => count(\Synth\Bootstrap::config("SYNTH_JSON_RESPONSE_LINES") ?? []),
-        "files_generated" => count(\Synth\Bootstrap::config("TRACK")["FILES_GENERATED"] ?? []),
-    ], "info");
-
-    if (!getenv("PHPUNIT_TEST")) {
-        exit;
-    }
-
-    $synthResponseEmittedBeforePostrequest = true;
-}
+// MAIN lock release, JSON emit, private thought, client close and deferred TTS (managers/DialogueManager).
+$synthResponseEmittedBeforePostrequest = \Synth\Managers\DialogueManager\TurnResponse::emit($turnContext);
 
 if ($synthResponseEmittedBeforePostrequest && !getenv("PHPUNIT_TEST")) {
     ob_start();

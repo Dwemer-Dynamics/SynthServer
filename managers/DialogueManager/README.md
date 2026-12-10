@@ -34,3 +34,4 @@ their arguments as before; later R07 packages type them.
 | Profile loading, model-slot refusal, active profile | `CharacterManager\TurnProfileLoader` (returns `TurnProfile`) |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
+| Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
