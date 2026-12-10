@@ -18,6 +18,38 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/lib/db_connection_settings.php';
 
+if (!function_exists('synthTestDatabaseName')) {
+    /**
+     * A test database name for this run: $base itself, or $base_<suffix> when SYNTH_TEST_DB_SUFFIX is set, so runs
+     * with different suffixes use their own databases on the same test cluster and need no shared lock. The suffix is
+     * 1-24 characters of a-z, 0-9 and _; anything else stops the run.
+     */
+    function synthTestDatabaseName(string $base = 'testdb'): string
+    {
+        $suffix = getenv('SYNTH_TEST_DB_SUFFIX');
+        $suffix = $suffix === false ? '' : trim($suffix);
+        if ($suffix === '') {
+            return $base;
+        }
+        if (preg_match('/^[a-z0-9_]{1,24}$/', $suffix) !== 1) {
+            fwrite(STDERR, "
+SYNTH tests refused to start: SYNTH_TEST_DB_SUFFIX must be 1-24 characters of a-z, 0-9 and _.
+
+");
+            exit(1);
+        }
+        return $base . '_' . $suffix;
+    }
+}
+
+if (!function_exists('synthTestConnectionString')) {
+    /** The libpq connection string for a test database of this run (port and host from PGPORT/PGHOST). */
+    function synthTestConnectionString(string $base = 'testdb'): string
+    {
+        return 'host=localhost dbname=' . synthTestDatabaseName($base) . ' user=dwemer password=dwemer';
+    }
+}
+
 if (!function_exists('synthTestDatabaseSettings')) {
     /** @return array{host: string, port: string, dbname: string, user: string, password: string} */
     function synthTestDatabaseSettings(): array
@@ -35,7 +67,7 @@ if (!function_exists('synthTestDatabaseSettings')) {
         return [
             'host' => $first(['SYNTH_DB_HOST', 'PGHOST'], 'localhost'),
             'port' => $first(['SYNTH_DB_PORT', 'PGPORT'], '5432'),
-            'dbname' => $first(['SYNTH_DB_NAME'], 'testdb'),
+            'dbname' => $first(['SYNTH_DB_NAME'], synthTestDatabaseName()),
             'user' => $first(['SYNTH_DB_USER', 'PGUSER'], 'dwemer'),
             'password' => $first(['SYNTH_DB_PASSWORD', 'PGPASSWORD'], 'dwemer'),
         ];

@@ -146,7 +146,7 @@ final class FalloutContentPackTest extends DatabaseTestCase
         $snapshot=static fn()=>$db->fetchAll('SELECT id,npc_static_bio,skills,lock_profile FROM public.core_npc WHERE id IN ('.implode(',',$rows).') ORDER BY id');
         // Run the operator CLI in its own process so it loads the production sql class and its pinned transaction.
         $run=static function(array $args): array {
-            $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);
+            $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);
             unset($environment['PHPUNIT_TEST']);
             $process=proc_open(array_merge([PHP_BINARY,dirname(__DIR__,2).'/tools/repair-npc-biography.php'],$args),
                 [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,dirname(__DIR__,2),$environment);

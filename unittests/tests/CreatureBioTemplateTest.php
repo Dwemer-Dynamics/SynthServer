@@ -138,7 +138,7 @@ final class CreatureBioTemplateTest extends DatabaseTestCase
 
     public function testFactorySeedIsAdditiveIdempotentAndTransactional(): void
     {
-        $connection = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer');
+        $connection = pg_connect(synthTestConnectionString());
         self::assertNotFalse($connection);
         $seed = file_get_contents(
             dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR .
