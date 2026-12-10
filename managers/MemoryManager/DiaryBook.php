@@ -6,7 +6,8 @@
  * ui/diary_book.php, but a name must match one of an entry's people exactly, not as a substring.
  *
  * R13d moved the older diary log's tools here (formerly ui/diarylog.php): editing and deleting one entry, Delete all diaries
- * (the typed words DELETE_ALL_PHRASE) and the CSV export.
+ * (the typed words DELETE_ALL_PHRASE) and the CSV export. R13e brought back its calendar: the Fallout days with entries and
+ * one day's entries.
  */
 declare(strict_types=1);
 
@@ -58,6 +59,47 @@ final class DiaryBook
         $truncated = count($entries) > self::LIMIT;
 
         return ['npc' => $npc, 'entries' => array_reverse(array_slice($entries, 0, self::LIMIT)), 'truncated' => $truncated];
+    }
+
+    /**
+     * The diary calendar (R13e; formerly ui/diarylog.php's Fallout view): every Fallout day with diary entries and how many,
+     * oldest first. Entries without a game time are not on it.
+     *
+     * @return array{days: list<array{date: string, entries: int}>}
+     */
+    public function calendar(): array
+    {
+        $journal = new AdventureJournal();
+        $days = [];
+        foreach (Memory::diaryEntriesWithGameTime() as $row) {
+            $date = substr((string) $journal->dateTimeOf($row['gamets'] ?? null), 0, 10);
+            if ($date !== '') {
+                $days[$date] = ($days[$date] ?? 0) + 1;
+            }
+        }
+        ksort($days);
+
+        return ['days' => array_map(static fn (string $date, int $count): array => ['date' => $date, 'entries' => $count], array_keys($days), $days)];
+    }
+
+    /**
+     * The diary entries written on one Fallout day (YYYY-MM-DD), in game-time order, at most LIMIT.
+     *
+     * @return array{date: string, entries: list<array<string, mixed>>, truncated: bool}
+     */
+    public function calendarDay(string $date): array
+    {
+        $journal = new AdventureJournal();
+        $entries = [];
+        foreach (Memory::diaryEntriesWithGameTime() as $row) {
+            $when = (string) $journal->dateTimeOf($row['gamets'] ?? null);
+            if (substr($when, 0, 10) === $date) {
+                $entries[] = ['rowid' => (int) $row['rowid'], 'people' => (string) ($row['people'] ?? ''), 'topic' => (string) ($row['topic'] ?? ''),
+                    'text' => (string) ($row['content'] ?? ''), 'location' => (string) ($row['location'] ?? ''), 'date' => $when];
+            }
+        }
+
+        return ['date' => $date, 'entries' => array_slice($entries, 0, self::LIMIT), 'truncated' => count($entries) > self::LIMIT];
     }
 
     /**

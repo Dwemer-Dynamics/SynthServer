@@ -375,6 +375,62 @@
     display: none;
 }
 
+/* Word cloud and Fallout stats (R13e) */
+.home-page .hd-grid + .hd-grid {
+    margin-top: var(--synth-space-4);
+}
+
+.home-page .hd-words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: var(--synth-space-1) var(--synth-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.15;
+}
+
+.home-page .hd-word {
+    color: var(--synth-accent);
+    overflow-wrap: anywhere;
+    cursor: default;
+}
+
+.home-page .hd-word-1 { color: var(--synth-text); }
+.home-page .hd-word-2 { opacity: 0.8; }
+.home-page .hd-word-3 { color: var(--synth-text-muted); }
+
+.home-page .hd-word:is(:hover, :focus-visible) {
+    opacity: 0.72;
+}
+
+.home-page .hd-fo-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--synth-space-4);
+}
+
+.home-page .hd-fo-category h3 {
+    margin: 0 0 var(--synth-space-2);
+    color: var(--synth-accent);
+    font-size: 1rem;
+}
+
+.home-page .hd-fo-category dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--synth-space-3);
+    margin: 0;
+}
+
+.home-page .hd-fo-category dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+
 @media (max-width: 1200px) {
     .home-page .hd-status {
         grid-template-columns: repeat(3, minmax(0, 1fr));
