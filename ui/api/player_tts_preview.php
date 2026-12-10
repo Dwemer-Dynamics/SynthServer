@@ -22,7 +22,7 @@ require_once($enginePath . "managers/TtsStudio/Native/synth_tts.php");
 require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($enginePath . "prompt.includes.php");
+\Synth\Managers\PromptManager\TurnPrompts::loadOnce();
 
 function synthPlayerTtsPreviewRespond(array $payload, int $statusCode = 200): void
 {

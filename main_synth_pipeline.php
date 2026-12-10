@@ -381,78 +381,16 @@ error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime
 
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
-// Include prompts, command prompts and functions.
-Logger::phaseStart("prompt_includes", [
-    "type" => $gameRequest[0] ?? "",
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-]);
-require(__DIR__.DIRECTORY_SEPARATOR."prompt.includes.php");
-$gameRequest[0] = strtolower($gameRequest[0]); // one more time in case it was changed by an extension
-Logger::phaseEnd("prompt_includes", [
-    "type" => $gameRequest[0] ?? "",
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    "functions" => is_array(\Synth\Bootstrap::config("FUNCTIONS") ?? null) ? count(\Synth\Bootstrap::config("FUNCTIONS")) : 0,
-], "info");
+// The prompt texts, the prompt table, the command prompts and the action definitions (managers/PromptManager).
+\Synth\Managers\PromptManager\TurnPrompts::build($turnContext, $currentNpcData);
 
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
 // A trainer NPC offers its training as an action (managers/ActionsManager).
 \Synth\Managers\ActionsManager\TurnTrainingAction::offer($currentNpcData);
 
-// Native facts override legacy/custom victory cues only after all prompt sources have loaded.
-if (($wireEvent['type'] ?? '')==='trigger'
-    && in_array($wireEvent['payload']['kind'] ?? '',['player_reaction','companion_combat_comment'],true)
-    && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'])) {
-    require_once __DIR__.'/managers/ContextManager/Native/player_reaction.php';
-    synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
-        strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
-}
-
-// Inject random narration prompt if this is a narration event
-// This must happen AFTER prompts.php is loaded to avoid being overwritten
-// Inject as the "cue" so it appears as the penultimate user message (like section 81 for normal NPCs)
-if (\Synth\Bootstrap::has('RANDOM_NARRATION_PROMPT') && $gameRequest[0] == "narration") {
-    $PROMPTS["narration"]["cue"] = [\Synth\Bootstrap::config("RANDOM_NARRATION_PROMPT")];
-    Logger::info("[RANDOM_NARRATION] Injected narration prompt as cue");
-}
-
-if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')) && $gameRequest[0]==='bored') {
-    $ambient=synth_ambient_npc_projection(\Synth\Bootstrap::requestEvent()['json'] ?? []);
-    if ($ambient===null) throw new LogicException('ambient_prompt_owner_changed');
-    $PROMPTS['bored']['cue']=[synth_ambient_npc_cue($ambient).' '.(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? '')];
-    $PROMPTS['bored']['player_request']=[];
-} elseif (!empty(\Synth\Bootstrap::config('NARRATOR_BORED_EVENT_ACTIVE')) && $gameRequest[0] == "bored") {
-    $boredPrompt = null;
-    try {
-        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('narrator_bored_prompt');
-        if ($promptData) {
-            $boredPrompt = !empty($promptData['custom_prompt']) ? $promptData['custom_prompt'] : ($promptData['default_prompt'] ?? null);
-        }
-    } catch (Exception $e) {
-        Logger::warn("[NARRATOR_BORED] Failed to load narrator_bored_prompt from database: " . $e->getMessage());
-    }
-
-    if (!$boredPrompt) {
-        $boredPrompt = '({SYNTH_NAME} makes one short comment directly to {PLAYER_NAME} about something happening right now in the current scene. Keep it grounded in the present moment, do not ask follow-up questions, and do not continue the conversation.) {TEMPLATE_DIALOG}';
-    }
-
-    $PROMPTS["bored"]["cue"] = [strtr($boredPrompt, [
-        '{SYNTH_NAME}' => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator'),
-        '{NARRATOR_NAME}' => function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator',
-        '{PLAYER_NAME}' => \Synth\Bootstrap::config("PLAYER_NAME") ?? 'Player',
-        '{TEMPLATE_DIALOG}' => \Synth\Bootstrap::config("TEMPLATE_DIALOG") ?? '',
-    ])];
-    Logger::info("[NARRATOR_BORED] Injected narrator bored prompt");
-}
-
-// Inject narrator welcome prompt if this is a narrator_welcome event
-if ($gameRequest[0] == "narrator_welcome") {
-    $welcomePrompt = \Synth\Bootstrap::has('NARRATOR_WELCOME_PROMPT') && !empty(\Synth\Bootstrap::config('NARRATOR_WELCOME_PROMPT'))
-        ? \Synth\Bootstrap::config("NARRATOR_WELCOME_PROMPT")
-        : "Give a brief (2-3 sentence) recap of recent events and adventures. Welcome the player back to their journey.";
-
-    $PROMPTS["narrator_welcome"]["cue"] = [$welcomePrompt];
-}
+// The player reaction, random narration, bored and Narrator welcome cues (managers/PromptManager).
+\Synth\Managers\PromptManager\TurnCueInjections::apply($turnContext);
 
 // The model request (formerly processor/request.php), the combat bark limits and the safe stop (managers/PromptManager).
 $request = \Synth\Managers\PromptManager\TurnRequestBuilder::build($turnContext, $momentum, $overrideParameters, $MUST_END);

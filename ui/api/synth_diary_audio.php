@@ -30,7 +30,7 @@ try {
 if (function_exists('requireFilesRecursively')) {
         requireFilesRecursively($enginePath . 'ext' . DIRECTORY_SEPARATOR, 'globals.php');
     }
-    require_once($enginePath . 'prompt.includes.php');
+    \Synth\Managers\PromptManager\TurnPrompts::loadOnce();
 
     $entryId = filter_input(INPUT_GET, 'entry', FILTER_VALIDATE_INT);
     if (!$entryId || $entryId < 1) {
