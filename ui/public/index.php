@@ -176,6 +176,9 @@ $configurationPages = [
     'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],
     'profiles' => ['template' => 'profiles.twig', 'menu' => 'world', 'tab' => 'profiles', 'no_store' => true, 'loader' => 'settingLabels'],
     'prompts' => ['template' => 'prompts.twig', 'menu' => 'settings', 'tab' => 'prompts', 'no_store' => true],
+    // R13b: the last classic Settings and World pages.
+    'serverplugins' => ['template' => 'server-plugins.twig', 'menu' => 'settings', 'tab' => 'serverplugins', 'no_store' => true],
+    'extensions' => ['template' => 'extensions.twig', 'menu' => 'settings', 'tab' => 'extensions', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
@@ -202,6 +205,9 @@ $sectionPages = [
         'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
         // P34: Server Logs and Diagnose, from /api/v1/control/server-logs.
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
+        // R13b: the authored relationships editor and the read-only playthrough list (snapshots stay paused).
+        'relationships' => ['template' => 'control-relationships.twig', 'menu' => 'control', 'tab' => 'relationships', 'no_store' => true],
+        'playthrough' => ['template' => 'control-playthroughs.twig', 'menu' => 'control', 'tab' => 'playthrough', 'no_store' => true],
         // P44: the Database page (backups, restore, maintenance, reset) over /api/v1/edit/database.
         'database' => ['template' => 'control-database.twig', 'menu' => 'control', 'tab' => 'database', 'no_store' => true],
     ],
