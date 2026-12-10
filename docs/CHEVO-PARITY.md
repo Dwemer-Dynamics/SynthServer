@@ -269,7 +269,7 @@ four uses are not in any row, the same gap as in the `2bbe8c8` split. Reclassify
 | Transaction control outside it (`BEGIN`, `COMMIT`, `ROLLBACK`, `SET LOCAL`, `LOCK TABLE`) | 53 | Intentional: the caller owns the transaction its DAO calls share. |
 | Liveness and encoding probes (`SELECT 1`, `SHOW server_encoding`) | 4 | Intentional. |
 | Session advisory locks (`workers/Player2/Native/player2_health.php`, `workers/Profiles/Native/dynamic_update_util.php`) | 4 | Intentional single-runner guards; move into a DAO with their workers. |
-| Intentional data and DDL adapters | 22 | Fallout catalogue release apply on its own connection under table locks (`fallout_catalogue_sql.php`, 10, plus the catalogue connection accessor in `synth_protocol_state.php`, 1); startup and bootstrap checks (`lib/runtime_bootstrap.php` 3, `tools/bootstrap-database.php` 3); the legacy index drop in `worldknowledge_catalog.php` (1); table-parametric rollback in `save_rollback.php` (3); the `current_worldknowledge_topic` read in `processor/worldknowledge.php` (1, see below). |
+| Intentional data and DDL adapters | 22 | Fallout catalogue release apply on its own connection under table locks (`fallout_catalogue_sql.php`, 10, plus the catalogue connection accessor in `synth_protocol_state.php`, 1); startup and bootstrap checks (`lib/runtime_bootstrap.php` 3, `tools/bootstrap-database.php` 3); the legacy index drop in `worldknowledge_catalog.php` (1); table-parametric rollback in `save_rollback.php` (3); the `current_worldknowledge_topic` read in `WorldKnowledgeManager/TurnWorldKnowledge.php` (1, see below). |
 | Statements still to convert | 42 | Listed below. |
 
 Statements still to convert (42 at `1a7878a`, unchanged since `2bbe8c8`), by file:
@@ -290,13 +290,13 @@ state for those statements.
 | Installer, repair tool and catalogue connection (`bin/install-db.php` 3, `tools/repair-npc-biography.php` 2, `fallout_catalogue_sql.php` 3) | 8 | Intentional adapters. |
 | Lock control on the caller's connection (`synth_profile_state.php`, a `LOCK TABLE`) | 1 | Intentional, as for the `$db->` transaction control above. |
 | Playthrough snapshot schemas (`SaveState/Native/playthrough_schema.php`) | 9 | To convert. |
-| Data statements on the caller's locked connection | 40 | To convert, keeping the locks and the connection scope inside the DAO: `synth_social_tasks.php` 13, relationship readers in `managers/Relationships/Native` and `workers/Relationships/Native` 14, `TtsStudio/Native/synth_tts_jobs.php` 5, `QuestManager/Native/quest_knowledge.php` 3, `processor/worldknowledge.php` 2, and one each in `synth_history_speech.php`, `synth_audience_control.php` and `synth_action_inventory.php`. |
+| Data statements on the caller's locked connection | 40 | To convert, keeping the locks and the connection scope inside the DAO: `synth_social_tasks.php` 13, relationship readers in `managers/Relationships/Native` and `workers/Relationships/Native` 14, `TtsStudio/Native/synth_tts_jobs.php` 5, `QuestManager/Native/quest_knowledge.php` 3, `WorldKnowledgeManager/TurnWorldKnowledge.php` 2, and one each in `synth_history_speech.php`, `synth_audience_control.php` and `synth_action_inventory.php`. |
 
 Constraints recorded for the residue:
 
 1. **Original-context reads:** done. #231 reads the v2 snapshot and v1 latest context in
    `synth_protocol_original_context()` through the runtime context DAO.
-2. **`processor/worldknowledge.php`:** one read of `current_worldknowledge_topic` stays as SQL, because `WorldKnowledgeVocabularyTest`'s fake `$db` scripts that query. To convert it, first change the test to stub `ConfigManager`, which needs a reset or inject hook on the singleton. The `synth_mode` readers also keep SQL (locked or on their own connection).
+2. **`WorldKnowledgeManager/TurnWorldKnowledge.php`:** one read of `current_worldknowledge_topic` stays as SQL, because `WorldKnowledgeVocabularyTest`'s fake `$db` scripts that query. To convert it, first change the test to stub `ConfigManager`, which needs a reset or inject hook on the singleton. The `synth_mode` readers also keep SQL (locked or on their own connection).
 3. **Failure semantics:** the #217–#225 slices were intended to keep each converted read's prior failed-query and
    no-row behaviour. Known error-path differences are tracked separately. One change is intentional: since #225 a
    failed bulk event-log delete propagates the database error instead of reporting the selected rows as deleted.
