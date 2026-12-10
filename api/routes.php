@@ -98,6 +98,13 @@ if ($route === 'edit/event-edits') {
     return;
 }
 
+// AI Responses on the Roleplay page (managers/DialogueManager/ReplyReview): replies, ratings and Explain answer their own
+// methods and gates.
+if (preg_match('#^(?:roleplay/responses(?:/[^/]+(?:/explain)?)?|edit/reply-ratings/[^/]+)$#D', $route) === 1) {
+    require __DIR__ . '/v1/roleplay/responses.php';
+    return;
+}
+
 // Standing consent for automatic NPC diaries (status, grant, revoke) answers its own methods and gates.
 if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-consent/')) {
     require __DIR__ . '/v1/diary/wait-consent.php';

@@ -160,7 +160,16 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 - `?section=roleplay&tab=adventure` (`roleplay-adventure.twig`, `assets/roleplay-adventure.js`): one chapter per game day
   from `/api/v1/roleplay/adventure`, picked from a calendar of the Fallout dates that hold story events.
 
-`events-memories.php` with no tab or `?tab=eventlog|adventure`, and `adventurelog.php` (except its `?export=` downloads),
+- `?section=roleplay&tab=responselog` (`roleplay-responses.twig`, `assets/roleplay-responses.js`): recorded replies
+  (`core_log`) from `/api/v1/roleplay/responses`. Review shows one reply with its prompt; a 1 to 5 star rating and a note
+  are saved through `/api/v1/edit/reply-ratings/{rowid}` (`core_reply_rating`); Explain asks the Summaries connector about
+  the reply, only when pressed. Ratings shows the counts per score and the average per service.
+- `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
+  read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
+  `/api/v1/edit/memory-edits`.
+
+`events-memories.php` with no tab or `?tab=eventlog|adventure|responselog|memory`, `adventurelog.php` and `ai-response.php`
+(except their `?export=` downloads),
 answer 302 there; a legacy redirect rule with `no_tab` matches only a request without `?tab=`. The other Roleplay tabs
 stay on `events-memories.php` until their port.
 

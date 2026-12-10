@@ -106,11 +106,11 @@ $navigation['control'] = [
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
         ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
-        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/ai-response.php', 'page' => 'ai-response.php', 'external' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'page' => 'ai-response.php', 'route' => true],
         ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
-        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/events-memories.php?tab=memory'],
+        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],
         ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/events-memories.php?tab=diaries', 'menu' => 'diaries'],
         ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/events-memories.php?tab=pipvision', 'page' => 'pipvision_gallery.php'],
     ]],
