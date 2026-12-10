@@ -710,7 +710,7 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
             $payload,
             ['playthrough_id', 'snapshot_sequence', 'player', 'audience', 'active_quests',
              'nearby_items', 'points_of_interest'],
-            $version === 2 ? ['target', 'actor_states', 'world', 'loaded_context', 'active_quests_observation', 'nearby_items_observation', 'points_of_interest_observation', 'audience_observation', 'quest_events', 'player_event', 'actor_events', 'observed_dialogue', 'reading_event']
+            $version === 2 ? ['target', 'actor_states', 'world', 'loaded_context', 'active_quests_observation', 'nearby_items_observation', 'points_of_interest_observation', 'audience_observation', 'quest_events', 'player_event', 'actor_events', 'observed_dialogue', 'reading_event', 'world_events']
                 : ['target', 'actor_states', 'world', 'active_quests_observation', 'nearby_items_observation', 'points_of_interest_observation', 'audience_observation'],
             'payload'
         );
@@ -813,6 +813,11 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
         if (array_key_exists('reading_event',$payload)) {
             require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingEvent.php';
             try {$payload['reading_event']=\Synth\Managers\BookManager\ReadingEvent::validate($payload['reading_event']);}
+            catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
+        }
+        if (array_key_exists('world_events',$payload)) {
+            require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEvent.php';
+            try {$payload['world_events']=\Synth\Managers\ContextManager\WorldEvent::validate($payload['world_events']);}
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
         foreach (['nearby_items','points_of_interest'] as $collection) {
@@ -1239,6 +1244,10 @@ function synth_protocol_validate_event(array $event): array
         && ($event['protocol_version']!==2 || $event['runtime_variant']!=='flat'
             || !in_array('context.reading_events',$event['capabilities'],true)))
         synth_protocol_fail('invalid_reading_event',422,[['field'=>'capabilities','issue'=>'flat_reading_events_required']]);
+    if ($event['type']==='context' && array_key_exists('world_events',$event['payload'])
+        && ($event['protocol_version']!==2 || $event['runtime_variant']!=='flat'
+            || !in_array('context.world_events',$event['capabilities'],true)))
+        synth_protocol_fail('invalid_world_events',422,[['field'=>'capabilities','issue'=>'flat_world_events_required']]);
     if ($event['type']==='context' && array_key_exists('player_event',$event['payload'])
         && ($event['protocol_version']!==2 || $event['runtime_variant']!=='flat'
             || !in_array('context.player_events',$event['capabilities'],true)))
