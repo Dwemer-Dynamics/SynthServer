@@ -55,3 +55,11 @@ offering several candidates, and the events the client does not report yet, need
 `ControlEvent::acknowledge()` answers the v2 `control` event (`control_state` with the mode and, for an Everyone
 session, the audience). The change itself commits inside the request claim (`synth_control_apply`). api/v2
 `PipelineRouter` calls it.
+
+## TurnHistoryLoader
+
+`TurnHistoryLoader::load()` loads the context of a legacy dialogue turn: the narrator stop, the speaker's history
+window (`CONTEXT_HISTORY`, the diary and focus-chat windows), the world context, the current task, the offered memory,
+the Whisper, Close, Shout and Everyone notes on the command prompt, and the disabled action enforcement. It takes the
+turn's `DialogueManager\TurnContext`, the history type filter and the pipeline's model request (from which an unused
+memory statement is removed) and returns a `TurnHistory`. Moved unchanged from `main_synth_pipeline.php` (R07a).

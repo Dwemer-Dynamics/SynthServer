@@ -14,7 +14,8 @@ final class TurnContext
     public mixed $inventoryPromptText;
 
     public function __construct(public readonly object $db, array &$gameRequest, public readonly array $wireEvent,
-        public readonly mixed $transcript, public readonly bool $autoChat, mixed &$inventoryPromptText)
+        public readonly mixed $transcript, public readonly bool $autoChat, mixed &$inventoryPromptText,
+        public readonly mixed $startTime)
     {
         $this->gameRequest = &$gameRequest;
         $this->inventoryPromptText = &$inventoryPromptText;

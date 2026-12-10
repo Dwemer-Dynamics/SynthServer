@@ -15,7 +15,7 @@ receives.
 
 `TurnContext` is the turn's explicit state, built once after admission and passed to each moved section instead of the
 pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection and
-the inventory prompt text. `$gameRequest` and the inventory prompt text are references to the pipeline's own
+the inventory prompt text and the turn's start time. `$gameRequest` and the inventory prompt text are references to the pipeline's own
 variables, so the legacy code that still runs at global scope and the moved classes always see the same values.
 
 The moved sections keep their legacy calls (settings through `Bootstrap::config()`, the legacy `sql` helper, the
@@ -27,4 +27,5 @@ their arguments as before; later R07 packages type them.
 | Input preparation and the `**` player rewrite | `ListenerManager\TurnInput` |
 | Profile binding before the profile loads | `CharacterManager\TurnProfileBinding` |
 | Profile loading, model-slot refusal, active profile | `CharacterManager\TurnProfileLoader` (returns `TurnProfile`) |
+| History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |

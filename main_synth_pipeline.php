@@ -286,7 +286,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
 }
 // The admitted turn's explicit state for the turn classes moved into managers/ (R07a).
 $turnContext = new \Synth\Managers\DialogueManager\TurnContext($db, $gameRequest, $wireEvent ?? [], $transcript ?? null,
-    $synthAutoChat, $inventoryPromptText);
+    $synthAutoChat, $inventoryPromptText, $startTime);
 
 if (isset($gameRequest[3]) && is_string($gameRequest[3]) && in_array($gameRequest[0], [
     'infoplayer',
@@ -1648,150 +1648,12 @@ if (!empty($rpgCommentEventType)) {
 }
 
 
-// Narrator stop (from config)
-
-if (\Synth\Bootstrap::has('NARRATOR_TALKS')&&(\Synth\Bootstrap::config("NARRATOR_TALKS")==false)) {
-    if (synth_protocol_response_is_narrator())
-        terminate();
-}
-
-// Use diary-specific context history if this is a diary request and CONTEXT_HISTORY_DIARY is set
-if (($gameRequest[0] == "diary" || $gameRequest[0] == "diary_followers") && \Synth\Bootstrap::has('CONTEXT_HISTORY_DIARY') && \Synth\Bootstrap::config("CONTEXT_HISTORY_DIARY") > 0) {
-    $lastNDataForContext = \Synth\Bootstrap::config("CONTEXT_HISTORY_DIARY");
-} else {
-    $lastNDataForContext = (\Synth\Bootstrap::has('CONTEXT_HISTORY')) ? (\Synth\Bootstrap::config("CONTEXT_HISTORY")) : "25";
-}
-
-if (\Synth\Bootstrap::config("CLEAN_CONTEXT_FOCUS_CHAT")==1) {
-    $lastNDataForContext=\Synth\Bootstrap::config("CLEAN_CONTEXT_FOCUS_CHAT_HISTORY");
-}
-
-// Historic context (last dialogues, events,...)
-//if ((!\Synth\Bootstrap::config("IS_NPC"))||(\Synth\Bootstrap::config("SYNTH_NAME")=="The Narrator"))
-Logger::phaseStart("context_history_fetch", [
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    "limit" => $lastNDataForContext,
-]);
-if (synth_protocol_response_is_narrator())
-    $contextDataHistoric = DataLastDataExpandedFor("", $lastNDataForContext * -1,$sqlfilter);
-else if (!\Synth\Bootstrap::config("IS_NPC"))
-    $contextDataHistoric = DataLastDataExpandedFor(((string)\Synth\Bootstrap::config('SYNTH_NAME')), $lastNDataForContext * -1,$sqlfilter);
-else if (\Synth\Bootstrap::config("IS_NPC")) {
-    $contextDataHistoric = DataLastDataExpandedFor(((string)\Synth\Bootstrap::config('SYNTH_NAME')), $lastNDataForContext * -1,$sqlfilter);
-
-}
-
-// Ensure contextDataHistoric is an array
-if (!is_array($contextDataHistoric)) {
-    $contextDataHistoric = [];
-}
-Logger::phaseEnd("context_history_fetch", [
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    "rows" => count($contextDataHistoric),
-], "info");
-
-// Info about location and npcs in first position
-// Check $nearbySections
-Logger::phaseStart("context_world_fetch", [
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-]);
-$contextDataWorld = DataLastInfoFor("", -2,true);
-
-// Ensure contextDataWorld is an array
-if (!is_array($contextDataWorld)) {
-    $contextDataWorld = [];
-}
-Logger::phaseEnd("context_world_fetch", [
-    "rows" => count($contextDataWorld),
-], "info");
-
-// Automatic quest context follows the speaker's admitted scope; the player's
-// private journal is not general NPC knowledge. Context Selections still apply.
-if ($gameRequest[0] != "diary") {
-    Logger::phaseStart("current_task_fetch", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    ]);
-    $task=DataGetCurrentTask('speaker');
-    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . ($task));
-    Logger::phaseEnd("current_task_fetch", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-        "chars" => strlen((string)$task),
-    ], "info");
-    Logger::info(("Task injected for " . \Synth\Bootstrap::config('SYNTH_NAME')));
-}
-
-// Offer memory in CONTEXT
-
-error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
-
-if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode","rechat","narration","continue"]) ) {
-
-    Logger::phaseStart("memory_offer", [
-        "type" => $gameRequest[0] ?? "",
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    ]);
-    $memoryInjection=offerMemory($gameRequest);
-    Logger::phaseEnd("memory_offer", [
-        "type" => $gameRequest[0] ?? "",
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-        "chars" => strlen((string)$memoryInjection),
-    ], "info");
-    //Logger::info("Memory injection:".json_encode($memoryInjection));
-
-    if (!empty($memoryInjection)) {
-
-        //$memoryInjectionCtx[]= array('role' => 'user', 'content' => $gameRequest[3]);
-        $memoryInjectionCtx[]= array('role' => 'user', 'content' => ("#MEMORY: " . \Synth\Bootstrap::config('SYNTH_NAME') . " remembers this: [$memoryInjection]"));
-        //\Synth\Bootstrap::config("COMMAND_PROMPT").="'{$gameRequest[3]}'\n{\Synth\Bootstrap::config("SYNTH_NAME")}:$memoryInjection\n";
-
-    } else {
-        $memoryInjectionCtx=[];
-        $request=str_replace(\Synth\Bootstrap::config("MEMORY_STATEMENT"),"",$request);//Cleans the memory statement.
-
-    }
-} else
-     $memoryInjectionCtx=[];
-
-error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
-
-// Mode-specific response behavior keeps private and projected speech distinct.
-// Owned continuations inherit the proven chain root's captured-group audience (Close or Everyone).
-require_once __DIR__.'/managers/Conversation/Rechat/synth_rechat_routes.php';
-require_once __DIR__.'/managers/ContextManager/Native/synth_control.php';
-$rechatRootAudience = synth_rechat_root_audience($db, \Synth\Bootstrap::requestEvent()['json'] ?? []);
-if (\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "WHISPER") {
-    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
-        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
-    }
-    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Whisper mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is whispering to you. Reply by whispering back in a quiet, discreet, close-range tone and keep the delivery private.]")));
-} elseif ((\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "CLOSE")
-    || $rechatRootAudience === 'close') {
-    // Owned continuations execute as STANDARD; their Close semantics come from the proven chain root.
-    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
-        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
-    }
-    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Close mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is talking at close range in a small group; only the people nearby can hear. Reply only as yourself at a quiet conversational volume and do not speak for anyone else.]")));
-} elseif (\Synth\Bootstrap::has('SYNTH_EXECUTION_MODE') && strtoupper((string)\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE")) === "SHOUT") {
-    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
-        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
-    }
-    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[Shout mode is active. " . \Synth\Bootstrap::config('PLAYER_NAME') . " is speaking loudly across the area. Reply loudly enough to be heard and treat the exchange as public, audible dialogue.]")));
-}
-// Explicit public audience: the responder is only the transport, never the sole addressee.
-if (synth_control_everyone_input(\Synth\Bootstrap::requestEvent()['json'] ?? []) || $rechatRootAudience === 'everyone') {
-    if (!\Synth\Bootstrap::has('COMMAND_PROMPT') || !is_string(\Synth\Bootstrap::config("COMMAND_PROMPT"))) {
-        \Synth\Bootstrap::set('COMMAND_PROMPT', "");
-    }
-    \Synth\Bootstrap::set('COMMAND_PROMPT', \Synth\Bootstrap::config('COMMAND_PROMPT') . (("\n\n[" . \Synth\Bootstrap::config('PLAYER_NAME') . " addressed everyone nearby, not you alone. Reply only as yourself, as one voice in the group, and do not speak for anyone else.]")));
-}
-
-
-// array('role' => $currentSpeaker, 'content' => implode("\n", $buffer));
-
-// Action-enforcement prompt is hard-disabled globally.
-\Synth\Bootstrap::set('ENFORCE_ACTIONS_PROMPT', false);
-\Synth\Bootstrap::set('PATCH_PROMPT_ENFORCE_ACTIONS', false);
-\Synth\Bootstrap::set('COMMAND_PROMPT_ENFORCE_ACTIONS', "");
+// The turn's context: narrator stop, history window, world context, task, offered memory, mode and audience notes
+// (managers/ContextManager). The values below are the ones the rest of the pipeline still reads.
+$turnHistory = \Synth\Managers\ContextManager\TurnHistoryLoader::load($turnContext, $sqlfilter, $request);
+$contextDataHistoric = $turnHistory->contextDataHistoric;
+$contextDataWorld = $turnHistory->contextDataWorld;
+$memoryInjectionCtx = $turnHistory->memoryInjectionCtx;
 
 
 // Rechat case
