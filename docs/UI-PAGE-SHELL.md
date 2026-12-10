@@ -88,7 +88,12 @@ dashboard's page): `/database-manager` and `control_panel.php?tab=dbmgr` answer 
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
-classic connector and key pages stay for their provider and key tests, linked as Test connectors and Test keys.
+classic connector and key pages were retired in R13b: Test opens the kind's test tool (`ui/core/tests/llmtest.php`,
+`ui/tests/tts-test.php`, `stt-test.php`, `itt-test.php`) in a dialog, Clone starts a draft from a saved connector, Models
+lists an OpenRouter or Groq endpoint's models as suggestions, STT keeps Google Free STT (`ui/addons/pmstt`), and API Keys
+tests an OpenRouter or OpenAI key through `ui/core/tests/apikey_test.php` (the `apiKeyTestToken` loader gives the page
+that tool's session token). Every one of them reaches a provider only when pressed. The test dialogs share
+`.synth-test-modal` (`app.css`).
 
 Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
 no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
@@ -158,9 +163,19 @@ every `xtts_clone.php?tab=` URL answers 302 to its Studio tab (the classic page 
 `assets/pronunciations.js`): the rules over `/api/v1/tts/pronunciations` (edit API write gate), with ▶ buttons that speak a
 spelling through the Audition route; `xtts_clone.php?tab=pronunciations` answers 302 there.
 
-Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
-`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable, linked from their pages, for presets, connector
-tests, import and export.
+Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there. R13b moved the classic pages' rest here
+and retired `ui/global_settings.php`, `ui/core/core_profiles.php` and `ui/prompts_manager.php` (302 to these pages):
+
+- Settings: presets (`ui/api/global_settings_presets.php`, which now also takes the edit API's host, origin and
+  `X-Synth-Request` checks), Test Global Connectors and a Browse picker beside each filter list
+  (`ui/api/filter_candidates.php`).
+- Profiles: Test and Clone in the editor, and Import, Export, Metadata JSON and Rules (the `npc-profile-rule` entity) in
+  the header. Export writes the classic JSON file without keys; Import creates the connectors and then the profile through
+  the edit API and removes the connectors it made if a later step is refused. Key bindings are not imported.
+- Prompts: Import CSV and Export CSV (the classic `prompt_key,custom_prompt` file).
+
+Test Global Connectors and the profile Test share `ui/assets/lib/connector-tests.js` (`SynthUi.connectorTests`), loaded by
+those two pages only, over `ui/api/profile_connector_tests.php`.
 
 The Roleplay pages followed (P37), styled by `assets/roleplay.css` (and `assets/control.css` for the list pages), with
 the Event Log's two views (`components/roleplay-views.twig`) under the header:
@@ -168,7 +183,10 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 - `?section=roleplay&tab=eventlog` (`roleplay-events.twig`, `assets/roleplay-events.js`): `core_context_event` from the
   read-only edit API (`/api/v1/edit/context-event`, newest first) with the type list from `/api/v1/roleplay/event-types`.
   Delete chosen lines or the newest 5 to 100 through `/api/v1/edit/event-edits`; a bar offers Undo after each delete, and
-  Recently deleted lists the deletes of the last 30 days.
+  Recently deleted lists the deletes of the last 30 days. Delete all events (R13b) takes the typed words DELETE ALL EVENTS,
+  which the server checks again, and cannot be undone. Hidden types are saved on the server (the classic page's
+  `synth_eventlog_hidden_types` key) and left out of the list (`exclude[type][]`, an edit API list parameter) unless the
+  type filter names one.
 - `?section=roleplay&tab=adventure` (`roleplay-adventure.twig`, `assets/roleplay-adventure.js`): one chapter per game day
   from `/api/v1/roleplay/adventure`, picked from a calendar of the Fallout dates that hold story events.
 
@@ -178,7 +196,8 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   the reply, only when pressed. Ratings shows the counts per score and the average per service.
 - `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
   read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
-  `/api/v1/edit/memory-edits`.
+  `/api/v1/edit/memory-edits`. Delete all memory summaries (R13b) takes the typed words DELETE ALL MEMORY SUMMARIES,
+  checked again by the server, and cannot be undone.
 - `?section=roleplay&tab=diaries[&npc=Name]` (`roleplay-diaries.twig`, `assets/roleplay-diaries.js`): a shelf of every NPC
   with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`). Read-only; it marks the
   Diaries menu. `ui/diaries.php` (the archive, its filters and the automatic diary consent) stays, linked from the header.
@@ -200,21 +219,39 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | Classic page | Kept for | Linked from |
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
-| `global_settings.php` | presets, Test Global Connectors, filter pickers | Settings header |
-| `core/core_profiles.php` | import and export, rules, metadata JSON | Profiles header |
-| `prompts_manager.php` | CSV import and export | Prompts header |
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
-| `core/llm_connectors.php`, `core/tts_connectors.php`, `stt_connectors.php`, `itt_connectors.php` | provider tests, model lists | Test connectors (connector header) |
-| `core/api_badge.php` | key tests | API Keys header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
-| `core/narrator_management.php`, `function_editor.php`, `server_plugins.php`, `extensions.php` | no Slim page yet | their menu tabs |
-| `relationships.php`, `playthrough_manager.php` (+ `playthrough_stats.php`) | no Slim page yet | Control Panel tabs |
+| `core/narrator_management.php` (+ `narrator_private_definitions.php`) | the private narrator library (immutable revisions) | Narration header (Private narrators) |
+| `function_editor.php` | action parameters, configuration, custom actions | Action Catalog header (Parameters & config) |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |
 | `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
+
+R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
+
+- `/ui/configuration?tab=serverplugins` (`server-plugins.twig`, `assets/server-plugins.js`): the installed bundled packages
+  from `ui/api/plugin_packages.php?action=packages`. Read-only.
+- `/ui/configuration?tab=extensions` (`extensions.twig`, `assets/extensions.js`): `GET /api/v1/extensions`, with Enable and
+  Disable (`POST /api/v1/extensions/{id}/enable|disable`, which now also takes the edit API's write gate).
+- `?section=control&tab=relationships` (`control-relationships.twig`, `assets/relationships.js`): the authored relationships
+  editor. Its pickers come from the new `GET /api/v1/edit/playthrough/{pt}/relationships` (playthroughs, the chosen one's
+  NPCs, the evaluation connector and the types; `current` picks the loaded or newest playthrough). Build preview reaches
+  the relationship connector only when pressed.
+- `?section=control&tab=playthrough` (`control-playthroughs.twig`, `assets/playthroughs.js`): the saved playthroughs from the
+  read-only `playthrough-profile` entity. Saving, restoring and switching snapshots stay paused (owner), so the page has
+  no buttons for them.
+
+R13b's fourth part added Narration and the Action Editor's owner-scoped edits:
+
+- `/ui/configuration?tab=narrator` (`narrator.twig`, `assets/narrator.js`): every narrator setting the classic page had,
+  over `GET`/`PATCH /api/v1/narrator/settings` (`managers/Narrator/NarratorSettings`, edit API write gate), links to the
+  narration prompts in the Prompts Manager, and the narrator actions' switches.
+- Action Catalog: Details edits an action's prompt name, description, return message and activation
+  (`PATCH /api/v1/edit/action-catalog/{code}`, `managers/ActionsManager/ActionOverrides`). By the owner's decision the Slim
+  port stops at text and activation; parameters, configuration and custom actions stay on `function_editor.php`.
 
 ## Page shell: `ui/assets/page-shell.css`
 

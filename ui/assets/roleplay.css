@@ -100,6 +100,8 @@
     .roleplay-view .diary-book { padding: var(--synth-space-4); }
 }
 
+.roleplay-view .roleplay-type-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--synth-space-2); max-height: 60vh; overflow-y: auto; }
+
 @media print {
     .roleplay-view .diary-shelf, .roleplay-view .diary-book-head label, .roleplay-view .diary-book-head button, .roleplay-view .diary-turn button { display: none !important; }
     .roleplay-view .diary-layout { display: block; }
