@@ -32,6 +32,12 @@ final class ReplyRating extends AbstractReplyRating
         return ReplyRatingDao::current()->reply($rowid);
     }
 
+    /** One batch of whole replies older than $beforeRowid, newest first (the CSV export). @return list<array<string, mixed>> */
+    public static function exportBatch(?int $beforeRowid, int $limit): array
+    {
+        return ReplyRatingDao::current()->exportBatch($beforeRowid, $limit);
+    }
+
     /** Sets a reply's rating; false when the reply does not exist. */
     public static function rate(int $rowid, int $score, string $note): bool
     {

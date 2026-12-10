@@ -103,8 +103,8 @@ $navigation['control'] = [
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
         ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
-        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'page' => 'ai-response.php', 'route' => true],
-        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'route' => true],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
         ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],

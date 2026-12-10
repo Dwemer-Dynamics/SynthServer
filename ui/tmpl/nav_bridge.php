@@ -138,12 +138,18 @@ if (!function_exists('synth_nav')) {
             [$to, $fragment] = array_pad(explode('#', (string) $rule['to'], 2), 2, null);
             parse_str((string) parse_url($to, PHP_URL_QUERY), $fixed);
             $carried = array_diff_key($query, array_flip($rule['drop'] ?? ['tab', 'embed']), $fixed);
-            $carried = array_filter($carried, static fn ($value): bool => is_string($value));
+            $carried = empty($rule['root']) ? array_filter($carried, static fn ($value): bool => is_string($value)) : [];
             if ($carried !== []) {
                 $to .= (str_contains($to, '?') ? '&' : '?') . http_build_query($carried, '', '&', PHP_QUERY_RFC3986);
             }
 
-            return rtrim($uiBase, '/') . $to . ($fragment !== null ? '#' . $fragment : '');
+            // A root rule's URL is relative to the install root (the /api/v1 downloads), any other to the UI base path.
+            $base = rtrim($uiBase, '/');
+            if (!empty($rule['root']) && str_ends_with($base, '/ui')) {
+                $base = substr($base, 0, -3);
+            }
+
+            return $base . $to . ($fragment !== null ? '#' . $fragment : '');
         }
 
         return null;

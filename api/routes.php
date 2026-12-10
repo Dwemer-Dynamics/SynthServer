@@ -75,6 +75,9 @@ $synthApiRoutes = [
     'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    // The Roleplay pages' CSV downloads (R13c): AI Responses and the Adventure journal.
+    'roleplay/responses.csv' => [['GET'], 'roleplay/exports.php'],
+    'roleplay/adventure.csv' => [['GET'], 'roleplay/exports.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {

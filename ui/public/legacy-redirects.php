@@ -12,6 +12,8 @@
  *   no_tab  optional: true makes the rule apply only to requests with no ?tab=.
  *   match   optional: query values that must all be present and equal (ui/index.php?table=).
  *   to      the new URL, relative to the UI base path (/ui), with its own query.
+ *   root    optional: true makes `to` relative to the install root instead (the /api/v1 CSV downloads, R13c); no
+ *           argument travels to it.
  *   drop    query names not carried to the new URL (default: tab and embed). Every other argument travels along,
  *           unless the new URL already names it.
  * The first matching rule wins, so a rule without tab or match goes last.
@@ -119,7 +121,7 @@ return [
         ['match' => ['table' => 'audit_request'], 'to' => '/?section=control&tab=requests', 'drop' => $tableDrop],
         ['match' => ['table' => 'openai_token_count'], 'to' => '/?section=control&tab=audit', 'drop' => $tableDrop],
         ['match' => ['table' => 'cache'], 'to' => '/?section=control&tab=cache', 'drop' => $tableDrop],
-        ['match' => ['export' => 'log'], 'to' => '/ai-response.php?export=log', 'drop' => $tableDrop],
+        ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
         ['match' => ['export' => 'diary'], 'to' => '/diarylog.php?export=all_csv', 'drop' => $tableDrop],
         ['to' => '/?section=home', 'drop' => $tableDrop],
     ],
@@ -130,13 +132,17 @@ return [
     'pipvision_gallery.php' => [
         ['to' => '/?section=roleplay&tab=pipvision'],
     ],
-    // P37b: AI Responses. ai-response.php keeps its ?export= download; its own paging arguments do not travel.
+    // P37b: AI Responses; its own paging arguments do not travel. R13c: its ?export= download is /api/v1/roleplay/responses.csv.
     'ai-response.php' => [
+        ['match' => ['export' => '1'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
+        ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
         ['to' => '/?section=roleplay&tab=responselog', 'drop' => ['tab', 'embed', 'page', 'limit', 'offset']],
     ],
-    // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
-    // old script (adventurelog.php skips the redirect for them).
+    // Its date and calendar arguments are not the journal's game days, so none travel. R13c: both ?export= downloads are
+    // the whole journal at /api/v1/roleplay/adventure.csv (the old ?date= was a real-world date, not a game day).
     'adventurelog.php' => [
+        ['match' => ['export' => 'all_csv'], 'to' => '/api/v1/roleplay/adventure.csv', 'root' => true],
+        ['match' => ['export' => 'csv'], 'to' => '/api/v1/roleplay/adventure.csv', 'root' => true],
         ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],
     // R13b: classic Settings and AI & Voice pages whose last features (presets, tests, pickers) moved to the Slim pages.
