@@ -1,6 +1,7 @@
 /*
   TTS Studio (templates/tts-studio.twig): the studio tab row, the Voice Library grid, the chosen voice's facts beside
-  Audition, the provider connector list and the Fallback Voices table. Cards, buttons, inputs and tables are
+  Audition, the provider connector list, a provider's voice table with its batch log, the upload form and the Fallback
+  Voices table. Cards, buttons, inputs and tables are
   ui/assets/app.css; everything stacks at 760px and below.
 */
 .tts-studio-page :where(input, select) { box-sizing: border-box; }
@@ -38,6 +39,23 @@
 
 .tts-connector-list { display: flex; flex-direction: column; gap: var(--synth-space-2); margin: 0; padding: 0; list-style: none; }
 .tts-connector-list li { display: flex; flex-wrap: wrap; gap: var(--synth-space-1) var(--synth-space-3); overflow-wrap: anywhere; }
+
+/* A provider's voices: one row per voice, its state at the provider and small action buttons. */
+.tts-clone-state { margin: 0 0 var(--synth-space-3); }
+.tts-clone-state:empty { display: none; }
+.tts-clone-table td, .tts-clone-table th { vertical-align: middle; overflow-wrap: anywhere; }
+.tts-clone-table .tts-on { color: var(--synth-success, inherit); }
+.tts-clone-table .tts-off { color: var(--synth-text-muted, inherit); }
+.tts-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--synth-space-1); }
+.tts-batch { margin: 0 0 var(--synth-space-3); }
+.tts-batch progress { display: block; width: 100%; max-width: 640px; }
+.tts-batch-log { max-height: 220px; overflow-y: auto; margin: var(--synth-space-2) 0 0; padding-left: var(--synth-space-5); font-size: .85rem; }
+.tts-batch-log .is-error, .tts-upload-result .is-error { color: var(--synth-danger, inherit); }
+.tts-batch-log .is-warning { color: var(--synth-warning, inherit); }
+.tts-check { display: flex; align-items: center; gap: var(--synth-space-2); margin: 0; }
+.tts-check input { width: auto; margin: 0; }
+.tts-upload-result { margin: 0 0 var(--synth-space-2); padding-left: var(--synth-space-5); overflow-wrap: anywhere; }
+.tts-upload-result:empty { display: none; }
 
 .tts-fallbacks input { min-width: 140px; margin: 0; }
 .tts-player audio { display: block; width: 100%; max-width: 640px; }

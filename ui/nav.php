@@ -61,8 +61,8 @@ $navigation['hub'] = [
 ];
 
 // TTS Studio's own tab row (/tts-studio?tab=, P43), in chevo's order: the server's voice samples, the cloning providers,
-// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs keep their upload and sync
-// actions on the classic studio page (ui/xtts_clone.php?tab=<key>) until they are ported.
+// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs hold
+// their upload, sync and clean-up actions (P43b); the classic ui/xtts_clone.php only redirects here.
 $navigation['studio'] = [
     ['key' => 'studio', 'label' => 'TTS Studio', 'items' => [
         ['key' => 'samples', 'icon' => '🎙️', 'label' => 'Voice Samples', 'href' => '/tts-studio?tab=samples', 'route' => true],
@@ -101,18 +101,18 @@ $navigation['control'] = [
 ];
 
 // The Roleplay tabs (ui/events-memories.php?tab=; ui/tmpl/events_memories_navigation.php draws them). AI Responses
-// is its own page (`external`: a plain link, not switched in place). The diaries tab marks the Diaries menu
-// (`menu`), as it always has.
+// is its own page (`external`: a plain link, not switched in place), as is every `route` tab (P37: the Slim Roleplay
+// pages, /?section=roleplay&tab=). The diaries tab marks the Diaries menu (`menu`), as it always has.
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
-        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/events-memories.php?tab=eventlog', 'default' => true],
-        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/ai-response.php', 'page' => 'ai-response.php', 'external' => true],
-        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/events-memories.php?tab=adventure', 'page' => 'adventurelog.php'],
+        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'page' => 'ai-response.php', 'route' => true],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
-        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/events-memories.php?tab=memory'],
-        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/events-memories.php?tab=diaries', 'menu' => 'diaries'],
-        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/events-memories.php?tab=pipvision', 'page' => 'pipvision_gallery.php'],
+        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'menu' => 'diaries', 'route' => true],
+        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/?section=roleplay&tab=pipvision', 'page' => 'pipvision_gallery.php', 'route' => true],
     ]],
     ['key' => 'world-quests', 'label' => 'World & Quests', 'aria' => 'World and quest pages', 'items' => [
         ['key' => 'quests', 'icon' => '🎯', 'label' => 'Active Quests', 'href' => '/events-memories.php?tab=quests'],

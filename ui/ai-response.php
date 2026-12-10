@@ -2,6 +2,13 @@
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 
+// AI Responses moved to the Slim/Twig dashboard (P37b); a GET answers 302 there before any other work, except the
+// ?export= download, which has no new home yet.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+if (!isset($_GET['export'])) {
+    synth_legacy_redirect_send();
+}
+
 // Clearing the log is a confirmed same-origin POST with the dashboard form token; the old GET link is refused.
 // Both are decided before bootstrap.
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
