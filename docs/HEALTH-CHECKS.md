@@ -30,7 +30,7 @@ is not an outage. An unreachable database, or local providers that all refuse, i
 
 ## Status page
 
-The Control Panel **Health** tab (`ui/system_health.php`) keeps its readiness cards and adds a compact table of the
+The Control Panel **Health** tab (`/ui/?section=control&tab=health`) keeps its readiness cards and adds a compact table of the
 granular checks from `health.php?check=all`: Database, API keys, NPCs and LLM provider, each with a status badge and a
 one-line detail. It refreshes every ten seconds (never overlapping a request still in flight) and shows `unreachable` if the server does not answer.
 

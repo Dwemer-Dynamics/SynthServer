@@ -117,12 +117,13 @@ final class ReferenceResolver
     /** Runs database-only work under a savepoint of the caller's transaction; a failure is rolled back to it and logged. */
     private static function guarded(object $db, callable $work): void
     {
-        $db->execQuery('SAVEPOINT synth_reference_manifest');
+        $transaction = new \Synth\Core\DbManager\Dao\SessionTransactionDao($db);
+        $transaction->savepoint('synth_reference_manifest');
         try {
             $work();
-            $db->execQuery('RELEASE SAVEPOINT synth_reference_manifest');
+            $transaction->releaseSavepoint('synth_reference_manifest');
         } catch (\Throwable) {
-            $db->execQuery('ROLLBACK TO SAVEPOINT synth_reference_manifest');
+            $transaction->rollbackToSavepoint('synth_reference_manifest');
             \Logger::warn('[runtime_actors] manifest revision not recorded');
         }
     }

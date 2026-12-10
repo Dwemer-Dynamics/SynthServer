@@ -68,10 +68,8 @@ abstract class DatabaseTestCase extends TestCase
         DaoTestDoubles::forgetBooted();
         $this->copyTestDB();
         $GLOBALS['SEMAPHORES_TIMEOUT'] = 1;
-        // main.php is required from test-method scope, so initialize the stream
-        // collections explicitly in the global scope used by the pipeline.
-        $GLOBALS['talkedSoFar'] = [];
-        $GLOBALS['alreadysent'] = [];
+        // The model call's spoken lines and sent actions start empty (TurnState, not globals).
+        \Synth\Managers\DialogueManager\TurnState::begin();
         $this->setUpDatabaseDefaults();
         $this->setUpDefaultMinimeMocks();
         $this->setUpDefaultConnectorMocks();
@@ -84,18 +82,20 @@ abstract class DatabaseTestCase extends TestCase
             SemaphoreManager::release('MAIN');
             SemaphoreManager::release('VSX');
         }
-        if (isset($GLOBALS['db']) && $GLOBALS['db'] instanceof sql) {
-            $GLOBALS['db']->close();
-            unset($GLOBALS['db']);
+        if (\Synth\Bootstrap::db() instanceof sql) {
+            \Synth\Bootstrap::db()->close();
+            \Synth\Bootstrap::forget('db');
         }
         unset($GLOBALS["SYNTH_TEST_JSON_BODY"]);
         unset($GLOBALS["SYNTH_TEST_NORMALIZED_EVENT"]);
         unset($GLOBALS['SYNTH_CLIENT_CAPABILITIES']);
         unset($GLOBALS['SYNTH_JSON_RESPONSE_LINES'], $GLOBALS['SYNTH_JSON_RESPONSE_CLOSED']);
         unset($GLOBALS['mockConnectorSend'], $GLOBALS['mockConnectorResponseMetaData']);
-        unset($GLOBALS['talkedSoFar'], $GLOBALS['alreadysent']);
+        \Synth\Managers\DialogueManager\TurnState::begin();
         unset($GLOBALS['SEMAPHORES_TIMEOUT']);
         unset($_GET["data"], $_GET["DATA"], $_SERVER["QUERY_STRING"]);
+        // The runtime configuration lives in the ConfigManager projection, not in $GLOBALS: start each test without it.
+        \Synth\Managers\ConfigManager\RuntimeConfig::reset();
         $this->tearDownConfFile();
     }
 
@@ -104,7 +104,7 @@ abstract class DatabaseTestCase extends TestCase
     // migrations), emptied for every test and holding the one OpenRouter test key the connector tests expect.
     private function useSharedKeyStoreFixture($db): void
     {
-        require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/ApiBadgeRepository.php';
+        require_once dirname(__DIR__, 2).'/core/dbmanager/dao/ApiKeyRowsDao.php';
         $admin = pg_connect('host=localhost dbname=postgres user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
         if (!pg_fetch_row(pg_query($admin, "SELECT 1 FROM pg_database WHERE datname = '".self::$keyStoreDatabaseName."'"))) {
             pg_query($admin, 'CREATE DATABASE '.self::$keyStoreDatabaseName);
@@ -116,9 +116,9 @@ abstract class DatabaseTestCase extends TestCase
             created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), deleted_at timestamptz, secret text)");
         pg_query($shared, 'TRUNCATE public.api_keys');
         pg_close($shared);
-        \Synth\Core\ApiBadgeRepository::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
+        \Synth\Core\DbManager\Dao\ApiKeyRowsDao::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
             ['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'], 'dbname' => self::$keyStoreDatabaseName, 'user' => 'dwemer', 'password' => 'dwemer']));
-        (new \Synth\Core\ApiBadgeRepository($db))->add('OpenRouter', 'openrouterjson_key');
+        (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao($db))->add('OpenRouter', 'openrouterjson_key');
     }
 
     private function setUpDatabaseDefaults(): void
@@ -279,9 +279,9 @@ abstract class DatabaseTestCase extends TestCase
 
     public static function tearDownDB(): void
     {
-        if (isset($GLOBALS["db"])) {
-            $GLOBALS["db"]->close();
-            unset($GLOBALS["db"]);
+        if (\Synth\Bootstrap::db() !== null) {
+            \Synth\Bootstrap::db()->close();
+            \Synth\Bootstrap::forget('db');
         }
         self::resetSharedTestConnection();
         // Connect back to main to drop the database
@@ -327,7 +327,7 @@ abstract class DatabaseTestCase extends TestCase
 
         if (in_array($type, ["inputtext", "inputtext_s", "narrator_inputtext"], true)) {
             $text = is_scalar($payload) ? (string)$payload : json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $playerName = $GLOBALS["PLAYER_NAME"] ?? "Sole Survivor";
+            $playerName = \Synth\Bootstrap::config("PLAYER_NAME") ?? "Sole Survivor";
             if (preg_match('/^([^:]{1,80}):(.*)$/s', $text, $matches)) {
                 $playerName = trim($matches[1]);
                 $text = trim($matches[2]);
@@ -335,7 +335,7 @@ abstract class DatabaseTestCase extends TestCase
 
             $targetName = $type === "narrator_inputtext"
                 ? "The Narrator"
-                : ($GLOBALS["SYNTH_NAME"] ?? "The Narrator");
+                : (\Synth\Bootstrap::config("SYNTH_NAME") ?? "The Narrator");
 
             $event["schema"] = "synth.input.v1";
             $event["player"] = $event["player"] ?? ["name" => $playerName];

@@ -32,7 +32,7 @@ final class ApiV1RoutesTest extends TestCase
         $env['SYNTH_BACKGROUND_PORT'] = '61999';
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $this->server = proc_open(
-            [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root, dirname(__DIR__).'/Fixtures/legacy_reference_router.php'],
+            [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root, $root.'/router.php'],
             [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']],
             $pipes,
             $root,
@@ -148,23 +148,24 @@ final class ApiV1RoutesTest extends TestCase
     }
 
     #[DataProvider('gameDataRoutes')]
-    public function testGameDataRouteReachesGamedataPhp(string $route, string $type): void
+    public function testGameDataRouteReachesTheGameDataEndpoint(string $route, string $type): void
     {
-        $body = json_encode(['type' => $type]);
-        $legacy = $this->call('POST', '/gamedata.php', $body);
-        self::assertLessThan(500, $legacy[0]);
-        self::assertSame($legacy, $this->call('POST', "/api/v1/$route", $body));
-        // A body gamedata.php refuses on its own is left for it to refuse.
-        self::assertSame($this->call('POST', '/gamedata.php', '{bad'), $this->call('POST', "/api/v1/$route", '{bad'));
+        self::assertLessThan(500, $this->call('POST', "/api/v1/$route", json_encode(['type' => $type]))[0]);
+        // A body the endpoint refuses on its own (gamedata.php was deleted in R06) is left for it to refuse.
+        [$status, $answer] = $this->call('POST', "/api/v1/$route", '{bad');
+        self::assertSame(400, $status);
+        self::assertSame('Invalid JSON', json_decode($answer, true)['error'] ?? null);
         [$status, $answer] = $this->call('POST', "/api/v1/$route", json_encode(['type' => 'equipment']));
         self::assertSame(422, $status);
         self::assertSame('route_type_mismatch', json_decode($answer, true)['code'] ?? null);
     }
 
-    public function testSpeechAndVisionReachTheirLegacyScripts(): void
+    public function testSpeechAndVisionReachTheirEndpoints(): void
     {
-        self::assertSame($this->call('POST', '/stt.php', 'x', ['Content-Type: text/plain']),
-            $this->call('POST', '/api/v1/speech/transcribe', 'x', ['Content-Type: text/plain']));
+        // stt.php was deleted (R06); the route answers a body without metadata itself.
+        [$status, $answer] = $this->call('POST', '/api/v1/speech/transcribe', 'x', ['Content-Type: text/plain']);
+        self::assertSame(400, $status);
+        self::assertSame('Missing STT metadata', json_decode($answer, true)['error'] ?? null);
         self::assertSame($this->call('POST', '/itt.php', '{bad'), $this->call('POST', '/api/v1/vision/describe', '{bad'));
     }
 

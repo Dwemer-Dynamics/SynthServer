@@ -55,6 +55,24 @@ final class EventCommentCatalog
             'label' => 'Sole Survivor picks a lock', 'rank' => 5, 'cooldown' => 1800, 'audience' => self::AUDIENCE_PARTY,
             'fact' => 'You have just watched {player} pick the lock of {target}.',
         ],
+        // The world_events rows below are said through a world_reaction trigger (WorldEventComment).
+        'downed' => [
+            'label' => 'Sole Survivor or a companion goes down', 'rank' => 6, 'cooldown' => 300, 'audience' => self::AUDIENCE_PARTY,
+            'fact' => '{actor} just went down, badly hurt, and is back on their feet now.',
+        ],
+        'container_exchange' => [
+            'label' => 'Sole Survivor swaps gear with a companion', 'rank' => 7, 'cooldown' => 600, 'audience' => self::AUDIENCE_PARTY,
+            'fact' => '{player} has just swapped gear with {partner}: {exchange}.',
+        ],
+        'item_picked_up' => [
+            'label' => 'Sole Survivor picks something up', 'rank' => 8, 'cooldown' => 900, 'audience' => self::AUDIENCE_PARTY,
+            'fact' => 'You have just watched {player} pick up {item}.',
+        ],
+        'furniture_used' => [
+            'label' => 'Someone in the party uses a workbench, chair or other furniture', 'rank' => 9, 'cooldown' => 900,
+            'audience' => self::AUDIENCE_PARTY,
+            'fact' => '{actor} has just started using the {object}.',
+        ],
     ];
 
     // RPG_COMMENTS keys and the event each names.
@@ -68,6 +86,11 @@ final class EventCommentCatalog
         'hours' => 'a while',
         'name' => 'a new place',
         'target' => 'something locked',
+        'actor' => 'Someone in the party',
+        'partner' => 'a companion',
+        'exchange' => 'a few items changed hands',
+        'item' => 'something',
+        'object' => 'furniture nearby',
     ];
 
     /** The event an old name now stands for, or the value unchanged. */

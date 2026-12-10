@@ -1,15 +1,15 @@
 /*
   One page shell for every SYNTH Configuration, Roleplay, Diaries and Control Panel page.
 
-  Both shells load this file last: the Slim/Twig layouts/shell.twig and the legacy pages' ui/tmpl/head.html. It owns
+  The Slim/Twig layouts/shell.twig loads this file last, as do the connector test tools (ui/tmpl/tool_head.php). It owns
   two things and nothing else:
 
   1. The page gutters and top spacing. The frame carries them, so every page's content starts at the same place:
      10% from each side on desktop, 4% below 1200px and 10px at 760px and below, and 10px below the bar. The frame
-     is main.synth-page-frame in shell.twig, and the body of a legacy page (body.synth-shell). Inside a hub iframe
-     (?embed=1, body.synth-embedded) the hub page is the frame, so the embedded page keeps only a 10px edge. Page
+     is main.synth-page-frame in shell.twig (body.synth-shell was the classic pages' body, R13d). A page drawn without the
+     menu (a popup tool or partial load, body.synth-embedded) keeps only a 10px edge. Page
      roots add no horizontal padding, side margin, centring or max-width of their own.
-  2. The page header: the one slim bar (components/ui.twig page_head, synth_page_head() for legacy pages) with the
+  2. The page header: the one slim bar (components/ui.twig page_head) with the
      page name in the title font and a one-line purpose beside it, and optional actions at the right end. The
      .chim-page-head* names are kept beside .synth-page-head* so shared page styles and scripts match either.
 
@@ -54,7 +54,7 @@ body.synth-shell-twig > .synth-subnav-frame + main.synth-page-frame {
     padding-top: 0;
 }
 
-/* A page inside a hub iframe: the hub is the frame, so only a small edge here. */
+/* A page drawn without the menu (popup tool, partial load): only a small edge here. */
 html body.synth-embedded {
     box-sizing: border-box;
     padding: var(--synth-page-top) 10px var(--synth-page-bottom) !important;

@@ -57,8 +57,8 @@ final class LocationVicinity
         $layers = [\Synth\Bootstrap::config('LOCATION_VICINITY') ?? null];
         if ($db !== null) {
             try {
-                require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/SettingsRepository.php';
-                $layers[] = (new \Synth\Core\SettingsRepository($db))->value('LOCATION_VICINITY');
+                require_once dirname(__DIR__, 2).'/core/dbmanager/dao/GeneralSettingsDao.php';
+                $layers[] = (new \Synth\Core\DbManager\Dao\GeneralSettingsDao($db))->value('LOCATION_VICINITY');
             } catch (\Throwable) {
                 $layers[] = null;
             }

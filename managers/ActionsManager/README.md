@@ -66,8 +66,11 @@ capability the actions are never sent. Contract: `protocol/v2/README.md`, "Playe
 
 ### Action Catalog
 
-`ActionCatalog` feeds the read-only Action Catalog page (`/ui/configuration?tab=actioncatalog`, routes
-`GET /api/v1/edit/action-catalog` and `.../actor?name=&scope=`). `build()` lists every declaration with its Action Editor
+`ActionCatalog` feeds the Action Catalog page (`/ui/configuration?tab=actioncatalog`, routes
+`GET /api/v1/edit/action-catalog` and `.../actor?name=&scope=`). `ActionOverrides` (R13b) is the page's one writer,
+`PATCH /api/v1/edit/action-catalog/{code}`: an action's text (prompt name, description, return message, stored with the
+`#PLAYER_NAME#`/`#SYNTH_NAME#` tokens) and activation, through the Native catalog upserts; the Narrator page uses it with
+`?scope=narrator`. Parameters and configuration are no longer editable (R13c deleted the classic Action Editor). `build()` lists every declaration with its Action Editor
 row merged over it (`ActionRegistry::rows`, the same "copied text is not an edit" rule as the runtime) and names the
 fields the row changed; custom (non-built-in) editor rows are listed apart. `actorView()` gives one NPC's state per
 action in a scope: `off`, `not_offered`, `cooldown` (game seconds left), `confirm` (needs the player's Yes) or `offered`.
@@ -80,3 +83,26 @@ Both functions are pure; `read()` and `forActor()` do the reads through the syst
 
 - `core_action_metadata` (chevo's shape) exists but nothing reads or writes it: action policy is code-owned.
 - There are no unfulfilled-intent rows: an action the model only promised in text gets no receipt.
+
+## Social task events
+
+`SocialTaskEvents::handle()` answers the v2 `social_task_request` and `social_task_progress` events (capability
+`social.tasks.v1`) over the task functions in `Native/synth_social_tasks.php`: a task acknowledgement, the arrival
+exchange, or `social_task_rejected` with a `social_*` code. api/v2 `PipelineRouter` calls it.
+
+## Turn action scope
+
+`TurnActionScope::enable()` decides whether a legacy dialogue turn may offer actions (`FUNCTIONS_ARE_ENABLED`) from its
+request type and strips the speaker prefix from instructions and suggestions. It takes the turn's
+`DialogueManager\TurnContext` and was moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn training action
+
+`TurnTrainingAction::offer()` adds a trainer NPC's `Train<Skill>` action, with its tier, when the Training action is
+enabled. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn action catalog filter
+
+`TurnActionCatalogFilter::apply()` runs after a legacy turn's history has loaded. A rechat or narration that allows
+actions keeps only the canonical rechat actions. It clears the action enforcement prompts and marks a
+Rolemaster-controlled NPC. Moved unchanged from `main_synth_pipeline.php` (R07b).

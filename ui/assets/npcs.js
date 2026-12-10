@@ -11,8 +11,13 @@
  * - Private thoughts (P11): extended_data.PRIVATE_THOUGHTS_ENABLED (true, false or absent for Inherit);
  * - Dynamic profile: the dynamic_profile column (1, 0 or null) and metadata.DYNAMIC_PROFILE_FIELDS (absent: the profile's);
  * GET /edit/npc/{id}/settings explains what Inherit means for each. Authored relationships (P12) use the playthrough routes
- * of docs/AUTHORED-RELATIONSHIPS.md with the NPC's actor identity as the source. Background Life waits for P28; history
- * restore, bulk actions, import and export, pictures and AI generation stay on the classic page (ui/core/npc_master.php).
+ * of docs/AUTHORED-RELATIONSHIPS.md with the NPC's actor identity as the source. Background Life waits for P28.
+ * R13c: Export writes the classic export file from the record; Import (new or into the open NPC) and Restore of a History
+ * snapshot save through the edit API like Save; the bulk actions and Picture post to /api/v1/npcs/… with the session token.
+ * R13d: From template fills the form from the biography template with the NPC's saved name (GET /npcs/{id}/template; Save
+ * keeps it). AI Generate previews the events it would use and rewrites the profile (POST /npcs/{id}/ai-profile[/preview]);
+ * Evolution report on History asks the Memory summary connector (POST /npcs/{id}/evolution-report). Model calls run only
+ * when pressed.
  */
 SynthUi.page('npcs', ctx => {
     'use strict';
@@ -296,6 +301,7 @@ SynthUi.page('npcs', ctx => {
         if (dynamic !== (record.dynamic_profile ?? null)) out.dynamic_profile = dynamic;
 
         const extended = {...objectOf(record.extended_data)};
+        if (editor.relationshipSeed) extended.relationships = editor.relationshipSeed;
         if (overrides.thoughts.value === '') delete extended[THOUGHTS]; else extended[THOUGHTS] = overrides.thoughts.value === 'on';
         if (!sameJson(extended, objectOf(record.extended_data))) out.extended_data = extended;
 
@@ -363,7 +369,9 @@ SynthUi.page('npcs', ctx => {
         panels.relationships.append(h('div', {class: 'npcs-authored is-wide', 'data-authored': ''}));
         panels.life.append(h('div', {class: 'synth-callout is-wide'},
             h('p', {text: 'Background Life (enrollment, auto actions, letters, home and requests) is not in SYNTH yet. It arrives with the Background Life work; nothing here changes it.'})));
-        panels.history.append(h('div', {class: 'is-wide', 'data-history': ''}));
+        panels.history.append(h('div', {class: 'is-wide npcs-history-tools'}, h('button', {type: 'button', 'data-editor-report': '', text: 'Evolution report'}),
+            h('small', {class: 'synth-muted', text: 'Asks the Memory summary connector how this NPC changed across its snapshots.'})),
+        h('div', {class: 'is-wide', 'data-history': ''}));
         panels.info.append(h('div', {class: 'is-wide', 'data-info': ''}));
         return {controls, panels, overrides};
     };
@@ -377,9 +385,366 @@ SynthUi.page('npcs', ctx => {
             h('p', {class: 'synth-muted', text: 'Set by the game registration path; read only. Metadata and extended data hold the overrides set on General.'}),
             h('details', {}, h('summary', {text: 'Metadata'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.metadata ?? null, null, 2)})),
             h('details', {}, h('summary', {text: 'Extended data'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.extended_data ?? null, null, 2)})),
-            h('p', {}, h('a', {href: url.ui('/core/npc_master.php'), text: 'Open the classic NPC page'}),
-                h('span', {class: 'synth-muted', text: ' for bulk actions, import and export, pictures, AI generation, diary and memory switches.'})));
+            record.id ? diaryConsent(Number(record.id)) : null);
     };
+
+    // Diary consent (R13d, from the classic Info tab): the player's standing consent for automatic diaries after waiting or
+    // sleeping, per NPC and bound to the connector shown (managers/Diary). Saved at once; not part of Save.
+    const diaryConsent = npcId => {
+        const call = async (path, body) => {
+            try {
+                const response = await fetch(url.root('/diary/wait-consent' + path), {method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
+                    headers: {'Content-Type': 'application/json', Accept: 'application/json', 'X-Synth-Request': 'wait-consent'}, body: JSON.stringify(body)});
+                return await response.json();
+            } catch {
+                return null;
+            }
+        };
+        const row = (scope, label) => {
+            const toggle = h('input', {type: 'checkbox', disabled: true, 'aria-label': 'Consent to automatic diaries ' + label.toLowerCase()});
+            const note = h('small', {class: 'synth-muted', text: 'Loading…'});
+            let fingerprint = '';
+            const show = answer => {
+                if (!answer || !answer.ok) { note.textContent = answer?.error || 'Consent status unavailable.'; toggle.disabled = true; return; }
+                fingerprint = answer.consent_fingerprint || '';
+                toggle.checked = answer.granted === true;
+                toggle.disabled = !answer.connector;
+                const c = answer.connector;
+                note.textContent = !c ? 'No diary connector on this NPC\'s profile.' : 'Sends to ' + (c.label || 'connector ' + c.id) + ' (' + [c.driver, c.model, c.host].filter(Boolean).join(', ')
+                    + '). Fingerprint ' + String(fingerprint).slice(0, 12) + '…' + (answer.granted ? (answer.granted_via === 'upgrade' ? ' Kept on by the upgrade.' : ' Granted.') : ' Not granted.');
+            };
+            call('', {npc_id: npcId, scope}).then(show);
+            toggle.addEventListener('change', async () => {
+                const body = toggle.checked ? {npc_id: npcId, scope, consent: true, consent_fingerprint: fingerprint} : {npc_id: npcId, scope};
+                toggle.disabled = true;
+                const answer = await call(toggle.checked ? '/grant' : '/revoke', body);
+                if (answer?.ok) { show(answer); return; }
+                show(await call('', {npc_id: npcId, scope}));
+                if (answer?.error) note.textContent = answer.error + ' ' + note.textContent;
+            });
+            return h('label', {class: 'npcs-field npcs-check'}, toggle, h('span', {text: label}), note);
+        };
+        return h('fieldset', {class: 'npcs-consent'}, h('legend', {text: 'Diary consent'}),
+            row('party_wait', 'After waiting'), row('nearby_sleep', 'After sleeping'),
+            h('small', {class: 'synth-muted', text: 'Automatic diaries are written only with your consent for the connector shown. Changing this NPC\'s name or profile, the profile\'s diary connector or that connector withdraws it. Saved at once; not part of Save.'}));
+    };
+
+    // ---- R13c: export, import, history restore, pictures and the bulk actions ----
+
+    const csrf = root.dataset.csrf || '';
+    const HISTORY_MARKER = '_synth_history_source';
+    const COPIED = ['npc_favorite', 'lock_profile', 'prompt_head', 'npc_static_bio', 'worldknowledge_tags', 'emote_moods', 'personality',
+        'occupation', 'appearance', 'skills', 'speechstyle', 'goals', 'voiceid', 'gender', 'race', 'dynamic_profile', 'base', 'core', 'tags'];
+    const asObject = value => {
+        if (value && typeof value === 'object' && !Array.isArray(value)) return {...value};
+        try { const parsed = JSON.parse(String(value ?? '')); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; }
+    };
+    const withoutMarker = value => { const data = asObject(value); delete data[HISTORY_MARKER]; return data; };
+    const post = (path, body) => api.json(url.root('/npcs' + path), {method: 'POST', purpose: api.EDIT, body: {...body, csrf_token: csrf}, signal});
+    const download = (name, text) => {
+        const link = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'application/json'})), download: name});
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
+    // The classic export file (export_version 1.0): the copied columns plus metadata and extended_data as objects.
+    $('[data-editor-export]').addEventListener('click', () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before exporting it.', 'error'); return; }
+        const record = editor.record;
+        const data = {export_version: '1.0', export_date: new Date().toISOString(), npc_name: record.npc_name ?? ''};
+        COPIED.forEach(column => { data[column] = record[column] ?? (column === 'dynamic_profile' ? null : ''); });
+        data.npc_favorite = record.npc_favorite ? 1 : 0;
+        data.lock_profile = record.lock_profile ? 1 : 0;
+        data.metadata = Object.keys(asObject(record.metadata)).length ? asObject(record.metadata) : null;
+        data.extended_data = Object.keys(withoutMarker(record.extended_data)).length ? withoutMarker(record.extended_data) : null;
+        download(String(record.npc_name || 'npc').toLowerCase().replace(/[^a-z0-9_-]+/g, '_') + '_export.json', JSON.stringify(data, null, 4));
+    });
+
+    // An export file as edit API columns. A relationships seed (a JSON object) goes to extended_data.relationships.
+    const importBody = file => {
+        const body = {};
+        COPIED.filter(column => column in file).forEach(column => { body[column] = file[column]; });
+        if (file.metadata && typeof file.metadata === 'object') body.metadata = file.metadata;
+        const extended = file.extended_data && typeof file.extended_data === 'object' ? withoutMarker(file.extended_data) : null;
+        const seed = typeof file.relationships === 'string' ? asObject(file.relationships) : (file.relationships && typeof file.relationships === 'object' ? file.relationships : null);
+        if (extended || (seed && Object.keys(seed).length)) body.extended_data = {...(extended ?? {}), ...(seed && Object.keys(seed).length ? {relationships: seed} : {})};
+        return body;
+    };
+    const readFile = async input => {
+        const chosen = input.files[0];
+        input.value = '';
+        if (!chosen) return null;
+        if (chosen.size > 1048576) throw new Error('The file is larger than 1 MiB.');
+        const parsed = JSON.parse(await chosen.text());
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('The file is not an NPC export.');
+        return parsed;
+    };
+    root.querySelector('[data-npc-import]')?.addEventListener('change', async event => {
+        try {
+            const file = await readFile(event.target);
+            if (!file) return;
+            const name = window.prompt('Name of the new NPC:', String(file.npc_name ?? '').trim());
+            if (name === null || !name.trim()) return;
+            const answer = await api.json(url.edit('/npc'), {method: 'POST', body: {...importBody(file), npc_name: name.trim()}, purpose: api.EDIT, signal});
+            toast(name.trim() + ' imported.');
+            await loadList();
+            openEditor((answer.item ?? answer).id);
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(failure(error, 'The NPC could not be imported.'), {kind: 'error'});
+        }
+    });
+    $('[data-editor-import]').addEventListener('change', async event => {
+        if (!editor || editor.id === null) { event.target.value = ''; status(editorLine, 'Save the NPC before importing into it.', 'error'); return; }
+        try {
+            const file = await readFile(event.target);
+            if (!file) return;
+            if (!window.confirm('Replace this NPC\'s biography with the file? Its name stays.')) return;
+            const body = importBody(file);
+            // Legacy expertise joins the background once; skills stay clear (the classic import's rule).
+            if (typeof body.skills === 'string' && body.skills.trim()) {
+                const background = String(body.npc_static_bio ?? editor.record.npc_static_bio ?? '').trim();
+                const expertise = body.skills.trim();
+                body.npc_static_bio = background.includes(expertise) ? background : (background ? background + '\n\n' : '') + 'Expertise: ' + expertise;
+                body.skills = '';
+            }
+            await api.json(url.edit('/npc/' + editor.id), {method: 'PATCH', body, purpose: api.EDIT, signal});
+            toast('Biography imported.');
+            const id = editor.id;
+            editor = null;
+            dialog.close();
+            await loadList();
+            openEditor(id);
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(editorLine, failure(error, 'The file could not be imported.'), 'error');
+        }
+    });
+
+    // Restore: copies one snapshot's columns back over the NPC (refused while the NPC is locked, as before).
+    const restoreButton = item => {
+        const button = h('button', {type: 'button', class: 'btn-sm', text: 'Restore this snapshot'});
+        button.addEventListener('click', async () => {
+            if (!editor || editor.id === null) return;
+            if (editor.record.lock_profile) { status(editorLine, 'Unlock the NPC before restoring a snapshot.', 'error'); return; }
+            if (!window.confirm('Copy this snapshot back over the NPC?')) return;
+            const body = {};
+            ['npc_name', 'profile_id', 'gender', 'race', 'voiceid', 'refid', 'core', 'base', 'npc_static_bio', 'personality', 'relationships',
+                'occupation', 'appearance', 'skills', 'speechstyle', 'goals', 'worldknowledge_tags', 'emote_moods', 'prompt_head', 'tags']
+                .filter(column => column in item).forEach(column => { body[column] = item[column] ?? ''; });
+            body.dynamic_profile = item.dynamic_profile ? 1 : 0;
+            if ('metadata' in item) body.metadata = item.metadata;
+            if ('extended_data' in item) body.extended_data = withoutMarker(item.extended_data);
+            button.disabled = true;
+            try {
+                await api.json(url.edit('/npc/' + editor.id), {method: 'PATCH', body, purpose: api.EDIT, signal});
+                toast('Snapshot restored.');
+                const id = editor.id;
+                editor = null;
+                dialog.close();
+                await loadList();
+                openEditor(id);
+            } catch (error) {
+                button.disabled = false;
+                if (error?.name !== 'AbortError') status(editorLine, failure(error, 'The snapshot could not be restored.'), 'error');
+            }
+        });
+        return button;
+    };
+
+    // Picture: one of the image gallery's pictures becomes the NPC's portrait.
+    const pictures = $('[data-pictures]');
+    $('[data-pictures-close]').addEventListener('click', () => pictures.close());
+    $('[data-editor-picture]').addEventListener('click', async () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before choosing its picture.', 'error'); return; }
+        const id = editor.id;
+        const grid = $('[data-pictures-grid]');
+        const pictureLine = $('[data-pictures-status]');
+        grid.replaceChildren();
+        status(pictureLine, 'Loading the gallery…');
+        pictures.showModal();
+        try {
+            const data = await api.json(url.root('/npcs/pictures'), {signal});
+            const base = (root.dataset.uiBase || '').replace(/\/ui\/?$/, '');
+            status(pictureLine, data.pictures.length ? '' : 'The image gallery is empty. Add pictures in the image gallery first.');
+            grid.replaceChildren(...data.pictures.map(picture => {
+                const button = h('button', {type: 'button', class: 'npcs-picture', title: picture.name},
+                    h('img', {src: base + '/data/pictures/gallery/' + picture.path.split('/').map(encodeURIComponent).join('/'), alt: picture.name, loading: 'lazy'}));
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try {
+                        await post('/' + id + '/picture', {source: picture.path});
+                        pictures.close();
+                        toast('Picture set.');
+                        loadList();
+                    } catch (error) {
+                        button.disabled = false;
+                        if (error?.name !== 'AbortError') status(pictureLine, failure(error, 'The picture could not be set.'), 'error');
+                    }
+                });
+                return button;
+            }));
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(pictureLine, failure(error, 'The gallery could not be read.'), 'error');
+        }
+    });
+
+    // Bulk actions: each asks for its typed word, which the server checks again.
+    const bulkLine = $('[data-bulk-status]');
+    const bulk = async (action, word, question, body = {}) => {
+        const typed = window.prompt(question + '\n\nType ' + word + ' to continue.');
+        if (typed === null) return;
+        if (typed.trim() !== word) { status(bulkLine, 'Nothing changed: the word did not match.', 'error'); return; }
+        try {
+            const answer = await post('/bulk/' + action, {...body, confirm: word});
+            status(bulkLine, action === 'unlock' ? `Unlocked ${answer.unlocked} NPCs.` : action === 'delete' ? `Deleted ${answer.deleted} NPCs.`
+                : `Moved ${answer.updated} of ${answer.matched} NPCs` + (answer.skipped_locked ? ` (${answer.skipped_locked} locked ones skipped).` : '.'));
+            loadList();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(bulkLine, failure(error, 'The bulk action failed.'), 'error');
+        }
+    };
+    $('[data-bulk-unlock]').addEventListener('click', () => bulk('unlock', 'Unlock', 'Unlock every locked NPC? Save loads may then pull their history back.'));
+    $('[data-bulk-delete]').addEventListener('click', () => bulk('delete', 'Delete', 'Delete every unlocked NPC? This cannot be undone; locked NPCs stay.'));
+    $('[data-bulk-switch]').addEventListener('click', () => {
+        const source = Number($('[data-bulk-source]').value);
+        const target = Number($('[data-bulk-target]').value);
+        if (!source || !target || source === target) { status(bulkLine, 'Choose two different profiles.', 'error'); return; }
+        bulk('switch-profile', 'Switch', `Move the NPCs on ${profileName(source)} to ${profileName(target)}?`,
+            {source_profile_id: source, target_profile_id: target, include_locked: $('[data-bulk-locked]').checked});
+    });
+
+    // ---- R13d: template reset, AI Generate Profile and the evolution report ----
+
+    // From template: fills the non-empty template fields into the form; Save keeps them (the classic Reset NPC).
+    $('[data-editor-template]').addEventListener('click', async () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before resetting it from a template.', 'error'); return; }
+        const id = editor.id;
+        try {
+            const {template} = await api.json(url.root('/npcs/' + id + '/template'), {signal});
+            if (!editor || editor.id !== id) return;
+            if (!template) { status(editorLine, 'No biography template carries the name ' + (editor.record.npc_name || '') + '.', 'error'); return; }
+            if (!window.confirm('Fill this NPC from the "' + template.npc_name + '" template? Only fields the template has are replaced; nothing is saved until you press Save.')) return;
+            ['core', 'npc_static_bio', 'personality', 'appearance', 'occupation', 'skills', 'speechstyle', 'goals', 'worldknowledge_tags', 'voiceid', 'gender', 'race', 'refid']
+                .forEach(name => {
+                    const value = String(template[name] ?? '').trim();
+                    if (value && editor.controls[name]) editor.controls[name].value = value;
+                });
+            const seed = asObject(template.relationships);
+            if (Object.keys(seed).length) editor.relationshipSeed = seed;
+            refreshSave();
+            status(editorLine, 'Template values filled in. Review them and press Save.');
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(editorLine, failure(error, 'The template could not be read.'), 'error');
+        }
+    });
+
+    // AI Generate Profile: preview the events, let the user drop some, then one model call rewrites the profile.
+    const ai = $('[data-ai]');
+    const aiLine = $('[data-ai-status]');
+    const aiEvents = $('[data-ai-events]');
+    const aiLimit = $('[data-ai-limit]');
+    const aiRun = $('[data-ai-run]');
+    const aiConnector = $('[data-ai-connector]');
+    let aiState = null;
+    const renderAiEvents = () => {
+        aiEvents.replaceChildren(...(aiState.events.length ? aiState.events.map(event => {
+            const remove = h('button', {type: 'button', class: 'btn-sm', text: 'Leave out', 'aria-label': 'Leave out this event'});
+            remove.addEventListener('click', () => { aiState.events = aiState.events.filter(item => item !== event); renderAiEvents(); });
+            return h('li', {}, h('div', {}, h('strong', {text: event.label || 'Event'}), h('p', {text: event.content || ''})), remove);
+        }) : [h('li', {class: 'synth-muted', text: 'No events chosen. The profile is then written from the character sheet, memory and your instructions.'})]));
+        status(aiLine, aiState.events.length + ' of ' + aiState.total + ' events chosen.' + (aiState.memory ? ' Middle-term memory is added too.' : ''));
+    };
+    const loadAiPreview = async () => {
+        const id = aiState.id;
+        aiRun.disabled = true;
+        status(aiLine, 'Loading the events…');
+        $('[data-ai-limit-value]').textContent = aiLimit.value;
+        try {
+            const data = await post('/' + id + '/ai-profile/preview', {event_limit: Number(aiLimit.value)});
+            if (!aiState || aiState.id !== id) return;
+            aiState.all = Array.isArray(data.events) ? data.events : [];
+            aiState.events = aiState.all.slice();
+            aiState.total = Number(data.total_available || aiState.all.length);
+            aiState.memory = Boolean(data.middle_term_memory_included);
+            renderAiEvents();
+            aiRun.disabled = false;
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(aiLine, failure(error, 'The events could not be read.'), 'error');
+        }
+    };
+    $('[data-editor-ai]').addEventListener('click', async () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before generating its profile.', 'error'); return; }
+        if (dirty()) { status(editorLine, 'Save or discard your changes first: AI Generate rewrites the saved profile.', 'error'); return; }
+        aiState = {id: editor.id, all: [], events: [], total: 0, memory: false};
+        $('[data-ai-title]').textContent = 'AI Generate Profile: ' + (editor.record.npc_name || 'NPC ' + editor.id);
+        $('[data-ai-prompt]').value = '';
+        aiEvents.replaceChildren();
+        if (aiConnector.options.length <= 1) {
+            try {
+                const data = await api.json(url.edit('/llm-connector') + '?limit=500&order=label', {signal});
+                aiConnector.append(...(data.items || []).map(item => h('option', {value: String(item.id), text: item.label || 'Connector ' + item.id})));
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+            }
+        }
+        ai.showModal();
+        loadAiPreview();
+    });
+    aiLimit.addEventListener('input', () => { $('[data-ai-limit-value]').textContent = aiLimit.value; });
+    aiLimit.addEventListener('change', loadAiPreview);
+    $('[data-ai-reset]').addEventListener('click', () => { if (aiState) { aiState.events = aiState.all.slice(); renderAiEvents(); } });
+    $('[data-ai-close]').addEventListener('click', () => { aiState = null; ai.close(); });
+    aiRun.addEventListener('click', async () => {
+        if (!aiState) return;
+        const id = aiState.id;
+        aiRun.disabled = true;
+        status(aiLine, 'Generating the profile. This can take a minute…');
+        try {
+            const answer = await post('/' + id + '/ai-profile', {event_limit: Number(aiLimit.value), selected_events: aiState.events,
+                user_prompt: $('[data-ai-prompt]').value.slice(0, 4000), connector_id: aiConnector.value});
+            aiState = null;
+            ai.close();
+            toast('Profile generated' + (answer.fields_updated ? ': ' + answer.fields_updated + ' fields updated.' : '.'));
+            if (editor && editor.id === id) { editor = null; dialog.close(); }
+            await loadList();
+            openEditor(id);
+        } catch (error) {
+            aiRun.disabled = false;
+            if (error?.name !== 'AbortError') status(aiLine, failure(error, 'The profile could not be generated.'), 'error');
+        }
+    });
+
+    // Evolution report: Markdown from the model, shown as text (bold and bullets only).
+    const report = $('[data-report]');
+    $('[data-report-close]').addEventListener('click', () => report.close());
+    const markdown = text => {
+        const nodes = [];
+        let list = null;
+        const inline = line => line.split(/\*\*(.+?)\*\*/g).map((part, index) => index % 2 ? h('strong', {text: part}) : part);
+        for (const raw of String(text).split(/\r?\n/)) {
+            const line = raw.trim();
+            const bullet = /^[*-]\s+(.+)/.exec(line);
+            if (bullet) { if (!list) nodes.push(list = h('ul')); list.append(h('li', {}, ...inline(bullet[1]))); continue; }
+            list = null;
+            if (line) nodes.push(h('p', {}, ...inline(line.replace(/^#+\s*/, ''))));
+        }
+        return nodes;
+    };
+    panelsBox.addEventListener('click', async event => {
+        if (!event.target.closest('[data-editor-report]') || !editor || editor.id === null) return;
+        const id = editor.id;
+        const body = $('[data-report-body]');
+        $('[data-report-title]').textContent = 'Evolution report: ' + (editor.record.npc_name || 'NPC ' + id);
+        body.replaceChildren(h('p', {class: 'synth-muted', text: 'Writing the report. This can take a minute…'}));
+        report.showModal();
+        try {
+            const answer = await post('/' + id + '/evolution-report', {});
+            body.replaceChildren(...markdown(answer.report));
+        } catch (error) {
+            if (error?.name !== 'AbortError') body.replaceChildren(h('p', {class: 'synth-callout', role: 'alert', text: failure(error, 'The report could not be written.')}));
+        }
+    });
 
     const loadHistory = async () => {
         if (!editor || editor.id === null || editor.historyLoaded) {
@@ -395,12 +760,13 @@ SynthUi.page('npcs', ctx => {
             if (!editor || editor.id !== id) return;
             const items = Array.isArray(data.items) ? data.items : [];
             box.replaceChildren(h('p', {class: 'synth-muted', text: items.length
-                    ? 'The newest ' + items.length + ' of ' + data.total + ' snapshots, taken when the game saves. Restore stays on the classic page.'
+                    ? 'The newest ' + items.length + ' of ' + data.total + ' snapshots, taken when the game saves. Restore copies one back over the NPC.'
                     : 'No snapshots yet. SYNTH takes one when the game saves.'}),
                 ...items.map(item => h('details', {class: 'npcs-history'},
                     h('summary', {}, h('strong', {text: when(item.created)}), h('span', {class: 'synth-muted', text: ' · ' + profileName(item.profile_id) + (item.gamets_last_updated ? ' · game time ' + item.gamets_last_updated : '')})),
                     h('dl', {class: 'npcs-info'}, ['core', 'personality', 'occupation', 'skills', 'speechstyle', 'goals'].filter(name => item[name])
-                        .map(name => [h('dt', {text: name}), h('dd', {text: String(item[name])})])))));
+                        .map(name => [h('dt', {text: name}), h('dd', {text: String(item[name])})])),
+                    restoreButton(item))));
         } catch (error) {
             if (error?.name === 'AbortError' || !editor || editor.id !== id) return;
             editor.historyLoaded = false;
@@ -688,6 +1054,9 @@ SynthUi.page('npcs', ctx => {
         }
         const select = filters.elements.profile;
         select.append(...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        for (const bulkSelect of [$('[data-bulk-source]'), $('[data-bulk-target]')]) {
+            bulkSelect.append(h('option', {value: '', text: 'Choose a profile'}), ...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        }
         await loadList();
         const wanted = params.get('npc');
         if (wanted === 'new' || /^[1-9][0-9]{0,9}$/.test(wanted ?? '')) openEditor(wanted);

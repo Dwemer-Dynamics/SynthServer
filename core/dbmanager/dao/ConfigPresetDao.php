@@ -43,6 +43,12 @@ final class ConfigPresetDao
         return true;
     }
 
+    /** id and name of the first 50 presets, by name (ignoring case) then id. @return list<array{id: int, name: string}> */
+    public function idsAndNames(): array
+    {
+        return $this->connection()->fetchAllAssociative('SELECT id, name FROM public.core_config_preset ORDER BY lower(name), id LIMIT 50');
+    }
+
     /** The name of one preset, or null. */
     public function nameOf(int $id): ?string
     {

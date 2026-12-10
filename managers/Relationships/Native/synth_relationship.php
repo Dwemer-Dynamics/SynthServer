@@ -119,11 +119,7 @@ function synth_relationship_read($db, string $subject): array
     return $db->withNativeRequestLock(static function($connection,array $event) use ($db,$subject) {
         $pair=synth_relationship_pair($db,$event,$subject);
         if (!$pair) return ['availability'=>'context_or_subject_unavailable','relationship'=>null];
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[])
-            .'SELECT history_event_id,affinity,relationship_type,details FROM native_relationships
-                WHERE subject_identity_id=$1 ORDER BY history_event_id DESC LIMIT 1',[$pair['subject_id']]);
-        if (!$result) throw new RuntimeException('Unable to read native relationship');
-        $row=pg_fetch_assoc($result);
+        $row=\Synth\Core\DbManager\Dao\NativeRelationshipDao::latestToward($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[]),$pair['subject_id']);
         return ['availability'=>$row && $row['affinity']!==null ? 'available' : 'unknown','relationship'=>$row ? [
             'revision'=>intval($row['history_event_id']),'aff'=>$row['affinity']===null ? null : intval($row['affinity']),'type'=>$row['relationship_type']]
                 +json_decode($row['details'],true,flags:JSON_THROW_ON_ERROR) : null];
@@ -175,10 +171,8 @@ function synth_relationship_publish($db, string $subject, int $delta, ?string $t
         if (($state['revision'] ?? null)!==$expectedRevision) throw new LogicException('Native relationship revision changed');
         if ($type!==null && synth_relationship_canonical_type($type)!==$type) {
             // Custom types must already belong to this actor's saved state, not a mutable global profile.
-            $known=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[])
-                .'SELECT 1 FROM (SELECT DISTINCT ON(subject_identity_id) relationship_type FROM native_relationships
-                    ORDER BY subject_identity_id,history_event_id DESC) current_types WHERE relationship_type=$1 LIMIT 1',[$type]);
-            if (!$known || !pg_fetch_assoc($known)) throw new InvalidArgumentException('Invalid native relationship type');
+            if (!\Synth\Core\DbManager\Dao\NativeRelationshipDao::typeInUse($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[]),$type))
+                throw new InvalidArgumentException('Invalid native relationship type');
         }
         // Unsaved concurrent publication is stale. Invalid older revisions must not permanently block recovery.
         $headId=\Synth\Core\DbManager\Dao\RelationshipRevisionDao::current($db)->headAfterContext($event['session_id'],$event['generation'],$pair['actor_id'],$pair['subject_id'],
@@ -221,12 +215,7 @@ function synth_relationship_apply_inline_response($db): array
 {
     if (!synthRelationshipSettingEnabled() || synthRelationshipUsesDedicatedConnector()) return [];
     return $db->withNativeRequestLock(static function($connection,array $event) use ($db) {
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[])
-            .'SELECT history_event_id,response_payload FROM relationship_response_evidence
-                WHERE session_id=$1 AND request_id=$2 AND generation=$3 AND context_sequence=$4',
-            [$event['session_id'],$event['request_id'],$event['generation'],$event['context_sequence']]);
-        if (!$result) throw new RuntimeException('Unable to load owned relationship response');
-        $response=pg_fetch_assoc($result); if (!$response) return [];
+        $response=\Synth\Core\DbManager\Dao\NativeRelationshipDao::ownedResponse($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[]),$event); if (!$response) return [];
         $payload=json_decode($response['response_payload'],true,flags:JSON_THROW_ON_ERROR);
         if (($payload['evaluation_mode'] ?? null)!=='inline') return [];
         $context=synth_protocol_current_context($db,$event); $target=$context['target'];

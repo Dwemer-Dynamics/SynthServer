@@ -1,15 +1,17 @@
 {#
   World > Places & Lore > Action Catalog (/ui/configuration?tab=actioncatalog), chevo's action-catalog.twig in SYNTH form.
-  Read-only: every built-in action as the action registry (managers/ActionsManager) declares it, with its Action Editor
-  row merged over it, the custom actions the Action Editor added, and one NPC's view (each action's state in a scope,
-  cooldowns in game time, the NPC's newest action receipts). The Action Editor stays the place that changes text and
-  activation; wire name, scopes, receipt, player confirmation and cooldown are the registry's and are shown only.
+  Every built-in action as the action registry (managers/ActionsManager) declares it, with its Action Editor row merged
+  over it, the custom actions the Action Editor added, and one NPC's view (each action's state in a scope, cooldowns in
+  game time, the NPC's newest action receipts). Since R13b the details dialog also edits an action's text and activation
+  (PATCH /api/v1/edit/action-catalog/{code}, the owner's scope for the Action Editor port); wire name, scopes, receipt,
+  player confirmation, cooldown, parameters and configuration are the registry's and are shown only.
   ui/assets/action-catalog.js (SynthUi.page('action-catalog')) fills it from GET /api/v1/edit/action-catalog and, when
   Check is pressed, GET /api/v1/edit/action-catalog/actor.
 #}
 {% extends 'layouts/page.twig' %}
-{% set page = {key: 'action-catalog', class: 'action-catalog-page', title: 'Action Catalog', note: 'What SYNTH NPCs can do in the Commonwealth: offers, cooldowns, confirmation and receipts. Read-only.'} %}
+{% set page = {key: 'action-catalog', class: 'action-catalog-page', title: 'Action Catalog', note: 'What SYNTH NPCs can do in the Commonwealth: offers, cooldowns, confirmation and receipts. Details edits an action.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/action-catalog.css">{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{{ ui.page_head(page.title, page.note) }}{% endblock %}
 {% block page_body %}
 <p class="synth-status" data-status role="status" tabindex="-1">Loading actions…</p>
 
@@ -20,7 +22,7 @@
     <div class="ac-stat"><span class="synth-stat-label">With cooldown</span><span class="synth-stat-value" data-count="cooldown">0</span></div>
     <div class="ac-stat"><span class="synth-stat-label">Edited</span><span class="synth-stat-value" data-count="edited">0</span></div>
     <div class="ac-stat"><span class="synth-stat-label">Custom</span><span class="synth-stat-value" data-count="custom">0</span></div>
-    <p class="synth-muted ac-about">The <a href="{{ ui_base_path }}/core/config_hub.php?tab=actions">Action Editor</a> changes an action's text and whether it is offered.
+    <p class="synth-muted ac-about">Details changes an action's text and whether it is active.
         Wire name, scopes, receipt, player confirmation and cooldown come from the server and are shown here only. Cooldowns count game time.</p>
 </section>
 
@@ -87,5 +89,7 @@
     </div>
     <div data-dialog-body></div>
 </dialog>
+{% import 'components/ui.twig' as ui %}
+{{ ui.toast() }}
 {% endblock %}
 {% block scripts %}<script src="{{ ui_base_path }}/assets/action-catalog.js" defer></script>{% endblock %}

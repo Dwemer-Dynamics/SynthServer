@@ -16,7 +16,7 @@
  * PID is written to log/relationship_worker.pid for tracking.
  *
  * CLEANUP:
- * The worker is automatically killed when the server stops via the trap in start.sh
+ * The worker is automatically killed when the server stops via the trap in bin/synth-services.sh
  */
 
 // Parse command line arguments
@@ -38,7 +38,7 @@ $logFile = $enginePath . 'log/relationship_worker.log';
 @file_put_contents($logFile, date('[Y-m-d H:i:s]') . " TRACE: Script started, daemon=" . ($daemon ? 'yes' : 'no') . "\n", FILE_APPEND);
 
 // DAEMONIZATION: If running in daemon mode, fork where pcntl is available.
-// On Windows, context_pre.php launches this as a detached process, so the
+// On Windows, TurnRelationshipContext launches this as a detached process, so the
 // worker writes its own PID and enters the loop.
 if ($daemon && function_exists('pcntl_fork')) {
     // Fork once to detach from parent

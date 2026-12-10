@@ -70,3 +70,24 @@
     .npcs-page .npcs-info { grid-template-columns: minmax(0, 1fr); }
     .npcs-page .npcs-pager-count { flex-basis: 100%; margin: 0; }
 }
+
+/* R13c: import, bulk actions and the picture chooser. */
+.npcs-page .npcs-file { cursor: pointer; }
+.npcs-page .npcs-bulk { margin-bottom: var(--synth-space-4); }
+.npcs-page .npcs-bulk > summary { cursor: pointer; color: var(--synth-accent); }
+.npcs-page .npcs-bulk-row { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: end; margin-top: var(--synth-space-3); }
+.npcs-page .npcs-pictures { width: min(1100px, 95vw); }
+.npcs-page .npcs-picture-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--synth-space-3); max-height: 70vh; overflow-y: auto; }
+.npcs-page .npcs-picture { padding: 0; aspect-ratio: 1; overflow: hidden; }
+.npcs-page .npcs-picture img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.npcs-page .npcs-history-tools { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: center; margin-bottom: var(--synth-space-3); }
+.npcs-page .npcs-ai, .npcs-page .npcs-report { width: min(900px, 95vw); }
+.npcs-page .npcs-ai-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--synth-space-3); }
+.npcs-page .npcs-ai-grid .is-wide { grid-column: 1 / -1; }
+.npcs-page .npcs-ai-grid textarea, .npcs-page .npcs-ai-grid select, .npcs-page .npcs-ai-grid input { width: 100%; }
+.npcs-page .npcs-ai-events { list-style: none; margin: 0 0 var(--synth-space-3); padding: 0; max-height: 45vh; overflow-y: auto; }
+.npcs-page .npcs-ai-events li { display: flex; gap: var(--synth-space-3); align-items: flex-start; justify-content: space-between; padding: var(--synth-space-2) 0; border-bottom: 1px solid var(--synth-border); }
+.npcs-page .npcs-ai-events p { margin: var(--synth-space-1) 0 0; white-space: pre-wrap; }
+.npcs-page .npcs-report-body { max-height: 70vh; overflow-y: auto; }
+@media (max-width: 760px) { .npcs-page .npcs-ai-grid { grid-template-columns: 1fr; } }
+.npcs-page .npcs-consent { display: grid; gap: var(--synth-space-2); margin-top: var(--synth-space-4); border: 1px solid var(--synth-border); border-radius: var(--synth-radius-sm); padding: var(--synth-space-3); }

@@ -15,7 +15,7 @@ function synthInstallFalloutContentPack(object $db,string $root,bool $fillExisti
         throw new LogicException('Fallout content import requires an active caller-owned transaction');
     if ($manageTransaction && method_exists($db,'isTransactionIdle') && $db->isTransactionIdle()!==true)
         throw new LogicException('Fallout content import cannot own an existing transaction');
-    if ($manageTransaction && $db->execQuery('BEGIN')===false) throw new RuntimeException('Unable to begin Fallout content import');
+    if ($manageTransaction && (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->begin()===false) throw new RuntimeException('Unable to begin Fallout content import');
     $filled=0;
     try {
         foreach ($pack['npcs'] as $row) {
@@ -60,8 +60,8 @@ function synthInstallFalloutContentPack(object $db,string $root,bool $fillExisti
                 }
             }
         }
-        if ($manageTransaction && $db->execQuery('COMMIT')===false) throw new RuntimeException('Unable to commit Fallout content import');
-    } catch (Throwable $error) { if ($manageTransaction) $db->execQuery('ROLLBACK');throw $error; }
+        if ($manageTransaction && (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->commit()===false) throw new RuntimeException('Unable to commit Fallout content import');
+    } catch (Throwable $error) { if ($manageTransaction) (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->rollback();throw $error; }
     return ['npc_templates'=>count($pack['npcs']),'item_descriptions'=>count($pack['items']),
         'profiles_filled'=>$filled,'custom_content_preserved'=>true];
 }
@@ -77,16 +77,16 @@ function synthInstallFalloutContentBundle(object $db,string $root,bool $fillExis
     synthWorldKnowledgeLoadNpcAccessTags($root);
     if (!method_exists($db,'isTransactionIdle') || $db->isTransactionIdle()!==true)
         throw new LogicException('Fallout content bundle requires an idle PostgreSQL transaction');
-    if ($db->execQuery('BEGIN')===false) throw new RuntimeException('Unable to begin Fallout content bundle');
+    if ((new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->begin()===false) throw new RuntimeException('Unable to begin Fallout content bundle');
     try {
         $report=synthInstallFalloutContentPack($db,$root,$fillExistingProfiles,false);
         $report['worldknowledge']=synthWorldKnowledgeInstallFactoryCatalog($db,$root,false);
         // Older populated installations have no unique key on this legacy table.
-        if ($db->execQuery('LOCK TABLE public.core_catalog_version IN SHARE ROW EXCLUSIVE MODE')===false
+        if ((new \Synth\Core\DbManager\Dao\WorldknowledgeInstallDao($db))->lockCatalogVersions()===false
             || !\Synth\Core\DbManager\Dao\CatalogVersionDao::current($db)->recordVersion('fallout4_content_pack',SYNTH_FALLOUT_CONTENT_MIGRATION_VERSION))
             throw new RuntimeException('Unable to record Fallout content bundle version');
-        if ($db->execQuery('COMMIT')===false) throw new RuntimeException('Unable to commit Fallout content bundle');
-    } catch (Throwable $error) { $db->execQuery('ROLLBACK');throw $error; }
+        if ((new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->commit()===false) throw new RuntimeException('Unable to commit Fallout content bundle');
+    } catch (Throwable $error) { (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->rollback();throw $error; }
     $report['content_version']=SYNTH_FALLOUT_CONTENT_MIGRATION_VERSION;
     return $report;
 }

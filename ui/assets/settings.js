@@ -8,6 +8,11 @@
  *
  * The layout below is the classic page's (ui/global_settings.php $gsSections) regrouped into chevo's categories.
  * A setting the server does not declare is left out.
+ *
+ * Also here (R13b, from the classic page): presets (GET/POST ui/api/global_settings_presets.php with its session token;
+ * Save New and Overwrite store the values shown, Apply writes the preset and reloads), Test Global Connectors (the plan
+ * and one test per connector from ui/api/profile_connector_tests.php?scope=global, only when pressed) and a Browse picker
+ * beside each filter list (GET ui/api/filter_candidates.php?field=), which adds the chosen values to the draft.
  */
 SynthUi.page('settings', ctx => {
     'use strict';
@@ -56,6 +61,74 @@ SynthUi.page('settings', ctx => {
     };
     const BUCKETS = {enabled_sections: 'Top-level sections', enabled_character_subsections: 'Character', enabled_appearance_subsections:
         'Appearance & state', enabled_general_subsections: 'General instructions', enabled_nearby_actor_subsections: 'Nearby actor details'};
+
+    const PICKERS = ['LOCATION_BLACKLIST', 'ITEM_BLACKLIST', 'EVENT_TYPE_FILTER'];
+
+    // ---- Filter pickers: recent values from the event log, added to the comma list as a draft.
+    const pickDialog = $('[data-pick-dialog]');
+    const pickList = pickDialog.querySelector('[data-pick-list]');
+    const pickStatus = pickDialog.querySelector('[data-pick-status]');
+    const pickFilter = pickDialog.querySelector('[data-pick-filter]');
+    let picking = null;
+    const listOf = text => String(text ?? '').split(',').map(value => value.trim()).filter(Boolean);
+    const pickButton = (key, made) => {
+        const button = h('button', {type: 'button', class: 'btn-sm', text: 'Browse', title: 'Pick from values seen in your playthrough'});
+        button.addEventListener('click', async () => {
+            picking = made;
+            pickFilter.value = '';
+            pickList.replaceChildren();
+            pickDialog.querySelector('[data-pick-title]').textContent = labels[key] || key;
+            pickDialog.querySelector('[data-pick-note]').textContent = '';
+            status(pickStatus, 'Loading values…');
+            pickDialog.showModal();
+            try {
+                const answer = await api.json(url.ui('/api/filter_candidates.php', {field: key}), {signal});
+                const have = new Set(listOf(made.read()).map(value => value.toLowerCase()));
+                const items = Array.isArray(answer.data) ? answer.data.filter(item => typeof item?.value === 'string') : [];
+                pickDialog.querySelector('[data-pick-note]').textContent = answer.meta?.description || '';
+                status(pickStatus, items.length ? '' : 'No values were found in the recent event log.');
+                pickList.replaceChildren(...items.map(item => h('label', {class: 'st-pick-item', title: item.sample || ''},
+                    h('input', {type: 'checkbox', value: item.value, checked: have.has(item.value.toLowerCase()), disabled: have.has(item.value.toLowerCase())}),
+                    h('span', {text: item.value}), h('span', {class: 'synth-muted', text: item.count ? ' (' + item.count + ')' : ''}))));
+            } catch (error) {
+                if (error?.name !== 'AbortError') status(pickStatus, error.message || 'The values could not be read.', 'error');
+            }
+        });
+        return button;
+    };
+    pickFilter.addEventListener('input', () => {
+        const needle = pickFilter.value.trim().toLowerCase();
+        for (const item of pickList.children) item.hidden = needle !== '' && !item.textContent.toLowerCase().includes(needle);
+    });
+    pickDialog.querySelector('[data-close]').addEventListener('click', () => pickDialog.close());
+    pickDialog.querySelector('[data-pick-form]').addEventListener('submit', event => {
+        event.preventDefault();
+        const chosen = [...pickList.querySelectorAll('input:checked:not(:disabled)')].map(box => box.value);
+        if (picking && chosen.length) {
+            picking.write([...listOf(picking.read()), ...chosen].join(', '));
+            refresh();
+        }
+        pickDialog.close();
+    });
+
+    // ---- Test Global Connectors (SynthUi.connectorTests, lib/connector-tests.js), only when pressed.
+    const globalDialog = $('[data-global-dialog]');
+    let testing = false;
+    globalDialog.querySelector('[data-close]').addEventListener('click', () => globalDialog.close());
+    $('[data-global-test]').addEventListener('click', async () => {
+        globalDialog.showModal();
+        if (testing) return;
+        testing = true;
+        const line = globalDialog.querySelector('[data-global-status]');
+        try {
+            await SynthUi.connectorTests.run({endpoint: url.ui('/api/profile_connector_tests.php'), scope: 'global',
+                rows: globalDialog.querySelector('[data-global-rows]'), line, signal});
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(line, error.message || 'The test could not run.', 'error');
+        } finally {
+            testing = false;
+        }
+    });
 
     const tabs = [...root.querySelectorAll('[data-tabs] [role="tab"]')];
     const panelsBox = $('[data-panels]');
@@ -189,6 +262,7 @@ SynthUi.page('settings', ctx => {
                         made.control,
                         definition.description ? h('p', {class: 'st-help', text: definition.description.replace(/<[^>]*>/g, ' ')}) : '',
                         h('p', {class: 'st-row-error', role: 'alert', hidden: true}));
+                    if (PICKERS.includes(key)) made.control = h('div', {class: 'st-pick-field'}, made.control, pickButton(key, made));
                     made.write(valueOf[key]?.value ?? definition.default);
                     const row = {key, category, node, read: made.read, write: made.write, check: made.check || (() => ''), saved: made.read()};
                     rows.push(row);
@@ -274,7 +348,96 @@ SynthUi.page('settings', ctx => {
         status(statusLine, '');
         render(Array.isArray(schema.entity?.settings) ? schema.entity.settings : [], Array.isArray(values.items) ? values.items : [],
             Array.isArray(connectors.items) ? connectors.items : []);
+        loadPresets();
     })();
+
+    // ---- Presets
+    const presetBar = $('[data-presets]');
+    const presetSelect = presetBar.querySelector('[data-preset]');
+    const presetNote = presetBar.querySelector('[data-preset-note]');
+    const presetButtons = {apply: presetBar.querySelector('[data-preset-apply]'), save: presetBar.querySelector('[data-preset-save]'),
+        overwrite: presetBar.querySelector('[data-preset-overwrite]')};
+    const presetState = {presets: [], token: '', ids: []};
+    const presetEndpoint = presetBar.dataset.endpoint;
+    const chosenPreset = () => presetState.presets.find(preset => preset.id === presetSelect.value) || null;
+    const syncPresetButtons = () => {
+        const preset = chosenPreset();
+        presetButtons.apply.disabled = !preset;
+        presetButtons.save.disabled = !presetState.token;
+        presetButtons.overwrite.disabled = !preset || preset.built_in;
+        presetNote.textContent = preset?.description || 'Presets hold the global switches, limits and context selections. Prompts, connectors and profiles stay as they are.';
+    };
+    const showPresets = (presets, keep) => {
+        presetState.presets = Array.isArray(presets) ? presets : [];
+        presetSelect.replaceChildren(h('option', {value: '', text: presetState.presets.length ? 'Choose a preset…' : 'No presets yet'}),
+            ...presetState.presets.map(preset => h('option', {value: preset.id, text: preset.name + (preset.built_in ? ' (built in)' : '')})));
+        presetSelect.value = presetState.presets.some(preset => preset.id === keep) ? keep : '';
+        presetSelect.disabled = false;
+        syncPresetButtons();
+    };
+    const loadPresets = async () => {
+        try {
+            const answer = await api.json(presetEndpoint, {signal});
+            presetState.token = String(answer.csrf_token || '');
+            presetState.ids = Array.isArray(answer.setting_ids) ? answer.setting_ids : [];
+            showPresets(answer.presets, '');
+        } catch (error) {
+            if (error?.name !== 'AbortError') { presetSelect.replaceChildren(h('option', {value: '', text: 'Presets unavailable'})); presetNote.textContent = error.message || 'The presets could not be read.'; }
+        }
+    };
+    presetSelect.addEventListener('change', syncPresetButtons);
+    // The values shown (drafts included), in the shape the classic page sent.
+    const snapshot = () => {
+        const byKey = new Map(rows.map(row => [row.key, row]));
+        const settings = {};
+        for (const id of presetState.ids) {
+            const row = byKey.get(id);
+            if (!row) continue;
+            const value = row.read();
+            settings[id] = typeof value === 'boolean' ? value : String(value ?? '');
+        }
+        let context = {};
+        try { context = JSON.parse(byKey.get(CONTEXT)?.read() || '{}'); } catch { context = {}; }
+        return {settings, prompt_context_options: context};
+    };
+    const presetPost = body => api.json(presetEndpoint, {method: 'POST', body: {...body, csrf_token: presetState.token}, purpose: api.EDIT, signal});
+    presetButtons.apply.addEventListener('click', async () => {
+        const preset = chosenPreset();
+        if (!preset) return;
+        const drafts = dirtyRows().length ? ' Your unsaved changes are discarded.' : '';
+        if (!window.confirm(`Apply "${preset.name}" to your global settings and reload the page?${drafts}`)) return;
+        try {
+            const answer = await presetPost({action: 'apply', preset_id: preset.id});
+            release();
+            toast(`Applied "${preset.name}" (${Number(answer.settings_updated) || 0} settings). Reloading…`);
+            window.location.reload();
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(error.message || 'The preset could not be applied.', {kind: 'error'});
+        }
+    });
+    presetButtons.save.addEventListener('click', async () => {
+        const name = (window.prompt('Name the new preset. It stores the values shown here, unsaved changes included; nothing is applied.') || '').trim();
+        if (!name) return;
+        try {
+            const answer = await presetPost({action: 'save', name, ...snapshot()});
+            showPresets(answer.presets, answer.preset?.id);
+            toast(`Saved "${answer.preset?.name || name}". Active settings are unchanged.`);
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(error.message || 'The preset could not be saved.', {kind: 'error'});
+        }
+    });
+    presetButtons.overwrite.addEventListener('click', async () => {
+        const preset = chosenPreset();
+        if (!preset || preset.built_in) return;
+        if (!window.confirm(`Replace "${preset.name}" with the values shown here? Active settings are unchanged.`)) return;
+        try {
+            const answer = await presetPost({action: 'overwrite', preset_id: preset.id, name: preset.name, ...snapshot()});
+            showPresets(answer.presets, preset.id);
+            toast(`Updated "${preset.name}".`);
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(error.message || 'The preset could not be saved.', {kind: 'error'});
+        }
+    });
 
     return release;
 });

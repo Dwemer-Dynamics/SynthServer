@@ -148,7 +148,7 @@ class STTConnector
         if ($fieldName !== 'api_key_id') {
             return [];
         }
-        return (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labels('lower_label');
+        return (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->labels('lower_label');
     }
 
     public function getDriverOptions(): array

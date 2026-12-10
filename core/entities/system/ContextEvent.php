@@ -68,6 +68,24 @@ final class ContextEvent extends AbstractContextEvent
         ];
     }
 
+    /** Every event type with its count. @return list<array{type: string, total: int}> */
+    public static function typeCounts(): array
+    {
+        return ContextEventDao::current()->typeCounts();
+    }
+
+    /** The game days holding adventure-log events, oldest first. @return list<array{day: int, events: int}> */
+    public static function adventureGameDays(): array
+    {
+        return ContextEventDao::current()->adventureGameDays();
+    }
+
+    /** One game day's adventure-log events, oldest first. @return list<array<string, mixed>> */
+    public static function adventureEventsOfGameDay(int $day, int $limit): array
+    {
+        return ContextEventDao::current()->adventureEventsOfGameDay($day, $limit);
+    }
+
     /** The newest book, magazine, holotape and terminal reads (reading_event rows), newest first. @return list<array<string, mixed>> */
     public static function readingEvents(int $limit): array
     {
@@ -76,5 +94,11 @@ final class ContextEvent extends AbstractContextEvent
             'location' => (string) ($row['location'] ?? ''),
             'localts' => $row['localts'] === null ? null : (int) $row['localts'],
         ], ContextEventDao::current()->dashboardRecent(['reading_event'], $limit));
+    }
+
+    /** Deletes every event (the Event Log's Delete all events) and returns how many went. */
+    public static function deleteAll(): int
+    {
+        return ContextEventDao::current()->deleteAll();
     }
 }

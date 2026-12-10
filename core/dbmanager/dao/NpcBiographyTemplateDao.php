@@ -27,29 +27,6 @@ class NpcBiographyTemplateDao
         return array_values($this->fresh()->getRepository(AbstractNpcBiographyTemplate::class)->findBy([], ['npcName' => 'ASC'], max(1, $limit)));
     }
 
-    /**
-     * Rows of the combined_bio_templates view for the admin list, by npc_name. $letter (name starts with) and $search (name contains)
-     * are both optional. Throws on a database error. @return list<array<string, mixed>>
-     */
-    public function searchCombined(string $letter = '', string $search = ''): array
-    {
-        $clauses = [];
-        $params = [];
-        if ($letter !== '') {
-            $clauses[] = 'LOWER(npc_name) LIKE LOWER(?)';
-            $params[] = $letter.'%';
-        }
-        if ($search !== '') {
-            $clauses[] = 'LOWER(npc_name) LIKE LOWER(?)';
-            $params[] = '%'.$search.'%';
-        }
-
-        return $this->connection()->fetchAllAssociative(
-            'SELECT * FROM synth.combined_bio_templates'.($clauses === [] ? '' : ' WHERE '.implode(' AND ', $clauses)).' ORDER BY npc_name ASC',
-            $params
-        );
-    }
-
     /** Number of installed Fallout 4 character templates, creatures excluded (home dashboard). */
     public function dashboardFo4CharacterCount(): int
     {
@@ -70,6 +47,18 @@ class NpcBiographyTemplateDao
     public function combinedCoreByName(string $npcName): array
     {
         return $this->connection()->fetchAllAssociative('SELECT core FROM combined_bio_templates WHERE npc_name = ?', [$npcName]);
+    }
+
+    /**
+     * The SYNTH NPCs page's Reset from template (R13d): the first combined template whose name matches without case, or null.
+     * @return array<string, mixed>|null
+     */
+    public function combinedByNameIgnoreCase(string $npcName): ?array
+    {
+        $row = $this->connection()->fetchAssociative('SELECT ' . self::TEMPLATE_FIELDS
+            . ' FROM synth.combined_bio_templates WHERE lower(npc_name) = lower(?) ORDER BY npc_name LIMIT 1', [$npcName]);
+
+        return $row === false ? null : $row;
     }
 
     private const TEMPLATE_FIELDS = 'npc_name, core, npc_static_bio, worldknowledge_tags, personality, relationships, occupation, appearance, skills, speechstyle, goals, voiceid, gender, race, refid';

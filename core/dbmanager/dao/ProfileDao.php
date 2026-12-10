@@ -142,6 +142,20 @@ final class ProfileDao
         );
     }
 
+    /**
+     * Quickstart's TTS choice (R13d; formerly raw SQL in ui/quickstart.php): profiles on the previous preferred connector move
+     * to the chosen one, as do the default NPC and narrator profiles and every profile without a TTS connector.
+     */
+    public function applyQuickstartTts(int $previousId, int $selectedId): void
+    {
+        $connection = $this->connection();
+        if ($previousId > 0 && $previousId !== $selectedId) {
+            $connection->executeStatement('UPDATE public.core_profiles SET tts_connector_id = ? WHERE tts_connector_id = ?', [$selectedId, $previousId]);
+        }
+        $connection->executeStatement("UPDATE public.core_profiles SET tts_connector_id = ?
+            WHERE tts_connector_id IS NULL OR default_narrator = '1' OR default_npc = '1'", [$selectedId]);
+    }
+
     /** Every row, ordered by id. @return list<AbstractProfile> */
     public function findAll(): array
     {

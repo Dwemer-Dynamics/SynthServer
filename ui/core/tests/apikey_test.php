@@ -53,8 +53,8 @@ if (!array_key_exists($provider, $apiKeyTestEndpoints)) {
  $enginePath = __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR;
  require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
  synthRuntimeBootstrap($enginePath, []);
- require_once($enginePath . 'core' . DIRECTORY_SEPARATOR . 'dbmanager' . DIRECTORY_SEPARATOR . 'repositories' . DIRECTORY_SEPARATOR . 'ApiBadgeRepository.php');
- $savedRow = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->byId($badgeId);
+ require_once($enginePath . 'core' . DIRECTORY_SEPARATOR . 'dbmanager' . DIRECTORY_SEPARATOR . 'dao' . DIRECTORY_SEPARATOR . 'ApiKeyRowsDao.php');
+ $savedRow = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->byId($badgeId);
  if ($savedRow !== []) {
  // The stored label must equal the provider label apart from letter case; a padded label is a custom entry.
  $savedLabel = strval($savedRow['label'] ?? '');
@@ -85,7 +85,7 @@ $webRoot = rtrim($webRoot === '/' ? '' : $webRoot, '/');
 $TITLE = 'API Key Test';
 $HIDE_NAVBAR = true;
 ob_start();
-include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.html');
+include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'tool_head.php');
 echo "<style>
  .wrap{max-width:900px; margin:0 auto;}
  .panel{background:var(--synth-surface-2); border:1px solid var(--synth-border); border-radius:var(--synth-radius-md); padding:12px; margin:10px 0;}

@@ -411,8 +411,7 @@ class GroqJsonDriver
             Logger::error(trim(print_r($error,true)));
 
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => $error["message"],
@@ -434,8 +433,7 @@ class GroqJsonDriver
                 trigger_error($error_message, E_USER_WARNING);
 
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $error_message,
@@ -459,7 +457,7 @@ class GroqJsonDriver
 
     public function process()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         // Seed the parser before appending the first provider chunk; never overwrite that chunk.
         if (isset(\Synth\Bootstrap::config('PATCH')["PREAPPEND"])) {
@@ -560,8 +558,7 @@ class GroqJsonDriver
 
         if ($json_response) {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => "Ok",
@@ -574,8 +571,7 @@ class GroqJsonDriver
         }
         else {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => (!empty($this->_buffer))?"Ok":"ERROR|INVALID JSON RESPONSE",
@@ -593,7 +589,7 @@ class GroqJsonDriver
 
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         if ($this->_functionName) {
             require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");

@@ -27,15 +27,17 @@ final class MemoryEditor
 {
     public const STORES = ['legacy', 'native'];
     public const MAX_TARGETS = 200;
+    /** The words Delete all memory summaries must be sent with. */
+    public const DELETE_SUMMARIES_PHRASE = 'DELETE ALL MEMORY SUMMARIES';
     private const LEGACY_FIELDS = ['summary' => 20000, 'tags' => 2000, 'companions' => 2000];
 
     /**
      * @param object $db The runtime database handle (\Synth\Bootstrap::db()); every call runs in its withManagementTransaction().
-     * @param string $channel 'web' or 'cli', recorded with each change.
+     * @param string $channel 'web', 'cli' or 'mcp' (the MCP adapter), recorded with each change.
      */
     public function __construct(private readonly object $db, private readonly string $channel = 'web', private readonly ?string $remoteAddr = null)
     {
-        if (!in_array($channel, ['web', 'cli'], true)) {
+        if (!in_array($channel, ['web', 'cli', 'mcp'], true)) {
             throw new \InvalidArgumentException('Unknown edit channel.');
         }
     }
@@ -282,5 +284,20 @@ final class MemoryEditor
     private function transaction(callable $work): mixed
     {
         return $this->db->withManagementTransaction(static fn () => $work());
+    }
+
+    /**
+     * Deletes every summary memory (source_type summary in core_memory). It is not audited and cannot be undone, so
+     * $confirm must be DELETE_SUMMARIES_PHRASE.
+     *
+     * @return array{deleted: int}
+     * @throws MemoryEditRefused When the phrase does not match.
+     */
+    public function deleteAllSummaries(string $confirm): array
+    {
+        if ($confirm !== self::DELETE_SUMMARIES_PHRASE) {
+            throw new MemoryEditRefused(MemoryEditRefused::INVALID, 'Type ' . self::DELETE_SUMMARIES_PHRASE . ' to delete every memory summary.');
+        }
+        return ['deleted' => Memory::deleteAllSummaries()];
     }
 }

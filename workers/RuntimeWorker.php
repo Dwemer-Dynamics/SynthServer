@@ -106,7 +106,7 @@ abstract class RuntimeWorker implements WorkerInterface
     }
 
     /**
-     * Boots the server runtime the way `service/task_dispatch.php` does and returns its database handle.
+     * Boots the server runtime the way `workers/Legacy/task_dispatch.php` does and returns its database handle.
      */
     private function bootRuntime(): object
     {

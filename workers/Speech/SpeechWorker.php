@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Registers the durable speech dispatcher (`service/tts_dispatch.php`) as the "tts" worker.
+ * Registers the durable speech dispatcher (`workers/Speech/tts_dispatch.php`) as the "tts" worker.
  *
  * One run is one bounded dispatch window: the dispatcher polls for due speech jobs every half
- * second and launches `service/tts_worker.php <job-id>` for each, as it always has, then
+ * second and launches `workers/Speech/tts_worker.php <job-id>` for each, as it always has, then
  * exits when the window ends. Speech deadlines are short, so the "speech" lane runs this
  * worker alone and the supervisor starts the next window a second later.
  */
@@ -41,7 +41,7 @@ final class SpeechWorker extends LegacyDispatchWorker
 
     protected function script(): string
     {
-        return 'service/tts_dispatch.php';
+        return 'workers/Speech/tts_dispatch.php';
     }
 
     protected function arguments(): array

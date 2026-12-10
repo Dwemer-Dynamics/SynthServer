@@ -32,7 +32,7 @@ acceptance has not been performed.** See [docs/HANDOFF.md](docs/HANDOFF.md) and
 - `main.php` is the strict JSON/NDJSON endpoint for both plugins. It accepts protocol versions
   1 and 2 (`protocol/`, mirrored in the client).
 - `main_synth_pipeline.php` runs dialogue, rechat, actions, memories, STT and TTS. The
-  background processor in `service/` runs the memory, relationship and speech workers.
+  background processor (`bin/synth-services.sh`) runs the memory, relationship and speech workers in `workers/`.
 - Vision connector support is currently disabled.
 
 ## Topology
@@ -137,7 +137,7 @@ is not loopback, an IP address or this machine's name; to open it by another nam
    Composer dependencies, into a private staging directory. If Composer is missing it stops
    before changing the deployment target.
 6. **Check.** Open `http://127.0.0.1:8087/Synthserver/health.php`, then
-   `http://127.0.0.1:8087/Synthserver/ui/quickstart.php`. Health answers HTTP 200 only when the
+   `http://127.0.0.1:8087/Synthserver/ui/quickstart`. Health answers HTTP 200 only when the
    database, its UTF8 encoding, the schema and the migration ledger are ready. Otherwise it answers
    503 with an `error` naming the fix, for example running `php tools/bootstrap-database.php` in
    the server root (see [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md#readiness)). The

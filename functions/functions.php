@@ -395,7 +395,7 @@ if (function_exists('synthNormalizeActionCatalogDisplayActionName')) {
 
 synthTraceFunctionsIncludePhase(__LINE__, 'function_catalog_build_start', $startTime);
 
-// The visible targets a request found (prompt.includes.php) still narrow MoveTo and Inspect, as before.
+// The visible targets a request found (PromptManager\TurnPrompts) still narrow MoveTo and Inspect, as before.
 $synthRuntimeTargetEnums = [
     'MoveTo' => \Synth\Bootstrap::has('FUNCTION_PARM_MOVETO') ? \Synth\Bootstrap::config('FUNCTION_PARM_MOVETO') : [],
     'Inspect' => \Synth\Bootstrap::has('FUNCTION_PARM_INSPECT') ? \Synth\Bootstrap::config('FUNCTION_PARM_INSPECT') : [],

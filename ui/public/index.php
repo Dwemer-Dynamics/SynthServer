@@ -1,23 +1,26 @@
 <?php
 
 /**
- * Runs the Slim/Twig dashboard under the application's /ui path, next to the legacy ui/*.php pages.
+ * Runs the Slim/Twig dashboard under the application's /ui path.
  *
- * .htaccess (and router.php, which reads it) sends extension-less paths such as /ui/configuration and the /ui/assets/
- * files here. The bare /ui/ and every .php URL stay on the legacy pages until the UI cutover (R13); ui/index.php hands
- * a /ui/?section=… request here, so the section pages already have their chevo URLs. Pages are ported one at a time
- * (docs/CHEVO-PARITY.md): each port adds a row to a page table below, its legacy URLs to legacy-redirects.php and a
- * `route` flag to its ui/nav.php tab. Navigation is ui/nav.php; every page renders inside layouts/shell.twig (through
- * layouts/page.twig), the same shell the legacy pages draw with ui/tmpl/nav_bridge.php.
+ * .htaccess (and router.php, which reads it) sends the bare /ui/ (Home), extension-less paths such as /ui/configuration,
+ * the /ui/assets/ files and the URLs of the retired classic scripts (R13: the iframe hubs and the replaced pages) here.
+ * R13d retired the last classic pages and their shell; only the connector test tools (ui/tests, ui/core/tests) answer
+ * their own URLs. A page adds a row to a page table below, its old URLs to legacy-redirects.php and a `route` flag to its
+ * ui/nav.php tab. Navigation is ui/nav.php (read through navigation.php); every page renders inside layouts/shell.twig
+ * (through layouts/page.twig).
  *
  * Routes, as in chevo (abeiro/chevo ui/public/index.php):
  *   /configuration?tab=<hub tab>               $configurationPages
- *   /?section=home|roleplay|control[&tab=…]   $sectionPages (reached through ui/index.php until the cutover)
+ *   /?section=home|roleplay|control[&tab=…]   $sectionPages (the bare /ui/ is Home)
  *   /tts-studio                                $studioPage
+ *   /tts-studio/pronunciations                 the pronunciation rules (P43)
  *   /entity/{entity}                           the read-only record browser, for any generic edit API entity
  *   /about-style                               the theme token probe
- * A tab with no page here yet opens its legacy page (302), and an unknown tab the section's legacy home, so an old
- * or mistyped link never ends on an error.
+ *   /database-manager                          302 to the Database page (/?section=control&tab=database)
+ *   /<retired script>.php                      302 by legacy-redirects.php, else 404
+ * A tab with no page here opens its classic page (302), and an unknown tab the section's default page, so an old or
+ * mistyped link never ends on an error.
  */
 declare(strict_types=1);
 
@@ -67,12 +70,12 @@ $twigEnvironment->addGlobal('api_root_path', $synthApiRootPath);
 $twigEnvironment->addGlobal('api_base_path', $synthApiBasePath);
 // The legacy theme (ui/css/synth-theme.css) is linked, not copied; it imports the --synth-* tokens (ui/assets/css/tokens.css).
 $twigEnvironment->addGlobal('synth_theme_href', $synthAppBasePath . '/ui/css/synth-theme.css');
-// The navigation (ui/nav.php) through the legacy shell bridge, so both shells read the same lists the same way.
-require_once dirname(__DIR__) . '/tmpl/nav_bridge.php';
+// The navigation (ui/nav.php) and the legacy redirect lookup (navigation.php).
+require_once __DIR__ . '/navigation.php';
 $navigation = synth_nav();
 $twigEnvironment->addGlobal('nav', $navigation);
 $twigEnvironment->addGlobal('synth_dev_build', synth_nav_dev_build());
-// The session form token shared with the legacy pages. It is created only when a template asks for it.
+// The dashboard session token (lib/management_request_guard.php). It is created only when a template asks for it.
 $twigEnvironment->addFunction(new TwigFunction('csrf_token', static fn(): string => synthManagementCsrfToken()));
 
 // Middleware runs last added first: errors, then the guard, then routing, then Twig.
@@ -128,7 +131,7 @@ $app->get('/about-style', static function (ServerRequestInterface $request, Resp
 
 // Old bookmarks the Slim side still answers: the rows of ui/public/legacy-redirects.php keyed by a Slim path
 // (configuration, tts-studio, …). Each redirects (302, Cache-Control: no-store) before any page is chosen. The rows
-// keyed by a legacy script (system_health.php) are answered by that script itself (synth_legacy_redirect_send()).
+// keyed by a retired classic script are answered by the route at the end, where .htaccess sends those URLs.
 $legacyRedirect = static function (ServerRequestInterface $request) use ($synthUiBasePath): ?string {
     $path = substr($request->getUri()->getPath(), strlen($synthUiBasePath));
     $path = trim($path, '/');
@@ -144,7 +147,6 @@ $legacyRedirect = static function (ServerRequestInterface $request) use ($synthU
 //   no_store   the page shows live or private state, so the browser must not cache it;
 //   loader     the one server-side read the page needs, from $dataLoaders below;
 //   vars       fixed template variables (the connector pages name their entity and wording here).
-// Empty lists are sections with no ported page yet: every tab there opens its legacy page.
 // The four connector menus share one workbench (connectors.twig, assets/connectors.js), as in chevo.
 $connectorPage = static fn (string $tab, string $entity, string $kind, string $note): array => [
     'template' => 'connectors.twig', 'menu' => 'settings', 'tab' => $tab, 'no_store' => true,
@@ -155,7 +157,7 @@ $configurationPages = [
     'ttscfg' => $connectorPage('ttscfg', 'tts-connector', 'TTS', 'The text-to-speech services that voice dialogue.'),
     'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
     'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
-    'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true, 'loader' => 'apiKeyTestToken'],
     // The library pages (P38): World > Characters and World > Places & Lore.
     'npcbio' => ['template' => 'biographies.twig', 'menu' => 'world', 'tab' => 'npcbio', 'no_store' => true],
     'worldknowledge' => ['template' => 'worldknowledge.twig', 'menu' => 'world', 'tab' => 'worldknowledge', 'no_store' => true],
@@ -173,11 +175,27 @@ $configurationPages = [
     'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],
     'profiles' => ['template' => 'profiles.twig', 'menu' => 'world', 'tab' => 'profiles', 'no_store' => true, 'loader' => 'settingLabels'],
     'prompts' => ['template' => 'prompts.twig', 'menu' => 'settings', 'tab' => 'prompts', 'no_store' => true],
+    // R13b: the last classic Settings and World pages.
+    'serverplugins' => ['template' => 'server-plugins.twig', 'menu' => 'settings', 'tab' => 'serverplugins', 'no_store' => true],
+    'extensions' => ['template' => 'extensions.twig', 'menu' => 'settings', 'tab' => 'extensions', 'no_store' => true],
+    'narrator' => ['template' => 'narrator.twig', 'menu' => 'world', 'tab' => 'narrator', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
     'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
-    'roleplay' => [],
+    // P37: the Roleplay pages. Event Log (with delete and undo) and its Adventure view; tabs not here open their legacy page.
+    'roleplay' => [
+        'eventlog' => ['template' => 'roleplay-events.twig', 'menu' => 'playthrough', 'tab' => 'eventlog', 'no_store' => true],
+        'adventure' => ['template' => 'roleplay-adventure.twig', 'menu' => 'playthrough', 'tab' => 'adventure', 'no_store' => true],
+        // P37b: AI Responses (ratings, review, Explain on click) and Memories (over P10's memory-edits).
+        'responselog' => ['template' => 'roleplay-responses.twig', 'menu' => 'playthrough', 'tab' => 'responselog', 'no_store' => true],
+        'memory' => ['template' => 'roleplay-memories.twig', 'menu' => 'playthrough', 'tab' => 'memory', 'no_store' => true],
+        // P37c: the diary books (marks the Diaries menu, as its tab always has) and the PipVision gallery.
+        'diaries' => ['template' => 'roleplay-diaries.twig', 'menu' => 'diaries', 'tab' => 'diaries', 'no_store' => true],
+        'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
+        // R13d: the diary archive (formerly ui/diaries.php), the Diaries menu's second tab.
+        'diaryarchive' => ['template' => 'roleplay-diary-archive.twig', 'menu' => 'diaries', 'tab' => 'diaryarchive', 'no_store' => true],
+    ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
         // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).
@@ -189,19 +207,26 @@ $sectionPages = [
         'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
         // P34: Server Logs and Diagnose, from /api/v1/control/server-logs.
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
+        // R13b: the authored relationships editor and the read-only playthrough list (snapshots stay paused).
+        'relationships' => ['template' => 'control-relationships.twig', 'menu' => 'control', 'tab' => 'relationships', 'no_store' => true],
+        'playthrough' => ['template' => 'control-playthroughs.twig', 'menu' => 'control', 'tab' => 'playthrough', 'no_store' => true],
+        // R13d: the image gallery (formerly ui/image_gallery.php).
+        'gallery' => ['template' => 'control-gallery.twig', 'menu' => 'control', 'tab' => 'gallery', 'no_store' => true],
+        // P44: the Database page (backups, restore, maintenance, reset) over /api/v1/edit/database.
+        'database' => ['template' => 'control-database.twig', 'menu' => 'control', 'tab' => 'database', 'no_store' => true],
     ],
 ];
-// TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
-$studioPage = null;
+// TTS Studio (/tts-studio?tab=, P43): one page for every tab of ui/nav.php's studio row; the studioTab loader picks it.
+$studioPage = ['template' => 'tts-studio.twig', 'menu' => 'settings', 'tab' => 'xtts', 'no_store' => true, 'loader' => 'studioTab'];
 
-// Where a tab with no page above lives today: the ui/nav.php list that holds the section's tabs and the section's
-// legacy home. A known tab opens its own href; anything else (an unknown or retired tab) the home.
+// Where a tab with no page above lives: the ui/nav.php list that holds the section's tabs and the section's default
+// page. A known tab opens its own href (a classic page); anything else (an unknown or retired tab) the default page.
 $legacyHomes = [
-    'configuration' => ['list' => 'hub', 'home' => '/core/config_hub.php'],
-    'home' => ['list' => null, 'home' => '/home.php'],
-    'roleplay' => ['list' => 'roleplay', 'home' => '/events-memories.php'],
-    'control' => ['list' => 'control', 'home' => '/control_panel.php'],
-    'tts-studio' => ['list' => 'hub', 'home' => '/core/config_hub.php?tab=xtts'],
+    'configuration' => ['list' => 'hub', 'home' => '/configuration?tab=npc'],
+    'home' => ['list' => null, 'home' => '/?section=home'],
+    'roleplay' => ['list' => 'roleplay', 'home' => '/?section=roleplay&tab=eventlog'],
+    'control' => ['list' => 'control', 'home' => '/?section=control&tab=srvlogs'],
+    'tts-studio' => ['list' => 'hub', 'home' => '/tts-studio?tab=samples'],
 ];
 $legacyLocation = static function (string $where, ?string $tab) use ($legacyHomes, $navigation, $synthUiBasePath): string {
     $legacy = $legacyHomes[$where];
@@ -221,6 +246,35 @@ $legacyLocation = static function (string $where, ?string $tab) use ($legacyHome
 // The data a page reads while it renders, by name. Each gets the request and returns the template variables it sets,
 // plus no_store when its result must not be cached. Keep loaders cheap: no backups, scans or external calls.
 $dataLoaders = [
+    // TTS Studio's open tab: ?tab= when it is a tab of ui/nav.php's studio row, else Voice Samples.
+    'studioTab' => static function (ServerRequestInterface $request) use ($navigation): array {
+        $tab = $request->getQueryParams()['tab'] ?? 'samples';
+        $tabs = [];
+        foreach ($navigation['studio'] as $group) {
+            foreach ($group['items'] as $item) {
+                $tabs[$item['key']] = $item;
+            }
+        }
+        $current = is_string($tab) && isset($tabs[$tab]) && !empty($tabs[$tab]['route']) ? $tabs[$tab] : $tabs['samples'];
+
+        return ['vars' => ['studio_tab' => $current['key'], 'studio_item' => $current]];
+    },
+    // API Keys: the session token ui/core/tests/apikey_test.php checks before it sends a key to a provider.
+    'apiKeyTestToken' => static function (): array {
+        if (session_status() === PHP_SESSION_NONE) {
+            @session_start();
+        }
+        $token = $_SESSION['synth_api_key_csrf'] ?? null;
+        if (!is_string($token) || preg_match('/^[a-f0-9]{64}$/D', $token) !== 1) {
+            $token = bin2hex(random_bytes(32));
+            $_SESSION['synth_api_key_csrf'] = $token;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        return ['vars' => ['key_test_token' => $token], 'no_store' => true];
+    },
     // The running server's build (.version_number.txt), shown under System Health.
     'serverBuild' => static function (): array {
         $file = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.version_number.txt';
@@ -306,6 +360,10 @@ $app->get('/tts-studio', static function (ServerRequestInterface $request, Respo
 
     return $renderPage($request, $response, $studioPage);
 });
+// TTS Studio > Pronunciations (P43): the rule list and editor over /api/v1/tts/pronunciations.
+$app->get('/tts-studio/pronunciations', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'pronunciations.twig', 'menu' => 'settings', 'tab' => 'xtts', 'no_store' => true]);
+});
 // The read-only record browser of one generic edit API entity (EntityCatalog). The name is checked against the
 // catalog here, so an unknown entity is a plain 404 and never reaches the page; the page reads /api/v1/edit itself.
 $app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
@@ -322,6 +380,37 @@ $app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
         'entity' => $entity,
         'entity_label' => \Synth\Core\DbManager\Editor\EntityCatalog::get($entity)['label'] ?? $entity,
     ]);
+});
+
+// Quickstart and the setup guidance (R13d; formerly ui/quickstart.php and ui/synth_setup.php). Both mark the Settings menu.
+$app->get('/quickstart', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'quickstart.twig', 'menu' => 'settings', 'no_store' => true]);
+});
+$app->get('/setup', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'setup.twig', 'menu' => 'settings', 'no_store' => true]);
+});
+
+// The old Control Panel > Database Manager link (the DwemerDistro dashboard's page) now opens the Database page (P44).
+$app->get('/database-manager', static function (ServerRequestInterface $request, ResponseInterface $response) use ($redirect, $synthUiBasePath): ResponseInterface {
+    return $redirect($response, $synthUiBasePath . '/?section=control&tab=database');
+});
+
+// The retired classic scripts (R13), which .htaccess sends here: a bookmark answers 302 by legacy-redirects.php, any
+// other URL 404. ui/index.php?section= is the root's own address, so it renders like /ui/?section=.
+$app->get('/{script:(?:core/)?[A-Za-z0-9_-]+\.php}', static function (
+    ServerRequestInterface $request,
+    ResponseInterface $response,
+    array $arguments
+) use ($legacyRedirect, $redirect, $renderSection): ResponseInterface {
+    if ($arguments['script'] === 'index.php' && isset($request->getQueryParams()['section'])) {
+        return $renderSection($request, $response);
+    }
+    $location = $legacyRedirect($request);
+    if ($location === null) {
+        throw new HttpNotFoundException($request);
+    }
+
+    return $redirect($response, $location);
 });
 
 // UI assets: a file under ui/assets whose type is listed in $assetTypes, addressed by its path there

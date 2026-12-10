@@ -41,7 +41,7 @@ body. The development router answers the dashboard to a direct loopback client o
 | `ui/tests/vector-compact-chromadb.php`, `vector-delete-memory_summary.php` | the Memories page's confirmed POST actions |
 | `ui/core/tests/{apikey_test,llmtest}.php` | the API key and LLM connector test buttons |
 | `ui/{css,js,images,addons/pmstt}/**` static files | dashboard styles, scripts, images and fonts |
-| `ui/lib/ui/bootstrap/bootstrap.min.css`, `bootstrap.bundle.min.js` | the bundled Bootstrap the legacy pages load (`ui/tmpl/head.html`, quickstart); nothing else in `ui/lib` |
+| `ui/lib/ui/bootstrap/bootstrap.min.css`, `bootstrap.bundle.min.js` | the bundled Bootstrap the connector test tools load (`ui/tmpl/tool_head.php`); nothing else in `ui/lib` |
 | `soundcache/**.{wav,mp3,ogg}` | cached speech the dashboard plays (control panel, cache browser, previews) |
 | `data/pictures/**` images | image gallery, Pip-Boy vision gallery and NPC portraits |
 | `data/fonts/*.{ttf,otf,woff,woff2}` | the diary font |
@@ -49,14 +49,14 @@ body. The development router answers the dashboard to a direct loopback client o
 
 ## Closed on purpose
 
-- `gamedata.php` and `stt.php` are no longer web entry points. The game client never calls them; the API
-  reaches them by include (`/api/v1/npc/add`, `plugins/manifest`, `locations/save`, `speech/transcribe`).
-  `tests/Fixtures/legacy_reference_router.php` serves them to the parity test only.
+- `gamedata.php` and `stt.php` were deleted (R06); the game client never called them. `/api/v1/npc/add` and
+  `plugins/manifest` call `api/v1/GameEndpoints/GameData.php`; `speech/transcribe` and `narrator/transcribe` call
+  `api/v1/GameEndpoints/Transcription.php`.
 - `data/voices/` is no longer browsable. Voice samples are private; the "View Cache Directory" link is gone.
 - `ui/cmd/install-db.php` moved to `bin/install-db.php` (command line only, as before). An installer outside
   this repository that still calls the old path must use the new one.
 - `debug/` stays where it is: `core/dbmanager/SchemaMigrations.php` includes the frozen `debug/db_updates.php`
-  and `service/processors/middleterm/entrypoint.php` runs `debug/util_memory_subsystem.php` on the command line.
+  and `workers/Legacy/processors/middleterm/entrypoint.php` runs `debug/util_memory_subsystem.php` on the command line.
   Neither is reachable from the web now, and both go when their owners move them.
 - The `ui/tests` and `ui/core/tests` pages the dashboard opens stay, each by name. Any other file there is closed.
 
@@ -76,7 +76,8 @@ limit 413, then reads are bounded through `Synth\Lib\RequestBody`.
 
 ## Slim/Twig dashboard
 
-`ui/public/index.php` runs next to the legacy pages; the bare `ui/` and every `ui/*.php` URL stay legacy. Its base
+`ui/public/index.php` answers the bare `ui/`, the extension-less `ui/` paths and every retired classic `ui/*.php` URL
+(302 from `ui/public/legacy-redirects.php`); only the connector test tools stay classic PHP. Its base
 path is whatever precedes `/ui` in the request, so it also answers below the `/Synthserver` alias. It requires
 `lib/management_request_guard.php` first, and `Synth\Lib\Ui\ManagementGuardMiddleware` applies the same browser
 rules to every Slim request again, because behind the development router `SCRIPT_FILENAME` can name the router

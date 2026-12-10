@@ -14,6 +14,7 @@ declare(strict_types=1);
  *     digest.legacy        {"npc_name": "..."} rebuilds a legacy NPC's middle-term digest
  *     digest.plan          {"scope": {session_id, generation, context_sequence, actor_identity_id, narrative_id}}
  *     digest.rebuild       {"scope": {... as above, expected_revision, expected_plan_sha256, approval_token}}
+ *     delete_summaries     {"confirm": "DELETE ALL MEMORY SUMMARIES"} -> {"deleted"}; every summary memory, not undoable
  *
  * Gates, all before the runtime boots: the peer must be this machine (no forwarding header), the request must pass the
  * dashboard's host and same-origin checks, and a POST must carry "X-Synth-Request: memory-admin", which no cross-site
@@ -86,6 +87,7 @@ use Synth\Managers\MemoryManager\MemorySync;
             'digest.legacy' => $sync->rebuildLegacyDigest(is_string($body['npc_name'] ?? null) ? $body['npc_name'] : ''),
             'digest.plan' => ['plan' => $sync->planNativeDigest(is_array($body['scope'] ?? null) ? $body['scope'] : [])],
             'digest.rebuild' => $sync->rebuildNativeDigest(is_array($body['scope'] ?? null) ? $body['scope'] : []),
+            'delete_summaries' => $editor->deleteAllSummaries(is_string($body['confirm'] ?? null) ? $body['confirm'] : ''),
             default => throw new MemoryEditRefused(MemoryEditRefused::INVALID, 'Unknown action.'),
         };
         synthApiSend(200, ['ok' => true] + $result);

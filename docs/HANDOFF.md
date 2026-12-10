@@ -582,11 +582,11 @@ factory identity bundle; see [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md).
 - The database is `synth` on loopback PostgreSQL. The local role defaults to
   `dwemer`/`dwemer` (`conf/conf.sample.php`, `lib/db_connection_settings.php`). These are
   loopback-only development defaults. Never expose PostgreSQL or Apache beyond loopback.
-- The background processor (`service/start.sh`) runs the worker supervisor (`bin/worker-supervisor.php`: a general lane with the
+- The background processor (`bin/synth-services.sh`) runs the worker supervisor (`bin/worker-supervisor.php`: a general lane with the
   memory, relationship, middleterm, dynamicprofile and player2health workers, and a speech lane with the TTS dispatcher);
-  `service/manager.php` is the one-release fallback behind `SYNTH_LEGACY_MANAGER=1`. `health.php` reports the database, schema, migration ledger and
+  `workers/Legacy/manager.php` is the one-release fallback behind `SYNTH_LEGACY_MANAGER=1`. `health.php` reports the database, schema, migration ledger and
   (advisory) processor state.
-  It can be supervised or started directly with `service/start.sh`. The SYNTH UI and legacy game
+  It can be supervised or started directly with `bin/synth-services.sh`. The SYNTH UI and legacy game
   traffic through `main.php` also start it on demand. Explicit v2 dialogue (`/talk` and speech
   receipts) is dispatched before that step and never loads or probes the processor helper; its
   queued speech keeps the per-line TTS job launch. A controlled HTTP probe with a stand-in start
@@ -990,8 +990,9 @@ compact (compact calls the AI connector); profile create, clone, delete and defa
 connector create, clone and delete; NPC delete; and API key delete (transport only). Old links answer 400 and
 token failures answer 403, both before bootstrap. Array values for action keys answer 400. `bin/install-db.php` has no web route.
 
-`ui/index.php` GET only reads or redirects. The bare URL redirects to Home before session or configuration work;
-Home shows the setup page first when PHP's PostgreSQL extension is missing.
+The bare `/ui/` is the Slim Home page (R13); the retired `ui/index.php` table browser and the iframe hubs answer 302
+from `ui/public/legacy-redirects.php`. The classic Home (`ui/home.php`) shows the setup page first when PHP's PostgreSQL
+extension is missing.
 `conf/conf.php` is an optional override of the tracked sample and environment, so the index and Events/Memories
 no longer bounce to Quickstart without it. The direct-require standalone pages load the sample first. Home and
 profile-loader page views pass `rotate_logs => false` and `seed_narrator => false` on GET/HEAD, and

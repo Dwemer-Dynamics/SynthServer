@@ -62,11 +62,11 @@
             "class": "Synth\\Migrations\\Version20261208120000",
             "files": {
                 "Version20261208120000.php": "49a88e948b225201e8cce16b8f84825be0b828819e0f2de8a13ce60696548132",
-                "Version20261208120000.structure.txt": "ee0d154b3a838a2a4d1a869e95780504083a4e191da731fd459be8931b12ebda"
+                "Version20261208120000.structure.txt": "b3a226b353afb538add14ce2ed2832b547769f44aa802ddfbc3fc199ce4c50be"
             },
             "structure": {
                 "file": "Version20261208120000.structure.txt",
-                "entries": 31
+                "entries": 30
             }
         },
         "Version20261208130000": {
@@ -155,6 +155,50 @@
             "structure": {
                 "file": "Version20261209190000.structure.txt",
                 "entries": 31
+            }
+        },
+        "Version20261209200000": {
+            "class": "Synth\\Migrations\\Version20261209200000",
+            "files": {
+                "Version20261209200000.php": "580745f1de6427201cede2edeb9aba5b259a402c31e51e567edef4905e499a47",
+                "Version20261209200000.structure.txt": "d5ea3b26a5e44f0a5fa45134356977c3a737aa46924dd4a130e3e1eb56f8fc52"
+            },
+            "structure": {
+                "file": "Version20261209200000.structure.txt",
+                "entries": 9
+            }
+        },
+        "Version20261210093700": {
+            "class": "Synth\\Migrations\\Version20261210093700",
+            "files": {
+                "Version20261210093700.php": "7e89a079e30693cbfe98620e095de75d40b87f509a2b102d6ad5e273e91910ad",
+                "Version20261210093700.structure.txt": "1e418b1f3f6d63ad639a27ff0e58ae855378395fcd461a1fad93af0d664b14b1"
+            },
+            "structure": {
+                "file": "Version20261210093700.structure.txt",
+                "entries": 15
+            }
+        },
+        "Version20261210094500": {
+            "class": "Synth\\Migrations\\Version20261210094500",
+            "files": {
+                "Version20261210094500.php": "0f93399acd8e96ea09cd400775d47d28c81a1b5b3bb8fca0f157937aea96ace3",
+                "Version20261210094500.structure.txt": "b9eaea2acc4f41ba29ecef4f607fd1494771010d21f6efcac215796255a828dc"
+            },
+            "structure": {
+                "file": "Version20261210094500.structure.txt",
+                "entries": 10
+            }
+        },
+        "Version20261210130000": {
+            "class": "Synth\\Migrations\\Version20261210130000",
+            "files": {
+                "Version20261210130000.php": "10f7f64a4a92d4a599d8372da95bacb141a8e392a842f8a1742b09c6a3e79759",
+                "Version20261210130000.structure.txt": "cdc28ed4502b4144dfd91c5e77ffbd964aa570eeb5182ee13afb59e22912f58e"
+            },
+            "structure": {
+                "file": "Version20261210130000.structure.txt",
+                "entries": 19
             }
         },
         "Version20261209210000": {

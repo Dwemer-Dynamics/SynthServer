@@ -1,9 +1,9 @@
 <?php
 
 /**
- * Runs one task of the legacy manager (`service/processors/<task>/entrypoint.php`) as a registered worker.
+ * Runs one task of the legacy manager (`workers/Legacy/processors/<task>/entrypoint.php`) as a registered worker.
  *
- * `service/task_dispatch.php <task>` loads the same entry point the manager loads and runs its
+ * `workers/Legacy/task_dispatch.php <task>` loads the same entry point the manager loads and runs its
  * function once in a fresh process, so the task body is not duplicated or changed. This adapter
  * only launches that script and reads its completion line.
  */
@@ -20,7 +20,7 @@ abstract class LegacyTaskWorker extends LegacyDispatchWorker
 
     protected function script(): string
     {
-        return 'service/task_dispatch.php';
+        return 'workers/Legacy/task_dispatch.php';
     }
 
     protected function arguments(): array

@@ -40,16 +40,29 @@ $synthApiRoutes = [
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
     'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
+    // The Narrator page's settings (R13b): read, and save under the edit API write gate.
+    'narrator/settings' => [['GET', 'HEAD', 'PATCH'], 'narrator/settings.php'],
+    // The Narrator page's private narrator library (R13c): the list and a save; one narrator's retirement below.
+    'narrator/private' => [['GET', 'HEAD', 'POST'], 'narrator/private.php'],
     'tts/studio' => [['POST'], 'tts/studio.php'],
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
     'tts/voice-samples' => [['POST'], 'tts/voice-samples.php'],
+    // TTS Studio's Play sample (P43): one stored sample as audio/wav.
+    'tts/voice-sample-audio' => [['POST'], 'tts/voice-sample-audio.php'],
+    // TTS Studio's pronunciation rules (P43): the list and a new rule; one rule's change or removal below.
+    'tts/pronunciations' => [['GET', 'HEAD', 'POST'], 'tts/pronunciations.php'],
+    // TTS Studio's sample upload (P43b): .wav files or a .zip of them into data/voices.
+    'tts/voice-samples/upload' => [['POST'], 'tts/cloning.php'],
     // The Control Panel's read-only views (P33a); one handler answers them all.
     'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/response-queue' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Request Logs' and Relationship Logs' clean-up of the request audit (R13d).
+    'control/request-audit/clear' => [['POST'], 'control/request-audit.php'],
+    'control/request-audit/clear-relationship' => [['POST'], 'control/request-audit.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
     // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
     'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
@@ -58,12 +71,75 @@ $synthApiRoutes = [
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
+    // The Player page's AI Generate of the speech style (R13c): one LLM call, only when pressed.
+    'player/speech-style' => [['POST'], 'player/speech-style.php'],
     // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
     'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
+    // The Roleplay pages' reads (P37): Event Log types, the Adventure journal, diary books and the PipVision gallery.
+    'roleplay/event-types' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/looks' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    // The Diary Archive (R13d): the written diaries with their author, playthrough and text filters.
+    'roleplay/diary-archive' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    // The Roleplay pages' CSV downloads (R13c): AI Responses and the Adventure journal.
+    'roleplay/responses.csv' => [['GET'], 'roleplay/exports.php'],
+    'roleplay/adventure.csv' => [['GET'], 'roleplay/exports.php'],
+    'roleplay/diaries.csv' => [['GET'], 'roleplay/exports.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
+
+if (preg_match('#^tts/pronunciations/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'tts/pronunciations.php'];
+}
+
+// TTS Studio's provider voice cloning (P43b): a provider's state (GET) and its actions (POST); the handler checks the rest.
+if (preg_match('#^tts/cloning/[a-z]+(?:/[a-z]+)?$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [str_contains(substr($route, strlen('tts/cloning/')), '/') ? ['POST'] : ['GET', 'HEAD'], 'tts/cloning.php'];
+}
+
+// The library pages' CSV tools (R13c): downloads (GET) and import, delete all and catalog sync (POST); the handler checks the rest.
+if (preg_match('#^library/[a-z]+/[a-z.-]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [str_ends_with($route, '.csv') ? ['GET'] : ['POST'], 'library/files.php'];
+}
+
+// The SYNTH NPCs page's admin routes (R13c): gallery pictures, bulk actions and an NPC's picture; R13d added the template
+// read, and the model calls (AI Generate Profile, the evolution report) in npc/ai.php. The handlers check the rest.
+if ($route === 'npcs/pictures' || preg_match('#^npcs/[1-9][0-9]*/template$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'npc/admin.php'];
+} elseif (preg_match('#^npcs/(?:bulk/[a-z-]+|[0-9]+/picture)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'npc/admin.php'];
+} elseif (preg_match('#^npcs/[0-9]+/(?:ai-profile(?:/preview)?|evolution-report)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'npc/ai.php'];
+}
+
+// The Quickstart page (R13d): its state and Save and Continue, the MiniMe check and the local model test and apply.
+if ($route === 'setup/quickstart') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD', 'POST'], 'setup/quickstart.php'];
+} elseif ($route === 'setup/minime-probe' || preg_match('#^setup/local-llm/[a-z]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'setup/quickstart.php'];
+}
+
+// The Image Gallery page (R13d): the list, upload, delete and the Reimagine tools; the handler checks the rest.
+if ($route === 'gallery/files') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'gallery/files.php'];
+} elseif (preg_match('#^gallery/(?:upload|delete|reimagine/[a-z]+)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'gallery/files.php'];
+}
+
+// The SYNTH Diaries page's entry edits, deletes and Delete all (R13d); the handler checks the rest.
+if ($route === 'roleplay/diaries/delete-all') {
+    $synthApiRoutes[$route] = [['POST'], 'roleplay/diary-edits.php'];
+} elseif (preg_match('#^roleplay/diaries/[0-9]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'roleplay/diary-edits.php'];
+}
+
+if (preg_match('#^narrator/private/[^/]+/retire$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'narrator/private.php'];
 }
 
 if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
@@ -78,6 +154,32 @@ if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
 // Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
 if ($route === 'edit/memory-edits') {
     require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
+// Event Log deletes and Undo from the Roleplay page (managers/ContextManager/EventLogEdits) answer their own methods and gates.
+if ($route === 'edit/event-edits') {
+    require __DIR__ . '/v1/editing/event-edits.php';
+    return;
+}
+
+// AI Responses on the Roleplay page (managers/DialogueManager/ReplyReview): replies, ratings and Explain answer their own
+// methods and gates.
+if (preg_match('#^(?:roleplay/responses(?:/[^/]+(?:/explain)?)?|edit/reply-ratings/[^/]+)$#D', $route) === 1) {
+    require __DIR__ . '/v1/roleplay/responses.php';
+    return;
+}
+
+// PipVision gallery changes and capture actions from the Roleplay page (managers/VisualContext/PipVisionGallery) answer
+// their own methods and gates.
+if (preg_match('#^edit/pipvision/[^/]+(?:/(?:portrait|appearance|place-look))?$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/pipvision.php';
+    return;
+}
+
+// PipVision looks from the Roleplay page's Looks view (managers/VisualContext/VisionLooks) answer their own methods and gates.
+if (preg_match('#^edit/looks/[^/]+(?:/forget)?$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/vision-looks.php';
     return;
 }
 
@@ -112,8 +214,14 @@ if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/wo
     return;
 }
 
+// The Database page (managers/DatabaseBackups): backups, restore, maintenance and reset answer their own methods and gates.
+if ($route === 'edit/database' || str_starts_with($route, 'edit/database/')) {
+    require __DIR__ . '/v1/editing/database.php';
+    return;
+}
+
 // The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
-if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+if ($route === 'edit/action-catalog' || preg_match('#^edit/action-catalog/[^/]+$#D', $route) === 1) {
     require __DIR__ . '/v1/editing/action-catalog.php';
     return;
 }

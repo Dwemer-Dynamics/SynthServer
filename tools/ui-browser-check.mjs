@@ -8,7 +8,7 @@
  *
  * Usage:
  *   node tools/ui-browser-check.mjs --base http://127.0.0.1:8085/Synthserver [--out shots/] [--chrome <path>]
- *       [--widths 1920,390] [--settle 1200] [--allow <text>]... /ui/?section=control&tab=health /ui/home.php ...
+ *       [--widths 1920,390] [--settle 1200] [--allow <text>]... /ui/?section=control&tab=health /ui/?section=home ...
  *
  * Routes are appended to --base. --out writes one PNG per route and width. Each --allow names text of a known,
  * pre-existing problem (a URL, a message) that is reported as "allowed" instead of failing the page; keep that list

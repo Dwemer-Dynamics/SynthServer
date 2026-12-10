@@ -949,8 +949,7 @@ class OpenAiJsonDriver
             Logger::error(trim(print_r($error,true)));
 
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => $error["message"],
@@ -972,8 +971,7 @@ class OpenAiJsonDriver
                 trigger_error($error_message, E_USER_WARNING);
 
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $error_message,
@@ -1075,7 +1073,7 @@ class OpenAiJsonDriver
 
     public function process()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         // Seed the parser before appending the first provider chunk; never overwrite that chunk.
         if (isset(\Synth\Bootstrap::config('PATCH')["PREAPPEND"])) {
@@ -1253,8 +1251,7 @@ class OpenAiJsonDriver
 
         if ($json_response) {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => "Ok",
@@ -1267,8 +1264,7 @@ class OpenAiJsonDriver
         }
         else {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => (!empty($this->_buffer))?"Ok":"ERROR|INVALID JSON RESPONSE",
@@ -1289,7 +1285,7 @@ class OpenAiJsonDriver
     // Method to close the data processing operation
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         if ($this->_functionName) {
             require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");

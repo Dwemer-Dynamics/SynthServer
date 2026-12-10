@@ -7,7 +7,7 @@
  */
 SynthUi.page('action-catalog', ctx => {
     'use strict';
-    const {root, h, api, status, signal, url} = ctx;
+    const {root, h, api, status, toast, signal, url} = ctx;
     const line = root.querySelector('[data-status]');
     const summary = root.querySelector('[data-summary]');
     const filters = root.querySelector('[data-filters]');
@@ -89,6 +89,47 @@ SynthUi.page('action-catalog', ctx => {
         return [action.prompt_name, action.code, action.wire, action.description].some(value => String(value).toLowerCase().includes(needle));
     };
 
+    // ---- Edit (R13b, the Action Editor's text and activation): PATCH /api/v1/edit/action-catalog/{code} ----
+    // The text is shown as stored, with the runtime tokens #PLAYER_NAME# and #SYNTH_NAME#; typing PLAYER or NPC stores the
+    // same tokens. Only changed fields are sent; the catalog is read again after a save.
+    const editForm = action => {
+        const name = h('input', {type: 'text', maxlength: 128, value: action.prompt_name, required: true, spellcheck: 'false'});
+        const description = h('textarea', {rows: 4, maxlength: 4000});
+        description.value = action.description ?? '';
+        const returned = h('textarea', {rows: 2, maxlength: 4000});
+        returned.value = action.return_message ?? '';
+        const activated = h('input', {type: 'checkbox', checked: action.activated});
+        const note = h('p', {class: 'synth-status', role: 'status'});
+        const save = h('button', {type: 'submit', class: 'btn-save', text: 'Save'});
+        const form = h('form', {class: 'ac-edit'}, h('h3', {class: 'ac-subtitle', text: 'Edit'}),
+            h('label', {}, 'Prompt name', name), h('label', {}, 'Description', description), h('label', {}, 'Return message', returned),
+            h('label', {class: 'ac-check'}, activated, ' Active: offered to NPCs in its scopes'),
+            h('p', {class: 'synth-muted', text: '#PLAYER_NAME# and #SYNTH_NAME# are filled in at runtime; PLAYER and NPC are stored as those tokens.'}),
+            h('div', {class: 'ac-actions'}, save), note);
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const changes = {};
+            if (name.value.trim() !== action.prompt_name) changes.action_name = name.value.trim();
+            if (description.value !== (action.description ?? '')) changes.description = description.value;
+            if (returned.value !== (action.return_message ?? '')) changes.return_message = returned.value;
+            if (activated.checked !== action.activated) changes.activated = activated.checked;
+            if (!Object.keys(changes).length) { status(note, 'Nothing changed.'); return; }
+            save.disabled = true;
+            status(note, 'Saving…');
+            try {
+                await api.json(url.edit('/action-catalog/' + encodeURIComponent(action.code)), {method: 'PATCH', body: changes, purpose: api.EDIT, signal});
+                dialog.close();
+                toast(action.code + ' saved. NPCs use it from their next turn.');
+                await load();
+            } catch (error) {
+                if (error?.name !== 'AbortError') status(note, error.message || 'The action could not be saved.', 'error');
+            } finally {
+                save.disabled = false;
+            }
+        });
+        return form;
+    };
+
     // ---- Details dialog ----
     let opener = null;
     const field = (label, value) => h('div', {}, h('dt', {text: label}), h('dd', {}, value));
@@ -121,7 +162,8 @@ SynthUi.page('action-catalog', ctx => {
                 field('Edited in the Action Editor', action.edited.length ? action.edited.join(', ') : 'Nothing'),
                 npc ? field('NPC check (' + npcView.actor + ')', NPC_STATES[npc.state][2]
                     + (npc.remaining_seconds > 0 ? ' ' + gameTime(npc.remaining_seconds) + ' left.' : '')) : null,
-                field('Parameters', parameters)));
+                field('Parameters', parameters)),
+            editForm(action));
         dialog.showModal();
         dialog.querySelector('[data-close]').focus();
     };

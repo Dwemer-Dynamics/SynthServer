@@ -173,7 +173,8 @@ function synthPlayer2HealthTick(?int $now = null, ?callable $transport = null): 
         return false;
     }
 
-    $lockRow = $db->fetchOne('SELECT pg_try_advisory_lock(' . SYNTH_PLAYER2_HEALTH_LOCK_ID . ') AS locked');
+    $session = new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+    $lockRow = $session->tryAdvisoryLock(SYNTH_PLAYER2_HEALTH_LOCK_ID);
     $locked = in_array(strtolower(strval($lockRow['locked'] ?? '')), ['1', 't', 'true'], true);
     if (!$locked) {
         return false;
@@ -205,6 +206,6 @@ function synthPlayer2HealthTick(?int $now = null, ?callable $transport = null): 
 
         return !empty($result['ok']);
     } finally {
-        $db->fetchOne('SELECT pg_advisory_unlock(' . SYNTH_PLAYER2_HEALTH_LOCK_ID . ') AS unlocked');
+        $session->releaseAdvisoryLock(SYNTH_PLAYER2_HEALTH_LOCK_ID);
     }
 }

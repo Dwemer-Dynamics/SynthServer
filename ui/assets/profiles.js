@@ -6,9 +6,16 @@
  * key the profile stores is kept as read. Switches and backup connectors are stored as the classic page stores them
  * ("1" when on, removed when off; a connector id as text, removed when none).
  *
- * NPC defaults: the profile with default_npc "1" is the one new NPCs start with. It is protected here: no Delete, and its
- * default flag is changed only by making another profile the default on the classic page. The Narrator's default profile
- * cannot be deleted either. Leaving or switching profiles with unsaved changes asks first.
+ * NPC defaults: the profile with default_npc "1" is the one new NPCs start with; default_narrator "1" marks the Narrator's.
+ * Neither can be deleted (the server refuses it too). Make NPC default and Make Narrator default move a flag with
+ * PUT /api/v1/edit/profile/{id}/default, which unflags the previous default in the same step. Secret values in metadata
+ * read as "" and are kept by the server when written back. Leaving or switching profiles with unsaved changes asks first.
+ *
+ * Header tools (R13b, from the classic page): Export downloads the open profile with the connectors it names as the
+ * classic JSON file (export_version 1.0; keys are never exported, api_badges stays empty). Import reads such a file:
+ * it creates the connectors, then the profile pointing at them, all through the edit API, and deletes the connectors it
+ * made when a later step is refused. Key bindings are not imported; choose them on the connector pages. Rules edits the
+ * npc-profile-rule entity; Metadata JSON replaces the open profile's metadata whole.
  */
 SynthUi.page('profiles', ctx => {
     'use strict';
@@ -136,9 +143,36 @@ SynthUi.page('profiles', ctx => {
         const npcDefaults = isNpcDefaults(profile);
         const protectedProfile = npcDefaults || isNarratorDefault(profile);
         const saveAll = h('button', {type: 'button', class: 'btn-save', text: 'Save All', disabled: true});
+        const testButton = h('button', {type: 'button', text: 'Test', title: 'Send one short request through each connector this profile uses'});
+        const cloneButton = h('button', {type: 'button', text: 'Clone'});
+        testButton.addEventListener('click', () => testProfile(profile));
+        cloneButton.addEventListener('click', () => { if (leaveCurrent()) cloneProfile(profile); });
         const remove = h('button', {type: 'button', class: 'danger', text: 'Delete', disabled: protectedProfile || profiles.length <= 1,
             title: protectedProfile ? 'A default profile cannot be deleted. Make another profile the default first.' : ''});
         const line = h('p', {class: 'synth-status', role: 'status'});
+        const makeDefault = (role, text) => {
+            const button = h('button', {type: 'button', class: 'btn-sm', text});
+            button.addEventListener('click', async () => {
+                if (busy) return;
+                if (current?.dirty()) { status(line, 'Save All or undo your changes first.', 'error'); return; }
+                const column = role === 'npc' ? 'default_npc' : 'default_narrator';
+                busy = true;
+                status(line, 'Saving…');
+                try {
+                    const answer = await api.json(url.edit('/profile/' + id + '/default'), {method: 'PUT', body: {role}, purpose: api.EDIT, signal});
+                    profiles = profiles.map(item => (item.id === id ? answer.item : {...item, [column]: String(item[column] ?? '') === '1' ? '0' : item[column]}));
+                    busy = false;
+                    current = null;
+                    open(id);
+                    toast(role === 'npc' ? 'New NPCs now start with this profile.' : 'The Narrator now uses this profile by default.');
+                } catch (error) {
+                    if (error?.name === 'AbortError') return;
+                    busy = false;
+                    status(line, error.unknown ? 'The server did not confirm the change. Reload to see whether it was saved.' : error.message, 'error');
+                }
+            });
+            return button;
+        };
 
         const label = h('input', {type: 'text', id: 'pf-label', maxlength: 200, value: profile.label ?? ''});
         fields.label = () => label.value.trim();
@@ -240,9 +274,11 @@ SynthUi.page('profiles', ctx => {
 
         const head = h('div', {class: 'pf-editor-head'}, h('h2', {text: profile.label || 'Profile #' + profile.id}),
             npcDefaults ? h('span', {class: 'synth-pill is-ok', text: 'NPC defaults'}) : '',
-            isNarratorDefault(profile) ? h('span', {class: 'synth-pill', text: 'Narrator default'}) : '', remove, saveAll);
+            isNarratorDefault(profile) ? h('span', {class: 'synth-pill', text: 'Narrator default'}) : '',
+            npcDefaults ? '' : makeDefault('npc', 'Make NPC default'),
+            isNarratorDefault(profile) ? '' : makeDefault('narrator', 'Make Narrator default'), testButton, cloneButton, remove, saveAll);
         const note = npcDefaults
-            ? h('p', {class: 'synth-callout is-warning', text: 'NPC defaults: newly registered NPCs start with this profile. It is protected: it cannot be deleted, and only making another profile the default (on the classic Profiles page) moves the defaults.'})
+            ? h('p', {class: 'synth-callout is-warning', text: 'NPC defaults: newly registered NPCs start with this profile. It cannot be deleted; make another profile the NPC default to move it.'})
             : '';
         editorBox.replaceChildren(head, note, line, core, switches, connectors, overrides);
         editorBox.oninput = changed;
@@ -299,6 +335,245 @@ SynthUi.page('profiles', ctx => {
         });
     };
 
+    // ---- Export and import (the classic JSON file)
+    const download = (name, text) => {
+        const link = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'application/json'})), download: name});
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    const LLM_REFS = ['llm_primary_id', 'llm_secondary_id', 'llm_tertiary_id', 'llm_quaternary_id', 'llm_formatter_id', 'llm_fallback_id', 'diary_connector_id'];
+    const LLM_META_REFS = ['LLM_FALLBACK_2_ID', 'LLM_FALLBACK_3_ID'];
+    $('[data-pf-export]').addEventListener('click', () => {
+        const profile = current?.profile;
+        if (!profile) { toast('Choose a profile first.', {kind: 'error'}); return; }
+        if (current.dirty()) toast('Unsaved changes are not in the file. Save All first to include them.');
+        const metadata = metadataOf(profile);
+        const ids = new Set([...LLM_REFS.map(column => profile[column]), ...LLM_META_REFS.map(key => metadata[key])]
+            .filter(id => id !== null && id !== undefined && id !== '' && Number(id) > 0).map(String));
+        const file = {export_version: '1.0', export_date: new Date().toISOString(), profile,
+            llm_connectors: llm.filter(item => ids.has(String(item.id))),
+            tts_connector: tts.find(item => String(item.id) === String(profile.tts_connector_id ?? '')) ?? null, api_badges: []};
+        download(String(profile.label || 'profile').toLowerCase().replace(/[^a-z0-9_-]+/g, '_') + '_export.json', JSON.stringify(file, null, 2));
+    });
+
+    // A record from a file as the entity takes it on create: writable columns only, values in the column's type.
+    const creatable = (fields, row, skip = []) => {
+        const values = {};
+        for (const field of fields) {
+            if (!field.writable_on_create || field.generated || field.server_set || field.write_only || skip.includes(field.name) || !(field.name in row)) continue;
+            let value = row[field.name];
+            const type = [].concat(field.type)[0];
+            if (value === '' || value === null || value === undefined) { if (field.nullable) values[field.name] = null; continue; }
+            if (field.db_type === 'json' && typeof value === 'string') { try { value = JSON.parse(value); } catch { throw new Error('invalid JSON in ' + field.name); } }
+            else if (type === 'integer' && typeof value !== 'number') value = {t: 1, f: 0, true: 1, false: 0}[String(value).toLowerCase()] ?? Number(value);
+            else if (type === 'number' && typeof value === 'string') value = field.db_type === 'decimal' ? value : Number(value);
+            else if (type === 'boolean' && typeof value !== 'boolean') value = ['1', 't', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
+            values[field.name] = value;
+        }
+        return values;
+    };
+    const importFile = $('[data-pf-import-file]');
+    $('[data-pf-import]').addEventListener('click', () => { if (!busy && leaveCurrent()) importFile.click(); });
+    importFile.addEventListener('change', async () => {
+        const file = importFile.files[0];
+        importFile.value = '';
+        if (!file || busy) return;
+        busy = true;
+        status(sideStatus, 'Importing ' + file.name + '…');
+        const made = [];
+        const edit = (path, options) => api.json(url.edit(path), {...options, purpose: api.EDIT, signal});
+        try {
+            if (file.size > 1048576) throw new Error('the file is larger than 1 MB');
+            let data;
+            try { data = JSON.parse(await file.text()); } catch { throw new Error('the file is not JSON'); }
+            if (data?.export_version !== '1.0' || !data.profile || typeof data.profile !== 'object') throw new Error('this is not a profile export (export_version 1.0)');
+            const [llmSchema, ttsSchema, profileSchema] = await Promise.all(['llm-connector', 'tts-connector', 'profile']
+                .map(entity => api.json(url.edit('/' + entity + '/_schema'), {signal}).then(answer => answer.entity.fields)));
+            const llmMap = new Map();
+            for (const row of Array.isArray(data.llm_connectors) ? data.llm_connectors : []) {
+                const item = (await edit('/llm-connector', {method: 'POST', body: creatable(llmSchema, row, ['api_key_id', 'local_api_key_id'])})).item;
+                made.push('/llm-connector/' + item.id);
+                llmMap.set(String(row.id), item.id);
+            }
+            let ttsId = null;
+            if (data.tts_connector && typeof data.tts_connector === 'object') {
+                const item = (await edit('/tts-connector', {method: 'POST', body: creatable(ttsSchema, data.tts_connector, ['api_key_id', 'local_api_key_id'])})).item;
+                made.push('/tts-connector/' + item.id);
+                ttsId = item.id;
+            }
+            const values = creatable(profileSchema, data.profile, ['slot', 'default_npc', 'default_narrator']);
+            for (const column of LLM_REFS) if (column in values) values[column] = llmMap.get(String(data.profile[column])) ?? null;
+            if ('tts_connector_id' in values) values.tts_connector_id = ttsId;
+            if (values.metadata && typeof values.metadata === 'object') {
+                for (const key of LLM_META_REFS) {
+                    if (values.metadata[key] === undefined) continue;
+                    const mapped = llmMap.get(String(values.metadata[key]));
+                    if (mapped) values.metadata[key] = String(mapped); else delete values.metadata[key];
+                }
+            }
+            const taken = new Set(profiles.map(item => String(item.label ?? '').toLowerCase()));
+            let label = String(values.label || file.name.replace(/(_export)?\.json$/i, '') || 'Imported profile').trim().slice(0, 200);
+            for (let n = 2; taken.has(label.toLowerCase()); n++) label = String(values.label || 'Imported profile').slice(0, 180) + ' (' + n + ')';
+            values.label = label;
+            const created = (await edit('/profile', {method: 'POST', body: values})).item;
+            window.location.assign(url.ui('/configuration', {tab: 'profiles', profile: created.id}));
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            for (const path of made.reverse()) await edit(path, {method: 'DELETE'}).catch(() => {});
+            busy = false;
+            status(sideStatus, 'Not imported: ' + (error.message || 'the server refused it') + (made.length ? ' The connectors it had made were removed.' : ''), 'error');
+        }
+    });
+
+    // Clone: a new profile with the same columns and metadata (not the slot or the default flags), named "(copy)".
+    const cloneProfile = async profile => {
+        if (busy) return;
+        busy = true;
+        try {
+            const fields = (await api.json(url.edit('/profile/_schema'), {signal})).entity.fields;
+            const values = creatable(fields, profile, ['slot', 'default_npc', 'default_narrator']);
+            values.label = String(profile.label || 'Profile').slice(0, 190) + ' (copy)';
+            const created = (await api.json(url.edit('/profile'), {method: 'POST', body: values, purpose: api.EDIT, signal})).item;
+            profiles = [...profiles, created];
+            busy = false;
+            current = null;
+            open(created.id);
+            toast('Profile cloned.');
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            busy = false;
+            toast(error.message || 'The profile could not be cloned.', {kind: 'error'});
+        }
+    };
+
+    // Test: this profile's connectors (SynthUi.connectorTests, lib/connector-tests.js), only when pressed.
+    const testDialog = $('[data-pf-test-dialog]');
+    let testing = false;
+    testDialog.querySelector('[data-close]').addEventListener('click', () => testDialog.close());
+    const testProfile = async profile => {
+        testDialog.querySelector('[data-pf-test-title]').textContent = 'Connector test: ' + (profile.label || 'Profile #' + profile.id);
+        testDialog.showModal();
+        if (testing) return;
+        testing = true;
+        const line = testDialog.querySelector('[data-pf-test-status]');
+        if (current?.dirty()) status(line, 'The test uses the saved connectors, not the unsaved changes.');
+        try {
+            await SynthUi.connectorTests.run({endpoint: url.ui('/api/profile_connector_tests.php'), scope: 'profiles', profileId: profile.id,
+                rows: testDialog.querySelector('[data-pf-test-rows]'), line, signal});
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(line, error.message || 'The test could not run.', 'error');
+        } finally {
+            testing = false;
+        }
+    };
+
+    // ---- Metadata JSON: the open profile's metadata, replaced whole.
+    const metaDialog = $('[data-pf-meta-dialog]');
+    const metaText = metaDialog.querySelector('[data-pf-meta-text]');
+    const metaStatus = metaDialog.querySelector('[data-pf-meta-status]');
+    metaDialog.querySelector('[data-close]').addEventListener('click', () => metaDialog.close());
+    $('[data-pf-metadata]').addEventListener('click', () => {
+        if (!current?.profile) { toast('Choose a profile first.', {kind: 'error'}); return; }
+        if (current.dirty()) { toast('Save All or discard the open changes first.', {kind: 'error'}); return; }
+        metaText.value = JSON.stringify(metadataOf(current.profile), null, 2);
+        status(metaStatus, '');
+        metaDialog.showModal();
+    });
+    metaDialog.querySelector('[data-pf-meta-form]').addEventListener('submit', async event => {
+        event.preventDefault();
+        let metadata;
+        try { metadata = JSON.parse(metaText.value); } catch (error) { status(metaStatus, 'This is not valid JSON: ' + error.message, 'error'); return; }
+        if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) { status(metaStatus, 'Metadata must be a JSON object.', 'error'); return; }
+        const id = current.profile.id;
+        try {
+            const answer = await api.json(url.edit('/profile/' + id), {method: 'PATCH', body: {metadata}, purpose: api.EDIT, signal});
+            profiles = profiles.map(item => (item.id === id ? answer.item : item));
+            current = null;
+            open(id);
+            metaDialog.close();
+            toast('Metadata saved.');
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(metaStatus, error.message || 'The metadata could not be saved.', 'error');
+        }
+    });
+
+    // ---- Rules (edit API entity npc-profile-rule)
+    const rulesDialog = $('[data-pf-rules-dialog]');
+    const ruleRows = rulesDialog.querySelector('[data-pf-rules-rows]');
+    const rulesStatus = rulesDialog.querySelector('[data-pf-rules-status]');
+    const ruleForm = rulesDialog.querySelector('[data-pf-rule-form]');
+    const MATCHES = ['match_name', 'match_race', 'match_gender', 'match_base', 'match_faction'];
+    let editingRule = null;
+    const profileName = id => profiles.find(item => String(item.id) === String(id))?.label || (id ? '#' + id : '—');
+    const loadRules = async () => {
+        status(rulesStatus, 'Loading rules…');
+        try {
+            const items = (await api.json(url.edit('/npc-profile-rule') + '?limit=500&order=-priority', {signal})).items ?? [];
+            status(rulesStatus, items.length ? '' : 'No rules yet. New NPCs start with the NPC defaults profile.');
+            ruleRows.replaceChildren(...items.map(rule => {
+                const editButton = h('button', {type: 'button', class: 'btn-sm', text: 'Edit'});
+                const deleteButton = h('button', {type: 'button', class: 'btn-sm danger', text: 'Delete'});
+                editButton.addEventListener('click', () => showRule(rule));
+                deleteButton.addEventListener('click', async () => {
+                    if (!window.confirm(`Delete rule ${rule.id}${rule.description ? ' (' + rule.description + ')' : ''}?`)) return;
+                    try {
+                        await api.json(url.edit('/npc-profile-rule/' + rule.id), {method: 'DELETE', purpose: api.EDIT, signal});
+                        await loadRules();
+                    } catch (error) {
+                        if (error?.name !== 'AbortError') status(rulesStatus, error.message || 'The rule could not be deleted.', 'error');
+                    }
+                });
+                return h('tr', {}, h('td', {class: 'synth-mono', text: rule.id}), h('td', {text: rule.description ?? ''}),
+                    h('td', {class: 'synth-mono', text: MATCHES.filter(key => rule[key]).map(key => key.slice(6) + ' ~ ' + rule[key]).join('; ') || 'any NPC'}),
+                    h('td', {text: profileName(rule.profile)}), h('td', {text: rule.priority ?? 0}), h('td', {text: rule.enabled ? 'Yes' : 'No'}),
+                    h('td', {}, editButton, ' ', deleteButton));
+            }));
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(rulesStatus, error.message || 'The rules could not be read.', 'error');
+        }
+    };
+    const showRule = rule => {
+        editingRule = rule;
+        const fields = ruleForm.elements;
+        ruleForm.querySelector('[data-pf-rule-title]').textContent = rule ? 'Edit rule ' + rule.id : 'New rule';
+        fields.profile.replaceChildren(h('option', {value: '', text: '— None —'}), ...profiles.map(item => h('option', {value: String(item.id), text: item.label || '#' + item.id})));
+        fields.profile.value = rule?.profile ? String(rule.profile) : '';
+        fields.description.value = rule?.description ?? '';
+        fields.priority.value = String(rule?.priority ?? 0);
+        fields.enabled.checked = rule ? Boolean(rule.enabled) : true;
+        MATCHES.forEach(key => { fields[key].value = rule?.[key] ?? ''; });
+        fields.action.value = rule?.action === null || rule?.action === undefined ? '' : JSON.stringify(rule.action, null, 2);
+        ruleForm.hidden = false;
+        fields.description.focus();
+    };
+    rulesDialog.querySelector('[data-pf-rule-new]').addEventListener('click', () => showRule(null));
+    rulesDialog.querySelector('[data-pf-rule-cancel]').addEventListener('click', () => { ruleForm.hidden = true; });
+    rulesDialog.querySelector('[data-close]').addEventListener('click', () => rulesDialog.close());
+    ruleForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const fields = ruleForm.elements;
+        let action = null;
+        if (fields.action.value.trim() !== '') {
+            try { action = JSON.parse(fields.action.value); } catch (error) { status(rulesStatus, 'The action is not valid JSON: ' + error.message, 'error'); return; }
+        }
+        const body = {description: fields.description.value.trim(), profile: fields.profile.value ? Number(fields.profile.value) : null,
+            priority: Number(fields.priority.value || 0), enabled: fields.enabled.checked, action,
+            ...Object.fromEntries(MATCHES.map(key => [key, fields[key].value.trim() || null]))};
+        try {
+            await api.json(url.edit('/npc-profile-rule' + (editingRule ? '/' + editingRule.id : '')), {method: editingRule ? 'PATCH' : 'POST', body, purpose: api.EDIT, signal});
+            ruleForm.hidden = true;
+            toast('Rule saved. It applies to NPCs registered from now on.');
+            await loadRules();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(rulesStatus, error.message || 'The rule could not be saved.', 'error');
+        }
+    });
+    $('[data-pf-rules]').addEventListener('click', () => {
+        ruleForm.hidden = true;
+        rulesDialog.showModal();
+        loadRules();
+    });
+
     newForm.addEventListener('submit', async event => {
         event.preventDefault();
         const input = newForm.querySelector('input');
@@ -307,7 +582,7 @@ SynthUi.page('profiles', ctx => {
         busy = true;
         status(sideStatus, 'Creating…');
         try {
-            const answer = await api.json(url.edit('/profile'), {method: 'POST', body: {label: name, default_npc: '0', default_narrator: '0'}, purpose: api.EDIT, signal});
+            const answer = await api.json(url.edit('/profile'), {method: 'POST', body: {label: name}, purpose: api.EDIT, signal});
             profiles = [...profiles, answer.item];
             input.value = '';
             status(sideStatus, '');

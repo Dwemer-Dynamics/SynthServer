@@ -454,4 +454,21 @@ class RuntimeContextDao
             [$sessionId, $generation, $sequence]
         ) !== false;
     }
+
+    /**
+     * The context payload of one snapshot, decoded, whether or not its session is still active (a PipVision capture's
+     * context, read for the equipment the game observed). Null when there is none or it is not an object.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function payload(string $sessionId, int $generation, int $sequence): ?array
+    {
+        $json = $this->connection()->fetchOne(
+            'SELECT context_payload FROM public.core_runtime_context WHERE session_id = ? AND generation = ? AND snapshot_sequence = ?',
+            [$sessionId, $generation, $sequence]
+        );
+        $payload = is_string($json) ? json_decode($json, true) : null;
+
+        return is_array($payload) && !array_is_list($payload) ? $payload : null;
+    }
 }

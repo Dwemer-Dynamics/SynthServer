@@ -13,9 +13,12 @@
  *
  * This is a generic data editor: it writes columns as given and runs no domain rules. Columns EntityCatalog marks
  * write-only are never returned, searched, filtered or ordered on; server-set and generated columns are returned but
- * never written. Database rule failures (duplicate key, missing reference, check) answer 400 or 409 with a fixed
- * message. Every write is one statement on the session's native connection (see write()), so it commits or fails as a
- * whole and no transaction is opened.
+ * never written. In every JSON column, values under secret-named keys (API keys, tokens, passwords; SECRET_KEY) are
+ * returned as "" and kept on update when the new value leaves the key out or sends "" (null clears it), so a client can
+ * write a JSON column back whole without seeing or losing a stored secret. A record matching the entity's
+ * undeletable_when is refused on delete. Database rule failures (duplicate key, missing reference, check) answer 400 or
+ * 409 with a fixed message. Every write is one statement on the session's native connection (see write()), so it commits
+ * or fails as a whole and no transaction is opened.
  *
  * Ported from the generic core of chevo's EntityEditor (list, read, create, update, delete, describe). chevo's NPC
  * revisions, relationships, player background, settings overrides, Oghma and connector setup are not part of it.
@@ -44,7 +47,7 @@ final class EntityEditor
     public const MAX_LIMIT = 500;
 
     /** Query parameters a list accepts; anything else is refused. */
-    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter', 'prefix'];
+    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter', 'prefix', 'exclude'];
 
     /** Longest text a key part may have. */
     private const MAX_KEY_LENGTH = 512;
@@ -60,6 +63,11 @@ final class EntityEditor
         'datetime', 'datetime_immutable', 'datetimetz', 'datetimetz_immutable', 'datetimetz_precise',
     ];
     private const UUID_PATTERN = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/';
+
+    /**
+     * JSON keys whose values are secrets. Narrower than "token" alone so max_tokens and eos_token stay readable.
+     */
+    private const SECRET_KEY = '/api[_.-]?key|secret|passw(or)?d|credential|(access|auth|bearer|refresh|session|api)[_.-]?token|\Atoken\z/i';
 
     // SQLSTATEs of values the database refuses: check violation, too long, out of range, bad text form, bad date.
     private const VALUE_STATES = ['23514', '22001', '22003', '22P02', '22007', '22008', '22023', '22021'];
@@ -122,8 +130,9 @@ final class EntityEditor
 
     /**
      * Lists records: limit (1..500, default 50), offset, order ("column" or "-column"), q (text search across text
-     * columns), filter[column]=value (exact match) and prefix[column]=text (a text column starting with text, any case;
-     * the NPC list's letter filter).
+     * columns), filter[column]=value (exact match), prefix[column]=text (a text column starting with text, any case;
+     * the NPC list's letter filter) and exclude[column][]=value (none of up to 100 values; empty columns stay listed;
+     * the Event Log's hidden types).
      *
      * @param array<string, mixed> $query
      * @return array{items: list<array<string, mixed>>, total: int, limit: int, offset: int}
@@ -133,7 +142,7 @@ final class EntityEditor
         $columns = $this->columns($name);
         foreach (array_keys($query) as $parameter) {
             if (!in_array($parameter, self::LIST_PARAMETERS, true)) {
-                throw EditError::invalid('Lists accept only limit, offset, order, q, filter[column] and prefix[column].', 'unknown_parameter');
+                throw EditError::invalid('Lists accept only limit, offset, order, q, filter[column], prefix[column] and exclude[column].', 'unknown_parameter');
             }
         }
         $limit = $this->readPageNumber($query, 'limit', self::DEFAULT_LIMIT);
@@ -177,6 +186,32 @@ final class EntityEditor
             $where[] = 'LOWER(' . $this->quote($column['column']) . ') LIKE ?';
             $params[] = addcslashes(mb_strtolower(mb_substr($text, 0, 200)), '%_\\') . '%';
             $types[] = 'text';
+        }
+
+        $exclusions = $query['exclude'] ?? [];
+        if (!is_array($exclusions)) {
+            throw EditError::invalid('exclude must be given as exclude[column][]=value.');
+        }
+        foreach ($exclusions as $columnName => $values) {
+            $column = $this->readableColumn($name, (string) $columnName);
+            if ($column['type'] === 'json') {
+                throw EditError::invalid('JSON columns cannot be filtered.', 'unfilterable');
+            }
+            $values = is_string($values) ? [$values] : $values;
+            if (!is_array($values) || $values === [] || count($values) > 100 || !array_is_list($values)) {
+                throw EditError::invalid('exclude takes from 1 to 100 values per column.');
+            }
+            $marks = [];
+            foreach ($values as $text) {
+                if (!is_string($text)) {
+                    throw EditError::invalid('An excluded value must be text.');
+                }
+                $marks[] = '?';
+                $params[] = $this->convertQueryText($column, $text);
+                $types[] = $column['type'];
+            }
+            $quoted = $this->quote($column['column']);
+            $where[] = '(' . $quoted . ' IS NULL OR ' . $quoted . ' NOT IN (' . implode(', ', $marks) . '))';
         }
 
         $search = $query['q'] ?? '';
@@ -289,6 +324,19 @@ final class EntityEditor
         if ($set === []) {
             throw EditError::invalid('Send at least one column to change.', 'empty_change');
         }
+        $jsonColumns = array_keys(array_filter($set, static fn (array $value): bool => $value[1] === 'json' && is_array($value[0])));
+        if ($jsonColumns !== []) {
+            // The client saw "" for each stored secret; put the stored value back wherever it was left out or sent as "".
+            $stored = $this->db()->executeQuery(
+                'SELECT ' . implode(', ', array_map($this->quote(...), $jsonColumns)) . ' FROM ' . $this->table($name) . $whereSql,
+                $keyParams,
+                $keyTypes
+            )->fetchAssociative() ?: [];
+            foreach ($jsonColumns as $columnName) {
+                $old = is_string($stored[$columnName] ?? null) ? json_decode($stored[$columnName], true, 512, JSON_THROW_ON_ERROR) : null;
+                $set[$columnName][0] = self::keepSecrets($set[$columnName][0], $old);
+            }
+        }
         foreach (EntityCatalog::get($name)['touch'] ?? [] as $columnName) {
             $set[$columnName] = [new DateTimeImmutable(), $this->column($name, $columnName)['type']];
         }
@@ -315,8 +363,23 @@ final class EntityEditor
     {
         $this->requireWritable($name);
         [$whereSql, $params, $types] = $this->keyCondition($name, $key);
-        $deleted = $this->write('DELETE FROM ' . $this->table($name) . $whereSql, $params, $types)['count'];
+        $guard = EntityCatalog::get($name)['undeletable_when'] ?? null;
+        $guardSql = '';
+        foreach ($guard['columns'] ?? [] as $columnName => $value) {
+            // Checked in the statement, so a record that becomes protected while this runs is not deleted.
+            $guardSql .= ' AND ' . $this->quote($this->column($name, $columnName)['column']) . ' IS DISTINCT FROM ?';
+            $params[] = $value;
+            $types[] = 'text';
+        }
+        $deleted = $this->write('DELETE FROM ' . $this->table($name) . $whereSql . $guardSql, $params, $types)['count'];
         if ($deleted === 0) {
+            if ($guard !== null) {
+                [$whereSql, $params, $types] = $this->keyCondition($name, $key);
+                $exists = $this->db()->executeQuery('SELECT 1 FROM ' . $this->table($name) . $whereSql, $params, $types)->fetchOne() !== false;
+                if ($exists) {
+                    throw EditError::conflict($guard['message'], $guard['code']);
+                }
+            }
             throw EditError::notFound('No record has this key.', 'record_not_found');
         }
     }
@@ -684,7 +747,7 @@ final class EntityEditor
             $raw = $row[$column['column']] ?? null;
             if ($column['type'] === 'json' && is_string($raw)) {
                 // Decoded as objects so an empty object stays {} in the answer instead of becoming [].
-                $record[$column['column']] = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+                $record[$column['column']] = self::redactSecrets(json_decode($raw, false, 512, JSON_THROW_ON_ERROR));
                 continue;
             }
             $value = Type::getType($column['type'])->convertToPHPValue($raw, $platform);
@@ -695,6 +758,51 @@ final class EntityEditor
         }
 
         return $record;
+    }
+
+    /**
+     * Replaces the value under every secret-named key of decoded JSON, at any depth, with "" (null stays null).
+     */
+    private static function redactSecrets(mixed $value): mixed
+    {
+        if (!is_array($value) && !is_object($value)) {
+            return $value;
+        }
+        foreach ($value as $key => $item) {
+            $item = is_string($key) && preg_match(self::SECRET_KEY, $key) === 1 && $item !== null ? '' : self::redactSecrets($item);
+            if (is_object($value)) {
+                $value->{$key} = $item;
+            } else {
+                $value[$key] = $item;
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * Returns the new JSON value with each stored secret kept where the new value leaves its key out or sends "".
+     * Secrets are matched by key at the same path; null in the new value clears one.
+     *
+     * @param array<mixed> $new
+     * @return array<mixed>
+     */
+    private static function keepSecrets(array $new, mixed $stored): array
+    {
+        if (!is_array($stored) || $stored === [] || array_is_list($stored) || ($new !== [] && array_is_list($new))) {
+            return $new;
+        }
+        foreach ($stored as $key => $old) {
+            if (is_string($key) && preg_match(self::SECRET_KEY, $key) === 1) {
+                if ((!array_key_exists($key, $new) || $new[$key] === '') && $old !== null && $old !== '') {
+                    $new[$key] = $old;
+                }
+            } elseif (is_array($new[$key] ?? null)) {
+                $new[$key] = self::keepSecrets($new[$key], $old);
+            }
+        }
+
+        return $new;
     }
 
     // ---- description
