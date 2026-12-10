@@ -58,11 +58,12 @@ final class ServerLogAssistant
     }
 
     /**
-     * One completion through a stored connector, the way the background workers call theirs.
+     * One completion through a stored connector, the way the background workers call theirs. $purpose labels the request
+     * in the request log (the Roleplay page's reply Explain passes its own).
      *
      * @param list<array{role: string, content: string}> $messages
      */
-    public static function connectorCompletion(int $connectorId, array $messages): string
+    public static function connectorCompletion(int $connectorId, array $messages, string $purpose = self::PURPOSE): string
     {
         $connector = new \LLMConnector();
         $settings = $connector->getById($connectorId);
@@ -72,11 +73,11 @@ final class ServerLogAssistant
         $connector->setOldGlobals($settings);
         \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $settings);
         \Synth\Bootstrap::set('CURRENT_CONNECTOR', $settings['driver']);
-        \Synth\Bootstrap::set('gameRequest', [self::PURPOSE]);
+        \Synth\Bootstrap::set('gameRequest', [$purpose]);
         \Synth\Bootstrap::set('COMMAND_PROMPT', '');
         \Synth\Bootstrap::set('BASE_FUNCTIONS', []);
         \Synth\Bootstrap::set('FORCE_MAX_TOKENS', self::MAX_TOKENS);
-        $text = $connector->getConnector($settings)->fast_request($messages, ['MAX_TOKENS' => self::MAX_TOKENS], self::PURPOSE);
+        $text = $connector->getConnector($settings)->fast_request($messages, ['MAX_TOKENS' => self::MAX_TOKENS], $purpose);
 
         return is_string($text) ? $text : '';
     }
