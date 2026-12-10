@@ -400,6 +400,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             if (!synth_protocol_bind_trigger_context($db, $wireEvent, $gameRequest, $triggerStopReason)) {
                 synth_protocol_emit_ack(match($wireEvent['payload']['kind'] ?? '') {
                     'player_reaction'=>'player_reaction_suppressed',
+                    'world_reaction'=>'world_reaction_suppressed',
                     'companion_combat_comment'=>'companion_combat_comment_suppressed',
                     'rechat'=>'rechat_complete',
                     'bored'=>'ambient_exchange_suppressed',
@@ -661,7 +662,7 @@ if (in_array(($gameRequest[0] ?? ''), ['bored', 'auto_greeting'], true) && synth
     }
 }
 
-if (in_array(($gameRequest[0] ?? ''), ['rpg_lvlup', 'combatend', 'combatendmighty', 'combatbark', 'lockpicked', 'goodmorning', 'player_consumed', 'location_changed', 'quest_updated'], true) && synthRuntimeGetActiveProfile() === null) {
+if (in_array(($gameRequest[0] ?? ''), ['rpg_lvlup', 'combatend', 'combatendmighty', 'combatbark', 'lockpicked', 'goodmorning', 'player_consumed', 'location_changed', 'quest_updated', 'world_reaction'], true) && synthRuntimeGetActiveProfile() === null) {
     $rpgTarget = function_exists('synth_extract_conversation_target')
         ? synth_extract_conversation_target((string)($gameRequest[3] ?? ""))
         : "";
@@ -2108,6 +2109,11 @@ if (($wireEvent['type'] ?? '')==='trigger'
     synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
         strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
 }
+if ($gameRequest[0]==='world_reaction' && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'])) {
+    $worldChange=\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'];
+    $PROMPTS['world_reaction']=\Synth\Managers\ContextManager\WorldEventComment::prompt($worldChange,
+        strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''),shouldTriggerRPGComment($worldChange['kind']));
+}
 
 // Inject random narration prompt if this is a narration event
 // This must happen AFTER prompts.php is loaded to avoid being overwritten
@@ -2415,7 +2421,9 @@ $rpgCommentEventMap = [
     'location_changed' => 'location_changed',
     'quest_updated' => 'quest_updated',
 ];
-$rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
+$rpgCommentEventType = $gameRequest[0] === 'world_reaction'
+    ? (\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change']['kind'] ?? null)
+    : ($rpgCommentEventMap[$gameRequest[0]] ?? null);
 
 if (!empty($rpgCommentEventType)) {
     require_once $path.'managers/ActionsManager/Native/rpg_comment.php';
