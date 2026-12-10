@@ -5,7 +5,7 @@
 
 function returnLines($lines,$writeOutput=true,$modelResponse=false)
 {
-    $db = &\Synth\Bootstrap::ref('db'); $startTime = &\Synth\Bootstrap::ref('startTime'); $forceMood = &\Synth\Bootstrap::ref('forceMood'); $staticMood = &\Synth\Bootstrap::ref('staticMood'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $FORCED_STOP = &\Synth\Bootstrap::ref('FORCED_STOP'); $TRANSFORMER_FUNCTION = &\Synth\Bootstrap::ref('TRANSFORMER_FUNCTION'); $receivedData = &\Synth\Bootstrap::ref('receivedData');
+    $db = &\Synth\Bootstrap::ref('db'); $startTime = &\Synth\Bootstrap::ref('startTime'); $forceMood = &\Synth\Bootstrap::ref('forceMood'); $staticMood = &\Synth\Bootstrap::ref('staticMood'); $talkedSoFar = &\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar; $FORCED_STOP = &\Synth\Bootstrap::ref('FORCED_STOP'); $TRANSFORMER_FUNCTION = &\Synth\Bootstrap::ref('TRANSFORMER_FUNCTION'); $receivedData = &\Synth\Bootstrap::ref('receivedData');
 
     $canonSpeechPolicy=synth_character_current_speech_policy();
     $canonSpeechEmitted=(bool)(\Synth\Bootstrap::config('SYNTH_CANONICAL_SPEECH_EMITTED') ?? false);
@@ -245,7 +245,7 @@ function returnLines($lines,$writeOutput=true,$modelResponse=false)
                 // Save the current NPC voice settings
                 $savedVoiceSettings = saveCurrentVoiceSettings();
                 $savedSYNTHName = \Synth\Bootstrap::config("SYNTH_NAME");
-                $hadSpeechRole = array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS);
+                $hadSpeechRole = \Synth\Bootstrap::exists('SYNTH_SPEECH_ROLE');
                 $savedSpeechRole = \Synth\Bootstrap::config('SYNTH_SPEECH_ROLE') ?? null;
 
                 Logger::info("[INLINE_NARRATION] Saved NPC name: " . $savedSYNTHName);
@@ -1319,7 +1319,7 @@ function offerMemory($gameRequest)
             && trim((string)($resFinal[0]['summary'] ?? '')) !== '';
         if (!$hasPrimaryCandidate && isMinimeT5Enabled()) {
             \Synth\Bootstrap::set('MEMORY_STRICT_FALLBACK_ATTEMPTED', true);
-            $hadBypassSetting = array_key_exists('PATCH_BYPASS_MINIME_EXTRACT', $GLOBALS);
+            $hadBypassSetting = \Synth\Bootstrap::exists('PATCH_BYPASS_MINIME_EXTRACT');
             $previousBypassSetting = \Synth\Bootstrap::config('PATCH_BYPASS_MINIME_EXTRACT') ?? null;
             try {
                 \Synth\Bootstrap::set('PATCH_BYPASS_MINIME_EXTRACT', true);

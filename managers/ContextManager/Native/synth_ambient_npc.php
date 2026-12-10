@@ -166,7 +166,7 @@ function synth_ambient_npc_load_profile($db, array $event): array
         $connector=$connectorManager->getById(LLMRandomizer::getConnectorIdForSlot($profile,$slot));
         if (!$connector || $pair['profile_token']==='') throw new LogicException('ambient_profile_connector_unavailable');
         $inputKeys=['STTFUNCTION','TTSFUNCTION_PLAYER','TTSFUNCTION_PLAYER_VOICE','TTSFUNCTION_PLAYER_VOICE_ID','TTSFUNCTION_PLAYER_LANGUAGE'];
-        $inputSettings=array_intersect_key($GLOBALS,array_fill_keys($inputKeys,true));
+        $inputSettings=array_intersect_key(\Synth\Bootstrap::snapshot(),array_fill_keys($inputKeys,true));
         $connectorManager->setOldGlobals($connector);$profileManager->setOldGlobals($profile);
         $promptCharacter=$character;$promptCharacter['npc_name']=$pair['speaker']['display_name'];
         $npcMaster->setOldGlobalsFromCurrentNpcData($promptCharacter,false);

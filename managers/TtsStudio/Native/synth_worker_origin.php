@@ -20,7 +20,7 @@ function synth_worker_with_origin($db, array $job, callable $work, string $kind)
         'PLAYER_NAME','SYNTH_NAME','gameRequest','COMMAND_PROMPT','FORCE_MAX_TOKENS','CURRENT_CONNECTOR',
         'SYNTH_CORE_CURRENT_CONNECTOR_DATA','CONNECTOR','DEBUG_DATA','PATCH_PROMPT_ENFORCE_ACTIONS',
         'COMMAND_PROMPT_ENFORCE_ACTIONS','BASE_FUNCTIONS','SYNTH_CLIENT_CAPABILITIES','DIRECT_NARRATOR_DIALOGUE'];
-    $previous=array_intersect_key($GLOBALS,array_flip($keys));
+    $previous=array_intersect_key(\Synth\Bootstrap::snapshot(),array_flip($keys));
     try {
         \Synth\Bootstrap::set('db', $db);
         \Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', ['json'=>$event]);
