@@ -290,7 +290,7 @@ function synthExecuteNarratorDirectorCommand(array $parameters): bool
     }
 
     if (\Synth\Bootstrap::has('db') && \Synth\Bootstrap::has('gameRequest') && is_object(\Synth\Bootstrap::db())) {
-        \Synth\Bootstrap::db()->insert('core_action_issued', [
+        (new \Synth\Core\DbManager\Dao\ActionOutputDao(\Synth\Bootstrap::db()))->recordIssued([
             'action' => 'DirectorCommand',
             'fullcall' => synthEncodeActionLine('The Narrator', 'DirectorCommand', $parameters),
             'actorname' => 'The Narrator',
