@@ -1,5 +1,5 @@
 <?php declare(strict_types=1);
-// Disposable loopback chat-completions provider for tests/Loopback. It appends each JSON request body to
+// Disposable loopback chat-completions provider for WireFixtureReplayTest. It appends each JSON request body to
 // <dir>/requests.ndjson and answers with server-sent events: one "data: {choices:[{delta:{content}}]}" chunk carrying
 // the text the test last wrote to <dir>/reply, a chunk with finish_reason "stop", then "data: [DONE]".
 $dir=getenv('SYNTH_LOOPBACK_LLM_DIR');

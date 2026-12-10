@@ -110,12 +110,12 @@ Run `php -l` on changed PHP files and the relevant PHPUnit tests against a dispo
 PostgreSQL database. To run one test file, from the repository root after `composer install`:
 
 ```bash
-./vendor/bin/phpunit tests/ActionsManager/NativeWaitActionTest.php
+./vendor/bin/phpunit tests/Core/SharedApiKeysTest.php
 ```
 
-`SYNTH_CLIENT_ROOT` applies to `AutoGreetingRuntimeTest`, not the example above: it points that
-test's cross-repository activation wiring check at your SYNTH checkout (default: a sibling `SYNTH`
-directory next to the server root; the check is skipped if the client source is not found). For UI changes, check the affected pages at desktop and narrow widths.
+The suite is a small core (see [docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md#tests)). Add a
+test only for a trust boundary, schema contract or wire contract that a manual check cannot cover. For UI
+changes, check the affected pages at desktop and narrow widths.
 
 ## Licensing
 

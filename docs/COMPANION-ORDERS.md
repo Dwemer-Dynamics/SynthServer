@@ -18,7 +18,7 @@ Source and disposable-test checks only; nothing here was run in the game.
 - **Protocol.** `protocol/v2/schemas/order-action.schema.json`, an optional `reply_line_id` in the v1 action schema,
   three valid and six invalid fixtures; the tree is byte-identical to the client's.
 
-Tests: `tests/ActionsManager/CompanionOrdersTest.php` (database-free). Not covered here: the database-backed emission and result path
+Tests: `CompanionOrdersTest` (database-free) was deleted in R04 as a slow root test. Not covered here: the database-backed emission and result path
 (`synth_protocol_action_from_legacy_line`, `synth_protocol_record_action_intent`); it follows the Wait pattern but was
 not run against a disposable database. There is no explicit-phrase or Jev hand-off shortcut as Wait has; orders use
 the ordinary Jev-narrowed catalogue.
