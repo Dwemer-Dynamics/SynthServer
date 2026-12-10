@@ -68,6 +68,37 @@ final class ContextEvent extends AbstractContextEvent
         ];
     }
 
+    /**
+     * Home's word cloud (R13e; formerly ui/home.php): the most used words of the newest $scan dialogue lines, most used
+     * first. Context tags, braces and words of two letters or fewer are left out, and so are common filler words.
+     *
+     * @return list<array{text: string, count: int}>
+     */
+    public static function dialogueWords(int $scan = 500, int $top = 100): array
+    {
+        static $stopWords = ['the', 'and', 'you', 'that', 'for', 'with', 'this', 'have', 'but', 'not', 'are', 'your', 'just', 'from',
+            'they', 'was', 'what', 'all', 'can', 'out', 'about', 'there', 'will', 'would', 'could', 'should', 'when',
+            'where', 'which', 'their', 'them', 'then', 'than', 'into', 'onto', 'over', 'under', 'back', 'been', 'were',
+            'his', 'her', 'she', 'him', 'our', 'who', 'why', 'how', 'did', 'does', 'dont', 'cant', 'wont', 'ive',
+            'its', 'thats', 'youre', 'lets', 'okay', 'yeah', 'yes', 'hey', 'hello', 'hmm',
+            'context', 'location', 'background', 'chat', 'talking', 'player', 'npc', 'said', 'says'];
+        $counts = [];
+        foreach (ContextEventDao::current()->dashboardRecent(['chat', 'inputtext', 'backgroundchat'], $scan) as $row) {
+            $text = html_entity_decode((string) ($row['data'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $text = (string) preg_replace(['/\{.*?\}/', '/\(Context location:.*?\)/i', '/\([^)]*talking to[^)]*\)/i', '/[^a-zA-Z\'\s]/'], ' ', $text);
+            foreach (preg_split('/\s+/', strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+                $word = trim($word, "'");
+                if (strlen($word) > 2 && !in_array($word, $stopWords, true)) {
+                    $counts[$word] = ($counts[$word] ?? 0) + 1;
+                }
+            }
+        }
+        arsort($counts);
+        $counts = array_slice($counts, 0, $top, true);
+
+        return array_map(static fn (string $word, int $count): array => ['text' => $word, 'count' => $count], array_keys($counts), $counts);
+    }
+
     /** Every event type with its count. @return list<array{type: string, total: int}> */
     public static function typeCounts(): array
     {

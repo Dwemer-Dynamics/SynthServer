@@ -67,6 +67,12 @@ final class Memory extends AbstractMemory
         return MemoryDao::current()->diaryEntriesAll();
     }
 
+    /** Every diary entry with a game time but sent letters and journal notes, oldest game time first (R13e calendar). @return list<array<string, mixed>> */
+    public static function diaryEntriesWithGameTime(): array
+    {
+        return MemoryDao::current()->diaryCalendarEntries(true);
+    }
+
     /** Rewrites the topic and text of one diary entry. */
     public static function updateDiaryEntry(int $rowid, string $topic, string $text): void
     {

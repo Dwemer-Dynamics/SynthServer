@@ -1,7 +1,7 @@
 /**
  * Home (templates/home.twig). On load it reads, never writes: GET /api/v1/home/summary (counts, dialogue, quests,
- * world state, LLM request counts), GET /api/v1/health (server and database), and the read-only edit API for the
- * active playthrough and the connector counts. Nothing here calls an AI provider or the game on load.
+ * world state, LLM request counts and, since R13e, the word cloud and Fallout stats), GET /api/v1/health (server and
+ * database), and the read-only edit API for the active playthrough and the connector counts. Nothing here calls an AI provider or the game on load.
  *
  * Test LLM runs only when pressed: it asks the legacy connector test (ui/api/profile_connector_tests.php, the test
  * the Profiles page runs) for its plan, picks the default NPC profile's Standard LLM, and POSTs one test of that
@@ -152,6 +152,8 @@ SynthUi.page('home', ctx => {
             status(line, error.message || 'The dashboard figures could not be read.', 'error');
             $('[data-home-dialogue]').replaceChildren(h('p', {class: 'synth-muted', text: 'Not available.'}));
             $('[data-home-quests]').replaceChildren(h('p', {class: 'synth-muted', text: 'Not available.'}));
+            $('[data-home-words]').replaceChildren(h('p', {class: 'synth-muted', text: 'Not available.'}));
+            $('[data-home-stats]').replaceChildren(h('p', {class: 'synth-muted', text: 'Not available.'}));
             tile('game', 'warn', 'Unknown');
             return;
         }
@@ -185,6 +187,33 @@ SynthUi.page('home', ctx => {
             h('p', {class: 'hd-quest-name'}, h('span', {text: q.name || 'Unnamed quest'}), q.status === 'selected' ? h('span', {class: 'synth-pill is-ok', text: 'Tracked'}) : ''),
             h('p', {class: 'synth-muted', text: q.objective || 'No current objective reported.'}))))
             : h('p', {class: 'synth-muted', text: 'No quests reported yet.'}));
+
+        // Word cloud (R13e): the most used words, sized by how often they were said, in alphabetical order. Hover or
+        // focus shows the count.
+        const words = Array.isArray(data.words) ? data.words.filter(w => w && typeof w.text === 'string' && Number(w.count) > 0) : [];
+        const wordCount = $('[data-word-count]');
+        if (!words.length) {
+            $('[data-home-words]').replaceChildren(h('p', {class: 'synth-muted', text: 'No recent dialogue words are available yet.'}));
+        } else {
+            const top = Math.log(Math.max(...words.map(w => Number(w.count))) + 1);
+            const sorted = [...words].sort((a, b) => a.text.localeCompare(b.text));
+            $('[data-home-words]').replaceChildren(h('ul', {class: 'hd-words', 'aria-label': 'Most used words in recent dialogue'}, ...sorted.map((w, n) => {
+                const weight = top > 0 ? Math.log(Number(w.count) + 1) / top : 1;
+                const item = h('li', {class: 'hd-word hd-word-' + (n % 4), tabindex: '0', title: `${w.text}: ${number(w.count)}`,
+                    style: `font-size: ${(0.85 + weight * 1.65).toFixed(2)}rem`, text: w.text});
+                const say = () => { wordCount.textContent = `${w.text} · ${number(w.count)}`; };
+                item.addEventListener('mouseenter', say);
+                item.addEventListener('focus', say);
+                return item;
+            })));
+        }
+
+        // Fallout stats (R13e): the game's imported player statistics by category.
+        const stats = data.fallout_stats && typeof data.fallout_stats === 'object' ? Object.entries(data.fallout_stats) : [];
+        $('[data-home-stats]').replaceChildren(stats.length ? h('div', {class: 'hd-fo-stats'}, ...stats.map(([category, values]) => h('section', {class: 'hd-fo-category'},
+            h('h3', {text: category}),
+            h('dl', {}, ...Object.entries(values ?? {}).flatMap(([name, value]) => [h('dt', {text: name}), h('dd', {text: number(value)})])))))
+            : h('p', {class: 'synth-muted', text: 'Load a Fallout save to import player statistics.'}));
     };
 
     // Browse saves: every saved playthrough, read-only.

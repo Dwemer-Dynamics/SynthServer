@@ -1,8 +1,8 @@
 /**
  * Image Gallery (templates/control-gallery.twig, R13d): the gallery's files from GET /api/v1/gallery/files as a grid; a card
  * opens the viewer. Upload (multipart POST /api/v1/gallery/upload), Delete (POST …/delete) and the Reimagine buttons
- * (POST …/reimagine/{gpt|replicate|openrouter}) send the session token and X-Synth-Request: edit-api. A Reimagine button is
- * the only way this page reaches a provider.
+ * (POST …/reimagine/{gpt|replicate|openrouter}) and, since R13e, Animate (POST …/animate) send the session token and
+ * X-Synth-Request: edit-api. A Reimagine or Animate press, after its confirm, is the only way this page reaches a provider.
  */
 SynthUi.page('gallery', ctx => {
     'use strict';
@@ -43,7 +43,9 @@ SynthUi.page('gallery', ctx => {
         download.href = fileUrl(item.path);
         download.setAttribute('download', item.name);
         $('[data-reimagine]').hidden = !['jpg', 'jpeg', 'png'].includes(item.type);
+        $('[data-animate]').hidden = $('[data-reimagine]').hidden;
         $('[data-hint]').value = '';
+        $('[data-animate-hint]').value = '';
         status(viewerLine, '');
         viewer.showModal();
     };
@@ -62,8 +64,8 @@ SynthUi.page('gallery', ctx => {
         }
     });
 
-    const providerButtons = [...root.querySelectorAll('[data-provider]')];
-    providerButtons.forEach(button => button.addEventListener('click', async () => {
+    const providerButtons = [...root.querySelectorAll('[data-provider], [data-animate-run]')];
+    providerButtons.filter(button => button.dataset.provider).forEach(button => button.addEventListener('click', async () => {
         if (!open) return;
         const label = button.textContent;
         if (!window.confirm(label + ' sends this picture to the provider and is billed to your account. Continue?')) return;
@@ -80,6 +82,23 @@ SynthUi.page('gallery', ctx => {
             providerButtons.forEach(other => { other.disabled = false; });
         }
     }));
+
+    // Animate (R13e): one OpenRouter and one Replicate call per press, after the confirm.
+    $('[data-animate-run]').addEventListener('click', async () => {
+        if (!open || !window.confirm('Animate sends this picture to OpenRouter and Replicate and is billed to both accounts. It can take several minutes. Continue?')) return;
+        providerButtons.forEach(other => { other.disabled = true; });
+        status(viewerLine, 'Animate: waiting for the providers. This can take several minutes…');
+        try {
+            const result = await post('animate', {path: open.path, hint: $('[data-animate-hint]').value.slice(0, 1000)});
+            status(viewerLine, 'Saved as ' + result.path + '.');
+            toast('New video saved.');
+            load();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(viewerLine, error.message || 'The providers did not return a video.', 'error');
+        } finally {
+            providerButtons.forEach(other => { other.disabled = false; });
+        }
+    });
 
     $('[data-upload]').addEventListener('change', async event => {
         const file = event.target.files[0];

@@ -145,4 +145,21 @@ final class ImageGallery
 
         return $name;
     }
+
+    /**
+     * Stores generated video bytes (MP4 by content: an "ftyp" box first) in the gallery and answers the new path (R13e).
+     * @throws RuntimeException when the bytes are not an MP4 video
+     */
+    public function storeVideo(string $bytes, string $prefix): string
+    {
+        if (strlen($bytes) < 12 || substr($bytes, 4, 4) !== 'ftyp') {
+            throw new RuntimeException('not_a_video');
+        }
+        $name = $prefix . gmdate('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.mp4';
+        if (@file_put_contents($this->folder() . DIRECTORY_SEPARATOR . $name, $bytes) === false) {
+            throw new RuntimeException('gallery_save');
+        }
+
+        return $name;
+    }
 }
