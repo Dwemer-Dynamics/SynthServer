@@ -30,4 +30,46 @@ final class Npc extends AbstractNpc
     {
         return NpcDao::current()->takeLegacyMiddletermDigest($npcName);
     }
+
+    /** Whether an NPC has this name, ignoring case (the Narrator page keeps the narrator's name apart). */
+    public static function nameExists(string $name): bool
+    {
+        return NpcDao::current()->rowByNameIgnoreCase($name) !== null;
+    }
+
+    /** The whole row of one NPC, or null. @return array<string, mixed>|null */
+    public static function row(int $id): ?array
+    {
+        return NpcDao::current()->row($id);
+    }
+
+    /** Unlocks every locked NPC (the SYNTH NPCs page's bulk action); the number unlocked. */
+    public static function unlockAll(): int
+    {
+        return NpcDao::current()->unlockAll();
+    }
+
+    /** Deletes every unlocked NPC (the SYNTH NPCs page's bulk action); the number deleted. */
+    public static function deleteUnlocked(): int
+    {
+        return NpcDao::current()->deleteUnlocked();
+    }
+
+    /** Moves the NPCs on one profile to another. @return array{updated: int, matched: int, skipped_locked: int} */
+    public static function switchProfile(int $source, int $target, bool $includeLocked): array
+    {
+        return NpcDao::current()->switchProfile($source, $target, $includeLocked);
+    }
+
+    /** Gender and race of the NPC with this reference id (the gallery's Reimagine hint), or null. @return array<string, mixed>|null */
+    public static function genderAndRaceByRefid(string $refid): ?array
+    {
+        return NpcDao::current()->genderAndRaceByRefid($refid);
+    }
+
+    /** Sets one NPC's portrait (a path under data/pictures); false when the NPC does not exist. */
+    public static function setPortrait(int $id, string $portrait): bool
+    {
+        return NpcDao::current()->setPortrait($id, $portrait);
+    }
 }

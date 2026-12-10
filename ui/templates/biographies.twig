@@ -7,11 +7,10 @@
 #}
 {% extends 'layouts/library.twig' %}
 {% set page = {key: 'biographies', class: 'library-page biographies-page', title: 'NPC Biographies', note: 'Character templates applied when a new NPC registers. Yours replace stock templates with the same name.'} %}
-{% set library = {noun: 'biographies', search_label: 'Search NPC names and text'} %}
+{% set library = {noun: 'biographies', search_label: 'Search NPC names and text', kind: 'npcbio', delete_words: 'DELETE ALL BIOGRAPHIES'} %}
 {% block library_batch %}
     <p>Templates apply only when a new NPC registers. Edit NPCs that are already active in SYNTH NPCs.</p>
     <p>Stock templates stay read-only: <strong>Edit copy</strong> saves your own template under the same name, and deleting it brings the stock one back.</p>
-    <p>CSV upload, the example CSV, exporting your templates and deleting all of them stay on the classic page until the cutover:
-        <a href="{{ ui_base_path }}/npc_upload.php">open the classic NPC Biographies page</a>.</p>
+    <p>A CSV row replaces your template with the same name. Columns: npc_name, core, then the optional fields in the order of the example file.</p>
 {% endblock %}
 {% block scripts %}{{ parent() }}<script src="{{ ui_base_path }}/assets/biographies.js" defer></script>{% endblock %}

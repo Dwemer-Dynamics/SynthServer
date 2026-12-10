@@ -1,13 +1,14 @@
 {#
   Control Panel > Diagnostics > Request Logs (/ui/?section=control&tab=requests): every request sent to a language
   model (core_llm_request_log), newest first. ui/assets/request-logs.js fills it from the read-only edit API
-  (/api/v1/edit/llm-request-log) and the purpose list (/api/v1/control/request-log-purposes). Read-only: nothing is
-  sent, replayed or deleted here; the classic page (ui/request_logs.php, linked in the header) keeps Clear log.
+  (/api/v1/edit/llm-request-log) and the purpose list (/api/v1/control/request-log-purposes). Nothing is sent or replayed.
+  Clear audit log (R13d; formerly ui/request_logs.php) empties the request audit, POST /api/v1/control/request-audit/clear.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'request-logs', class: 'control-view request-logs-page', title: 'Request Logs', note: 'Each request sent to a language model, with its purpose, status, tokens and payload.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/control.css">{% endblock %}
-{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/request_logs.php">Clear log</a>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
+{% block page_attrs %} data-csrf="{{ csrf_token() }}"{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<button type="button" class="danger" data-clear-audit title="Deletes the request audit that Home's request counts read; this list is kept">Clear audit log</button>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
 {% block page_body %}
 <form class="control-filters" data-filters role="search" aria-label="Filter request logs">
     <label>Purpose<select name="purpose" data-purpose><option value="">All purposes</option></select></label>

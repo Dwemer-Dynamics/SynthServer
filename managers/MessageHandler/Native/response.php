@@ -563,6 +563,8 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     // World events (crime seen, fast travel, furniture, pickups, companion exchanges, downed) are flat-only.
     require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEvent.php';
     $worldEvents=$status==='init_accepted' && \Synth\Managers\ContextManager\WorldEvent::isOffered($event);
+    // Server-picked event comment speakers and world reactions are flat-only.
+    $eventComments=$status==='init_accepted' && \Synth\Managers\ContextManager\EventCommentSpeaker::isOffered($event);
     // Readable notes: only an exact audited flat init with its plugin manifest, on a migrated schema.
     $readableNotes=$status==='init_accepted' && \Synth\Bootstrap::has('db')
         && \Synth\Managers\ReadingManager\ReadableNotes::isOffered(\Synth\Bootstrap::db(),$event);
@@ -629,6 +631,7 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($observedDialogue) $statusPayload['observed_dialogue'] = true;
     if ($readingEvents) $statusPayload['reading_events'] = true;
     if ($worldEvents) $statusPayload['world_events'] = true;
+    if ($eventComments) $statusPayload['event_comments'] = true;
     if ($readableNotes) $statusPayload['readable_notes'] = true;
     if ($nativeTurn) $statusPayload['native_turn'] = true;
     if ($deliveryReceipts) $statusPayload['delivery_receipts'] = true;

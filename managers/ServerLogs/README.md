@@ -19,3 +19,9 @@ Read-only access to the server's text logs under `log/` for Control Panel > Diag
 Ported from chevo's Server Logs (`lib/ServerLogReader.php`, `ServerLogTools.php`, `ServerLogAssistant.php`). SYNTH
 writes plain text logs, not chevo's JSON-lines journal, so the reader parses text and the trace follows Logger's
 `rid=` request id. Tests: `tests/ServerLogs/`.
+
+`RequestAuditCleanup` (R13d) serves Request Logs' Clear audit log and Relationship Logs' Clean up requests: it deletes
+rows of the request audit (`core_audit_request`), all of them or the relationship evaluator's (optionally only those older
+than an age from `AGES`). Routes: `POST /api/v1/control/request-audit/clear` and
+`POST /api/v1/control/request-audit/clear-relationship` (`api/v1/control/request-audit.php`; the edit API write gate and
+the session token).

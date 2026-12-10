@@ -53,7 +53,7 @@ final class TurnAdmission
                     && synth_social_parse_directive($taskText, strval(Bootstrap::config('SYNTH_INPUT_TARGET') ?? '')) !== null) {
                     try {
                         require_once $root.'/managers/ContextManager/Native/synth_dialogue_policy.php';
-                        synth_dialogue_capture_origin_policy($db, $event, $GLOBALS,
+                        synth_dialogue_capture_origin_policy($db, $event, \Synth\Bootstrap::snapshot(),
                             strval($event['payload']['control']['mode'] ?? 'STANDARD'), $transcript);
                         $task = synth_social_admit_from_input($db, $event, $transcript);
                         if ($task !== null) {
@@ -76,6 +76,7 @@ final class TurnAdmission
                 if (!synth_protocol_bind_trigger_context($db, $event, $gameRequest, $triggerStopReason)) {
                     synth_protocol_emit_ack(match($event['payload']['kind'] ?? '') {
                         'player_reaction' => 'player_reaction_suppressed',
+                        'world_reaction' => 'world_reaction_suppressed',
                         'companion_combat_comment' => 'companion_combat_comment_suppressed',
                         'rechat' => 'rechat_complete',
                         'bored' => 'ambient_exchange_suppressed',

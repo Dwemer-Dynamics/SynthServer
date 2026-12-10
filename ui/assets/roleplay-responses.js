@@ -3,7 +3,8 @@
  * newest first, filtered by text and rating; filters and page live in the address. Review reads one reply afresh
  * (GET …/responses/{rowid}) with its prompt and rating. Save rating and Clear rating write PUT/DELETE
  * /api/v1/edit/reply-ratings/{rowid}. Explain (POST …/responses/{rowid}/explain) is the only provider call and runs only on
- * its button. Ratings shows GET …/responses/summary.
+ * its button. Ratings shows GET …/responses/summary. Delete all (R13d) posts the typed words DELETE ALL REPLIES to
+ * …/responses/delete-all with the session token; the server checks them again.
  */
 SynthUi.page('roleplay-responses', ctx => {
     'use strict';
@@ -204,6 +205,27 @@ SynthUi.page('roleplay-responses', ctx => {
             if (error?.name !== 'AbortError') status(line, error.message || 'Replies could not be read.', 'error');
         }
     };
+
+    // ---- Delete all replies: typed words, checked again by the server; not undoable. ----
+    root.querySelector('[data-delete-all]').addEventListener('click', async () => {
+        const words = 'DELETE ALL REPLIES';
+        const typed = window.prompt(`This deletes every recorded reply with its prompt and rating, and cannot be undone. Export first to keep a copy.
+
+Type ${words} to continue.`);
+        if (typed === null) return;
+        if (typed.trim() !== words) {
+            toast('Nothing was deleted: the words did not match.', {kind: 'error'});
+            return;
+        }
+        try {
+            const result = await api.json(url.root('/roleplay/responses/delete-all'), {method: 'POST', purpose: api.EDIT, signal,
+                body: {confirm: words, csrf_token: root.dataset.csrf || ''}});
+            toast(`Deleted ${result.deleted} replies.`);
+            await load();
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(error.message || 'The replies could not be deleted.', {kind: 'error'});
+        }
+    });
 
     load().then(() => { if (validId(params.get('reply'))) open(params.get('reply')); });
     return () => { reading++; };

@@ -217,7 +217,7 @@ See [READABLE-NOTES.md](READABLE-NOTES.md). The 2026-11-13 draft ran disposable-
 P27b port to the `core_*` schema and ReadingManager (2026-12-10) is checked by `php -l`, `schema-check --offline` and
 the mirrored protocol verifier only.
 
-- [ ] Migration `Version20261210100000` on a fresh database; its structure file matches the live rendering.
+- [ ] Migration `Version20261210140000` on a fresh database; its structure file matches the live rendering.
 - [ ] Flat in game: open a note, `/share-note` to Piper, then ask her about it on both routes and ask her to read it
   aloud. Nick and saves before the share see nothing. VR stays unsupported.
 

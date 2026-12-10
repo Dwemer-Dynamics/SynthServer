@@ -1,8 +1,7 @@
 {#
   The row under the top bar: the tabs of the menu this page belongs to (nav_menu, chosen by the route), one box per
-  section of that menu, as links in the hub style (the same markup as synth_nav_render_row() in
-  ui/tmpl/nav_bridge.php). Sections carry data-category and tabs data-tab, like the legacy hub rows. Home and pages in
-  no menu show no row.
+  section of that menu, as links in the hub style. Sections carry data-category and tabs data-tab, like the old hub
+  rows. Home and pages in no menu show no row.
 #}
 {% import 'components/ui.twig' as ui %}
 {% set nav_menu = nav_menu|default(null) %}

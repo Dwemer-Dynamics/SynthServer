@@ -137,7 +137,7 @@ is not loopback, an IP address or this machine's name; to open it by another nam
    Composer dependencies, into a private staging directory. If Composer is missing it stops
    before changing the deployment target.
 6. **Check.** Open `http://127.0.0.1:8087/Synthserver/health.php`, then
-   `http://127.0.0.1:8087/Synthserver/ui/quickstart.php`. Health answers HTTP 200 only when the
+   `http://127.0.0.1:8087/Synthserver/ui/quickstart`. Health answers HTTP 200 only when the
    database, its UTF8 encoding, the schema and the migration ledger are ready. Otherwise it answers
    503 with an `error` naming the fix, for example running `php tools/bootstrap-database.php` in
    the server root (see [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md#readiness)). The

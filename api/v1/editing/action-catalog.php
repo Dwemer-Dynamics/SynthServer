@@ -1,14 +1,19 @@
 <?php
 
 /**
- * The Action Catalog's read-only routes (managers/ActionsManager/ActionCatalog); included by routes.php. GET or HEAD only;
- * nothing is written.
+ * The Action Catalog's routes (managers/ActionsManager/ActionCatalog, ActionOverrides); included by routes.php.
  *
  * - GET edit/action-catalog                          every built-in action as declared, with its Action Editor row
  *                                                    merged over it (text and activation only), and the custom actions.
  * - GET edit/action-catalog/actor?name=&scope=       one NPC's view: each action's state in the scope (npc, follower or
  *                                                    narrator; default npc), cooldowns in game time from the stored
  *                                                    records, and the NPC's newest action receipts.
+ * - PATCH edit/action-catalog/{code}[?scope=narrator] the Action Editor's overrides of one action (R13b, owner scope):
+ *                                                    {action_name?, description?, return_message?, activated?}.
+ *                                                    scope=narrator refuses an action the narrator is not offered.
+ *                                                    -> {code, activated}; 404 not_found, 409 name_taken.
+ *
+ * A PATCH also needs the edit API write gate: LocalAccess, the browser guard for writes and "X-Synth-Request: edit-api".
  *
  * Gates: the dashboard's management guard (allowed host, same-origin), as the edit API's reads. The answers name NPCs
  * of a playthrough, so they are never cached. Unknown query names answer 400. A database failure answers 503 and logs
@@ -19,6 +24,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/lib/autoload.php';
 require_once dirname(__DIR__, 3) . '/lib/management_request_guard.php';
 require_once dirname(__DIR__, 3) . '/lib/runtime_bootstrap.php';
+require_once dirname(__DIR__, 3) . '/lib/RequestBody.php';
 
 use Synth\Managers\ActionsManager\ActionCatalog;
 
@@ -36,9 +42,56 @@ if (!isset($route, $method)) {
         synthApiRefuse(403, 'Request not allowed', 'forbidden');
         return;
     }
-    if (!in_array($method, ['GET', 'HEAD'], true)) {
-        header('Allow: GET, HEAD');
+    $isOverride = $route !== 'edit/action-catalog' && $route !== 'edit/action-catalog/actor';
+    $methods = $isOverride ? ['PATCH'] : ['GET', 'HEAD'];
+    if (!in_array($method, $methods, true)) {
+        header('Allow: ' . implode(', ', $methods));
         synthApiRefuse(405, 'Method not allowed');
+        return;
+    }
+    if ($isOverride) {
+        if (PHP_SAPI !== 'cli' && (!\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
+            || synthManagementRequestRefusal($_SERVER, 'browser', true) !== null
+            || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api')) {
+            synthApiRefuse(403, 'Request not allowed', 'forbidden');
+            return;
+        }
+        $scope = $_GET['scope'] ?? null;
+        if (array_diff(array_keys($_GET), ['scope']) !== [] || ($scope !== null && $scope !== 'narrator')) {
+            synthApiRefuse(400, 'The only query option is scope=narrator.', 'unknown_parameter');
+            return;
+        }
+        \Synth\Lib\RequestBody::limit(65536);
+        $raw = \Synth\Lib\RequestBody::read();
+        try {
+            $body = is_string($raw) ? json_decode($raw, true, 4, JSON_THROW_ON_ERROR) : null;
+        } catch (\JsonException) {
+            $body = null;
+        }
+        if (!is_array($body) || ($body !== [] && array_is_list($body))) {
+            synthApiRefuse(400, 'Send a JSON object of the fields to change', 'invalid');
+            return;
+        }
+        try {
+            synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+            \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+            $result = \Synth\Managers\ActionsManager\ActionOverrides::apply(rawurldecode(substr($route, strlen('edit/action-catalog/'))), $body, $scope === 'narrator');
+        } catch (\Synth\Managers\ActionsManager\ActionOverrideRefused $refused) {
+            $status = match ($refused->reason) {
+                'not_found' => 404,
+                'name_taken' => 409,
+                'unavailable' => 503,
+                'failed' => 500,
+                default => 400,
+            };
+            synthApiRefuse($status, $refused->getMessage(), $refused->reason);
+            return;
+        } catch (\Throwable $error) {
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'action-catalog', 'override failed: ' . get_class($error));
+            synthApiRefuse(500, 'The action could not be changed.', 'internal');
+            return;
+        }
+        synthApiSend(200, ['ok' => true] + $result);
         return;
     }
     $allowed = $route === 'edit/action-catalog/actor' ? ['name', 'scope'] : [];

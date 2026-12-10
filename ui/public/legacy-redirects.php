@@ -1,17 +1,17 @@
 <?php
 
 /**
- * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page or a classic page still in use.
- * ui/public/index.php reads it as $legacyRedirect, and the classic ui/*.php scripts that still answer read it through
- * synth_legacy_redirect_send() (ui/tmpl/nav_bridge.php), so a bookmark of a moved page answers 302 whichever server
- * path it takes. The scripts the cutover (R13) retired are gone; .htaccess sends their URLs to ui/public/index.php,
- * which answers them from this table.
+ * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page. ui/public/index.php reads it as
+ * $legacyRedirect (synth_legacy_redirect() in navigation.php). The classic scripts the cutover (R13, R13d) retired are
+ * gone; .htaccess sends their URLs to ui/public/index.php, which answers them from this table.
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
  *   tab     optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
  *   no_tab  optional: true makes the rule apply only to requests with no ?tab=.
  *   match   optional: query values that must all be present and equal (ui/index.php?table=).
  *   to      the new URL, relative to the UI base path (/ui), with its own query.
+ *   root    optional: true makes `to` relative to the install root instead (the /api/v1 CSV downloads, R13c); no
+ *           argument travels to it.
  *   drop    query names not carried to the new URL (default: tab and embed). Every other argument travels along,
  *           unless the new URL already names it.
  * The first matching rule wins, so a rule without tab or match goes last.
@@ -39,8 +39,8 @@ return [
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
         ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
-        ['tab' => 'relationships', 'to' => '/relationships.php'],
-        ['tab' => 'playthrough', 'to' => '/playthrough_manager.php'],
+        ['tab' => 'relationships', 'to' => '/?section=control&tab=relationships'],
+        ['tab' => 'playthrough', 'to' => '/?section=control&tab=playthrough'],
         ['tab' => 'dbmgr', 'to' => '/?section=control&tab=database'],
         ['to' => '/?section=control&tab=srvlogs'],
     ],
@@ -68,10 +68,10 @@ return [
         ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
         ['tab' => 'xtts', 'to' => '/tts-studio'],
-        ['tab' => 'narrator', 'to' => '/core/narrator_management.php'],
-        ['tab' => 'actions', 'to' => '/function_editor.php'],
-        ['tab' => 'serverplugins', 'to' => '/server_plugins.php'],
-        ['tab' => 'extensions', 'to' => '/extensions.php'],
+        ['tab' => 'narrator', 'to' => '/configuration?tab=narrator'],
+        ['tab' => 'actions', 'to' => '/configuration?tab=actioncatalog'],
+        ['tab' => 'serverplugins', 'to' => '/configuration?tab=serverplugins'],
+        ['tab' => 'extensions', 'to' => '/configuration?tab=extensions'],
         ['to' => '/configuration?tab=npc'],
     ],
     // P43, P43b: the classic studio. Each tab opens its Studio tab, anything else the XTTS tab. The old action, message
@@ -119,8 +119,8 @@ return [
         ['match' => ['table' => 'audit_request'], 'to' => '/?section=control&tab=requests', 'drop' => $tableDrop],
         ['match' => ['table' => 'openai_token_count'], 'to' => '/?section=control&tab=audit', 'drop' => $tableDrop],
         ['match' => ['table' => 'cache'], 'to' => '/?section=control&tab=cache', 'drop' => $tableDrop],
-        ['match' => ['export' => 'log'], 'to' => '/ai-response.php?export=log', 'drop' => $tableDrop],
-        ['match' => ['export' => 'diary'], 'to' => '/diarylog.php?export=all_csv', 'drop' => $tableDrop],
+        ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
+        ['match' => ['export' => 'diary'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
         ['to' => '/?section=home', 'drop' => $tableDrop],
     ],
     // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery.
@@ -130,13 +130,67 @@ return [
     'pipvision_gallery.php' => [
         ['to' => '/?section=roleplay&tab=pipvision'],
     ],
-    // P37b: AI Responses. ai-response.php keeps its ?export= download; its own paging arguments do not travel.
+    // P37b: AI Responses; its own paging arguments do not travel. R13c: its ?export= download is /api/v1/roleplay/responses.csv.
     'ai-response.php' => [
+        ['match' => ['export' => '1'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
+        ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
         ['to' => '/?section=roleplay&tab=responselog', 'drop' => ['tab', 'embed', 'page', 'limit', 'offset']],
     ],
-    // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
-    // old script (adventurelog.php skips the redirect for them).
+    // Its date and calendar arguments are not the journal's game days, so none travel. R13c: both ?export= downloads are
+    // the whole journal at /api/v1/roleplay/adventure.csv (the old ?date= was a real-world date, not a game day).
     'adventurelog.php' => [
+        ['match' => ['export' => 'all_csv'], 'to' => '/api/v1/roleplay/adventure.csv', 'root' => true],
+        ['match' => ['export' => 'csv'], 'to' => '/api/v1/roleplay/adventure.csv', 'root' => true],
         ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],
+    // R13b: classic Settings and AI & Voice pages whose last features (presets, tests, pickers) moved to the Slim pages.
+    // Their own form and editing arguments do not travel.
+    'global_settings.php' => [['to' => '/configuration?tab=settings', 'drop' => ['tab', 'embed', 'saved']]],
+    'core/api_badge.php' => [['to' => '/configuration?tab=keys', 'drop' => ['tab', 'embed', 'err', 'saved']]],
+    'core/tts_connectors.php' => [['to' => '/configuration?tab=ttscfg', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'stt_connectors.php' => [['to' => '/configuration?tab=sttcfg', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'itt_connectors.php' => [['to' => '/configuration?tab=pipvision', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'core/llm_connectors.php' => [['to' => '/configuration?tab=llm', 'drop' => ['tab', 'embed', 'edit', 'partial', 'export']]],
+    'core/core_profiles.php' => [['to' => '/configuration?tab=profiles', 'drop' => ['tab', 'embed', 'edit', 'export', 'error']]],
+    'prompts_manager.php' => [['to' => '/configuration?tab=prompts', 'drop' => ['tab', 'embed', 'action']]],
+    // R13b: World and Control Panel pages. The relationships editor keeps its playthrough and NPC arguments.
+    'server_plugins.php' => [['to' => '/configuration?tab=serverplugins']],
+    'extensions.php' => [['to' => '/configuration?tab=extensions']],
+    'relationships.php' => [['to' => '/?section=control&tab=relationships']],
+    'playthrough_manager.php' => [['to' => '/?section=control&tab=playthrough']],
+    'playthrough_stats.php' => [['to' => '/?section=control&tab=playthrough']],
+    // R13c: the classic Action Editor. The Action Catalog's Details edit its text and activation (owner decision); its own
+    // search and editing arguments do not travel.
+    // R13c: the classic library pages; their CSV tools are on the Batch card of each page. Their filter and action
+    // arguments do not travel.
+    'npc_upload.php' => [['to' => '/configuration?tab=npcbio', 'drop' => ['tab', 'embed', 'letter', 'search', 'action']]],
+    'description_upload.php' => [['to' => '/configuration?tab=items', 'drop' => ['tab', 'embed', 'letter', 'search', 'action']]],
+    'worldknowledge_upload.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'letter', 'search', 'cat', 'action', 'message', 'error']]],
+    'worldknowledge_reset.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'message', 'error']]],
+    // R13c: the classic Player page; voice, AI Generate and the game's report are on the Player page.
+    'core/player_management.php' => [['to' => '/configuration?tab=player']],
+    // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
+    'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
+    'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],
+    // R13d: the classic NPC page and its evolution report; AI Generate, From template and the report are in the NPC editor.
+    'core/npc_master.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'partial', 'edit', 'id', 'name', 'page', 'letter', 'search']]],
+    'core/npc_report.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'npcid']]],
+    // R13d: the diary archive (its author, role, save, search and page filters travel), the older diary log (its tools are
+    // on SYNTH Diaries; its CSV modes download the diary CSV) and the image gallery.
+    'diaries.php' => [['to' => '/?section=roleplay&tab=diaryarchive']],
+    'diarylog.php' => [
+        ['match' => ['export' => 'csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['match' => ['export' => 'all_csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['to' => '/?section=roleplay&tab=diaries', 'drop' => ['tab', 'embed', 'filter', 'person', 'fallout', 'month', 'year', 'day', 'date', 'export']],
+    ],
+    'image_gallery.php' => [['to' => '/?section=control&tab=gallery', 'drop' => ['tab', 'embed', 'picker']]],
+    // R13d: Quickstart (its local model part was an include of the same page) and the setup guidance.
+    'quickstart.php' => [['to' => '/quickstart', 'drop' => ['tab', 'embed', 'minime_probe', 'url']]],
+    'local_llm_quickstart.php' => [['to' => '/quickstart']],
+    'synth_setup.php' => [['to' => '/setup']],
+    // R13d: the classic Home (its Fallout stats, audience control and word cloud were not ported, by owner decision) and
+    // the classic log pages, whose clean-up buttons are now on their Slim pages.
+    'home.php' => [['to' => '/?section=home', 'drop' => ['tab', 'embed']]],
+    'request_logs.php' => [['to' => '/?section=control&tab=requests', 'drop' => ['tab', 'embed', 'page', 'limit', 'cleanlog']]],
+    'relationship_logs.php' => [['to' => '/?section=control&tab=rellogs', 'drop' => ['tab', 'embed', 'page', 'limit', 'type']]],
 ];

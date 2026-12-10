@@ -127,7 +127,10 @@ final class Logger
         }
         $requestId = (string)preg_replace('/[^A-Za-z0-9_.:-]/', '_', $requestId);
         self::$requestId = substr($requestId, 0, 96);
-        $GLOBALS['SYNTH_REQUEST_ID'] = self::$requestId;
+        // Mirrored for legacy readers of SYNTH_REQUEST_ID; the runtime store exists wherever lib/autoload.php ran.
+        if (class_exists(\Synth\Bootstrap::class, false)) {
+            \Synth\Bootstrap::set('SYNTH_REQUEST_ID', self::$requestId);
+        }
     }
 
     public static function getRequestId(): string
@@ -135,7 +138,7 @@ final class Logger
         if (self::$requestId !== '') {
             return self::$requestId;
         }
-        if (!empty($GLOBALS['SYNTH_REQUEST_ID'])) {
+        if (class_exists(\Synth\Bootstrap::class, false) && !empty(\Synth\Bootstrap::config('SYNTH_REQUEST_ID'))) {
             self::setRequestId(\Synth\Bootstrap::config('SYNTH_REQUEST_ID'));
             return self::$requestId;
         }

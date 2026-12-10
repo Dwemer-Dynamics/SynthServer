@@ -33,5 +33,8 @@ Source: `managers/ContextManager/WorldEvent.php` (validation, grant, prompt sent
   - `<Player> gives <Partner> <Item> x3. <Player> takes <Item> from <Partner>.`
   - `<Actor> falls to the ground, badly hurt.`
 
+A nearby companion may comment on `downed`, `container_exchange`, `item_picked_up` and `furniture_used` through a
+`world_reaction` trigger (`managers/ContextManager/WorldEventComment.php`; see `managers/ContextManager/README.md`).
+
 The flat client does not send `fast_travel` yet, and sends `crime_witnessed` only when its INI turns it on; the server
 handles both already.

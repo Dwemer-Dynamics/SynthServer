@@ -214,17 +214,6 @@ function synthActionCatalogShouldOverwriteImportVersion($incomingVersion, $exist
         > synthActionCatalogNormalizeImportVersion($existingVersion);
 }
 
-// Kept only for the legacy ui/function_editor.php page, which R13 removes; the catalog statements live in ActionCatalogDao.
-function synthActionCatalogSqlText($value)
-{
-    $text = strval($value);
-    if ($text === '') {
-        return "''";
-    }
-
-    return \Synth\Bootstrap::db()->escapeLiteral($text);
-}
-
 function synthActionCatalogJsonEncode($value)
 {
     $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -2307,97 +2296,6 @@ function synthActionCatalogCustomValues(array $row, string $codeName, array $rep
     ];
 }
 
-function synthActionCatalogDeleteCustomOverride($codeName)
-{
-    $codeName = trim(strval($codeName));
-    if ($codeName === '' || !synthActionCatalogDbReady()) {
-        return false;
-    }
-
-    $result = synthActionCatalogDao()->deleteCustom($codeName);
-
-    synthActionCatalogResetCache();
-    return $result;
-}
-
-function synthActionCatalogUpsertCustomConfigValue($codeName, $configKey, $value)
-{
-    $codeName = trim(strval($codeName));
-    $configKey = trim(strval($configKey));
-    if ($codeName === '' || $configKey === '' || !synthActionCatalogDbReady()) {
-        return false;
-    }
-
-    $row = synthActionCatalogDao()->combinedRow($codeName);
-
-    if (!$row) {
-        return false;
-    }
-
-    return synthActionCatalogUpsertCustomConfig($codeName, [$configKey => $value]);
-}
-
-function synthActionCatalogUpsertCustomConfig($codeName, $configValues)
-{
-    $codeName = trim(strval($codeName));
-    if ($codeName === '' || !is_array($configValues) || !synthActionCatalogDbReady()) {
-        return false;
-    }
-
-    $row = synthActionCatalogDao()->combinedRow($codeName);
-
-    if (!$row) {
-        return false;
-    }
-
-    $metadata = synthActionCatalogDecodeJson($row['metadata'] ?? [], []);
-    if (!isset($metadata['custom_config']) || !is_array($metadata['custom_config'])) {
-        $metadata['custom_config'] = [];
-    }
-
-    foreach ($configValues as $configKey => $configValue) {
-        $configKey = trim(strval($configKey));
-        if ($configKey === '') {
-            continue;
-        }
-        $metadata['custom_config'][$configKey] = $configValue;
-    }
-
-    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
-        'action_name' => synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? '')),
-        'metadata' => $metadata,
-    ]));
-
-    synthActionCatalogResetCache();
-    return $result;
-}
-
-function synthActionCatalogUpsertCustomParameters($codeName, $parameters)
-{
-    $codeName = trim(strval($codeName));
-    if ($codeName === '' || !synthActionCatalogDbReady()) {
-        return false;
-    }
-
-    $row = synthActionCatalogDao()->combinedRow($codeName);
-
-    if (!$row) {
-        return false;
-    }
-
-    $normalizedParameters = synthActionCatalogNormalizeParameterSchema(
-        synthActionCatalogDecodeJson($parameters, [])
-    );
-
-    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
-        'action_name' => synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? '')),
-        'parameters_json' => $normalizedParameters,
-    ]));
-
-    synthActionCatalogResetCache();
-    return $result;
-}
-
 function synthActionCatalogUpsertCustomTextFields($codeName, $fieldValues)
 {
     $codeName = trim(strval($codeName));
@@ -2719,7 +2617,7 @@ function synthActionCatalogBuildScriptProxyInfoActionMessage($codeName, $context
 
     $arguments = synthActionCatalogBuildScriptProxyReturnArguments($context);
     $actorName = trim(strval($context['actor_name'] ?? ''));
-    $hadSYNTHName = array_key_exists('SYNTH_NAME', $GLOBALS);
+    $hadSYNTHName = \Synth\Bootstrap::exists('SYNTH_NAME');
     $previousSYNTHName = \Synth\Bootstrap::config('SYNTH_NAME') ?? null;
 
     if ($actorName !== '') {

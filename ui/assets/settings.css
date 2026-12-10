@@ -64,9 +64,37 @@
 .pm-actions { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: center; margin-top: var(--synth-space-3); }
 .pm-actions .synth-muted { margin-right: auto; font-size: .8rem; }
 
+/* R13b: presets bar, Browse pickers and the test and picker dialogs; the Profiles page's rules and metadata dialogs. */
+.pf-dialog { width: min(1100px, calc(100vw - 2rem)); }
+.pf-rule-form { margin-top: var(--synth-space-4); }
+.pf-rule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--synth-space-3); }
+.pf-rule-grid label { display: grid; gap: var(--synth-space-1); }
+.pf-rule-wide { grid-column: 1 / -1; }
+.pf-meta-text { width: 100%; font-family: var(--synth-font-mono); }
+.st-presets { flex-wrap: wrap; align-items: center; margin-bottom: var(--synth-space-4); }
+.st-presets select { min-width: 220px; }
+.st-preset-note { flex: 1 1 260px; }
+.st-pick-field { display: flex; gap: var(--synth-space-2); align-items: flex-start; }
+.st-pick-field > :first-child { flex: 1 1 auto; min-width: 0; }
+.st-dialog { width: min(820px, calc(100vw - 2rem)); }
+.st-dialog-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--synth-space-4); margin-bottom: var(--synth-space-4); }
+.st-dialog-head h2 { margin: 0; font-size: 1.1rem; }
+.st-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--synth-space-2); max-height: 55vh; overflow-y: auto; margin-top: var(--synth-space-3); }
+.st-pick-item { display: flex; gap: var(--synth-space-2); align-items: center; }
+
 @media (max-width: 900px) {
     .pf-layout { grid-template-columns: minmax(0, 1fr); }
     .pf-side { position: static; }
     .pf-list { max-height: 40vh; }
     .st-rows { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Narration: the private narrator library (R13c). */
+.nr-private-form { display: grid; gap: var(--synth-space-3); margin-top: var(--synth-space-4); }
+.nr-private-form h3 { margin: 0; }
+.nr-private-form label { display: grid; gap: 4px; }
+.nr-private-form textarea { width: 100%; box-sizing: border-box; }
+.nr-private-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--synth-space-4); }
+.nr-private-buttons, .nr-private-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nr-private-history { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 760px) { .nr-private-grid { grid-template-columns: minmax(0, 1fr); } }

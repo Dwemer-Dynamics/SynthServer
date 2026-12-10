@@ -15,41 +15,18 @@ const SYNTH_AUDIENCE_GATE_NAMESPACE = 1398361684;
 const SYNTH_AUDIENCE_GATE_KEY = 1;
 const SYNTH_AUDIENCE_MODES = ['STANDARD', 'SHOUT'];
 
-function synth_audience_query(\PgSql\Connection $connection, string $sql, array $params): \PgSql\Result
-{
-    if (pg_transaction_status($connection) !== PGSQL_TRANSACTION_INTRANS) {
-        throw new LogicException('audience_transaction_required');
-    }
-    if (!@pg_send_query_params($connection, $sql, $params) || !($result = pg_get_result($connection))) {
-        throw new RuntimeException('audience_query_failed');
-    }
-    while (pg_get_result($connection) !== false) {}
-    $status = pg_result_status($result);
-    if ($status === PGSQL_TUPLES_OK || $status === PGSQL_COMMAND_OK) return $result;
-    // A missing column or table means the audience migration has not run; never create it here.
-    $missing = in_array(pg_result_error_field($result, PGSQL_DIAG_SQLSTATE), ['42703', '42P01'], true);
-    throw new RuntimeException($missing ? 'audience_migration_missing' : 'audience_query_failed');
-}
-
 // Re-entrant within one transaction. Refuses a shared-to-exclusive upgrade and refuses to take the gate
 // after any other advisory lock (such as the session claim lock), because either could deadlock.
 function synth_audience_lock_gate(\PgSql\Connection $connection, bool $exclusive): void
 {
     $keys = [SYNTH_AUDIENCE_GATE_NAMESPACE, SYNTH_AUDIENCE_GATE_KEY];
-    $held = pg_fetch_assoc(synth_audience_query($connection,
-        "SELECT COALESCE(bool_or(gate), false) AS gate,
-                COALESCE(bool_or(gate AND mode='ExclusiveLock'), false) AS exclusive,
-                COALESCE(bool_or(NOT gate), false) AS other
-           FROM (SELECT mode, classid=$1::oid AND objid=$2::oid AND objsubid=2 AS gate
-                   FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted) held",
-        $keys));
+    $held = \Synth\Core\DbManager\Dao\AudienceControlDao::heldLocks($connection, $keys);
     if ($held['gate'] === 't') {
         if ($exclusive && $held['exclusive'] !== 't') throw new LogicException('audience_gate_upgrade_refused');
         return;
     }
     if ($held['other'] === 't') throw new LogicException('audience_gate_lock_order');
-    $function = $exclusive ? 'pg_advisory_xact_lock' : 'pg_advisory_xact_lock_shared';
-    synth_audience_query($connection, "SELECT {$function}($1::int4, $2::int4)", $keys);
+    \Synth\Core\DbManager\Dao\AudienceControlDao::lockGate($connection, $keys, $exclusive);
 }
 
 // Locks and returns the exact active, Everyone-capable session generation with the current mode verdict.
@@ -60,12 +37,7 @@ function synth_audience_locked_session(\PgSql\Connection $connection, string $se
         throw new DomainException('invalid_audience_session');
     }
     synth_audience_lock_gate($connection, false);
-    $row = pg_fetch_assoc(synth_audience_query($connection,
-        "SELECT r.audience_intent, r.audience_reset_epoch, r.state, r.active_generation,
-                r.capabilities ? 'dialogue.everyone' AS capable,
-                (SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'conf' AND config_key='synth_mode') AS mode
-           FROM public.core_runtime_session r WHERE r.session_id=$1 FOR UPDATE OF r",
-        [$sessionId]));
+    $row = \Synth\Core\DbManager\Dao\AudienceControlDao::lockedSession($connection, $sessionId);
     if (!$row || $row['state'] !== 'active') throw new DomainException('runtime_not_initialized');
     if (intval($row['active_generation']) !== $generation) throw new DomainException('stale_generation');
     // Only the capabilities stored by init count; the request's own list is not trusted here.
@@ -94,11 +66,7 @@ function synth_audience_set(\PgSql\Connection $connection, string $sessionId, in
     $audience = synth_audience_locked_session($connection, $sessionId, $generation);
     if ($intent === 'everyone' && !$audience['mode_allows_everyone']) throw new DomainException('audience_mode_incompatible');
     if ($audience['intent'] !== $intent) {
-        $updated = synth_audience_query($connection,
-            "UPDATE public.core_runtime_session SET audience_intent=$3
-              WHERE session_id=$1 AND active_generation=$2 AND state='active'",
-            [$sessionId, $generation, $intent]);
-        if (pg_affected_rows($updated) !== 1) throw new RuntimeException('audience_write_failed');
+        if (\Synth\Core\DbManager\Dao\AudienceControlDao::setIntent($connection, $sessionId, $generation, $intent) !== 1) throw new RuntimeException('audience_write_failed');
     }
     return ['intent' => $intent, 'reset_epoch' => $audience['reset_epoch']];
 }
@@ -121,14 +89,7 @@ function synth_audience_set_global_mode(\PgSql\Connection $connection, string $m
 {
     if (!synth_control_valid_change('mode', $mode)) throw new DomainException('invalid_control');
     synth_audience_lock_gate($connection, true);
-    synth_audience_query($connection,
-        "INSERT INTO public.core_config_setting (scope, config_key, config_value) VALUES ('conf', 'synth_mode', $1)
-         ON CONFLICT (scope, config_key) DO UPDATE SET config_value=EXCLUDED.config_value",
-        [$mode]);
+    \Synth\Core\DbManager\Dao\AudienceControlDao::storeMode($connection, $mode);
     if (in_array($mode, SYNTH_AUDIENCE_MODES, true)) return 0;
-    return pg_affected_rows(synth_audience_query($connection,
-        "UPDATE public.core_runtime_session
-            SET audience_intent='normal', audience_reset_epoch=audience_reset_epoch+1
-          WHERE state='active'",
-        []));
+    return \Synth\Core\DbManager\Dao\AudienceControlDao::resetActiveSessions($connection);
 }

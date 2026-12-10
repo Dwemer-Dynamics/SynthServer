@@ -33,13 +33,13 @@ function synthGeneratePlayerTtsCacheNow(string $line, string $cachePath): void
     }
 
     $oldGameRequest = \Synth\Bootstrap::gameRequest() ?? null;
-    $hadGameRequest = array_key_exists("gameRequest", $GLOBALS);
+    $hadGameRequest = \Synth\Bootstrap::exists('gameRequest');
     $oldWriteOutput = \Synth\Bootstrap::config("PLAYER_TTS_WRITE_OUTPUT") ?? null;
-    $hadWriteOutput = array_key_exists("PLAYER_TTS_WRITE_OUTPUT", $GLOBALS);
+    $hadWriteOutput = \Synth\Bootstrap::exists('PLAYER_TTS_WRITE_OUTPUT');
     $oldAvoidCache = \Synth\Bootstrap::config("AVOID_TTS_CACHE") ?? null;
-    $hadAvoidCache = array_key_exists("AVOID_TTS_CACHE", $GLOBALS);
+    $hadAvoidCache = \Synth\Bootstrap::exists('AVOID_TTS_CACHE');
     $oldExpectedCachePath = \Synth\Bootstrap::config("PLAYER_TTS_EXPECTED_CACHE_PATH") ?? null;
-    $hadExpectedCachePath = array_key_exists("PLAYER_TTS_EXPECTED_CACHE_PATH", $GLOBALS);
+    $hadExpectedCachePath = \Synth\Bootstrap::exists('PLAYER_TTS_EXPECTED_CACHE_PATH');
 
     $playerPrefix = trim((string)(\Synth\Bootstrap::config("PLAYER_NAME") ?? "Player"));
     if ($playerPrefix === "") {

@@ -2,7 +2,7 @@
 
 Wire contract: [protocol/v2/README.md](../protocol/v2/README.md) and `protocol/v2/schemas/note.schema.json`.
 Source: `managers/ReadingManager/ReadableNotes.php` (policy), `core/dbmanager/dao/ReadableNoteDao.php`
-(SQL), migration `Version20261210100000`. Thin hooks: `managers/ListenerManager/Native/synth_ingress.php` (types, closed
+(SQL), migration `Version20261210140000`. Thin hooks: `managers/ListenerManager/Native/synth_ingress.php` (types, closed
 payloads, flat-only capability check), `managers/MessageHandler/Native/response.php` (`readable_notes` init grant),
 `api/v2/WireRouter.php` and `api/v2/Dispatcher.php` (route `note`), `managers/ContextManager/TurnHistoryLoader.php` (ordinary prompt) and
 `managers/ContextManager/ContextManager.php` (`/talk` prompt). The other Fallout 4 readables (terminal entries,

@@ -117,15 +117,7 @@ $sysprompt
             $action = make_replacements("$noteContent");
         
             // Insert into database
-            \Synth\Bootstrap::db()->insert(
-                'core_director_note',
-                array(
-                    'localts' => time(),
-                    'ttl' => 60,
-                    'type' => "scenenote",
-                    'data' => $action
-                )
-            );
+            (new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->addSceneNote(60, $action);
         }
         
         

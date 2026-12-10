@@ -70,9 +70,9 @@ class sql
             return trim(strval($envValue));
         }
 
-        $settings = $this->settings ?? $GLOBALS;
-        if (isset($settings[$globalName]) && trim(strval($settings[$globalName])) !== '') {
-            return trim(strval($settings[$globalName]));
+        $value = $this->settings !== null ? ($this->settings[$globalName] ?? null) : \Synth\Bootstrap::config($globalName);
+        if ($value !== null && trim(strval($value)) !== '') {
+            return trim(strval($value));
         }
 
         return $default;

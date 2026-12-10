@@ -3,12 +3,14 @@
   shared dwemer api_keys store (one key for every Dwemer mod) and SYNTH-only keys in core_api_badge; both are read and
   written through the edit API entity api-badge (ApiBadgeEditor). A saved key is never sent to this page: rows show only
   whether one is saved, a blank field keeps it, and only an explicit Clear empties a SYNTH-only key.
-  ui/assets/keys.js (SynthUi.page('keys')) fills the rows. Key tests stay on the classic page (ui/core/api_badge.php).
+  ui/assets/keys.js (SynthUi.page('keys')) fills the rows. Test (OpenRouter, OpenAI) posts to ui/core/tests/apikey_test.php
+  in the dialog below with the apiKeyTestToken loader's session token, only when pressed.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'keys', class: 'keys-page', title: 'API Keys', note: 'Keys for hosted LLM, TTS, STT and image services. A saved key is never shown.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/keys.css">{% endblock %}
-{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/core/api_badge.php">Test keys</a>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{{ ui.page_head(page.title, page.note) }}{% endblock %}
+{% block page_attrs %} data-key-test-token="{{ key_test_token }}"{% endblock %}
 {% block page_body %}
 {% import 'components/ui.twig' as ui %}
 {# Provider presets in the legacy page's order: [provider id of the shared store, label, where to get a key, used by]. #}
@@ -56,6 +58,11 @@
         <button type="submit" class="btn-save">Add key</button>
     </form>
 </section>
+<form method="post" action="{{ ui_base_path }}/core/tests/apikey_test.php" target="key-test-frame" hidden data-key-test-form>
+    <input type="hidden" name="provider"><input type="hidden" name="api_key"><input type="hidden" name="badge_id"><input type="hidden" name="csrf_token">
+</form>
+{{ ui.modal('key-test', 'API key test', {class: 'synth-test-modal', close_attrs_html: 'data-close',
+    content_html: '<iframe name="key-test-frame" title="API key test" src="about:blank"></iframe>'}) }}
 {{ ui.toast() }}
 {% endblock %}
 {% block scripts %}<script src="{{ ui_base_path }}/assets/keys.js" defer></script>{% endblock %}

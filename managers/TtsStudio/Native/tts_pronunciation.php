@@ -20,24 +20,9 @@ function synthEnsureTtsPronunciationDictionary(): bool
         return false;
     }
 
+    $dao = new \Synth\Core\DbManager\Dao\PronunciationDictionaryDao(\Synth\Bootstrap::db());
     foreach (synthDefaultTtsPronunciationEntries() as $entry) {
-        $source = \Synth\Bootstrap::db()->escapeLiteral($entry['source_text']);
-        $spoken = \Synth\Bootstrap::db()->escapeLiteral($entry['spoken_text']);
-        $tags = \Synth\Bootstrap::db()->escapeLiteral($entry['oghma_tags']);
-        $inserted = \Synth\Bootstrap::db()->execQuery(
-            "INSERT INTO public.core_tts_pronunciation
-                (source_text, spoken_text, npc_names, races, oghma_tags, is_builtin, enabled, updated_at)
-             SELECT {$source}, {$spoken}, '', '', {$tags}, TRUE,
-                 NOT EXISTS (
-                     SELECT 1 FROM public.core_tts_pronunciation existing
-                     WHERE LOWER(existing.source_text) = LOWER({$source})
-                       AND existing.is_builtin = FALSE AND existing.enabled = FALSE
-                       AND BTRIM(existing.npc_names) = '' AND BTRIM(existing.races) = ''
-                       AND BTRIM(existing.oghma_tags) = ''
-                 ), CURRENT_TIMESTAMP
-             ON CONFLICT DO NOTHING"
-        );
-        if ($inserted === false) {
+        if (!$dao->seedBuiltin($entry['source_text'], $entry['spoken_text'], $entry['oghma_tags'])) {
             return false;
         }
     }
@@ -61,15 +46,7 @@ final class SynthTtsPronunciationDictionary
             return $this->available = false;
         }
 
-        $table = \Synth\Bootstrap::db()->escapeLiteral(self::TABLE);
-        $row = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT 1 AS present
-             FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_name = {$table}
-             LIMIT 1"
-        );
-
-        return $this->available = is_array($row) && intval($row['present'] ?? 0) === 1;
+        return $this->available = $this->dao()->tableExists();
     }
 
     public function getRows(string $tagFilter = ''): array
@@ -86,14 +63,7 @@ final class SynthTtsPronunciationDictionary
             }, synthDefaultTtsPronunciationEntries());
         }
 
-        $rows = \Synth\Bootstrap::db()->fetchAll(
-            'SELECT id, source_text, spoken_text, npc_names, races, oghma_tags,
-                    is_builtin, enabled, created_at, updated_at
-             FROM public.' . self::TABLE . '
-             ORDER BY is_builtin DESC, LOWER(source_text), id
-             LIMIT 1024'
-        );
-        $rows = is_array($rows) ? $rows : [];
+        $rows = $this->dao()->rows();
         $tagFilter = strtolower(trim($tagFilter));
         if ($tagFilter === '') {
             return $rows;
@@ -145,29 +115,8 @@ final class SynthTtsPronunciationDictionary
         $normalizedNames = implode(', ', array_slice(synthTtsPronunciationNormalizeScopeValues($npcNames), 0, 32));
         $normalizedRaces = implode(', ', array_slice(synthTtsPronunciationNormalizeScopeValues($races), 0, 32));
         $normalizedTags = implode(', ', array_slice(synthTtsPronunciationNormalizeTags($oghmaTags), 0, 32));
-        $sourceValue = \Synth\Bootstrap::db()->escapeLiteral($source);
-        $spokenValue = \Synth\Bootstrap::db()->escapeLiteral($spoken);
-        $namesValue = \Synth\Bootstrap::db()->escapeLiteral(substr($normalizedNames, 0, 512));
-        $racesValue = \Synth\Bootstrap::db()->escapeLiteral(substr($normalizedRaces, 0, 512));
-        $tagsValue = \Synth\Bootstrap::db()->escapeLiteral(substr($normalizedTags, 0, 512));
-        $enabledValue = $enabled ? 'TRUE' : 'FALSE';
-
-        if ($id !== null && $id > 0) {
-            return \Synth\Bootstrap::db()->execQuery(
-                "UPDATE public." . self::TABLE . "
-                 SET source_text = {$sourceValue}, spoken_text = {$spokenValue},
-                     npc_names = {$namesValue}, races = {$racesValue}, oghma_tags = {$tagsValue},
-                     enabled = {$enabledValue}, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = " . intval($id) . " AND is_builtin = FALSE"
-            ) !== false;
-        }
-
-        return \Synth\Bootstrap::db()->execQuery(
-            "INSERT INTO public." . self::TABLE . "
-                (source_text, spoken_text, npc_names, races, oghma_tags, is_builtin, enabled, updated_at)
-             VALUES ({$sourceValue}, {$spokenValue}, {$namesValue}, {$racesValue}, {$tagsValue},
-                     FALSE, {$enabledValue}, CURRENT_TIMESTAMP)"
-        ) !== false;
+        return $this->dao()->saveCustom($id, $source, $spoken, substr($normalizedNames, 0, 512),
+            substr($normalizedRaces, 0, 512), substr($normalizedTags, 0, 512), $enabled);
     }
 
     public function setEnabled(int $id, bool $enabled): bool
@@ -176,11 +125,7 @@ final class SynthTtsPronunciationDictionary
             return false;
         }
 
-        return \Synth\Bootstrap::db()->execQuery(
-            'UPDATE public.' . self::TABLE . '
-             SET enabled = ' . ($enabled ? 'TRUE' : 'FALSE') . ', updated_at = CURRENT_TIMESTAMP
-             WHERE id = ' . intval($id)
-        ) !== false;
+        return $this->dao()->setEnabled($id, $enabled);
     }
 
     public function deleteCustom(int $id): bool
@@ -189,10 +134,12 @@ final class SynthTtsPronunciationDictionary
             return false;
         }
 
-        return \Synth\Bootstrap::db()->execQuery(
-            'DELETE FROM public.' . self::TABLE . '
-             WHERE id = ' . intval($id) . ' AND is_builtin = FALSE'
-        ) !== false;
+        return $this->dao()->deleteCustom($id);
+    }
+
+    private function dao(): \Synth\Core\DbManager\Dao\PronunciationDictionaryDao
+    {
+        return new \Synth\Core\DbManager\Dao\PronunciationDictionaryDao(\Synth\Bootstrap::db());
     }
 }
 

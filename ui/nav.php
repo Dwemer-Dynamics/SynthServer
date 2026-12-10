@@ -3,11 +3,9 @@
 /**
  * Every tab list and top menu of the SYNTH web UI, in one place.
  *
- * Two readers draw the same navigation from it:
- *  - the Slim/Twig dashboard: ui/public/index.php gives it to every template as the Twig global `nav`
- *    (components/top-nav.twig draws the bar, components/synth-nav.twig the row under it);
- *  - the classic ui/*.php pages still in use: ui/tmpl/nav_bridge.php draws the same bar and row in PHP.
- * A tab added here therefore appears in every menu without editing another list.
+ * The Slim/Twig dashboard reads it: ui/public/index.php (through navigation.php) gives it to every template as the Twig
+ * global `nav` (components/top-nav.twig draws the bar, components/synth-nav.twig the row under it). A tab added here
+ * therefore appears in every menu without editing another list.
  *
  * Hrefs are relative to the UI base path (/ui) and point at each page's current URL. `page` is the script a tab
  * shows (relative to ui/), so a page opened on its own still marks its tab and menu. `default` marks the tab a section
@@ -26,11 +24,11 @@ $navigation = [
     // The Settings group of the /configuration tabs. SYNTH has no separate Global categories page, so this list is that
     // group; the hub list below uses it as its first group.
     'settings' => [
-        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'page' => 'global_settings.php', 'route' => true],
-        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'page' => 'core/core_profiles.php', 'route' => true],
-        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
-        ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
-        ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/narrator_management.php', 'page' => 'core/narrator_management.php'],
+        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'route' => true],
+        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'route' => true],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'default' => true, 'route' => true],
+        ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'route' => true],
+        ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/configuration?tab=narrator', 'route' => true],
     ],
 ];
 
@@ -39,23 +37,22 @@ $navigation = [
 $navigation['hub'] = [
     ['key' => 'settings', 'label' => 'Settings', 'items' => $navigation['settings']],
     ['key' => 'ai-voice', 'label' => 'AI & Voice', 'items' => [
-        ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/configuration?tab=llm', 'page' => 'core/llm_connectors.php', 'route' => true],
-        ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/configuration?tab=ttscfg', 'page' => 'core/tts_connectors.php', 'route' => true],
+        ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/configuration?tab=llm', 'route' => true],
+        ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/configuration?tab=ttscfg', 'route' => true],
         ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/tts-studio', 'route' => true],
-        ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/configuration?tab=sttcfg', 'page' => 'stt_connectors.php', 'route' => true],
-        ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/configuration?tab=pipvision', 'page' => 'itt_connectors.php', 'route' => true],
-        ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'page' => 'core/api_badge.php', 'route' => true],
+        ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/configuration?tab=sttcfg', 'route' => true],
+        ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/configuration?tab=pipvision', 'route' => true],
+        ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'route' => true],
     ]],
     ['key' => 'world-behavior', 'label' => 'World & Behavior', 'items' => [
-        ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/configuration?tab=npcbio', 'page' => 'npc_upload.php', 'route' => true],
-        ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/configuration?tab=worldknowledge', 'page' => 'worldknowledge_upload.php', 'route' => true],
-        ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'page' => 'description_upload.php', 'route' => true],
+        ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/configuration?tab=npcbio', 'route' => true],
+        ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/configuration?tab=worldknowledge', 'route' => true],
+        ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'route' => true],
         ['key' => 'locations', 'icon' => '📍', 'label' => 'Locations', 'href' => '/configuration?tab=locations', 'route' => true],
-        ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/function_editor.php', 'page' => 'function_editor.php'],
         ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
-        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'page' => 'prompts_manager.php', 'route' => true],
-        ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/server_plugins.php', 'page' => 'server_plugins.php'],
-        ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/extensions.php', 'page' => 'extensions.php'],
+        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'route' => true],
+        ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/configuration?tab=serverplugins', 'route' => true],
+        ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/configuration?tab=extensions', 'route' => true],
     ]],
 ];
 
@@ -82,11 +79,11 @@ $navigation['studio'] = [
 $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
         ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/?section=control&tab=srvlogs', 'default' => true, 'route' => true],
-        ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/?section=control&tab=requests', 'page' => 'request_logs.php', 'route' => true],
+        ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/?section=control&tab=requests', 'route' => true],
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'route' => true],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'World Knowledge Audit', 'href' => '/?section=control&tab=worldknowledgeaudit', 'route' => true],
-        ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/?section=control&tab=rellogs', 'page' => 'relationship_logs.php', 'route' => true],
-        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/relationships.php', 'page' => 'relationships.php'],
+        ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/?section=control&tab=rellogs', 'route' => true],
+        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/?section=control&tab=relationships', 'route' => true],
     ]],
     ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
         ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/?section=control&tab=audit', 'route' => true],
@@ -94,7 +91,8 @@ $navigation['control'] = [
     ]],
     ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
         ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'route' => true],
-        ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/playthrough_manager.php', 'page' => 'playthrough_manager.php'],
+        ['key' => 'gallery', 'icon' => '🖼️', 'label' => 'Image Gallery', 'href' => '/?section=control&tab=gallery', 'route' => true],
+        ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/?section=control&tab=playthrough', 'route' => true],
         ['key' => 'database', 'icon' => '💾', 'label' => 'Database', 'href' => '/?section=control&tab=database', 'route' => true],
     ]],
 ];
@@ -104,8 +102,8 @@ $navigation['control'] = [
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
         ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
-        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'page' => 'ai-response.php', 'route' => true],
-        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'route' => true],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
         ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],
@@ -117,10 +115,11 @@ $navigation['roleplay'] = [
     ]],
 ];
 
-// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus.
+// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus: the diary books and (R13d) the archive.
 $navigation['diaries'] = [
     ['key' => 'diaries', 'label' => 'Diaries', 'items' => [
-        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/diaries.php', 'page' => 'diaries.php', 'default' => true],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'default' => true, 'route' => true],
+        ['key' => 'diaryarchive', 'icon' => '🗄️', 'label' => 'Diary Archive', 'href' => '/?section=roleplay&tab=diaryarchive', 'route' => true],
     ]],
 ];
 
@@ -157,7 +156,7 @@ $navigation['synth'] = [
         $pick('hub', ['npcbio'])
     )],
     ['key' => 'places-lore', 'menu' => 'world', 'label' => 'Places & Lore', 'items' => $pick('hub',
-        ['worldknowledge', 'items', 'locations', 'actions', 'actioncatalog'])],
+        ['worldknowledge', 'items', 'locations', 'actioncatalog'])],
     ['key' => 'settings', 'menu' => 'settings', 'label' => 'Settings', 'items' => array_merge(
         $pick('settings', ['globals']),
         $pick('hub', ['prompts', 'serverplugins', 'extensions'])
@@ -166,16 +165,16 @@ $navigation['synth'] = [
         ['llm', 'ttscfg', 'xtts', 'sttcfg', 'pipvision', 'keys'])],
 ];
 
-// The top bar's menus in bar order (components/top-nav.twig, ui/tmpl/nav_bridge.php), each with its icon and sections.
+// The top bar's menus in bar order (components/top-nav.twig), each with its icon and sections.
 // Home is the brand image. The "Pages" menu of narrow screens lists the same sections in the same order, and the row
 // under the bar shows the sections of the page's own menu. `also` lists the pages (relative to ui/) that have no tab of
 // their own but belong to the menu, so the bar still marks it there.
 $navigation['menus'] = [];
 foreach ([
-    'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮', 'also' => ['diarylog.php', 'image_gallery.php']],
+    'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮'],
     'diaries' => ['label' => 'Diaries', 'icon' => '📔'],
     'world' => ['label' => 'World', 'icon' => '🗺️'],
-    'settings' => ['label' => 'Settings', 'icon' => '⚙️', 'also' => ['synth_setup.php', 'quickstart.php']],
+    'settings' => ['label' => 'Settings', 'icon' => '⚙️'],
     'control' => ['label' => 'Control Panel', 'icon' => '🛠️', 'also' => ['tests/tts-test.php', 'tests/stt-test.php']],
 ] as $key => $menu) {
     if ($key === 'control' || $key === 'diaries') {

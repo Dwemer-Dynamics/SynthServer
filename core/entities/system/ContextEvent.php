@@ -95,4 +95,10 @@ final class ContextEvent extends AbstractContextEvent
             'localts' => $row['localts'] === null ? null : (int) $row['localts'],
         ], ContextEventDao::current()->dashboardRecent(['reading_event'], $limit));
     }
+
+    /** Deletes every event (the Event Log's Delete all events) and returns how many went. */
+    public static function deleteAll(): int
+    {
+        return ContextEventDao::current()->deleteAll();
+    }
 }

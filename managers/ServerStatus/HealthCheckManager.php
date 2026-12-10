@@ -40,7 +40,7 @@ final class HealthCheckManager
             return [503, $body + ['error' => $failure ?? 'SYNTH cannot connect to PostgreSQL.']];
         }
         try {
-            $body['database'] = (bool)$db->query('SELECT 1');
+            $body['database'] = (bool)(new \Synth\Core\DbManager\Dao\ServerStatusDao($db))->ping();
             $encoding = \synthRuntimeDatabaseEncoding();
             $body['database_encoding_supported'] = \synthRuntimeDatabaseEncodingIsSupported($encoding);
         } catch (\Throwable) {

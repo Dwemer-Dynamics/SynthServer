@@ -3,12 +3,14 @@
   newest first, from /api/v1/roleplay/responses. Review opens one reply with its prompt; there it can be rated 1 to 5 stars
   with a note (/api/v1/edit/reply-ratings/{rowid}) and explained by the Summaries connector, only when Explain is pressed
   (/api/v1/roleplay/responses/{rowid}/explain). Ratings shows the score counts and the average per service. Nothing is sent
-  to the game. Export downloads the log from the classic ui/ai-response.php. ui/assets/roleplay-responses.js fills it.
+  to the game. Export downloads the log as CSV (GET /api/v1/roleplay/responses.csv). Delete all (R13d) empties the log and its
+  ratings after the typed words (POST /api/v1/roleplay/responses/delete-all). ui/assets/roleplay-responses.js fills it.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'roleplay-responses', class: 'control-view roleplay-view', title: 'AI Responses', note: 'What the language model wrote for your companions and the people of the Commonwealth, with the prompt behind each reply.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/control.css"><link rel="stylesheet" href="{{ ui_base_path }}/assets/roleplay.css">{% endblock %}
-{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<button type="button" data-summary-open>Ratings</button><a class="button" href="{{ ui_base_path }}/ai-response.php?export=1">Export</a>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
+{% block page_attrs %} data-csrf="{{ csrf_token() }}"{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<button type="button" data-summary-open>Ratings</button><a class="button" href="{{ api_root_path }}/roleplay/responses.csv" download>Export</a><button type="button" class="danger" data-delete-all>Delete all</button>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
 {% block page_body %}
 {% import 'components/ui.twig' as ui %}
 <form class="control-filters" data-filters role="search" aria-label="Filter replies">

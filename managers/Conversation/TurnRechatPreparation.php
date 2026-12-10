@@ -281,7 +281,7 @@ final class TurnRechatPreparation
                         header("X-Event-Type: narration");
                         \Logger::info("[RANDOM_NARRATION] Sent X-Event-Type: narration header");
 
-                        // Store narration prompt for later injection (after prompts.php is loaded)
+                        // Store narration prompt for later injection (after PromptManager\TurnPrompts builds the prompt table)
                         \Synth\Bootstrap::set('RANDOM_NARRATION_PROMPT', $narrationPrompt);
 
                         \Logger::info("[RANDOM_NARRATION] Executing as The Narrator with narration request");

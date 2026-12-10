@@ -90,7 +90,7 @@ function synth_rechat_reserve_continuation($db, array $event, array $policy, ?st
     return $db->withNativeRequestLock(static function($connection,array $owner) use($db,$event,$policy,$initialTerminal) {
         if ($owner!==$event) throw new LogicException('rechat_owner_changed');
         // Native lock preserves caller transactions; this savepoint additionally makes admission all-or-nothing.
-        if (!@pg_query($connection,'SAVEPOINT synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_failed');
+        if (!\Synth\Core\DbManager\Dao\SavepointDao::open($connection,'synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_failed');
         try {
             $proof=synth_rechat_completed_parent($db,$event);
             if ($proof===null) throw new LogicException('rechat_parent_unavailable');
@@ -115,7 +115,7 @@ function synth_rechat_reserve_continuation($db, array $event, array $policy, ?st
                 // Return only immutable per-request fields: later rounds must not change this replay.
                 unset($saved['used_rounds']);
                 $saved['policy']=json_decode($saved['policy'],true,flags:JSON_THROW_ON_ERROR);
-                if (!@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_release_failed');
+                if (!\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_release_failed');
                 return $saved;
             }
             $origin=synth_rechat_action_chain_origin($connection,$event,$proof['request']);
@@ -161,11 +161,11 @@ function synth_rechat_reserve_continuation($db, array $event, array $policy, ?st
             if (!$saved) throw new RuntimeException('rechat_reservation_insert_failed');
             if (!\Synth\Core\DbManager\Dao\RechatChainDao::current()->updateBudget($chain['id'],$round ?? $used,
                 $terminal ?? ($round===$budget ? 'budget_exhausted' : null))) throw new RuntimeException('rechat_budget_update_failed');
-            if (!@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_release_failed');
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_admission')) throw new RuntimeException('rechat_savepoint_release_failed');
             return $saved+['mode'=>$chain['mode'],'policy'=>json_decode($chain['policy'],true,flags:JSON_THROW_ON_ERROR),'budget'=>$chain['budget']];
         } catch (Throwable $error) {
-            if (@pg_query($connection,'ROLLBACK TO SAVEPOINT synth_rechat_admission')===false
-                || @pg_query($connection,'RELEASE SAVEPOINT synth_rechat_admission')===false) {
+            if (\Synth\Core\DbManager\Dao\SavepointDao::rollbackTo($connection,'synth_rechat_admission')===false
+                || \Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_admission')===false) {
                 throw new RuntimeException('rechat_admission_rollback_failed',0,$error);
             }
             throw $error;

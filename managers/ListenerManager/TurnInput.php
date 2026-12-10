@@ -20,7 +20,7 @@ final class TurnInput
         if (!empty(\Synth\Bootstrap::claimedRequest())) {
             require_once $path.'managers/ContextManager/Native/synth_dialogue_policy.php';
             try {
-                synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],$GLOBALS,
+                synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],\Synth\Bootstrap::snapshot(),
                     strval(\Synth\Bootstrap::config('SYNTH_EXECUTION_MODE') ?? 'STANDARD'),
                     $turn->transcript);
             } catch (\SYNTHProtocolCancelled $error) { throw $error; }
@@ -90,8 +90,7 @@ final class TurnInput
         if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode","instruction","init"])) {
             // This is just a mark that user has made an input request. We will check later when waiting for LLm response
             // if user has made input after initial request, so we can abort it.
-            $db->insert(
-                'core_context_event',
+            (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
                 array(
                     'ts' => $gameRequest[1],
                     'gamets' => $gameRequest[2],

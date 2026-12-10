@@ -49,7 +49,7 @@ function synth_profile_with_origin($db, array $queue, callable $work): void
         'gameRequest','SYNTH_CORE_CURRENT_CONNECTOR_DATA','CURRENT_CONNECTOR','CONNECTOR','NARRATOR_ROLEPLAY_NAME',
         'FORCE_MAX_TOKENS','DEBUG_DATA','COMMAND_PROMPT','BASE_FUNCTIONS','SYNTH_CLIENT_CAPABILITIES',
         'PATCH_PROMPT_ENFORCE_ACTIONS','COMMAND_PROMPT_ENFORCE_ACTIONS','DIRECT_NARRATOR_DIALOGUE'];
-    $previous=array_intersect_key($GLOBALS,array_flip($keys));
+    $previous=array_intersect_key(\Synth\Bootstrap::snapshot(),array_flip($keys));
     try {
         \Synth\Bootstrap::set('db', $db);
         \Synth\Bootstrap::set('SYNTH_NATIVE_PROFILE_INPUTS', []);

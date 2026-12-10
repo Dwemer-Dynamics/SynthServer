@@ -4,7 +4,7 @@ namespace Synth\Core\DbManager\Dao;
 
 require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
-// Readable paper note persistence (migration Version20261210100000, docs/READABLE-NOTES.md). Bodies live in a
+// Readable paper note persistence (migration Version20261210140000, docs/READABLE-NOTES.md). Bodies live in a
 // deduplicated revision catalogue that is never read without a typed read or share grant first. Each grant is anchored
 // to its own data-free core_history_event marker, published under the claimed request's session lock and transaction, so
 // saves see it through the existing insertion frontiers. A share also keeps its exact revision as a core_readable row of

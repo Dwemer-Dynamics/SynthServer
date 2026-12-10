@@ -149,7 +149,7 @@ function synthSettingsPresetCatalog(): array
         unset($preset['snapshot']);
     }
     unset($preset);
-    foreach (synthSettingsDb()->fetchAll('SELECT id, name FROM public.core_config_preset ORDER BY lower(name), id LIMIT 50') as $row) {
+    foreach (\Synth\Core\DbManager\Dao\ConfigPresetDao::current(synthSettingsDb())->idsAndNames() as $row) {
         $presets[] = ['id' => 'custom:' . (int)$row['id'], 'name' => $row['name'],
             'description' => 'Saved global options. Profiles and connections stay unchanged.', 'built_in' => false];
     }

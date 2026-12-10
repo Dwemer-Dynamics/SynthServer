@@ -1,5 +1,5 @@
 /*
-  The SYNTH top bar's menus (components/top-nav.twig, ui/tmpl/nav_bridge.php): each menu is a <details>. This keeps
+  The SYNTH top bar's menus (components/top-nav.twig): each menu is a <details>. This keeps
   one open at a time, and closes it on Escape (returning focus to its title) or on a click outside it.
 */
 (function () {
