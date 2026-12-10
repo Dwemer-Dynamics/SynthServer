@@ -20,7 +20,7 @@ final class NotifyWakeInitTest extends DatabaseTestCase
         $this->wsPort=$this->freePort();$this->internalPort=$this->freePort();
         $this->address='127.0.0.1:'.$this->freePort();
         $this->log=tempnam(sys_get_temp_dir(),'synth-notify-http-');
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $environment['SYNTH_NOTIFY_PORT']=(string)$this->wsPort;

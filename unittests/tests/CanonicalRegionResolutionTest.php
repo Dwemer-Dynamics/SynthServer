@@ -71,11 +71,12 @@ final class CanonicalRegionTestDbAdapter
 
 final class CanonicalRegionResolutionTest extends DatabaseTestCase
 {
-    private string $connString = "host=localhost dbname=testdb user=dwemer password=dwemer";
+    private string $connString = '';
 
     public function setUp(): void
     {
         parent::setUp();
+        $this->connString = synthTestConnectionString();
         require("conf.php");
         $GLOBALS["db"] = new CanonicalRegionTestDbAdapter($this->connString);
         $this->resetLocationCaches();

@@ -93,7 +93,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
             'SYNTH_TURN_ACTOR_STATES','SYNTH_TURN_ACTIVE_QUESTS','SYNTH_TURN_NEARBY_ITEMS',
             'SYNTH_TURN_POINTS_OF_INTEREST','SYNTH_TURN_WORLD_STATE'] as $key)
             $this->savedGlobals[$key]=[array_key_exists($key,$GLOBALS),$GLOBALS[$key] ?? null];
-        $connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($connection);
         $this->fixtureDb=new QuestKnowledgeFixtureDatabase($connection);
         $this->fixtureDb->execQuery('SET search_path TO synth,synth_meta,public');
@@ -324,7 +324,7 @@ final class QuestKnowledgeTest extends DatabaseTestCase
         $autoload=dirname((new ReflectionClass(Composer\Autoload\ClassLoader::class))->getFileName(),2).'/autoload.php';
         $script='require '.var_export($autoload,true).'; require '.var_export(__FILE__,true).'; '
             .'require_once '.var_export(dirname(__DIR__,2).'/managers/MessageHandler/Native/response.php',true).'; '
-            .'$connection=pg_connect("host=localhost dbname=testdb user=dwemer password=dwemer",PGSQL_CONNECT_FORCE_NEW); '
+            .'$connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW); '
             .'if (!$connection) exit(81); $db=new QuestKnowledgeFixtureDatabase($connection); '
             .'$db->execQuery("SET search_path TO synth,synth_meta,public"); $GLOBALS["db"]=$db; '
             .'register_shutdown_function(static function(){fwrite(STDERR,"HTTP_STATUS:".(http_response_code() ?: 200));}); '

@@ -79,7 +79,7 @@ final class NativeRelationshipDispatchTest extends DatabaseTestCase
             'SYNTH_TURN_ACTOR_STATES','SYNTH_EXTERNAL_REQUEST','SYNTH_RESPONSE_SPEAKER_FORMID','SYNTH_TURN_QUEST_PROMPT',
             'SYNTH_TURN_ACTIVE_QUESTS','SYNTH_TURN_NEARBY_ITEMS','SYNTH_TURN_POINTS_OF_INTEREST','SYNTH_TURN_WORLD_STATE','gameRequest'] as $key)
             $this->savedGlobals[$key]=[array_key_exists($key,$GLOBALS),$GLOBALS[$key] ?? null];
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($this->connection);$this->query('SET search_path TO synth,synth_meta,public');
         $this->database=new NativeRelationshipDispatchFixtureDatabase($this->connection);
         $GLOBALS['db']=$this->database;$GLOBALS['RELATIONSHIP_SYSTEM_ENABLED']=true;$GLOBALS['RELLLM_CONNECTOR']=5;
@@ -810,7 +810,7 @@ foreach (explode(',',$argv[1] ?? '') as $i=>$item) { [$text,$gamets]=explode('@'
 echo json_encode(['results'=>$results,'idle'=>$db->isTransactionIdle()],JSON_THROW_ON_ERROR);
 PHP;
         $run=function (string $texts) use ($script,$event): array {
-            $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
+            $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);unset($environment['PHPUNIT_TEST']);
             $process=proc_open([PHP_BINARY,'-r',$script,'--',$texts],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,dirname(__DIR__,2),$environment);
             $this->assertIsResource($process);
             fwrite($pipes[0],$this->json($event));fclose($pipes[0]);
@@ -1115,7 +1115,7 @@ PHP;
         $this->query('UPDATE public.core_profiles SET llm_primary_id=$1,llm_secondary_id=$1,llm_tertiary_id=$1,llm_quaternary_id=$1
             WHERE id=$2',[$connector['id'],$this->profileId]);
         $this->query('UPDATE public.core_npc SET md5=$1 WHERE id=$2',[md5('Fixture Piper Wright'),$this->npcId]);
-        $locker=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $locker=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($locker);
         $script=<<<'PHP'
 require 'lib/postgresql.class.php';
@@ -1131,7 +1131,7 @@ $profile=synth_rechat_load_profile($db,$event);
 echo json_encode(['actor'=>(int)$profile['character']['actor_identity_id'],'profile'=>(int)$profile['profile']['id'],
     'connector'=>(int)$profile['connector']['id'],'idle'=>$db->isTransactionIdle()],JSON_THROW_ON_ERROR);
 PHP;
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);
         unset($environment['PHPUNIT_TEST']);
         $process=proc_open([PHP_BINARY,'-r',$script],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],
             $pipes,dirname(__DIR__,2),$environment);

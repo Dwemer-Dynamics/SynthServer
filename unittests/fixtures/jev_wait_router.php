@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 // HTTP-only disposable integration fixture. No main/LLM/provider test hooks are installed.
-if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || getenv('SYNTH_DB_NAME')!=='testdb') {
+if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || preg_match('/^testdb(_[a-z0-9_]{1,24})?$/',strval(getenv('SYNTH_DB_NAME')))!==1) {
     http_response_code(503);exit;
 }
 ini_set('display_errors','0');error_reporting(E_ALL);

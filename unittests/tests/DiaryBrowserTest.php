@@ -11,7 +11,7 @@ final class DiaryBrowserTest extends DatabaseTestCase
     {
         parent::setUp();
         \Synth\Core\DbManager\Dao\DiaryResultDao::inject(null); // an earlier test may have booted the shared DAO on its own session
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         self::assertNotFalse($this->connection);
     }
 
