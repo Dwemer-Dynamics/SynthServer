@@ -35,10 +35,8 @@ function synth_relationship_capture_evaluation($db, int $responseId, string $sys
     return $db->withNativeRequestLock(static function($connection,array $event) use($db,$responseId,$systemPrompt,$playerOnly) {
         $gift=$playerOnly ? synth_player_gift_for_event($db,$event) : null;
         $view=$gift!==null ? 'relationship_response_candidates' : 'relationship_response_evidence';
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[])
-            .'SELECT * FROM '.$view.' WHERE history_event_id=$1',[$responseId]);
-        if (!$result) throw new RuntimeException('Unable to resolve relationship evaluation response');
-        $response=pg_fetch_assoc($result); if (!$response) return null;
+        $response=\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::response($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[]),$view,$responseId);
+        if (!$response) return null;
         $context=synth_protocol_current_context($db,$event);
         if (!$context) return null;
         $responsePayload=json_decode($response['response_payload'],true,flags:JSON_THROW_ON_ERROR);
@@ -53,10 +51,8 @@ function synth_relationship_capture_evaluation($db, int $responseId, string $sys
         $playerLines=$playerOnly ? synth_relationship_player_lines($context['payload'],$responsePayload) : [];
         if ($playerOnly && !$playerLines && !$giftOnly) return null;
         if (!synth_relationship_write_allowed($connection,$event,intval($response['actor_identity_id']),$responseId)) return null;
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[])
-            .'SELECT 1 FROM native_relationship_results WHERE response_history_event_id=$1',[$responseId]);
-        if (!$result) throw new RuntimeException('Unable to check completed relationship evaluation');
-        if (pg_fetch_assoc($result)) return null;
+        if (\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::resultRecorded($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[]),$responseId,
+            'Unable to check completed relationship evaluation')) return null;
         if ($existing=\Synth\Core\DbManager\Dao\RelationshipEvaluationDao::current($db)->replayFor($event['session_id'],$event['request_id'],$responseId)) {
             $schema=json_decode($existing['input_payload'],true)['schema'] ?? null;
             return $schema===($playerOnly ? 'synth.relationship.evaluation.v2' : 'synth.relationship.evaluation.v1') ? intval($existing['id']) : null;
@@ -125,11 +121,8 @@ function synth_relationship_evaluation_input($connection, $db, array $event, int
     if (isset($input['gift_only']) && !$giftOnly) return null;
     if ($giftOnly && ($input['schema'] ?? null)!=='synth.relationship.evaluation.v2') return null;
     $view=$giftOnly ? 'relationship_response_candidates' : 'relationship_response_evidence';
-    $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[])
-        .'SELECT response_payload,candidate_sha256 FROM '.$view.' WHERE history_event_id=$1 AND actor_identity_id=$2',
-        [$row['response_history_event_id'],$row['actor_identity_id']]);
-    if (!$result) throw new RuntimeException('Unable to recheck relationship evaluation response');
-    $response=pg_fetch_assoc($result);
+    $response=\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::responseCandidate($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[]),$view,
+        $row['response_history_event_id'],$row['actor_identity_id']);
     if (!$response) return null;
     $candidate=json_decode($response['response_payload'],true);
     if ($giftOnly) {
@@ -158,11 +151,8 @@ function synth_relationship_evaluation_input($connection, $db, array $event, int
     if (($input['schema'] ?? null)==='synth.relationship.evaluation.v2') {
         $sourceIds=\Synth\Core\DbManager\Dao\RelationshipEvaluationSourceDao::current($db)->historyEventIds($evaluationId);
     } else {
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:$input['source_ids'])
-            .'SELECT d.history_event_id FROM public.core_relationship_evaluation_source d
-                JOIN relationship_visible_sources s USING(history_event_id) WHERE d.evaluation_id=$1 ORDER BY d.history_event_id',[$evaluationId]);
-        if (!$result) throw new RuntimeException('Unable to recheck relationship evaluation sources');
-        $sourceIds=array_map('intval',array_column(pg_fetch_all($result),'history_event_id'));
+        $sourceIds=\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::visibleSourceIds($connection,
+            synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:$input['source_ids']),$evaluationId);
     }
     if ($sourceIds!==$input['source_ids']) return null;
     if (\Synth\Core\DbManager\Dao\RelationshipEvaluationSourceDao::current($db)->countFor($evaluationId)!==count($input['source_ids'])) return null;
@@ -324,10 +314,8 @@ function synth_relationship_complete_evaluation($db, int $jobId, string $token, 
         if (isset($input['received_gift'])) {
             $consumed=\Synth\Core\DbManager\Dao\RelationshipResultDao::current($db)->existsForResponse($evaluation['response_history_event_id']);
         } else {
-            $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[])
-                .'SELECT 1 FROM native_relationship_results WHERE response_history_event_id=$1',[$evaluation['response_history_event_id']]);
-            if (!$result) throw new RuntimeException('Unable to check prior relationship result');
-            $consumed=pg_fetch_assoc($result)!==false;
+            $consumed=\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::resultRecorded($connection,synth_relationship_visible_cte($db,$event,sourceHistoryIds:[]),
+                $evaluation['response_history_event_id'],'Unable to check prior relationship result');
         }
         if ($consumed) throw new LogicException('Relationship response already evaluated');
         if (\Synth\Core\DbManager\Dao\RelationshipResultDao::current($db)->existsAfterContext($event['session_id'],$event['generation'],$evaluation['response_history_event_id'],
