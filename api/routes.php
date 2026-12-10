@@ -44,6 +44,10 @@ $synthApiRoutes = [
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
     'tts/voice-samples' => [['POST'], 'tts/voice-samples.php'],
+    // TTS Studio's Play sample (P43): one stored sample as audio/wav.
+    'tts/voice-sample-audio' => [['POST'], 'tts/voice-sample-audio.php'],
+    // TTS Studio's pronunciation rules (P43): the list and a new rule; one rule's change or removal below.
+    'tts/pronunciations' => [['GET', 'HEAD', 'POST'], 'tts/pronunciations.php'],
     // The Control Panel's read-only views (P33a); one handler answers them all.
     'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
@@ -67,6 +71,10 @@ $synthApiRoutes = [
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
+
+if (preg_match('#^tts/pronunciations/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'tts/pronunciations.php'];
 }
 
 if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
