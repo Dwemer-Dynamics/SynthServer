@@ -48,9 +48,9 @@ throughout, so it moves to managers in later packages (R07 and after), one area 
 `TurnAdmission`. R07a moved the self-contained sections (input preparation, profile binding and loading, context
 history, the system prompt, the outcome and the response emit) into manager classes that take a
 `DialogueManager\TurnContext`; see [managers/DialogueManager/README.md](../../managers/DialogueManager/README.md). The
-sections around the legacy files the pipeline includes at global scope stay in the pipeline. The request setup at the top of the pipeline (settings, profile and narrator loading, the response
-buffer) stays there until then, which is why `PipelineRouter` is called from the pipeline rather than from
-`MainEntry`.
+sections around the legacy files the pipeline includes at global scope stay in the pipeline. The request setup at
+the top of the pipeline (settings, profile and narrator loading, the response buffer) stays there until then, which
+is why `PipelineRouter` is called from the pipeline rather than from `MainEntry`.
 
 ## When it can go
 
