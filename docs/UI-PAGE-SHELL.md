@@ -137,10 +137,14 @@ Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/set
 Settings > AI & Voice > TTS Studio followed (P43): `/ui/tts-studio?tab=samples|xtts|chatterbox|pockettts|higgs|omnivoice|cartesia|inworld|fallbacks`
 (`tts-studio.twig`, `assets/tts-studio.js`, `assets/tts-studio.css`), with its own tab row (`ui/nav.php` `studio`; the
 `studioTab` loader picks the tab). Voice Samples lists `data/voices` (`POST /api/v1/voice/samples.php`), plays a stored sample
-(`POST /api/v1/tts/voice-sample-audio`), auditions a voice through a chosen connector and previews an NPC's saved voice
-(`POST /api/v1/voice/preview.php`); only those buttons reach a provider. A provider tab lists that driver's saved connectors
-and auditions through them; its uploads, sync, re-sync, delete, speaker list and batch stay on `ui/xtts_clone.php?tab=<key>`,
-linked from the tab. Higgs TTS 3 has no SYNTH driver, so its tab only says so. Fallback Voices edits each TTS connector's
+(`POST /api/v1/tts/voice-sample-audio`), auditions a voice through a chosen connector, previews an NPC's saved voice
+(`POST /api/v1/voice/preview.php`) and uploads `.wav` samples or a `.zip` of them (`POST /api/v1/tts/voice-samples/upload`,
+replacing a sample only when asked). A provider tab lists that driver's saved connectors and auditions through them, and
+(P43b) clones voices with one of them: `GET /api/v1/tts/cloning/<tab>` lists the local samples against the cached clones
+without calling the provider, and `POST /api/v1/tts/cloning/<tab>/check|speakers|sync|resync|delete|forget` act on one
+voice per request (edit API write gate and the session token). The batch of missing voices runs one request per voice,
+Cartesia and Inworld with a pause, and stops at a rate limit. Only those buttons reach a provider. Higgs TTS 3 has no
+SYNTH driver, so its tab only says so. Fallback Voices edits each TTS connector's
 `fallback_male` and `fallback_female` metadata through the edit API. `core/config_hub.php?tab=xtts` and
 `xtts_clone.php?tab=samples` answer 302 there. Pronunciations is `/ui/tts-studio/pronunciations` (`pronunciations.twig`,
 `assets/pronunciations.js`): the rules over `/api/v1/tts/pronunciations` (edit API write gate), with ▶ buttons that speak a

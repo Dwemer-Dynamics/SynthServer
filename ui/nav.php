@@ -61,8 +61,8 @@ $navigation['hub'] = [
 ];
 
 // TTS Studio's own tab row (/tts-studio?tab=, P43), in chevo's order: the server's voice samples, the cloning providers,
-// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs keep their upload and sync
-// actions on the classic studio page (ui/xtts_clone.php?tab=<key>) until they are ported.
+// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs hold
+// their upload, sync and clean-up actions (P43b); the classic ui/xtts_clone.php stays until it is retired.
 $navigation['studio'] = [
     ['key' => 'studio', 'label' => 'TTS Studio', 'items' => [
         ['key' => 'samples', 'icon' => '🎙️', 'label' => 'Voice Samples', 'href' => '/tts-studio?tab=samples', 'route' => true],
