@@ -47,9 +47,9 @@ $navigation['hub'] = [
         ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'route' => true],
     ]],
     ['key' => 'world-behavior', 'label' => 'World & Behavior', 'items' => [
-        ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/configuration?tab=npcbio', 'page' => 'npc_upload.php', 'route' => true],
-        ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/configuration?tab=worldknowledge', 'page' => 'worldknowledge_upload.php', 'route' => true],
-        ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'page' => 'description_upload.php', 'route' => true],
+        ['key' => 'npcbio', 'icon' => '🪪', 'label' => 'NPC Biographies', 'href' => '/configuration?tab=npcbio', 'route' => true],
+        ['key' => 'worldknowledge', 'icon' => '📜', 'label' => 'World Knowledge', 'href' => '/configuration?tab=worldknowledge', 'route' => true],
+        ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'route' => true],
         ['key' => 'locations', 'icon' => '📍', 'label' => 'Locations', 'href' => '/configuration?tab=locations', 'route' => true],
         ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
         ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'route' => true],

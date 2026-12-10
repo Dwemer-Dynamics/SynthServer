@@ -93,6 +93,11 @@ if (preg_match('#^tts/cloning/[a-z]+(?:/[a-z]+)?$#D', $route) === 1) {
     $synthApiRoutes[$route] = [str_contains(substr($route, strlen('tts/cloning/')), '/') ? ['POST'] : ['GET', 'HEAD'], 'tts/cloning.php'];
 }
 
+// The library pages' CSV tools (R13c): downloads (GET) and import, delete all and catalog sync (POST); the handler checks the rest.
+if (preg_match('#^library/[a-z]+/[a-z.-]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [str_ends_with($route, '.csv') ? ['GET'] : ['POST'], 'library/files.php'];
+}
+
 if (preg_match('#^narrator/private/[^/]+/retire$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['POST'], 'narrator/private.php'];
 }

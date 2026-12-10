@@ -108,8 +108,10 @@ World Knowledge) share `layouts/library.twig`, `assets/library.css` and `SynthUi
 loaded by that layout only): one list of stock and your rows with a Source column, letter and source filters, search,
 a pager and an edit dialog. Biographies and Descriptions read and write the edit API entities directly (stock rows are
 the read-only `npc-biography-template` and `item-description`); World Knowledge reads `worldknowledge-article` and writes
-through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
-delete-all and the catalog sync stay on the classic pages, linked from each page.
+through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there. R13c moved the CSV tools onto
+each page's Batch card (`managers/LibraryManager/LibraryCsv`, `/api/v1/library/{kind}/…`): Import CSV, Example CSV, Export
+yours, Delete all of yours (typed words) and, for World Knowledge, Sync stock catalog; the classic `npc_upload.php`,
+`description_upload.php`, `worldknowledge_upload.php` and `worldknowledge_reset.php` were deleted and answer 302 to their page.
 
 World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`locations.twig`, `assets/locations.js`,
 `assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
@@ -223,7 +225,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
-| `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |

@@ -18,6 +18,8 @@
  *   resolves the trimmed values, or null on Cancel. write runs one change, toasts `done`, reloads, and keeps the API's
  *   own refusal text. offerUndo shows one Undo button under the toolbar until the next change.
  * Every value from a row enters the page as text (SynthUi.h); nothing becomes markup.
+ * mount also wires the Batch card's CSV tools (R13c): Import CSV (multipart POST /api/v1/library/{kind}/import), Delete all
+ * of yours (typed words, checked again by the server) and, for World Knowledge, Sync stock catalog; each reloads the list.
  */
 (() => {
     'use strict';
@@ -212,6 +214,63 @@
             event.preventDefault();
             set({q: search.elements.q.value.trim().slice(0, 128), page: 1});
         });
+        // ---- The Batch card's CSV tools (R13c). Writes carry the session token (data-csrf) and the edit API header. ----
+        const files = root.querySelector('[data-library-files]');
+        if (files) {
+            const kind = files.dataset.kind;
+            const filesLine = root.querySelector('[data-library-files-status]');
+            const post = (action, body) => ctx.api.json(ctx.url.root('/library/' + kind + '/' + action),
+                {method: 'POST', purpose: ctx.api.EDIT, body: {...body, csrf_token: root.dataset.csrf || ''}, signal: ctx.signal});
+            const run = async (button, work) => {
+                button.disabled = true;
+                try {
+                    await work();
+                    await reload();
+                } catch (error) {
+                    if (error?.name !== 'AbortError') ctx.status(filesLine, error.message || 'The change failed.', 'error');
+                } finally {
+                    button.disabled = false;
+                }
+            };
+            const importForm = files.querySelector('[data-library-import]');
+            importForm.addEventListener('submit', event => {
+                event.preventDefault();
+                const file = importForm.elements.file.files[0];
+                if (!file) return;
+                run(importForm.querySelector('button'), async () => {
+                    const form = new FormData();
+                    form.append('csrf_token', root.dataset.csrf || '');
+                    form.append('file', file, file.name);
+                    ctx.status(filesLine, 'Importing…');
+                    const response = await fetch(ctx.url.root('/library/' + kind + '/import'), {method: 'POST', body: form, cache: 'no-store',
+                        credentials: 'same-origin', signal: ctx.signal, headers: {Accept: 'application/json', 'X-Synth-Request': ctx.api.EDIT}});
+                    const answer = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(typeof answer.error === 'string' ? answer.error : 'The server answered HTTP ' + response.status + '.');
+                    const skipped = answer.skipped ? `, ${answer.skipped} skipped` : '';
+                    ctx.status(filesLine, `Imported ${answer.imported}${skipped} (${answer.encoding}).` + (answer.errors.length ? ' ' + answer.errors.join(' ') : ''),
+                        answer.errors.length ? 'error' : '');
+                    importForm.reset();
+                });
+            });
+            const deleteAll = files.querySelector('[data-library-delete-all]');
+            deleteAll.addEventListener('click', () => {
+                const words = files.dataset.deleteWords;
+                const typed = window.prompt(`This deletes every entry of yours in this library and cannot be undone. Stock entries stay.
+
+Type ${words} to continue.`);
+                if (typed === null) return;
+                if (typed.trim() !== words) { ctx.toast('Nothing was deleted: the words did not match.', {kind: 'error'}); return; }
+                run(deleteAll, async () => { await post('delete-all', {confirm: words}); ctx.status(filesLine, ''); ctx.toast('All of your entries were deleted.'); });
+            });
+            files.querySelector('[data-library-sync]')?.addEventListener('click', event => {
+                if (!window.confirm('Reinstall the stock catalog shipped with SYNTH? Your own articles stay.')) return;
+                run(event.currentTarget, async () => {
+                    const answer = await post('catalog-sync', {});
+                    ctx.status(filesLine, `Stock catalog synced: ${answer.catalog_id}/${answer.catalog_version} (${answer.articles} articles).`);
+                });
+            });
+        }
+
         const unguard = ctx.guard(() => busy || dialog.open);
         render();
         reload();
