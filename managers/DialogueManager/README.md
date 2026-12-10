@@ -6,7 +6,7 @@
 admission, context, prompt, provider stream, utterance records, speech and completion. Once admitted there is no
 legacy fallback; failures are terminal. It is reached through `api/v2` (`Bootstrap`), never from the legacy pipeline.
 
-## Legacy dialogue turn (R07a)
+## Legacy dialogue turn (R07a, R07b)
 
 Every other v2 turn (`input_text` without conversation intent, `input_audio`, `trigger`, `profile_refresh`,
 `action_result`) is admitted by `ListenerManager\TurnAdmission` and still runs its dialogue in
@@ -32,6 +32,11 @@ their arguments as before; later R07 packages type them.
 | Input preparation and the `**` player rewrite | `ListenerManager\TurnInput` |
 | Profile binding before the profile loads | `CharacterManager\TurnProfileBinding` |
 | Profile loading, model-slot refusal, active profile | `CharacterManager\TurnProfileLoader` (returns `TurnProfile`) |
+| Request field clean-up, diary cooldown, event-only rows, bored redirect, combat bark cooldown (R07b) | `ListenerManager\TurnEventGates` |
+| Which requests may offer actions (R07b) | `ActionsManager\TurnActionScope` |
+| Party cache and `IS_NPC` (R07b) | `ContextManager\TurnPartyContext` |
+| Rechat pre-management (R07b) | `Conversation\TurnRechatPreparation` (returns the history filter) |
+| Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
 | Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
@@ -41,8 +46,7 @@ their arguments as before; later R07 packages type them.
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
 (`processor/misc.php`, `narrator_init.php`, `comm.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
 `postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the fast commands and MAIN lock, the event-only and diary handling,
-rechat pre-management, the narrator welcome and quest comment, the prompt includes and cue injections, the request
+or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the request
 override, the people scope and event log row, the gift, wait, combat identification and reading shortcuts, the rechat
 action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
 call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.

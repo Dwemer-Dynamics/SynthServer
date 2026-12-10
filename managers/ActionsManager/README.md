@@ -86,3 +86,9 @@ Both functions are pure; `read()` and `forActor()` do the reads through the syst
 `SocialTaskEvents::handle()` answers the v2 `social_task_request` and `social_task_progress` events (capability
 `social.tasks.v1`) over the task functions in `Native/synth_social_tasks.php`: a task acknowledgement, the arrival
 exchange, or `social_task_rejected` with a `social_*` code. api/v2 `PipelineRouter` calls it.
+
+## Turn action scope
+
+`TurnActionScope::enable()` decides whether a legacy dialogue turn may offer actions (`FUNCTIONS_ARE_ENABLED`) from its
+request type and strips the speaker prefix from instructions and suggestions. It takes the turn's
+`DialogueManager\TurnContext` and was moved unchanged from `main_synth_pipeline.php` (R07b).

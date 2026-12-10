@@ -63,3 +63,8 @@ window (`CONTEXT_HISTORY`, the diary and focus-chat windows), the world context,
 the Whisper, Close, Shout and Everyone notes on the command prompt, and the disabled action enforcement. It takes the
 turn's `DialogueManager\TurnContext`, the history type filter and the pipeline's model request (from which an unused
 memory statement is removed) and returns a `TurnHistory`. Moved unchanged from `main_synth_pipeline.php` (R07a).
+
+## TurnPartyContext
+
+`TurnPartyContext::prepare()` caches the current party (`CACHE_PARTY`) for a legacy dialogue turn and sets `IS_NPC` when
+the speaker is outside it. Moved unchanged from `main_synth_pipeline.php` (R07b).

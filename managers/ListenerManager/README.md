@@ -33,3 +33,10 @@ policy, runs the Auto Chat rewrite, applies the structured input and PipVision a
 converts the speaking-mode tags and writes the `user_input` mark. `TurnInput::rewritePlayerSpeech()` runs the optional
 `PLAYER_RESPEECH` rewrite of a `**` line. Both take the turn's `DialogueManager\TurnContext` and were moved unchanged
 from `main_synth_pipeline.php` (R07a); the `user_input` mark still writes through the legacy `sql` helper until R08.
+
+## Turn event gates
+
+`TurnEventGates::apply()` runs after the turn's profile has loaded: it cleans the request fields, applies the per-NPC
+diary cooldown, writes the event-only log rows (which end the request), redirects a server-side bored event to the
+Rolemaster and applies the combat bark cooldown. It takes the turn's `DialogueManager\TurnContext` and was moved
+unchanged from `main_synth_pipeline.php` (R07b).
