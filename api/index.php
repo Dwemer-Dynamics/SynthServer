@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Entry point of the version one API (`/api/v1/<route>`), the chevo-shaped surface beside the legacy root
  * scripts. It resolves the route and method, then includes `routes.php`, which picks an `api/v1/<area>/`
  * handler. Handlers are thin adapters that call the existing implementation; the root entry points
- * (`main.php`, `gamedata.php`, `stt.php`, ...) keep working unchanged and answer the same way.
+ * (`main.php`, `gamedata.php`, ...) and the game endpoint classes keep working unchanged and answer the same way.
  *
  * Served by Apache through the rewrite in `.htaccess`, by `router.php` for the development server, or
  * directly as `/api/index.php/v1/<route>`. Everything here runs in global scope on purpose: the legacy
