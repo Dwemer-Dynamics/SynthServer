@@ -180,6 +180,8 @@ $sectionPages = [
         'cache' => ['template' => 'control-cache.twig', 'menu' => 'control', 'tab' => 'cache', 'no_store' => true],
         'rellogs' => ['template' => 'control-relationship-logs.twig', 'menu' => 'control', 'tab' => 'rellogs', 'no_store' => true],
         'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
+        // P34: Server Logs and Diagnose, from /api/v1/control/server-logs.
+        'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
     ],
 ];
 // TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.

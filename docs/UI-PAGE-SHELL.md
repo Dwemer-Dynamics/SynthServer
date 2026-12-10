@@ -73,6 +73,10 @@ styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
 API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
 still answer, because they hold clean-up actions not ported yet.
 
+P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig`, `assets/server-logs.js`, data
+from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
+default tab; `control_panel.php?tab=srvlogs` answers 302 there and `ui/server_logs.php` stays until R13.
+
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the

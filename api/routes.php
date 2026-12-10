@@ -51,6 +51,9 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
+    'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
+    'control/server-logs/assist' => [['GET', 'HEAD', 'POST'], 'control/server-logs.php'],
     // Home and the Player page (P40): their reads, and the player background save.
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],

@@ -31,6 +31,8 @@ return [
         ['tab' => 'cache', 'to' => '/?section=control&tab=cache'],
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
+        // P34, Server Logs; server_logs.php still answers until R13.
+        ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
     ],
     // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
     // the cutover (R13); only their Configuration hub tabs move.
