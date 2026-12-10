@@ -42,7 +42,7 @@ function synth_relationship_prompt_context($db, string $npcName): string
             if ($key!==$playerKey) $nearby[]=$label;
         }
         // Only the display name is rebound for the shared formatter; request/actor ownership never changes.
-        $hadPlayer=array_key_exists('PLAYER_NAME',$GLOBALS);$previous=\Synth\Bootstrap::config('PLAYER_NAME') ?? null;
+        $hadPlayer=\Synth\Bootstrap::exists('PLAYER_NAME');$previous=\Synth\Bootstrap::config('PLAYER_NAME') ?? null;
         \Synth\Bootstrap::set('PLAYER_NAME', $player['display_name']);
         try {
             return RelationshipManager::buildContextFromRelationships($responder['display_name'],

@@ -281,7 +281,7 @@ function aiProfileGenerate(array $options): array
     $last_ts = $latestPosition["ts"] ?? time();
     \Synth\Bootstrap::set('gameRequest', $gameRequest);
 
-    $dynamicBiography = buildDynamicBiography($GLOBALS);
+    $dynamicBiography = buildDynamicBiography(\Synth\Bootstrap::snapshot());
     $extendedData = $npcMaster->getExtendedData($currentNpcData);
     if (isset($extendedData['middle_term_memory']) && is_array($extendedData['middle_term_memory']) && !empty($extendedData['middle_term_memory'])) {
         $middle_term_memory = end($extendedData['middle_term_memory']);

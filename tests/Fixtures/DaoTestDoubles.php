@@ -719,7 +719,7 @@ final class DaoTestDoubles
 
             public function latestWorldContextRow(): ?array
             {
-                $rows = $GLOBALS['db']->fetchAll("SELECT party, data
+                $rows = \Synth\Bootstrap::db()->fetchAll("SELECT party, data
            FROM core_context_event
           WHERE type='world_context'
             AND COALESCE(party, '') <> ''

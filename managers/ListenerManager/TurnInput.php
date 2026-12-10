@@ -20,7 +20,7 @@ final class TurnInput
         if (!empty(\Synth\Bootstrap::claimedRequest())) {
             require_once $path.'managers/ContextManager/Native/synth_dialogue_policy.php';
             try {
-                synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],$GLOBALS,
+                synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],\Synth\Bootstrap::snapshot(),
                     strval(\Synth\Bootstrap::config('SYNTH_EXECUTION_MODE') ?? 'STANDARD'),
                     $turn->transcript);
             } catch (\SYNTHProtocolCancelled $error) { throw $error; }
