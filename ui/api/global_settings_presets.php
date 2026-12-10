@@ -1,5 +1,18 @@
 <?php
 
+// Global Settings presets (the Slim Settings page). A write also needs the edit API's request header, which no
+// cross-site form can send, on top of this page's session token; host and origin are checked first.
+require_once dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'management_request_guard.php';
+$presetsWrite = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+if (synthManagementRequestRefusal($_SERVER, 'browser', $presetsWrite) !== null
+    || ($presetsWrite && ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api')) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['ok' => false, 'error' => 'Request not allowed.']);
+    exit;
+}
+
 ob_start();
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

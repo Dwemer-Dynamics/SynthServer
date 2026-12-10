@@ -47,7 +47,7 @@ final class EntityEditor
     public const MAX_LIMIT = 500;
 
     /** Query parameters a list accepts; anything else is refused. */
-    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter', 'prefix'];
+    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter', 'prefix', 'exclude'];
 
     /** Longest text a key part may have. */
     private const MAX_KEY_LENGTH = 512;
@@ -130,8 +130,9 @@ final class EntityEditor
 
     /**
      * Lists records: limit (1..500, default 50), offset, order ("column" or "-column"), q (text search across text
-     * columns), filter[column]=value (exact match) and prefix[column]=text (a text column starting with text, any case;
-     * the NPC list's letter filter).
+     * columns), filter[column]=value (exact match), prefix[column]=text (a text column starting with text, any case;
+     * the NPC list's letter filter) and exclude[column][]=value (none of up to 100 values; empty columns stay listed;
+     * the Event Log's hidden types).
      *
      * @param array<string, mixed> $query
      * @return array{items: list<array<string, mixed>>, total: int, limit: int, offset: int}
@@ -141,7 +142,7 @@ final class EntityEditor
         $columns = $this->columns($name);
         foreach (array_keys($query) as $parameter) {
             if (!in_array($parameter, self::LIST_PARAMETERS, true)) {
-                throw EditError::invalid('Lists accept only limit, offset, order, q, filter[column] and prefix[column].', 'unknown_parameter');
+                throw EditError::invalid('Lists accept only limit, offset, order, q, filter[column], prefix[column] and exclude[column].', 'unknown_parameter');
             }
         }
         $limit = $this->readPageNumber($query, 'limit', self::DEFAULT_LIMIT);
@@ -185,6 +186,32 @@ final class EntityEditor
             $where[] = 'LOWER(' . $this->quote($column['column']) . ') LIKE ?';
             $params[] = addcslashes(mb_strtolower(mb_substr($text, 0, 200)), '%_\\') . '%';
             $types[] = 'text';
+        }
+
+        $exclusions = $query['exclude'] ?? [];
+        if (!is_array($exclusions)) {
+            throw EditError::invalid('exclude must be given as exclude[column][]=value.');
+        }
+        foreach ($exclusions as $columnName => $values) {
+            $column = $this->readableColumn($name, (string) $columnName);
+            if ($column['type'] === 'json') {
+                throw EditError::invalid('JSON columns cannot be filtered.', 'unfilterable');
+            }
+            $values = is_string($values) ? [$values] : $values;
+            if (!is_array($values) || $values === [] || count($values) > 100 || !array_is_list($values)) {
+                throw EditError::invalid('exclude takes from 1 to 100 values per column.');
+            }
+            $marks = [];
+            foreach ($values as $text) {
+                if (!is_string($text)) {
+                    throw EditError::invalid('An excluded value must be text.');
+                }
+                $marks[] = '?';
+                $params[] = $this->convertQueryText($column, $text);
+                $types[] = $column['type'];
+            }
+            $quoted = $this->quote($column['column']);
+            $where[] = '(' . $quoted . ' IS NULL OR ' . $quoted . ' NOT IN (' . implode(', ', $marks) . '))';
         }
 
         $search = $query['q'] ?? '';

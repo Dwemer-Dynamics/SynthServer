@@ -5,12 +5,15 @@ declare(strict_types=1);
 /**
  * Serves /api/v1/edit/event-edits: deleting Event Log lines from the Roleplay page, and Undo.
  *
- * - GET  edit/event-edits   {"items": [...]} the newest 20 deletes of the last 30 days (id, created_at, channel,
- *                           event_count, restored_at and up to three of the deleted lines).
+ * - GET  edit/event-edits   {"items": [...], "hidden_types": [...]} the newest 20 deletes of the last 30 days (id,
+ *                           created_at, channel, event_count, restored_at and up to three of the deleted lines) and the
+ *                           event types the Event Log hides.
  * - POST edit/event-edits   one action, as a JSON object with "action":
  *     delete   {"ids": [rowid, ...]} (1 to 200) or {"latest": 5|10|20|50|100}
  *              -> {"removal_id", "deleted", "absent"}; removal_id is null when nothing existed.
  *     undo     {"removal_id": n} -> {"restored", "skipped"}; 404 not_found, 409 already_undone (also when older than 30 days).
+ *     delete_all   {"confirm": "DELETE ALL EVENTS"} -> {"deleted"}; every line, not undoable; 400 without the exact words.
+ *     hidden_types {"types": [type, ...]} (up to 100; [] clears) -> {"hidden_types"}; saved for the Event Log.
  *
  * Gates, all before the runtime boots: the peer must be this machine (no forwarding header), the request must pass the
  * dashboard's host and same-origin checks, and a POST must carry "X-Synth-Request: edit-api", which no cross-site form
@@ -67,7 +70,7 @@ use Synth\Managers\ContextManager\EventLogEdits;
         $edits = new EventLogEdits(PHP_SAPI === 'cli' ? 'cli' : 'web', $remote);
 
         if (!$isWrite) {
-            synthApiSend(200, ['ok' => true, 'items' => $edits->recent()]);
+            synthApiSend(200, ['ok' => true, 'items' => $edits->recent(), 'hidden_types' => $edits->hiddenTypes()]);
             return;
         }
 
@@ -77,6 +80,8 @@ use Synth\Managers\ContextManager\EventLogEdits;
             'delete' => $edits->delete(is_array($body['ids'] ?? null) ? array_values($body['ids']) : [],
                 array_key_exists('latest', $body) ? $int($body['latest']) : null),
             'undo' => $edits->undo($int($body['removal_id'] ?? null)),
+            'delete_all' => $edits->deleteAll(is_string($body['confirm'] ?? null) ? $body['confirm'] : ''),
+            'hidden_types' => $edits->saveHiddenTypes(is_array($body['types'] ?? null) ? array_values($body['types']) : [false]),
             default => throw new EventEditRefused(EventEditRefused::INVALID, 'Unknown action.'),
         };
         synthApiSend(200, ['ok' => true] + $result);

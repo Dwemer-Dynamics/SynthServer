@@ -54,4 +54,10 @@ final class Memory extends AbstractMemory
     {
         return MemoryDao::current()->diaryEntriesForPerson($person);
     }
+
+    /** Deletes every summary memory (the Memories page's Delete all memory summaries) and returns how many went. */
+    public static function deleteAllSummaries(): int
+    {
+        return MemoryDao::current()->deleteAllSummaries();
+    }
 }
