@@ -27,7 +27,7 @@ pending -> completed -> delivered        completed or pending -> cancelled | exp
   admission) is never completed or delivered, even before the maintenance run records it.
 
 `SpeechMessages` is the speech edge: `admit()` runs in `ProfileSpeechDriver::queue()` before the worker launches, and
-`settle()` runs in `service/tts_worker.php` once the job is final (ready completes the message with the status document,
+`settle()` runs in `workers/Speech/tts_worker.php` once the job is final (ready completes the message with the status document,
 failed completes it as failed, cancelled cancels the request's messages).
 
 ## The switch and the legacy path

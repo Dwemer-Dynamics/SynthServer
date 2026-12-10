@@ -196,7 +196,7 @@ final class TurnPeopleScope
                 ]);
                 // Auto Chat's generated player row is a deterministic stage of this owner, inserted or reused once.
                 if ($synthAutoChat && $gameRequest[0] === 'inputtext') synth_autochat_record_history($db, $eventlogInsert);
-                else $db->insert('core_context_event', $eventlogInsert);
+                else (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent($eventlogInsert);
                 \Logger::phaseEnd("eventlog_insert", [
                     "type" => $gameRequest[0] ?? "",
                     "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",

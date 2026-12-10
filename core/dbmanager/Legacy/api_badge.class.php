@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
+require_once dirname(__DIR__, 3) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
 
 // Long-standing entry point for API keys. Keys are global (the shared dwemer store) or SYNTH-only (public.core_api_badge);
 // Synth\Core\DbManager\Dao\ApiBadgeDao presents both. A key's id here is its reference string, "shared:<uuid>" or
@@ -9,7 +9,7 @@ class ApiBadge {
     private $repository;
 
     public function __construct() {
-        $this->repository = new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db());
+        $this->repository = new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db());
     }
 
     /** The canonical reference string in $value, or null when it is empty or not a reference. Use for every id read from a row or request. */

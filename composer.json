@@ -46,8 +46,7 @@
             "Synth\\Lib\\": "lib/"
         },
         "classmap": [
-            "core/dbmanager/Legacy/",
-            "core/dbmanager/repositories/ApiBadgeRepository.php"
+            "core/dbmanager/Legacy/"
         ],
         "exclude-from-classmap": [
             "core/contracts/dialogue.php",
@@ -58,17 +57,11 @@
             "core/dbmanager/SharedApiKeyStore.php",
             "core/dbmanager/SharedSessionDriver.php",
             "core/dbmanager/shared-migrations/",
-            "core/dbmanager/repositories/CharacterRepository.php",
-            "core/dbmanager/repositories/PrivateNarratorRepository.php",
-            "core/dbmanager/repositories/SaveRepository.php",
-            "core/dbmanager/repositories/SettingsRepository.php",
-            "core/dbmanager/repositories/UtteranceRepository.php",
             "core/entities/dialogue.php",
             "drivers/**/Native/",
             "managers/**/Legacy/",
             "managers/**/Native/",
             "managers/Conversation/Rechat/",
-            "managers/WorldKnowledgeManager/Fallout/fallout_catalogue_sql.php",
             "lib/legacy_logger.php",
             "lib/postgresql.class.php",
             "tests/Fixtures/PhpUnitDriver.php",

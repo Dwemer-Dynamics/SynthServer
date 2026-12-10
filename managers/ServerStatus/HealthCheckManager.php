@@ -40,7 +40,7 @@ final class HealthCheckManager
             return [503, $body + ['error' => $failure ?? 'SYNTH cannot connect to PostgreSQL.']];
         }
         try {
-            $body['database'] = (bool)$db->query('SELECT 1');
+            $body['database'] = (bool)(new \Synth\Core\DbManager\Dao\ServerStatusDao($db))->ping();
             $encoding = \synthRuntimeDatabaseEncoding();
             $body['database_encoding_supported'] = \synthRuntimeDatabaseEncodingIsSupported($encoding);
         } catch (\Throwable) {
@@ -81,8 +81,8 @@ final class HealthCheckManager
     {
         $body = ['check' => 'npcs', 'status' => 'error', 'npcs_available' => null];
         try {
-            require_once dirname(__DIR__, 2) . '/core/dbmanager/repositories/CharacterRepository.php';
-            $count = (new \Synth\Core\CharacterRepository($db))->availableCount();
+            require_once dirname(__DIR__, 2) . '/core/dbmanager/dao/CharacterDao.php';
+            $count = (new \Synth\Core\DbManager\Dao\CharacterDao($db))->availableCount();
         } catch (\Throwable) {
             return [503, $body + ['error' => 'SYNTH could not read its characters; see the web server error log.']];
         }

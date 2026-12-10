@@ -56,7 +56,7 @@ body. The development router answers the dashboard to a direct loopback client o
 - `ui/cmd/install-db.php` moved to `bin/install-db.php` (command line only, as before). An installer outside
   this repository that still calls the old path must use the new one.
 - `debug/` stays where it is: `core/dbmanager/SchemaMigrations.php` includes the frozen `debug/db_updates.php`
-  and `service/processors/middleterm/entrypoint.php` runs `debug/util_memory_subsystem.php` on the command line.
+  and `workers/Legacy/processors/middleterm/entrypoint.php` runs `debug/util_memory_subsystem.php` on the command line.
   Neither is reachable from the web now, and both go when their owners move them.
 - The `ui/tests` and `ui/core/tests` pages the dashboard opens stay, each by name. Any other file there is closed.
 

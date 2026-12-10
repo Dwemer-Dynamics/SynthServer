@@ -441,7 +441,7 @@ function synth_spawn_deferred_npc_tts_worker(array $entry): bool
     // Extension closures stay in their originating PHP process, with the same captured settings.
     if (isset($entry['tts_plan']) && empty($entry['tts_plan']['portable'])) return false;
     $root = dirname(__DIR__, 3);
-    $worker = $root . DIRECTORY_SEPARATOR . 'processor' . DIRECTORY_SEPARATOR . 'npc_tts_worker.php';
+    $worker = $root . DIRECTORY_SEPARATOR . 'workers' . DIRECTORY_SEPARATOR . 'Speech' . DIRECTORY_SEPARATOR . 'npc_tts_worker.php';
     if (!is_file($worker)) {
         Logger::warn('[TTS] NPC deferred worker missing' . Logger::formatContext([
             'worker' => $worker,

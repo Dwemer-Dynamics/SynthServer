@@ -5,7 +5,7 @@
  *
  * Uses a small heartbeat/startup pattern for the SYNTH background service:
  * - Probe heartbeat TCP port.
- * - Start daemon via service/start.sh when needed.
+ * - Start daemon via bin/synth-services.sh run (or SYNTH_BACKGROUND_START_SCRIPT) when needed.
  */
 
 require_once dirname(__DIR__, 3).'/lib' . '/../lib/autoload.php';
@@ -33,7 +33,7 @@ function synthBackgroundProcessorStartScriptPath(): string
         $engineRoot = rtrim(dirname(__DIR__, 3), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
     }
 
-    return $engineRoot . 'service' . DIRECTORY_SEPARATOR . 'start.sh';
+    return $engineRoot . 'bin' . DIRECTORY_SEPARATOR . 'synth-services.sh';
 }
 
 function synthBackgroundProcessorStateDirectory(): string
@@ -151,7 +151,9 @@ function synthEnsureBackgroundProcessorRunning(bool $logFailures = true): bool
         }
 
         @touch($attemptPath);
-        $command = 'nohup bash ' . escapeshellarg($startScript) . ' > /dev/null 2>&1 < /dev/null &';
+        // The stock script takes a mode; a configured start wrapper is run as it is.
+        $mode = trim((string)getenv('SYNTH_BACKGROUND_START_SCRIPT')) === '' ? ' run' : '';
+        $command = 'nohup bash ' . escapeshellarg($startScript) . $mode . ' > /dev/null 2>&1 < /dev/null &';
         @shell_exec($command);
 
         // Give the detached service a short bounded window to bind its socket.

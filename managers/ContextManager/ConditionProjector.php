@@ -41,8 +41,8 @@ final class ConditionProjector
         $stored = null;
         if ($db !== null) {
             try {
-                require_once dirname(__DIR__, 2) . '/core/dbmanager/repositories/SettingsRepository.php';
-                $stored = (new \Synth\Core\SettingsRepository($db))->value('CONDITION_CONTEXT_ENABLED');
+                require_once dirname(__DIR__, 2) . '/core/dbmanager/dao/GeneralSettingsDao.php';
+                $stored = (new \Synth\Core\DbManager\Dao\GeneralSettingsDao($db))->value('CONDITION_CONTEXT_ENABLED');
             } catch (\Throwable) { $stored = null; }
         }
         $layers[] = $stored;

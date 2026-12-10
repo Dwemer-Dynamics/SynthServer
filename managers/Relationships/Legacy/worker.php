@@ -16,7 +16,7 @@
  * PID is written to log/relationship_worker.pid for tracking.
  *
  * CLEANUP:
- * The worker is automatically killed when the server stops via the trap in start.sh
+ * The worker is automatically killed when the server stops via the trap in bin/synth-services.sh
  */
 
 // Parse command line arguments

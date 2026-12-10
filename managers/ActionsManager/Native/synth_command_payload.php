@@ -178,8 +178,7 @@ function synthQueueCommandResponse(string $speaker, string $commandName, array $
         return;
     }
 
-    \Synth\Bootstrap::db()->insert(
-        'core_response_log',
+    (new \Synth\Core\DbManager\Dao\ActionOutputDao(\Synth\Bootstrap::db()))->queueResponse(
         [
             'localts' => time(),
             'sent' => 0,

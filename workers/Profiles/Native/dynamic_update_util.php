@@ -1289,9 +1289,8 @@ function getDynamicProfileHistoryData($npcName) {
         $db=\Synth\Bootstrap::db();synth_profile_assert_write_target($db,$npcName);
         $identityId=\Synth\Bootstrap::config('SYNTH_NATIVE_PROFILE_BINDINGS')[$npcName]['actor_identity_id'] ?? null;
         $limit=max(1,min(200,intval(\Synth\Bootstrap::config('CONTEXT_HISTORY_DYNAMIC_PROFILE') ?? \Synth\Bootstrap::config('CONTEXT_HISTORY') ?? 50)));
-        $rows=$db->fetchAll(synth_protocol_history_cte($db,\Synth\Bootstrap::requestEvent()['json'],'',$identityId,$npcName==='The Narrator')
-            ." SELECT history_event_id,type,left(data,4000) AS data FROM native_history
-                ORDER BY history_event_id DESC LIMIT $limit");
+        $rows=(new \Synth\Core\DbManager\Dao\ProfileHistoryDao($db))->recentHistory(
+            synth_protocol_history_cte($db,\Synth\Bootstrap::requestEvent()['json'],'',$identityId,$npcName==='The Narrator'),$limit);
         $history=json_encode(['schema'=>'synth.profile.history.v1','scope'=>$identityId===null ? 'canonical_player' : 'canonical_actor',
             'events'=>array_reverse($rows ?: [])],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if (isset(\Synth\Bootstrap::config('SYNTH_NATIVE_PROFILE_INPUTS')[$npcName])) \Synth\Bootstrap::setPath('SYNTH_NATIVE_PROFILE_INPUTS', [$npcName, 'history'], $history);
@@ -1628,7 +1627,8 @@ function triggerImmediateProfileProcessing(?callable $profileProcessor = null, ?
         'updated' => 0,
     ];
 
-    $lockRows = $db->fetchAll("SELECT pg_try_advisory_lock(hashtext('synth_dynamic_profile_worker')) AS acquired");
+    $session = new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+    $lockRows = $session->tryDynamicProfileLock();
     if (empty($lockRows) || !synthPostgresBoolean($lockRows[0]['acquired'] ?? false)) {
         Logger::debug("triggerImmediateProfileProcessing: Another worker owns the queue lock");
         return $result;
@@ -1722,7 +1722,7 @@ function triggerImmediateProfileProcessing(?callable $profileProcessor = null, ?
     } catch (Throwable $e) {
         Logger::error("triggerImmediateProfileProcessing: Fatal error: " . $e->getMessage());
     } finally {
-        $db->fetchAll("SELECT pg_advisory_unlock(hashtext('synth_dynamic_profile_worker')) AS released");
+        $session->releaseDynamicProfileLock();
     }
 
     return $result;

@@ -125,7 +125,7 @@ function synthSpawnPlayerTtsWorker(string $line, string $cachePath): void
     }
 
     $php = PHP_BINARY;
-    $worker = dirname(__DIR__) . DIRECTORY_SEPARATOR . "processor" . DIRECTORY_SEPARATOR . "player_tts_worker.php";
+    $worker = dirname(__DIR__) . DIRECTORY_SEPARATOR . "workers" . DIRECTORY_SEPARATOR . "Speech" . DIRECTORY_SEPARATOR . "player_tts_worker.php";
     if (!is_file($worker)) {
         @unlink($lockPath);
         return;

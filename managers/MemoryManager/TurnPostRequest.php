@@ -197,8 +197,7 @@ final class TurnPostRequest
                     \Logger::info("[SCENE CLASSIFIER] Disabled, skipping scene genre detection");
                 }
                 if ($topic["generated_tags"] == "relax") {
-                    \Synth\Bootstrap::db()->insert(
-                        'core_director_note',
+                    (new \Synth\Core\DbManager\Dao\EventWriterDao(\Synth\Bootstrap::db()))->recordDirectorNote(
                         [
                             'localts' => time(),
                             'ttl'     => 60,
@@ -210,8 +209,7 @@ final class TurnPostRequest
                     $status = "relax";
 
                 } else if ($topic["generated_tags"] == "romance") {
-                    \Synth\Bootstrap::db()->insert(
-                        'core_director_note',
+                    (new \Synth\Core\DbManager\Dao\EventWriterDao(\Synth\Bootstrap::db()))->recordDirectorNote(
                         [
                             'localts' => time(),
                             'ttl'     => 60,

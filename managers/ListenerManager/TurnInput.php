@@ -90,8 +90,7 @@ final class TurnInput
         if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode","instruction","init"])) {
             // This is just a mark that user has made an input request. We will check later when waiting for LLm response
             // if user has made input after initial request, so we can abort it.
-            $db->insert(
-                'core_context_event',
+            (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
                 array(
                     'ts' => $gameRequest[1],
                     'gamets' => $gameRequest[2],

@@ -1304,7 +1304,7 @@ if (isset($_GET["edit"])) {
 // Preload connector details for left list and editors
 $llmRows = \Synth\Bootstrap::db()->fetchAll("SELECT c.* FROM core_llm_connector c ORDER BY LOWER(COALESCE(NULLIF(c.label,''), c.model)) ASC");
 $ttsRows = \Synth\Bootstrap::db()->fetchAll("SELECT t.* FROM core_tts_connector t ORDER BY t.id ASC");
-$apiBadgeRows = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labels('id');
+$apiBadgeRows = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->labels('id');
 // Key labels come from the shared key store; a connector whose key is missing there shows none.
 $apiBadgeLabels = array_column($apiBadgeRows, 'label', 'id');
 foreach ($llmRows as $i => $r) $llmRows[$i] = \Synth\Core\Contracts\ApiKeyRef::decorateRow($r);

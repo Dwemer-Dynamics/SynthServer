@@ -682,7 +682,7 @@ function DataLastInfoFor($actorBeingCalled, $lastNelements = -2,$includeActorDes
     // Rolemaster notes
 
     $timeCut=time();
-    $rolemasterNotes=\Synth\Bootstrap::db()->fetchAll("SELECT data FROM core_director_note where type='scenenote' and localts+ttl>$timeCut order by localts asc");
+    $rolemasterNotes=(new \Synth\Core\DbManager\Dao\ContextHistoryDao(\Synth\Bootstrap::db()))->liveSceneNotes($timeCut);
     if (is_array($rolemasterNotes) && !empty($rolemasterNotes)) {
         $notes=[];
         foreach ($rolemasterNotes as $note)
