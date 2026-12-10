@@ -46,6 +46,9 @@ their arguments as before; later R07 packages type them.
 | Model call messages, formerly `processor/funcret.php` for follow-ups (R07b) | `DialogueManager\TurnCallBuilder` (returns `$contextData`) |
 | `AVOID_LLM_CALL`, diary request, model call and retry (R07b) | `DialogueManager\TurnModelCall` |
 | Topic, post-reply memory search, scene classifier, formerly `processor/postrequest.php` (R07b) | `MemoryManager\TurnPostRequest` |
+| Fast commands and the MAIN lock (R07b) | `ServerStatus\TurnMainLock` |
+| `delete_event`, formerly in `processor/misc.php` (R07b) | `ListenerManager\TurnEventGates::deleteEvent()` |
+| Narrator profile and voice defaults, formerly `processor/narrator_init.php` (R07b) | `Narrator\TurnNarratorInit` |
 | Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
@@ -54,9 +57,9 @@ their arguments as before; later R07 packages type them.
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
-(`processor/misc.php`, `narrator_init.php`, `worldknowledge.php`, `prompt.includes.php`, `synth_modes.php`, the
+(`processor/worldknowledge.php`, `prompt.includes.php`, `synth_modes.php`, the
 relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue
+or sit between such includes: the request setup, the prompt includes and cue
 injections, the gift, wait, combat identification and reading shortcuts and the World Knowledge gate. They move once
 those included files become classes.
 

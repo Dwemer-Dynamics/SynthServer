@@ -159,4 +159,18 @@ final class TurnEventGates
             logEvent($localGameRequest);
         }
     }
+
+    // delete_event (formerly processor/misc.php): removes the recent chat row with the given text and ends the request.
+    public static function deleteEvent(TurnContext $turn): void
+    {
+        $db = $turn->db;
+        $gameRequest = &$turn->gameRequest;
+
+        if (($gameRequest[0] == "delete_event")) {
+            // Do this ASAP
+            \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->deleteRecentChatContaining((string)$gameRequest[3], time() - 120);
+            // audit_log(__FILE__);
+            terminate();
+        }
+    }
 }

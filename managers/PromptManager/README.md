@@ -29,3 +29,6 @@ request type (funcret follow-up, memory, diary, Narrator welcome, quest comment,
 request), the dialogue target note, then the combat bark limits and the safe stop. It returns the request text.
 `$PROMPTS`, the prompt table that `prompts/` still builds at global scope, is bound by reference. Moved unchanged
 (R07b); `processor/request.php` is deleted.
+
+`TurnPromptBuilder` also holds the prompt XML section helpers and the prompt context options filter that
+`processor/misc.php` defined as global functions (R07b); it was their only caller.

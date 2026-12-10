@@ -315,32 +315,11 @@ require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
 // The player's input: dialogue policy, Auto Chat, input adapters, echo, mode tags, user_input mark (managers/ListenerManager).
 \Synth\Managers\ListenerManager\TurnInput::prepare($turnContext);
 
-$fast_commands = ["updateprofile","updateprofile_narrator","diary","diary_narrator","diary_player","setconf","request","_speech","captured_dialogue",
-    "infoaction","status_msg","delete_event","itemfound","chat","goodnight","waitstart","waitstop",
-    "updateprofiles_batch_async","core_profile_assign","switchrace","combatbark",
-    "region"];
+// Every request type except the fast commands waits for the MAIN lock (managers/ServerStatus).
+\Synth\Managers\ServerStatus\TurnMainLock::acquire($turnContext);
 
-\Synth\Bootstrap::set('all_fast_commands', $fast_commands);
-
-$semaphore_timeout = \Synth\Bootstrap::config("SEMAPHORES_TIMEOUT") ?? 300;
-
-
-// Use logical id "MAIN" so other code can still find \Synth\Bootstrap::config("SEMAPHORES")["MAIN"]
-if (!in_array($gameRequest[0],$fast_commands)) {
-    if (!SemaphoreWait("MAIN", $semaphore_timeout, 1003, null)) {
-        Logger::warn("[main] main semaphore wait failed for {$gameRequest[0]}");
-        terminate();
-    }
-    Logger::info("Audit:Lock acquired by {$gameRequest[0]}");
-}
-
-if (($gameRequest[0]=="playerinfo")||(($gameRequest[0]=="newgame"))) {
-    sleep(1);   // Give time to populate data
-}
-
-// Misc events, some of them can terminate the request
-// delete_event and other fast event-only handlers
-require(__DIR__."/processor/misc.php");
+// delete_event removes a recent chat row and ends the request (managers/ListenerManager).
+\Synth\Managers\ListenerManager\TurnEventGates::deleteEvent($turnContext);
 
 
 // Player rewrite (PLAYER_RESPEECH): a "**" player line is rewritten into $gameRequest[3] (managers/ListenerManager).
@@ -351,11 +330,8 @@ $player_rewrite_speech = \Synth\Managers\ListenerManager\TurnInput::rewritePlaye
 if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')['profile_token'])) {
     synthRuntimeSetActiveProfile(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')['profile_token']);
 }
-require(__DIR__."/processor/narrator_init.php");
+$narrator = \Synth\Managers\Narrator\TurnNarratorInit::init();
 
-// maybeQueueNpcVoiceRefresh function moved to misc.php.
-// If function is called only in one place,and seems has no other uses elsewhere, then there is no point of having a function, write the code in place.
-// Also, we must not declare functions on this file (main.php).
 
 // Profile binding: the event or addressed NPC becomes the active runtime profile (managers/CharacterManager).
 \Synth\Managers\CharacterManager\TurnProfileBinding::bind($turnContext);
