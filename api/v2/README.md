@@ -43,7 +43,7 @@ once and asks `WireRouter` where it goes:
 
 The router owns every v2 event type, and the claim and every state-only family run in managers. The `turn` family's
 dialogue (profile choice, prompt assembly, the model call, actions, rechat, speech and TTS) is still
-`main_synth_pipeline.php` with `functions/` and `processor/{request,comm,postrequest}.php`. It runs on request globals
+`main_synth_pipeline.php` with `functions/` and `processor/{request,postrequest}.php`. It runs on request globals
 throughout, so it moves to managers in later packages (R07 and after), one area at a time, behind
 `TurnAdmission`. R07a moved the self-contained sections (input preparation, profile binding and loading, context
 history, the system prompt, the outcome and the response emit) into manager classes that take a

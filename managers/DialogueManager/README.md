@@ -36,6 +36,7 @@ their arguments as before; later R07 packages type them.
 | Which requests may offer actions (R07b) | `ActionsManager\TurnActionScope` |
 | Party cache and `IS_NPC` (R07b) | `ContextManager\TurnPartyContext` |
 | Rechat pre-management (R07b) | `Conversation\TurnRechatPreparation` (returns the history filter) |
+| Game events that need no model call, formerly `processor/comm.php` (R07b) | `ListenerManager\TurnEvents` (returns `MUST_END`) |
 | Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
@@ -44,7 +45,7 @@ their arguments as before; later R07 packages type them.
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
-(`processor/misc.php`, `narrator_init.php`, `comm.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
+(`processor/misc.php`, `narrator_init.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
 `postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
 or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the request
 override, the people scope and event log row, the gift, wait, combat identification and reading shortcuts, the rechat
