@@ -118,6 +118,35 @@ class ContextEventDao
             FROM public.core_context_event WHERE ".self::ADVENTURE_TYPES.' AND gamets > 0 ORDER BY sort_field ASC');
     }
 
+    /**
+     * The game days holding adventure-log events, oldest first: day (gamets / 10,000,000, the game's day length) and the
+     * number of events that day.
+     *
+     * @return list<array{day: int, events: int}>
+     */
+    public function adventureGameDays(): array
+    {
+        return array_map(static fn (array $row): array => ['day' => (int) $row['day'], 'events' => (int) $row['events']],
+            $this->connection()->fetchAllAssociative('SELECT floor(gamets / 10000000)::bigint AS day, count(*) AS events
+                FROM public.core_context_event WHERE '.self::ADVENTURE_TYPES.' AND gamets > 0 GROUP BY 1 ORDER BY 1'));
+    }
+
+    /** The adventure-log events of one game day, oldest first, at most $limit. @return list<array<string, mixed>> */
+    public function adventureEventsOfGameDay(int $day, int $limit): array
+    {
+        return $this->connection()->fetchAllAssociative('SELECT rowid, type, data, people, location, localts, gamets
+            FROM public.core_context_event WHERE '.self::ADVENTURE_TYPES.' AND gamets >= ? AND gamets < ?
+            ORDER BY gamets ASC, rowid ASC LIMIT '.max(1, $limit), [$day * 10000000, ($day + 1) * 10000000]);
+    }
+
+    /** Every event type with its count, by type (the Event Log's type filter). @return list<array{type: string, total: int}> */
+    public function typeCounts(): array
+    {
+        return array_map(static fn (array $row): array => ['type' => (string) $row['type'], 'total' => (int) $row['total']],
+            $this->connection()->fetchAllAssociative('SELECT type, COUNT(*) AS total FROM public.core_context_event
+                WHERE type IS NOT NULL GROUP BY type ORDER BY type ASC'));
+    }
+
     /** The people column of every event in a game-time window (from exclusive, to inclusive). @return list<array<string, mixed>> */
     public function peopleBetween(int $gametsFrom, int $gametsTo): array
     {

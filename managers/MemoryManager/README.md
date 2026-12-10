@@ -27,3 +27,9 @@ Forgetting is soft. A forgotten row keeps its place: a forgotten native summary 
 after it remain valid, but recall and new middle-term digests leave it out. Legacy recall (`MemoryDao`) skips forgotten
 rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
 and the Memories page (`ui/events-memories.php`), where Forget and Restore replace Delete.
+
+## DiaryBook
+
+The Roleplay page's diary books (P37c): who has diary entries, and one NPC's entries oldest first with Fallout dates
+(`ContextManager\AdventureJournal::dateTimeOf()`). Read-only; a name must match one of an entry's people exactly. Route:
+`roleplay/diaries[?npc=]` (`api/v1/README.md`).
