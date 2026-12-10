@@ -460,7 +460,9 @@ $rpgCommentEventMap = [
     'location_changed' => 'location_changed',
     'quest_updated' => 'quest_updated',
 ];
-$rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
+$rpgCommentEventType = $gameRequest[0] === 'world_reaction'
+    ? (\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change']['kind'] ?? null)
+    : ($rpgCommentEventMap[$gameRequest[0]] ?? null);
 
 if (!empty($rpgCommentEventType)) {
     require_once $path.'managers/ActionsManager/Native/rpg_comment.php';

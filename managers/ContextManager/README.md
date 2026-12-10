@@ -47,8 +47,19 @@ scored (follower +3, last unprompted speaker -2, up to -2 for distance, +0.5 for
 session's triggers that produced a dialogue line (`ProtocolEventDao::unpromptedLinesSince`), so a declined or failed
 request never counts; a `core_config_setting` gap claim stops two concurrent requests both speaking.
 
-The chance roll stays `RPG_COMMENTS_CHANCE` (`prompts.php`). Today the only candidate is the NPC the client asked for;
-offering several candidates, and the events the client does not report yet, need a paired protocol change.
+The chance roll stays `RPG_COMMENTS_CHANCE` (`prompts.php`).
+
+A client with `dialogue.event_comments` (flat, granted by init status `event_comments: true`) offers up to 8 idle NPCs
+as `candidates` on a `player_reaction` or `world_reaction`. `EventCommentSpeaker::pick()` keeps the offered NPCs the
+captured context heard and holds as alive, calm, free and registered, reads each one's own `RPG_COMMENTS` and runs the
+same checks and scoring; nothing is claimed yet. The picked NPC becomes the request's target
+(`synth_protocol_current_context()`), so its profile, prompt and dialogue `speaker` follow, and `admit()` checks it
+again and claims the gap. The history takes the speaker from the recorded dialogue route, not the asked actor.
+
+`WorldEventComment` binds a `world_reaction` to a world event this session stored (`WorldEventHistory`): `downed`,
+`container_exchange`, `item_picked_up` or `furniture_used`, at most 60 seconds old, first claim only, with the Sole
+Survivor alive and out of combat. Its catalog fact is built from the stored event, never from client text. These four
+events are listed in the profile `RPG_COMMENTS` choices; a saved list does not contain them until it is edited.
 
 ## Control event
 

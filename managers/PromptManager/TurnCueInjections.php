@@ -4,8 +4,8 @@ namespace Synth\Managers\PromptManager;
 
 use Synth\Managers\DialogueManager\TurnContext;
 
-// The cues a legacy turn puts into the prompt table (PROMPTS) after TurnPrompts built it: the native player reaction
-// facts, the random narration, the ambient NPC exchange or Narrator bored comment, and the Narrator welcome. Moved
+// The cues a legacy turn puts into the prompt table (PROMPTS) after TurnPrompts built it: the native player and world
+// reaction facts, the random narration, the ambient NPC exchange or Narrator bored comment, and the Narrator welcome. Moved
 // unchanged from main_synth_pipeline.php (R14a); PROMPTS is a reference to its runtime configuration value.
 // No strict_types: the moved code calls legacy functions with the same loosely typed values as before.
 final class TurnCueInjections
@@ -24,6 +24,13 @@ final class TurnCueInjections
             require_once dirname(__DIR__, 2).'/managers/ContextManager/Native/player_reaction.php';
             synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
                 strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
+        }
+
+        // A world reaction's cue is the stored world event's fact (ContextManager\WorldEventComment).
+        if ($gameRequest[0]==='world_reaction' && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'])) {
+            $worldChange=\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'];
+            $PROMPTS['world_reaction']=\Synth\Managers\ContextManager\WorldEventComment::prompt($worldChange,
+                strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''),shouldTriggerRPGComment($worldChange['kind']));
         }
 
         // Inject random narration prompt if this is a narration event
