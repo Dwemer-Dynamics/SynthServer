@@ -2,7 +2,8 @@
   Control Panel > Data & Tools > Image Gallery (/ui/?section=control&tab=gallery, R13d; formerly ui/image_gallery.php): the
   pictures and videos in data/pictures/gallery, newest first, from GET /api/v1/gallery/files. Upload adds one JPEG or PNG
   (at most 20 MB); a picture opens in a viewer with Download, Delete and the Reimagine tools (GPT, Replicate, OpenRouter),
-  which send it to that provider only when pressed and save the answer as a new picture. ui/assets/gallery.js fills it.
+  which send it to that provider only when pressed and save the answer as a new picture. R13e brought back Animate (a short
+  video through OpenRouter and Replicate, also only when pressed and confirmed). ui/assets/gallery.js fills it.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'gallery', class: 'control-view gallery-page', title: 'Image Gallery', note: 'Pictures for NPC portraits and the Reimagine tools, stored on this server.'} %}
@@ -32,6 +33,12 @@
             <button type="button" data-provider="replicate" title="Key labelled replicate">Replicate Reimagine</button>
             <button type="button" data-provider="openrouter" title="Key labelled openrouter">OpenRouter Reimagine</button>
         </div>
+    </details>
+    <details class="gallery-reimagine" data-animate>
+        <summary>Animate (paid provider calls)</summary>
+        <p class="synth-muted">Makes a short video (about 7 seconds) of this picture and saves it in the gallery. OpenRouter writes the directions and Replicate makes the video; each press is billed to both accounts and can take several minutes. Keys labelled openrouter and replicate come from API Keys.</p>
+        <label>Movement (optional)<textarea rows="2" maxlength="1000" data-animate-hint placeholder="For example: she checks her pistol, then looks up slowly."></textarea></label>
+        <div class="synth-toolbar"><button type="button" data-animate-run title="Keys labelled openrouter and replicate">Animate</button></div>
     </details>
     <p class="synth-status" data-viewer-status role="status"></p>
 </dialog>

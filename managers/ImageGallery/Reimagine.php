@@ -159,12 +159,12 @@ final class Reimagine
     }
 
     /**
-     * One POST to a provider; the decoded JSON answer.
+     * One POST to a provider; the decoded JSON answer. Animate uses it too.
      * @param list<string> $headers
      * @param array<string, mixed>|string $body
      * @return array<string, mixed>
      */
-    private static function call(string $url, array $headers, array|string $body): array
+    public static function call(string $url, array $headers, array|string $body): array
     {
         $curl = curl_init($url);
         curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
@@ -180,8 +180,8 @@ final class Reimagine
         return $answer;
     }
 
-    /** Downloads one generated picture (HTTPS only, at most MAX_ANSWER bytes, no redirects). */
-    private static function fetch(string $url): string
+    /** Downloads one generated picture or video (HTTPS only, at most MAX_ANSWER bytes, no redirects). Animate uses it too. */
+    public static function fetch(string $url): string
     {
         $curl = curl_init($url);
         curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => 120,
