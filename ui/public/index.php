@@ -191,8 +191,8 @@ $sectionPages = [
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
     ],
 ];
-// TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
-$studioPage = null;
+// TTS Studio (/tts-studio?tab=, P43): one page for every tab of ui/nav.php's studio row; the studioTab loader picks it.
+$studioPage = ['template' => 'tts-studio.twig', 'menu' => 'settings', 'tab' => 'xtts', 'no_store' => true, 'loader' => 'studioTab'];
 
 // Where a tab with no page above lives today: the ui/nav.php list that holds the section's tabs and the section's
 // legacy home. A known tab opens its own href; anything else (an unknown or retired tab) the home.
@@ -221,6 +221,19 @@ $legacyLocation = static function (string $where, ?string $tab) use ($legacyHome
 // The data a page reads while it renders, by name. Each gets the request and returns the template variables it sets,
 // plus no_store when its result must not be cached. Keep loaders cheap: no backups, scans or external calls.
 $dataLoaders = [
+    // TTS Studio's open tab: ?tab= when it is a tab of ui/nav.php's studio row, else Voice Samples.
+    'studioTab' => static function (ServerRequestInterface $request) use ($navigation): array {
+        $tab = $request->getQueryParams()['tab'] ?? 'samples';
+        $tabs = [];
+        foreach ($navigation['studio'] as $group) {
+            foreach ($group['items'] as $item) {
+                $tabs[$item['key']] = $item;
+            }
+        }
+        $current = is_string($tab) && isset($tabs[$tab]) && !empty($tabs[$tab]['route']) ? $tabs[$tab] : $tabs['samples'];
+
+        return ['vars' => ['studio_tab' => $current['key'], 'studio_item' => $current]];
+    },
     // The running server's build (.version_number.txt), shown under System Health.
     'serverBuild' => static function (): array {
         $file = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.version_number.txt';

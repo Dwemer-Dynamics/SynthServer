@@ -71,6 +71,20 @@ Every preview is one provider call and may be charged, so one preview runs at a 
 403 `csrf`, 404 `unknown_npc`, 411, 413, 415, 422 `tts_not_configured` (no connector, or driver `none`) or
 `no_voice` (a silent-marker voice), 429 `busy`, 502 `provider_failed`, 503 `unavailable`.
 
+## Audition and sample playback (TTS Studio)
+
+`POST /api/v1/voice/preview.php` also takes `{"connector_id": 4, "voice_id": "femaleadult02", "text": "...", "csrf_token": "..."}`
+instead of `npc_id`: TTS Studio's Audition. It speaks that voice ID (resolved to its local sample as in dialogue) through
+that saved TTS connector, with the same guard, token, text rule, one-at-a-time lock, time limit and clean-up as the NPC
+preview, and answers `audio/wav`. Nothing is saved or assigned. Extra failures: 400 `invalid_input` for a bad voice ID,
+404 `unknown_connector`, 422 `tts_not_configured` when the connector has no usable driver, 422 `no_voice` for a silent
+marker.
+
+`POST /api/v1/tts/voice-sample-audio` with `{"voice_id": "...", "csrf_token": "..."}` answers the stored
+`data/voices/<voice_id>.wav` itself (`audio/wav`, `Cache-Control: no-store`), behind the same management guard and token.
+It never follows a link and refuses a file over 8 MiB or without a RIFF/WAVE header (422 `unreadable_sample`); no sample is
+404 `unknown_sample`. No provider is contacted.
+
 ## Reference text
 
 A sample's transcript is kept as `reference_text` (up to 4096 bytes, no control characters) in the sidecar
