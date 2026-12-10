@@ -4,7 +4,7 @@ SERVER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Share the PHP probe's default and existing environment override; never bind Dialectic's port by accident.
 PORT="$(php -r 'require $argv[1]; echo synthBackgroundProcessorPort();' "$SERVER_ROOT/workers/Supervisor/Native/background_processor.php")" || exit 1
 SERVICE_LOG="$SERVER_ROOT/log/service.log"
-FALLBACK_SERVICE_LOG="/tmp/synth_service.log"
+FALLBACK_SERVICE_LOG="${TMPDIR:-/tmp}/synth_service.log"
 LOG_DIR="$(dirname "$SERVICE_LOG")"
 STATE_DIR="$(php -r 'require $argv[1]; echo synthBackgroundProcessorStateDirectory();' "$SERVER_ROOT/workers/Supervisor/Native/background_processor.php")" || exit 1
 mkdir -p "$STATE_DIR" || exit 1
