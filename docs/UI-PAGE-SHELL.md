@@ -39,8 +39,8 @@ The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
   template, the menu and tab it marks, `no_store` and an optional named
   `loader` (`$dataLoaders`). A tab with no page answers 302 to its classic
   page, and an unknown tab to the section's default page. The bare `/ui/` is
-  Home (R13). `/database-manager` sends Control Panel > Database Manager to the
-  DwemerDistro dashboard.
+  Home (R13). `/database-manager` (the old Database Manager link) opens the
+  Database page (P44).
 - **Legacy redirects** (`ui/public/legacy-redirects.php`): one table of old
   URLs that now open a Slim page or a classic page. The Slim side reads it as
   `$legacyRedirect`; a classic `ui/*.php` script still in use calls
@@ -77,6 +77,13 @@ linked from their page headers.
 P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig`, `assets/server-logs.js`, data
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
 default tab; `control_panel.php?tab=srvlogs` answers 302 there, as does the retired `ui/server_logs.php`.
+
+Control Panel > Data & Tools > Database (P44) is `/ui/?section=control&tab=database` (`control-database.twig`,
+`assets/database.js`, `assets/database.css` on top of `control.css`), over `/api/v1/edit/database`
+(`managers/DatabaseBackups/README.md`): backups (make, list, download, delete), restore, a size report with VACUUM
+(ANALYZE), and the game-data reset. Delete, restore and reset ask for a typed confirmation; restore and reset are refused
+while a game session is live and make a safety backup first. It replaces the Database Manager tab (the DwemerDistro
+dashboard's page): `/database-manager` and `control_panel.php?tab=dbmgr` answer 302 there. Playthrough copies stay with the paused legacy snapshots.
 
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
