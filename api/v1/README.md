@@ -19,14 +19,14 @@ unchanged and the client does not call these routes yet.
 | `save/loaded` | POST | `main.php` | `init` |
 | `save/created` | POST | `main.php` | `save_created` |
 | `narrator/checkpoint` | POST | `main.php` | `narrator_command`, `narrator_receipt` |
-| `narrator/transcribe` | POST | `stt.php` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
+| `narrator/transcribe` | POST | `GameEndpoints\Transcription` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
 | `locations/save` | POST | `main.php` | `location_catalog` |
 | `books/read` | POST | `main.php` | `context` with `payload.reading_event` |
-| `npc/add` | POST | `gamedata.php` | `actor_profile` |
+| `npc/add` | POST | `GameEndpoints\GameData` (the former `gamedata.php`) | `actor_profile` |
 | `npc/view` | POST | `CharacterManager\NpcViewRead` (read-only, over the NPC DAOs) | `npc.view.read`; body limit 1 KiB |
-| `plugins/manifest` | POST | `gamedata.php` | `loaded_plugins` |
-| `speech/transcribe` | POST | `stt.php` | multipart, validated by `stt.php` |
-| `vision/describe` | POST | `itt.php` | JSON, validated by `itt.php` |
+| `plugins/manifest` | POST | `GameEndpoints\GameData` | `loaded_plugins` |
+| `speech/transcribe` | POST | `GameEndpoints\Transcription` (the former `stt.php`) | multipart, validated by the endpoint |
+| `vision/describe` | POST | `GameEndpoints\VisualCapture` (the `itt.php` endpoint) | JSON, validated by the endpoint |
 | `messages/<id>` | GET | `tts_status.php` (`cache_key`) | n/a |
 | `tts/studio` | POST | `ui/api/player_tts_preview.php` | none; management guard and dashboard token |
 | `tts/voice-preview` | POST | `voice/preview.php` | none; management guard and dashboard token |
@@ -53,6 +53,25 @@ unchanged and the client does not call these routes yet.
 A known route with another method answers 405 with `Allow`; an unknown route answers 404; a request of another
 route's type answers 422 `route_type_mismatch`. Errors use the legacy `synth.error.response.v1` envelope with
 generic text.
+
+## Game endpoints (`api/v1/GameEndpoints/`)
+
+The game plugin calls fixed root URLs, so those stay as permanent shims of a few lines (R06). Each shim loads the
+autoloader and calls one `Synth\Api\V1\GameEndpoints` class, which holds the endpoint's request checks, status codes,
+headers and bodies exactly as the root script had them; the domain work sits in a manager.
+
+| Root URL | Class | Manager |
+| --- | --- | --- |
+| `diary_status.php` | `DiaryStatus` | MemoryManager (`synth_diary_request_status()`) |
+| `tts_status.php` (and the cache-key form of `messages/<id>`) | `TtsStatus` | `TtsStudio\TtsStatusRead` |
+| `media.php/media/<sha256>` | `Media` | `MessageHandler\MediaObjects` |
+| `processor/npc_tts_play.php` | `NpcTtsPlay` | MessageHandler and TtsStudio (`synth_protocol_bind_trigger_context()`, `synth_tts_generate_for_response()`) |
+| `vsx.php` | `VoiceSample` | `TtsStudio\VoiceSampleImport` |
+| `itt.php` (and `vision/describe`) | `VisualCapture` | `VisualContext\CaptureProcessor` |
+| none: `speech/transcribe` and `narrator/transcribe` only (`stt.php` was deleted) | `Transcription` | `SpeechManager\Transcription` |
+| none: `npc/add` and `plugins/manifest` only (`gamedata.php` was deleted) | `GameData` | `ListenerManager\GameDataRecords` (handlers in `Native/game_data_records.php`) |
+
+Classes ported from a root script without `declare(strict_types=1)` keep coercive typing, so every call behaves as it did.
 
 Serving: the `.htaccess` rewrite sends `/api/v1/*` that is not a real script (for example
 `api/v1/voice/*.php`) to `api/index.php`; `router.php` does the same for the development server; without
