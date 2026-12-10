@@ -145,7 +145,7 @@ function synthVisualContextCompleteOwned(array $request, int $recordId, array $f
 {
     require_once __DIR__ . '/visual_context_request.php';
     $db = \Synth\Bootstrap::db();
-    if (!$db->isTransactionIdle() || $db->execQuery('BEGIN') === false) throw new RuntimeException('Visual completion requires an idle transaction.');
+    if (!$db->isTransactionIdle() || (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->begin() === false) throw new RuntimeException('Visual completion requires an idle transaction.');
     try {
         \Synth\Core\DbManager\Dao\RequestExecutionDao::current($db)->lockSession(strval($request['session_id']));
         \Synth\Core\DbManager\Dao\RuntimeSessionDao::current($db)->lockRow(strval($request['session_id']));
@@ -162,9 +162,9 @@ function synthVisualContextCompleteOwned(array $request, int $recordId, array $f
             && ($fields['response_payload']['ok'] ?? false) === true) {
             synthVisualContextRecordResult($db, $request, $fields);
         }
-        if ($db->execQuery('COMMIT') === false) throw new RuntimeException('Visual context completion commit failed.');
+        if ((new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->commit() === false) throw new RuntimeException('Visual context completion commit failed.');
     } catch (Throwable $error) {
-        $db->execQuery('ROLLBACK');
+        (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->rollback();
         throw $error;
     }
 }

@@ -19,6 +19,12 @@ final class EventWriterDao
         return $this->db->insert('core_context_event', $row);
     }
 
+    /** Writes one native history row keyed by its utterance id once; false when the existing row was reused. */
+    public function recordNativeHistoryOnce(array $row): bool
+    {
+        return $this->db->insertNativeHistoryOnce($row);
+    }
+
     /** Writes one core_director_note row. */
     public function recordDirectorNote(array $row): mixed
     {
