@@ -28,6 +28,12 @@ after it remain valid, but recall and new middle-term digests leave it out. Lega
 rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
 and the Memories page (`/ui/?section=roleplay&tab=memory`), where Forget and Restore replace Delete.
 
+## TurnPostRequest
+
+`TurnPostRequest::run()` runs after a legacy turn's reply was sent, formerly `processor/postrequest.php`: the MiniMe
+topic of what was said, the post-reply memory search, and the scene classifier's genre for the speaker. Output it prints
+is discarded when the reply was already emitted. Moved unchanged (R07b).
+
 ## DiaryBook
 
 The Roleplay page's diary books (P37c): who has diary entries, and one NPC's entries oldest first with Fallout dates

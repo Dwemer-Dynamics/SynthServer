@@ -227,7 +227,7 @@ final class TurnPromptBuilder
             }
         }
 
-        //synthFormatPromptXmlSections moved to misc.php, synthRemovePromptXmlBlock,synthApplyPromptContextOptionsToSystemPrompt moved to misc.php
+        // synthFormatPromptXmlSections, synthRemovePromptXmlBlock and synthApplyPromptContextOptionsToSystemPrompt are below.
 
         $promptInjectionContext = [
             "game_request" => $gameRequest,
@@ -287,7 +287,7 @@ final class TurnPromptBuilder
             'paralinguistic_tags' => $paralinguisticTagsPrompt ?? '',
         ];
 
-        $systemPrompt = synthFormatPromptXmlSections(
+        $systemPrompt = self::synthFormatPromptXmlSections(
             strtr(
                 $systemPromptRaw,
                 [
@@ -298,7 +298,7 @@ final class TurnPromptBuilder
             )
         );
 
-        $systemPrompt = synthApplyPromptContextOptionsToSystemPrompt($systemPrompt);
+        $systemPrompt = self::synthApplyPromptContextOptionsToSystemPrompt($systemPrompt);
         $promptHeadMarkdownEnabled = filter_var(\Synth\Bootstrap::config('PROMPT_HEAD_MARKDOWN_ENABLED') ?? true, FILTER_VALIDATE_BOOLEAN);
         $systemPrompt = synthFormatPromptHeadSection($systemPrompt, $promptHeadMarkdownEnabled);
 
@@ -328,5 +328,99 @@ final class TurnPromptBuilder
         $built->playerIdentity = $playerIdentity;
         $built->targetIdentity = $targetIdentity;
         return $built;
+    }
+
+    // The system prompt's XML sections and prompt context options (formerly processor/misc.php).
+    private static function synthFormatPromptXmlSections($content)
+    {
+        $content = str_replace(["\r\n", "\r"], "\n", (string) $content);
+        $content = preg_replace("/[ \t]+\n/", "\n", $content);
+
+        $lines = explode("\n", $content);
+        $formatted = [];
+        $lineCount = count($lines);
+
+        for ($i = 0; $i < $lineCount; $i++) {
+            $line = rtrim($lines[$i]);
+            $trimmed = trim($line);
+
+            if ($trimmed === '') {
+                if (!empty($formatted) && trim(end($formatted)) !== '') {
+                    $formatted[] = '';
+                }
+                continue;
+            }
+
+            $isBlockOpenTag = preg_match('/^<([A-Za-z0-9_]+)>$/', $trimmed) === 1;
+            $isBlockCloseTag = preg_match('/^<\/([A-Za-z0-9_]+)>$/', $trimmed) === 1;
+
+            if ($isBlockOpenTag && !empty($formatted) && trim(end($formatted)) !== '') {
+                $formatted[] = '';
+            }
+
+            $formatted[] = $line;
+
+            if ($isBlockCloseTag) {
+                $nextNonEmpty = '';
+                for ($j = $i + 1; $j < $lineCount; $j++) {
+                    $candidate = trim(rtrim($lines[$j]));
+                    if ($candidate !== '') {
+                        $nextNonEmpty = $candidate;
+                        break;
+                    }
+                }
+
+                if ($nextNonEmpty !== '' && trim(end($formatted)) !== '') {
+                    $formatted[] = '';
+                }
+            }
+        }
+
+        while (!empty($formatted) && trim($formatted[0]) === '') {
+            array_shift($formatted);
+        }
+        while (!empty($formatted) && trim(end($formatted)) === '') {
+            array_pop($formatted);
+        }
+
+        $content = implode("\n", $formatted);
+        $content = preg_replace("/\n{3,}/", "\n\n", $content);
+
+        return $content . "\n";
+    }
+
+    private static function synthRemovePromptXmlBlock($content, string $tag)
+    {
+        $tagPattern = preg_quote($tag, '/');
+        return preg_replace('/\n*<' . $tagPattern . '>\s*.*?\s*<\/' . $tagPattern . '>\n*/s', "\n", (string) $content);
+    }
+
+    private static function synthApplyPromptContextOptionsToSystemPrompt($content)
+    {
+        if (!function_exists('synthGetPromptContextOptions') || !function_exists('synthGetPromptContextOptionCatalog')) {
+            return self::synthFormatPromptXmlSections($content);
+        }
+
+        $options = synthGetPromptContextOptions();
+        $catalog = synthGetPromptContextOptionCatalog();
+
+        foreach ($catalog as $bucket => $bucketOptions) {
+            $enabledTags = $options[$bucket] ?? array_keys($bucketOptions ?? []);
+            foreach (array_keys($bucketOptions ?? []) as $tag) {
+                if (!in_array($tag, $enabledTags, true)) {
+                    $content = self::synthRemovePromptXmlBlock($content, $tag);
+                }
+            }
+        }
+
+        if (!preg_match('/<character>\s*<\/character>/s', $content)) {
+            $content = preg_replace('/\n{3,}/', "\n\n", $content);
+        }
+
+        if (!preg_match('/<general_instructions>\s*<\/general_instructions>/s', $content)) {
+            $content = preg_replace('/\n{3,}/', "\n\n", $content);
+        }
+
+        return self::synthFormatPromptXmlSections($content);
     }
 }
