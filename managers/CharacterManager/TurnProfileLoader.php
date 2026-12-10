@@ -12,7 +12,7 @@ use Synth\Managers\DialogueManager\TurnContext;
 // No strict_types: the moved code calls legacy functions with the same loosely typed values as before.
 final class TurnProfileLoader
 {
-    // $narrator is the narrator processor/narrator_init.php created; it is kept unless a narrator path replaces it.
+    // $narrator is the narrator Narrator\TurnNarratorInit created; it is kept unless a narrator path replaces it.
     public static function load(TurnContext $turn, $narrator): TurnProfile
     {
         $db = $turn->db;
@@ -396,7 +396,7 @@ final class TurnProfileLoader
                 "npc" => \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA")["npc_name"] ?? "",
                 "voiceid" => \Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA")["voiceid"] ?? "",
             ]);
-            $refreshedNpcData = maybeQueueNpcVoiceRefresh(\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA"), $npcMasterForVoiceRefresh);
+            $refreshedNpcData = self::maybeQueueNpcVoiceRefresh(\Synth\Bootstrap::config("SYNTH_CORE_CURRENT_NPC_DATA"), $npcMasterForVoiceRefresh);
             \Logger::phaseEnd("profile_voice_refresh_check", [
                 "npc" => $refreshedNpcData["npc_name"] ?? "",
                 "voiceid" => $refreshedNpcData["voiceid"] ?? "",
@@ -444,5 +444,48 @@ final class TurnProfileLoader
         $loaded->result = $result ?? null;
         $loaded->isNarratorScopedRequest = $isNarratorScopedRequest ?? null;
         return $loaded;
+    }
+
+    // Queues a voice refresh for an NPC without a voice mapping (formerly processor/misc.php).
+    private static function maybeQueueNpcVoiceRefresh($currentNpcData, $npcMaster)
+    {
+        if (!$currentNpcData || !($npcMaster instanceof \NpcMaster)) {
+            return $currentNpcData;
+        }
+
+        $npcName = trim((string) ($currentNpcData["npc_name"] ?? ""));
+        if ($npcName === "" || strcasecmp($npcName, "The Narrator") === 0) {
+            return $currentNpcData;
+        }
+
+        $voiceId = trim((string) ($currentNpcData["voiceid"] ?? ""));
+        if ($voiceId !== "") {
+            return $currentNpcData;
+        }
+
+        $extended = $npcMaster->getExtendedData($currentNpcData);
+        $lastRequestedAt = intval($extended["voice_refresh_requested_at"] ?? 0);
+        $cooldownSeconds = 300;
+        $now = time();
+
+        if ($lastRequestedAt > 0 && ($now - $lastRequestedAt) < $cooldownSeconds) {
+            return $currentNpcData;
+        }
+
+        $extended["voice_refresh_requested_at"] = $now;
+        $extended["voice_refresh_attempts"] = intval($extended["voice_refresh_attempts"] ?? 0) + 1;
+        $extended["voice_refresh_last_result"] = "awaiting_plugin_profile";
+
+        $currentNpcData = $npcMaster->setExtendedData($currentNpcData, $extended);
+        $npcMaster->updateByArray($currentNpcData);
+
+        $refId = trim((string) ($currentNpcData["refid"] ?? ""));
+        if ($refId !== "" && stripos($refId, "0x") !== 0) {
+            $refId = "0x{$refId}";
+        }
+
+        \Logger::info("[NPC_VOICE] Missing voice mapping for {$npcName} ({$refId}); awaiting the plugin profile refresh");
+
+        return $currentNpcData;
     }
 }
