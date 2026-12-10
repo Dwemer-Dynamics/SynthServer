@@ -68,3 +68,17 @@ those included files become classes.
   `call_llm()` reads.
 - `TurnModelCall::run()` stops on `AVOID_LLM_CALL`, writes a diary request without a reply, then runs `call_llm()` and
   its retry.
+
+(`processor/misc.php`, `narrator_init.php`, `funcret.php`, `worldknowledge.php`,
+`postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
+or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the gift, wait, combat identification and reading shortcuts, the rechat
+action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
+call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.
+
+## ReplyReview
+
+The Roleplay page's AI Responses (P37b). Reads recorded replies (`core_log`) with their rating, and rates them 1 to 5
+stars with a note (`core_reply_rating`, removed with its reply). `explain()` is the page's only provider call: one
+completion through the Summaries connector Diagnose uses, with the recorded prompt (its last 24,000 characters) and reply
+sent as untrusted data, request purpose `reply_explain`. Nothing goes to the game. Routes: `roleplay/responses*` and
+`edit/reply-ratings/{rowid}` (`api/v1/README.md`).

@@ -3,10 +3,15 @@
  * is data-studio-tab:
  *   samples    the Voice Library from POST /voice/samples.php (metadata only), the chosen voice's facts, Play sample
  *              (POST /tts/voice-sample-audio), Audition, and the NPC voice preview (POST /voice/preview.php with npc_id);
- *   <provider> the saved connectors whose driver is data-driver (GET /edit/tts-connector) and Audition through them;
+ *   <provider> the saved connectors whose driver is data-driver (GET /edit/tts-connector) and Audition through them,
+ *              and voice cloning: GET /tts/cloning/<tab> (local samples, cached clones, no provider call) and
+ *              POST /tts/cloning/<tab>/<check|speakers|sync|resync|delete|forget>, one voice per request; the batch
+ *              sends voices one by one (Cartesia 2 s and Inworld 3 s apart) and stops at a rate limit;
  *   fallbacks  each TTS connector's fallback_male and fallback_female metadata, saved with PATCH /edit/tts-connector/{id}.
+ * Both the samples and provider tabs upload samples (multipart POST /tts/voice-samples/upload) into data/voices.
  * Reading the page contacts no provider. Play sample reads the stored file; Audition and Preview are one provider call
- * each (POST /voice/preview.php), only when pressed, one at a time. The voice routes take the session token data-csrf.
+ * each (POST /voice/preview.php), only when pressed, one at a time; cloning calls the provider only from its buttons.
+ * The voice and cloning routes take the session token data-csrf; cloning and upload also send X-Synth-Request: edit-api.
  */
 SynthUi.page('tts-studio', ctx => {
     'use strict';
@@ -100,6 +105,49 @@ SynthUi.page('tts-studio', ctx => {
         return ready;
     };
 
+    // The upload form (the template's copy) in a slot. onStored(voices, send) runs after an upload stored samples; send is
+    // the "then send them" box, shown on a provider tab ('checked' or 'unchecked' at first).
+    const mountUpload = (slot, onStored, sendDefault) => {
+        if (!slot) return;
+        slot.replaceChildren(root.querySelector('[data-upload-template]').content.cloneNode(true));
+        const files = slot.querySelector('[data-upload-files]');
+        const replace = slot.querySelector('[data-upload-replace]');
+        const send = slot.querySelector('[data-upload-send]');
+        const button = slot.querySelector('[data-upload]');
+        const result = slot.querySelector('[data-upload-result]');
+        if (sendDefault) {
+            slot.querySelector('[data-upload-send-label]').hidden = false;
+            send.checked = sendDefault === 'checked';
+        }
+        files.addEventListener('change', () => { button.disabled = !files.files.length; });
+        button.addEventListener('click', async () => {
+            const form = new FormData();
+            form.append('csrf_token', data.csrf);
+            form.append('replace', replace.checked ? '1' : '0');
+            [...files.files].forEach(file => form.append('file[]', file, file.name));
+            button.disabled = true;
+            status(statusLine, 'Uploading…');
+            try {
+                const response = await fetch(url.root('/tts/voice-samples/upload'), {method: 'POST', body: form, cache: 'no-store',
+                    credentials: 'same-origin', signal, headers: {Accept: 'application/json', 'X-Synth-Request': api.EDIT}});
+                const answer = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(typeof answer.error === 'string' ? answer.error : 'The server answered HTTP ' + response.status + '.');
+                const stored = [...(answer.stored || []), ...(answer.replaced || [])];
+                result.replaceChildren(
+                    ...(answer.stored?.length ? [h('li', {text: 'Stored: ' + answer.stored.join(', ')})] : []),
+                    ...(answer.replaced?.length ? [h('li', {text: 'Replaced: ' + answer.replaced.join(', ')})] : []),
+                    ...(answer.errors || []).map(error => h('li', {class: 'is-error', text: error})));
+                status(statusLine, '');
+                files.value = '';
+                if (stored.length) await onStored(stored, sendDefault ? send.checked : false);
+            } catch (error) {
+                if (!quiet(error)) status(statusLine, error.message === 'Failed to fetch' ? 'The server could not be reached.' : error.message, 'error');
+            } finally {
+                button.disabled = !files.files.length;
+            }
+        });
+    };
+
     // ---- Voice Samples
 
     const samplesTab = async () => {
@@ -171,6 +219,7 @@ SynthUi.page('tts-studio', ctx => {
             }
         };
         reload.addEventListener('click', refresh);
+        mountUpload(root.querySelector('[data-upload-slot]'), refresh, null);
 
         // NPC voice preview: the NPC is found through the edit API's npc search (name), then spoken as dialogue would.
         const search = root.querySelector('[data-npc-search]');
@@ -231,6 +280,239 @@ SynthUi.page('tts-studio', ctx => {
         list.removeAttribute('aria-busy');
         try { await loadSamples(); } catch (error) { if (!quiet(error)) samples = []; }
         mountAudition(root.querySelector('[data-audition-slot]'), connectors, null);
+        return cloningSection(connectors);
+    };
+
+    // ---- A provider tab's voice cloning
+
+    const cloningSection = connectors => {
+        const section = root.querySelector('[data-clone]');
+        const cloud = tab === 'cartesia' || tab === 'inworld';
+        const label = data.providerLabel;
+        const pick = section.querySelector('[data-clone-connector]');
+        const languagePick = section.querySelector('[data-clone-language]');
+        const body = section.querySelector('[data-clone-voices]');
+        const stateLine = section.querySelector('[data-clone-state]');
+        const buttons = {check: section.querySelector('[data-clone-check]'), speakers: section.querySelector('[data-clone-speakers]'),
+            batch: section.querySelector('[data-clone-batch]'), all: section.querySelector('[data-clone-all]'),
+            cancel: section.querySelector('[data-clone-cancel]'), clear: section.querySelector('[data-clone-clear]')};
+        const progress = section.querySelector('[data-clone-progress]');
+        const bar = section.querySelector('[data-clone-bar]');
+        const log = section.querySelector('[data-clone-log]');
+        const delay = {cartesia: 2000, inworld: 3000}[tab] || 0;
+        const view = {connectorId: null, language: '', local: [], state: null, speakers: null, remote: null};
+        let busy = false;
+        let stopped = false;
+
+        const route = action => url.root('/tts/cloning/' + tab + (action ? '/' + action : ''));
+        const post = (action, fields = {}) => api.json(route(action), {method: 'POST', purpose: api.EDIT, signal,
+            body: {csrf_token: data.csrf, connector_id: view.connectorId, ...(languagePick ? {language: view.language} : {}), ...fields}});
+        const say = (text, kind) => status(stateLine, text, kind);
+        const setBusy = value => {
+            busy = value;
+            section.querySelectorAll('button').forEach(button => { if (button !== buttons.cancel) button.disabled = value || !view.connectorId; });
+            pick.disabled = value;
+            if (languagePick) languagePick.disabled = value;
+        };
+
+        // Where a voice stands at the provider: true (has it), false (lacks it) or null (not read yet).
+        const speakerOf = voice => view.speakers?.find(item => item.voice === voice) || null;
+        const cloneOf = voice => view.state?.clones?.[voice] || null;
+        const onProvider = voice => (cloud ? (cloneOf(voice) ? true : (view.remote ? view.remote.has(voice) : false))
+            : (view.speakers ? Boolean(speakerOf(voice)?.ready) : null));
+        const missing = () => view.local.filter(voice => onProvider(voice) !== true);
+
+        const render = () => {
+            const voices = [...new Set([...view.local, ...(view.speakers || []).map(item => item.voice),
+                ...Object.keys(view.state?.clones || {})])].sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
+            const local = new Set(view.local);
+            body.replaceChildren(...(voices.length ? voices.map(voice => {
+                const has = onProvider(voice);
+                const speaker = speakerOf(voice);
+                const clone = cloneOf(voice);
+                const where = cloud
+                    ? (clone ? 'Cloned · ' + clone.voice_id + (clone.managed ? ' · made by SYNTH' : '') : (has ? 'In the workspace, not cached' : 'Not cloned'))
+                        + (view.remote && clone ? (view.remote.has(voice) ? ' · in the workspace' : ' · not in the workspace') : '')
+                    : (has === null ? 'Not checked' : speaker ? (speaker.ready ? 'On the server' : speaker.status) : 'Missing');
+                const action = (text, act, title, kind) => {
+                    const button = h('button', {type: 'button', class: 'btn-sm' + (kind ? ' ' + kind : ''), text, title, disabled: busy});
+                    button.addEventListener('click', () => act(button));
+                    return button;
+                };
+                const actions = [];
+                if (has !== false) {
+                    actions.push(action('▶', button => playFrom('/voice/preview.php', {connector_id: view.connectorId, voice_id: voice, text: DEFAULT_LINE},
+                        'Audition: ' + voice + ' through ' + label, button), 'Audition this voice through the connector'));
+                }
+                if (local.has(voice)) {
+                    actions.push(has === true
+                        ? action('Send again', () => run('resync', voice), cloud ? 'Clone again from the local sample and switch to the new ID' : 'Upload the local sample again')
+                        : action(cloud ? 'Clone' : 'Send', () => run('sync', voice), cloud ? 'Clone this voice from the local sample' : 'Upload the local sample'));
+                }
+                if (cloud ? clone?.managed : speaker?.can_delete) {
+                    actions.push(action('Delete', () => {
+                        if (confirm('Delete ' + voice + ' from ' + label + '? The local sample is kept.')) run('delete', voice);
+                    }, 'Remove the provider\'s copy; the local sample stays', 'btn-danger'));
+                }
+                if (clone) actions.push(action('Forget', () => run('forget', voice), 'Drop the saved clone ID; nothing is deleted at ' + label));
+                return h('tr', {}, h('th', {scope: 'row'}, h('code', {text: voice})), h('td', {text: local.has(voice) ? 'Yes' : '-'}),
+                    h('td', {class: has === true ? 'tts-on' : has === false ? 'tts-off' : 'synth-muted', text: where}),
+                    h('td', {}, h('div', {class: 'tts-row-actions'}, ...actions)));
+            }) : [h('tr', {}, h('td', {colspan: 4, class: 'synth-muted', text: 'No voice samples yet. Upload some below.'}))]));
+            buttons.batch.textContent = (cloud ? 'Clone' : 'Send') + ' missing voices'
+                + (view.local.length && (cloud || view.speakers) ? ' (' + missing().length + ')' : '');
+        };
+
+        const load = async () => {
+            const query = new URLSearchParams();
+            if (view.connectorId) query.set('connector', String(view.connectorId));
+            if (view.language) query.set('language', view.language);
+            try {
+                const answer = await api.json(route('') + (query.toString() ? '?' + query : ''), {signal});
+                view.connectorId = answer.connector_id;
+                view.local = answer.local || [];
+                view.state = answer.state;
+                view.speakers = answer.speakers;
+                if (languagePick && answer.state?.language && !view.language) {
+                    view.language = answer.state.language;
+                    if (![...languagePick.options].some(option => option.value === view.language)) languagePick.append(h('option', {value: view.language, text: view.language}));
+                    languagePick.value = view.language;
+                }
+                if (!answer.connector_id) say('No ' + label + ' connector is saved. Add one under TTS first.', 'error');
+                else if (cloud && answer.state && !answer.state.configured) say('This connector has no ' + answer.state.missing.join(' or ') + ' yet. Set it under TTS and API Keys.', 'error');
+                else if (!busy) say(cloud ? '' : 'Endpoint: ' + (answer.state?.endpoint || 'none'));
+            } catch (error) {
+                if (!quiet(error)) say('The voices could not be read: ' + error.message, 'error');
+            }
+            render();
+            setBusy(busy);
+        };
+
+        // One action on one voice (forget without a voice: the whole cache), then the table again.
+        const run = async (action, voice) => {
+            if (busy) return;
+            setBusy(true);
+            say(({delete: 'Deleting ', forget: 'Forgetting '}[action] ?? 'Sending ') + (voice || 'the voice cache') + '…');
+            try {
+                const answer = await post(action, voice ? {voice} : {});
+                if (answer.speakers) view.speakers = answer.speakers;
+                say(answer.message || 'Done.');
+                if (cloud) await load();
+            } catch (error) {
+                if (!quiet(error)) say(error.message, 'error');
+            } finally {
+                setBusy(false);
+                render();
+            }
+        };
+
+        // Sends voices one at a time, Cartesia and Inworld with a pause between them, and stops on Stop or a rate limit.
+        const batch = async (voices, action) => {
+            if (!voices.length) { say('Every local voice is already at ' + label + '.'); return; }
+            if (cloud && !confirm('Clone ' + voices.length + ' voice(s) with ' + label + '? Each clone is a provider call that may be charged.')) return;
+            setBusy(true);
+            stopped = false;
+            buttons.cancel.hidden = false;
+            buttons.cancel.disabled = false;
+            progress.hidden = false;
+            bar.max = voices.length;
+            bar.value = 0;
+            log.replaceChildren();
+            const note = (text, kind) => { log.append(h('li', {class: kind || '', text})); log.scrollTop = log.scrollHeight; };
+            let done = 0;
+            for (const voice of voices) {
+                if (stopped) { note('Stopped.', 'is-warning'); break; }
+                try {
+                    const answer = await post(action, {voice, refresh: false});
+                    done++;
+                    note('✓ ' + voice + (answer.message ? ': ' + answer.message : ''), 'is-ok');
+                } catch (error) {
+                    if (quiet(error)) return;
+                    note('✗ ' + voice + ': ' + error.message, 'is-error');
+                    if (error.code === 'rate_limited') { note('Stopped at the rate limit. Wait a few minutes, then send the rest.', 'is-warning'); break; }
+                }
+                bar.value += 1;
+                say('Sent ' + done + ' of ' + voices.length + '…');
+                if (delay && !stopped) await new Promise(resolve => setTimeout(resolve, delay));
+            }
+            buttons.cancel.hidden = true;
+            say('Sent ' + done + ' of ' + voices.length + ' voice(s).');
+            try {
+                if (!cloud) view.speakers = (await post('speakers')).speakers;
+            } catch (error) {
+                if (!quiet(error)) say('The speaker list could not be read again: ' + error.message, 'error');
+            }
+            setBusy(false);
+            if (cloud) await load(); else render();
+        };
+
+        buttons.check.addEventListener('click', async () => {
+            setBusy(true);
+            say('Checking ' + label + '…');
+            try {
+                const answer = await post('check');
+                if (answer.remote) view.remote = new Set(answer.remote);
+                if (languagePick && answer.libraries?.length) {
+                    languagePick.replaceChildren(...answer.libraries.map(library => h('option', {value: library.id,
+                        text: library.label + ' (' + library.id + ')' + (library.active ? ' · active' : '')})));
+                    if (!answer.libraries.some(library => library.id === view.language)) languagePick.prepend(h('option', {value: view.language, text: view.language}));
+                    languagePick.value = view.language;
+                }
+                say((answer.connected === false ? 'Not connected. ' : answer.connected ? 'Connected. ' : '') + (answer.mode ? 'Mode: ' + answer.mode + '. ' : '')
+                    + (answer.detail || ''), answer.connected === false ? 'error' : undefined);
+            } catch (error) {
+                if (!quiet(error)) say(error.message, 'error');
+            } finally {
+                setBusy(false);
+                render();
+            }
+        });
+        buttons.speakers?.addEventListener('click', async () => {
+            setBusy(true);
+            say('Reading the speaker list…');
+            try {
+                view.speakers = (await post('speakers')).speakers;
+                say(view.speakers.length + ' voice(s) on ' + label + '.');
+            } catch (error) {
+                if (!quiet(error)) say(error.message, 'error');
+            } finally {
+                setBusy(false);
+                render();
+            }
+        });
+        buttons.batch.addEventListener('click', async () => {
+            if (!cloud && !view.speakers) {
+                setBusy(true);
+                try {
+                    view.speakers = (await post('speakers')).speakers;
+                } catch (error) {
+                    if (!quiet(error)) say(error.message, 'error');
+                    setBusy(false);
+                    return;
+                }
+                setBusy(false);
+            }
+            batch(missing(), 'sync');
+        });
+        buttons.all?.addEventListener('click', () => {
+            if (confirm('Upload all ' + view.local.length + ' local sample(s) to ' + label + ' again?')) batch(view.local, 'resync');
+        });
+        buttons.cancel.addEventListener('click', () => { stopped = true; buttons.cancel.disabled = true; });
+        buttons.clear?.addEventListener('click', () => {
+            if (confirm('Forget every saved ' + label + ' clone ID? Nothing is deleted at ' + label + '; voices are found or cloned again when used.')) run('forget', null);
+        });
+        pick.replaceChildren(...(connectors.length ? connectors.map(connector => h('option', {value: String(connector.id), text: connectorName(connector)}))
+            : [h('option', {value: '', text: 'No ' + label + ' connector'})]));
+        pick.addEventListener('change', () => { view.connectorId = Number(pick.value) || null; view.speakers = null; view.remote = null; load(); });
+        languagePick?.addEventListener('change', () => { view.language = languagePick.value; view.speakers = null; load(); });
+
+        mountUpload(root.querySelector('[data-upload-slot]'), async (stored, send) => {
+            await load();
+            if (send && view.connectorId) await batch(stored, 'sync');
+        }, cloud ? 'unchecked' : 'checked');
+
+        load().then(() => { if (view.connectorId) pick.value = String(view.connectorId); });
+        return guard(() => busy);
     };
 
     // ---- Fallback Voices
@@ -294,7 +576,7 @@ SynthUi.page('tts-studio', ctx => {
     (async () => {
         if (tab === 'samples') await samplesTab();
         else if (tab === 'fallbacks') unguard = await fallbacksTab();
-        else if (data.driver) await providerTab();
+        else if (data.driver) unguard = await providerTab();
     })();
 
     return () => {

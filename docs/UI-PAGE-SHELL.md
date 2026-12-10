@@ -137,18 +137,51 @@ Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/set
 Settings > AI & Voice > TTS Studio followed (P43): `/ui/tts-studio?tab=samples|xtts|chatterbox|pockettts|higgs|omnivoice|cartesia|inworld|fallbacks`
 (`tts-studio.twig`, `assets/tts-studio.js`, `assets/tts-studio.css`), with its own tab row (`ui/nav.php` `studio`; the
 `studioTab` loader picks the tab). Voice Samples lists `data/voices` (`POST /api/v1/voice/samples.php`), plays a stored sample
-(`POST /api/v1/tts/voice-sample-audio`), auditions a voice through a chosen connector and previews an NPC's saved voice
-(`POST /api/v1/voice/preview.php`); only those buttons reach a provider. A provider tab lists that driver's saved connectors
-and auditions through them; its uploads, sync, re-sync, delete, speaker list and batch stay on `ui/xtts_clone.php?tab=<key>`,
-linked from the tab. Higgs TTS 3 has no SYNTH driver, so its tab only says so. Fallback Voices edits each TTS connector's
+(`POST /api/v1/tts/voice-sample-audio`), auditions a voice through a chosen connector, previews an NPC's saved voice
+(`POST /api/v1/voice/preview.php`) and uploads `.wav` samples or a `.zip` of them (`POST /api/v1/tts/voice-samples/upload`,
+replacing a sample only when asked). A provider tab lists that driver's saved connectors and auditions through them, and
+(P43b) clones voices with one of them: `GET /api/v1/tts/cloning/<tab>` lists the local samples against the cached clones
+without calling the provider, and `POST /api/v1/tts/cloning/<tab>/check|speakers|sync|resync|delete|forget` act on one
+voice per request (edit API write gate and the session token). The batch of missing voices runs one request per voice,
+Cartesia and Inworld with a pause, and stops at a rate limit. Only those buttons reach a provider. Higgs TTS 3 has no
+SYNTH driver, so its tab only says so. Fallback Voices edits each TTS connector's
 `fallback_male` and `fallback_female` metadata through the edit API. `core/config_hub.php?tab=xtts` and
-`xtts_clone.php?tab=samples` answer 302 there. Pronunciations is `/ui/tts-studio/pronunciations` (`pronunciations.twig`,
+every `xtts_clone.php?tab=` URL answers 302 to its Studio tab (the classic page is only a redirect since P43b). Pronunciations is `/ui/tts-studio/pronunciations` (`pronunciations.twig`,
 `assets/pronunciations.js`): the rules over `/api/v1/tts/pronunciations` (edit API write gate), with ▶ buttons that speak a
 spelling through the Audition route; `xtts_clone.php?tab=pronunciations` answers 302 there.
 
 Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
 `ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import
 and export.
+
+The Roleplay pages followed (P37), styled by `assets/roleplay.css` (and `assets/control.css` for the list pages), with
+the Event Log's two views (`components/roleplay-views.twig`) under the header:
+
+- `?section=roleplay&tab=eventlog` (`roleplay-events.twig`, `assets/roleplay-events.js`): `core_context_event` from the
+  read-only edit API (`/api/v1/edit/context-event`, newest first) with the type list from `/api/v1/roleplay/event-types`.
+  Delete chosen lines or the newest 5 to 100 through `/api/v1/edit/event-edits`; a bar offers Undo after each delete, and
+  Recently deleted lists the deletes of the last 30 days.
+- `?section=roleplay&tab=adventure` (`roleplay-adventure.twig`, `assets/roleplay-adventure.js`): one chapter per game day
+  from `/api/v1/roleplay/adventure`, picked from a calendar of the Fallout dates that hold story events.
+
+- `?section=roleplay&tab=responselog` (`roleplay-responses.twig`, `assets/roleplay-responses.js`): recorded replies
+  (`core_log`) from `/api/v1/roleplay/responses`. Review shows one reply with its prompt; a 1 to 5 star rating and a note
+  are saved through `/api/v1/edit/reply-ratings/{rowid}` (`core_reply_rating`); Explain asks the Summaries connector about
+  the reply, only when pressed. Ratings shows the counts per score and the average per service.
+- `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
+  read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
+  `/api/v1/edit/memory-edits`.
+- `?section=roleplay&tab=diaries[&npc=Name]` (`roleplay-diaries.twig`, `assets/roleplay-diaries.js`): a shelf of every NPC
+  with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`). Read-only; it marks the
+  Diaries menu. `ui/diaries.php` (the archive, its filters and the automatic diary consent) stays, linked from the header.
+- `?section=roleplay&tab=pipvision` (`roleplay-pipvision.twig`, `assets/roleplay-pipvision.js`): the PipVision captures
+  (`/api/v1/roleplay/pipvision`), filtered to the kept looks (locked), used or unused ones; a capture's flags and legacy
+  description change, or it is deleted, through `/api/v1/edit/pipvision/{id}`.
+
+`events-memories.php` with no tab or `?tab=eventlog|adventure|responselog|memory|diaries|pipvision`, `adventurelog.php`,
+`ai-response.php` (both except their `?export=` downloads), `diary_book.php` and `pipvision_gallery.php`
+answer 302 there; a legacy redirect rule with `no_tab` matches only a request without `?tab=`. The other Roleplay tabs
+stay on `events-memories.php` until their port.
 
 ## Page shell: `ui/assets/page-shell.css`
 

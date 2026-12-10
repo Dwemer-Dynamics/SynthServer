@@ -33,3 +33,9 @@ and the Memories page (`ui/events-memories.php`), where Forget and Restore repla
 `TurnPostRequest::run()` runs after a legacy turn's reply was sent, formerly `processor/postrequest.php`: the MiniMe
 topic of what was said, the post-reply memory search, and the scene classifier's genre for the speaker. Output it prints
 is discarded when the reply was already emitted. Moved unchanged (R07b).
+
+## DiaryBook
+
+The Roleplay page's diary books (P37c): who has diary entries, and one NPC's entries oldest first with Fallout dates
+(`ContextManager\AdventureJournal::dateTimeOf()`). Read-only; a name must match one of an entry's people exactly. Route:
+`roleplay/diaries[?npc=]` (`api/v1/README.md`).
