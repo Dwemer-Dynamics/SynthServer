@@ -5,6 +5,7 @@ namespace Synth\Api\V2;
 use Synth\Managers\ActionsManager\SocialTaskEvents;
 use Synth\Managers\ContextManager\ControlEvent;
 use Synth\Managers\Diary\DiaryRequestEvent;
+use Synth\Managers\ListenerManager\TurnAdmission;
 use Synth\Managers\SessionManager\SessionEvents;
 
 // The family dispatch for v2 events without a native route (WireRouter::family). main_synth_pipeline.php calls it once
@@ -12,7 +13,8 @@ use Synth\Managers\SessionManager\SessionEvents;
 // turn returns to the legacy dialogue pipeline.
 final class PipelineRouter
 {
-    public static function admit($db, array $event, array &$gameRequest): void
+    // Returns the admitted turn's [transcript, inventory prompt text, Auto Chat selected]; every other family exits.
+    public static function admit($db, array $event, array &$gameRequest): array
     {
         $claim = synth_protocol_claim_request($db, $event);
         if (($claim['status'] ?? '') === 'replay') {
@@ -36,5 +38,7 @@ final class PipelineRouter
         // them natively. Unmarked typed text keeps the existing action-capable turn unchanged.
         if ($family === 'control') { ControlEvent::acknowledge($db, $event); exit; }
         if ($family === 'diary') { DiaryRequestEvent::admit($db); exit; }
+        if ($family === 'turn') return TurnAdmission::admit($db, $event, $gameRequest);
+        return [null, '', false];
     }
 }
