@@ -170,12 +170,13 @@ function synth_middleterm_dispatch($db, ?callable $generate=null): ?int
     $jobId=\Synth\Core\DbManager\Dao\WorkerJobDao::current($db)->nextDueMiddleterm();
     try {
         if ($jobId===null) {
-            if ($db->execQuery('BEGIN')===false) throw new RuntimeException('Unable to begin narrative discovery.');
+            $session=new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+            if (!$session->begin()) throw new RuntimeException('Unable to begin narrative discovery.');
             try {
-                if ($db->execQuery("SET LOCAL statement_timeout='2s'")===false) throw new RuntimeException('Unable to bound narrative discovery.');
+                if (!$session->limitStatementTime()) throw new RuntimeException('Unable to bound narrative discovery.');
                 $origin=synth_middleterm_dao(static fn()=>\Synth\Core\DbManager\Dao\WorkerJobDao::current($db)->discoverMiddletermOwner(),'Unable to discover narrative owner.');
-                if ($db->execQuery('COMMIT')===false) throw new RuntimeException('Unable to reserve narrative discovery.');
-            } finally {if (!$db->isTransactionIdle()) $db->execQuery('ROLLBACK');}
+                if (!$session->commit()) throw new RuntimeException('Unable to reserve narrative discovery.');
+            } finally {$session->rollbackOpen();}
             if (!$origin) return null;
             $jobId=synth_worker_with_origin($db,$origin,static fn()=>synth_middleterm_enqueue($db),'middleterm');
         }
