@@ -42,3 +42,11 @@ settings globals each row installs. It also refuses a request model slot the pro
 refresh, stops an empty player line and sets the final active profile. It returns a `TurnProfile` with the NPC,
 profile and connector rows and the legacy objects the rest of the pipeline still reads; the pipeline copies them back
 into its globals. Moved unchanged from `main_synth_pipeline.php` (R07a).
+
+## TurnRuntimePreparation
+
+`TurnRuntimePreparation::prepare()` settles the profile after `comm.php` and rechat pre-management: the default NPC
+profile when input arrived without a connector, the funcret follow-up's actor, and the Narrator's profile, connector
+and welcome prompt for a welcome or quest comment. It then ends a turn that needs no model (`MUST_END`,
+`INJECTION_LOG`) and records the previous speaker of a `continue`. Moved unchanged from `main_synth_pipeline.php`
+(R07b); the welcome and quest comment loaders, which differed only in their log tag, are one method.
