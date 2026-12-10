@@ -208,7 +208,7 @@ routers and pinned wire responses are in `tests/Fixtures/`. R04 (2026-12-09, own
 - Keys and secrets: `Core/SharedApiKeysTest`, `Editor/ConnectorReadinessTest`, `Lib/SynthLoggerTest`,
   `Drivers/LlmRequestLogTest`.
 - Fast area tests: `ActionsManager/ActionRegistryTest`, `DecisionManager/ChoiceQuestionTest`,
-  `DecisionManager/TypedChoiceTest`, `GameRpc/*`, `ListenerManager/ListenerRouterTest`,
+  `DecisionManager/TypedChoiceTest`, `ContextManager/EventCommentSpeakerTest`, `GameRpc/*`, `ListenerManager/ListenerRouterTest`,
   `Narrator/NarratorObjectRefusalTest`, `ReferenceResolver/PluginManifestTest`,
   `ServerLogs/ServerLogsTest`, `WorldManager/WorldManagerTest`.
 
