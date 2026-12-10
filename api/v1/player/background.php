@@ -7,6 +7,9 @@
  * and bio_known_by_all, diary_enabled, auto_diary_enabled, auto_diary_wait_enabled (booleans). They are stored as
  * the legacy Player page stores them (true/false for bio_known_by_all, 1/0 for the diary switches), all in one
  * statement. The player name is the game's and is not writable here.
+ * R13c added the player voice (strings, '' inherits): tts_connector_id (a connector id), tts_voice_override (at most 128
+ * characters), and the ElevenLabs overrides tts_elevenlabs_model_id (64), _speed, _stability, _similarity_boost, _style
+ * (numbers from 0 to 4), _use_speaker_boost ('true' or 'false') and _v3_audio_tags (2000).
  *
  * Gates: the edit API's write gate (LocalAccess, the management guard with origin evidence, and
  * "X-Synth-Request: edit-api"). Answers carry a fixed message; a failure logs only the exception class.
@@ -58,12 +61,27 @@ if (!isset($route, $method)) {
     $texts = ['appearance', 'bio', 'speech_style'];
     $flags = ['bio_known_by_all' => ['true', 'false'], 'diary_enabled' => ['1', '0'], 'auto_diary_enabled' => ['1', '0'],
         'auto_diary_wait_enabled' => ['1', '0']];
+    $number = static fn (string $value): bool => is_numeric($value) && (float) $value >= 0 && (float) $value <= 4;
+    $voice = [
+        'tts_connector_id' => static fn (string $value): bool => preg_match('/\A[1-9][0-9]{0,9}\z/', $value) === 1,
+        'tts_voice_override' => static fn (string $value): bool => mb_strlen($value) <= 128,
+        'tts_elevenlabs_model_id' => static fn (string $value): bool => preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/', $value) === 1,
+        'tts_elevenlabs_speed' => $number,
+        'tts_elevenlabs_stability' => $number,
+        'tts_elevenlabs_similarity_boost' => $number,
+        'tts_elevenlabs_style' => $number,
+        'tts_elevenlabs_use_speaker_boost' => static fn (string $value): bool => in_array($value, ['true', 'false'], true),
+        'tts_elevenlabs_v3_audio_tags' => static fn (string $value): bool => mb_strlen($value) <= 2000,
+    ];
     $values = [];
     foreach ($body as $name => $value) {
         if (in_array($name, $texts, true) && is_string($value) && preg_match('//u', $value) === 1 && mb_strlen($value) <= 20000) {
             $values[$name] = $value;
         } elseif (isset($flags[$name]) && is_bool($value)) {
             $values[$name] = $flags[$name][$value ? 0 : 1];
+        } elseif (isset($voice[$name]) && is_string($value) && preg_match('//u', $value) === 1
+            && ($value === '' || $voice[$name]($value))) {
+            $values[$name] = trim($value);
         } else {
             synthApiRefuse(400, 'Unknown or invalid player field: ' . (is_string($name) ? $name : '?'), 'bad_field');
             return;

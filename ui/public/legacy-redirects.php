@@ -169,6 +169,8 @@ return [
     'description_upload.php' => [['to' => '/configuration?tab=items', 'drop' => ['tab', 'embed', 'letter', 'search', 'action']]],
     'worldknowledge_upload.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'letter', 'search', 'cat', 'action', 'message', 'error']]],
     'worldknowledge_reset.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'message', 'error']]],
+    // R13c: the classic Player page; voice, AI Generate and the game's report are on the Player page.
+    'core/player_management.php' => [['to' => '/configuration?tab=player']],
     // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
     'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
     'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],

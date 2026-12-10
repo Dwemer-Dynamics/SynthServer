@@ -68,6 +68,8 @@ $synthApiRoutes = [
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
+    // The Player page's AI Generate of the speech style (R13c): one LLM call, only when pressed.
+    'player/speech-style' => [['POST'], 'player/speech-style.php'],
     // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
     'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
     // The Roleplay pages' reads (P37): Event Log types, the Adventure journal, diary books and the PipVision gallery.
