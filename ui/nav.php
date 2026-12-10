@@ -42,7 +42,7 @@ $navigation['hub'] = [
     ['key' => 'ai-voice', 'label' => 'AI & Voice', 'items' => [
         ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/configuration?tab=llm', 'page' => 'core/llm_connectors.php', 'route' => true],
         ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/configuration?tab=ttscfg', 'page' => 'core/tts_connectors.php', 'route' => true],
-        ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/core/config_hub.php?tab=xtts', 'page' => 'xtts_clone.php'],
+        ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/tts-studio', 'page' => 'xtts_clone.php', 'route' => true],
         ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/configuration?tab=sttcfg', 'page' => 'stt_connectors.php', 'route' => true],
         ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/configuration?tab=pipvision', 'page' => 'itt_connectors.php', 'route' => true],
         ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'page' => 'core/api_badge.php', 'route' => true],
@@ -57,6 +57,24 @@ $navigation['hub'] = [
         ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'page' => 'prompts_manager.php', 'route' => true],
         ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
         ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
+    ]],
+];
+
+// TTS Studio's own tab row (/tts-studio?tab=, P43), in chevo's order: the server's voice samples, the cloning providers,
+// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs keep their upload and sync
+// actions on the classic studio page (ui/xtts_clone.php?tab=<key>) until they are ported.
+$navigation['studio'] = [
+    ['key' => 'studio', 'label' => 'TTS Studio', 'items' => [
+        ['key' => 'samples', 'icon' => '🎙️', 'label' => 'Voice Samples', 'href' => '/tts-studio?tab=samples', 'route' => true],
+        ['key' => 'xtts', 'icon' => '🔊', 'label' => 'XTTS', 'href' => '/tts-studio?tab=xtts', 'driver' => 'xtts-fastapi', 'route' => true],
+        ['key' => 'chatterbox', 'icon' => '🔊', 'label' => 'Chatterbox', 'href' => '/tts-studio?tab=chatterbox', 'driver' => 'chatterbox', 'route' => true],
+        ['key' => 'pockettts', 'icon' => '🔊', 'label' => 'PocketTTS', 'href' => '/tts-studio?tab=pockettts', 'driver' => 'pockettts', 'route' => true],
+        ['key' => 'higgs', 'icon' => '🔊', 'label' => 'Higgs TTS 3', 'href' => '/tts-studio?tab=higgs', 'route' => true],
+        ['key' => 'omnivoice', 'icon' => '🔊', 'label' => 'OmniVoice', 'href' => '/tts-studio?tab=omnivoice', 'driver' => 'omnivoice', 'route' => true],
+        ['key' => 'cartesia', 'icon' => '☁️', 'label' => 'Cartesia', 'href' => '/tts-studio?tab=cartesia', 'driver' => 'cartesia', 'route' => true],
+        ['key' => 'inworld', 'icon' => '☁️', 'label' => 'Inworld', 'href' => '/tts-studio?tab=inworld', 'driver' => 'inworld', 'route' => true],
+        ['key' => 'fallbacks', 'icon' => '🧭', 'label' => 'Fallback Voices', 'href' => '/tts-studio?tab=fallbacks', 'route' => true],
+        ['key' => 'pronunciations', 'icon' => '🗣️', 'label' => 'Pronunciations', 'href' => '/tts-studio/pronunciations', 'route' => true],
     ]],
 ];
 
