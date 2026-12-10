@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Entry point of the version one API (`/api/v1/<route>`), the chevo-shaped surface beside the legacy root
  * scripts. It resolves the route and method, then includes `routes.php`, which picks an `api/v1/<area>/`
  * handler. Handlers are thin adapters that call the existing implementation; the root entry points
- * (`main.php`, `gamedata.php`, `stt.php`, ...) keep working unchanged and answer the same way.
+ * (`main.php`, ...) and the game endpoint classes keep working unchanged and answer the same way.
  *
  * Served by Apache through the rewrite in `.htaccess`, by `router.php` for the development server, or
  * directly as `/api/index.php/v1/<route>`. Everything here runs in global scope on purpose: the legacy
@@ -53,6 +53,14 @@ unset($synthApiPath, $synthApiMatch);
 // routes also read through Synth\Lib\RequestBody, which never pulls more than the limit from the connection.
 require_once dirname(__DIR__) . '/lib/autoload.php';
 require_once dirname(__DIR__) . '/lib/RequestBody.php';
+
+// The MCP endpoint answers before the extension hooks below, so no extension filter reads an agent's calls or the data
+// they return, and no extension can answer in its place (managers/McpAdapter/README.md).
+if ($route === 'mcp') {
+    require __DIR__ . '/v1/mcp.php';
+    return;
+}
+
 $synthApiBodyLimits = [
     'speech/transcribe' => 16777216 + 65536, // a 16 MiB recording plus multipart framing
     'narrator/transcribe' => 16777216 + 65536, // the private narrator's recording, bounded like speech/transcribe

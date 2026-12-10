@@ -80,3 +80,9 @@ Both functions are pure; `read()` and `forActor()` do the reads through the syst
 
 - `core_action_metadata` (chevo's shape) exists but nothing reads or writes it: action policy is code-owned.
 - There are no unfulfilled-intent rows: an action the model only promised in text gets no receipt.
+
+## Social task events
+
+`SocialTaskEvents::handle()` answers the v2 `social_task_request` and `social_task_progress` events (capability
+`social.tasks.v1`) over the task functions in `Native/synth_social_tasks.php`: a task acknowledgement, the arrival
+exchange, or `social_task_rejected` with a `social_*` code. api/v2 `PipelineRouter` calls it.

@@ -46,8 +46,9 @@ final class LegacyEntry
     }
 
     /**
-     * Same check for `gamedata.php` records. A body `gamedata.php` would refuse itself (not POST, not JSON,
-     * not valid JSON, no type) is left for it to answer; only a well-formed record of another type is refused.
+     * Same check for game data records (`GameEndpoints\GameData`, the former `gamedata.php`). A body that endpoint
+     * would refuse itself (not POST, not JSON, not valid JSON, no type) is left for it to answer; only a well-formed
+     * record of another type is refused.
      *
      * @param list<string> $types
      */

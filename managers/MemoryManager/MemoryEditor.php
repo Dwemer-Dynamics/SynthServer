@@ -31,11 +31,11 @@ final class MemoryEditor
 
     /**
      * @param object $db The runtime database handle (\Synth\Bootstrap::db()); every call runs in its withManagementTransaction().
-     * @param string $channel 'web' or 'cli', recorded with each change.
+     * @param string $channel 'web', 'cli' or 'mcp' (the MCP adapter), recorded with each change.
      */
     public function __construct(private readonly object $db, private readonly string $channel = 'web', private readonly ?string $remoteAddr = null)
     {
-        if (!in_array($channel, ['web', 'cli'], true)) {
+        if (!in_array($channel, ['web', 'cli', 'mcp'], true)) {
             throw new \InvalidArgumentException('Unknown edit channel.');
         }
     }

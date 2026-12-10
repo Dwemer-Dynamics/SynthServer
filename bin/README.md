@@ -11,3 +11,6 @@ with `SYNTH_LEGACY_MANAGER=1` for one release (see [workers/README.md](../worker
 `notify-server.php` runs the wake-up and game-RPC channel (`managers/Notification/README.md`). `service/start.sh` keeps it
 running (`SYNTH_NOTIFY_SERVER=0` turns that off), `tools/notify-server-wsl.sh` restarts it after a WSL deploy, and
 `notify-server.php --check` exits 0 when it answers.
+
+`mcp-access.php` reads or sets the MCP adapter's access mode (`status|off|read-only|read-write`); it runs only as root
+(see [docs/MCP-ADAPTER.md](../docs/MCP-ADAPTER.md)).
