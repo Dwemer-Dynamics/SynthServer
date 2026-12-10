@@ -25,6 +25,21 @@
 .roleplay-view .roleplay-recent-head > :last-child { margin-left: auto; }
 .roleplay-view .roleplay-recent-preview { margin: var(--synth-space-3) 0 0; padding-left: 1.2rem; font-size: .85rem; overflow-wrap: anywhere; }
 
+/* AI Responses and Memories */
+.roleplay-view .roleplay-sub { margin: var(--synth-space-5) 0 var(--synth-space-2); font-size: .95rem; color: var(--synth-accent); }
+.roleplay-view .roleplay-score { color: var(--synth-accent); letter-spacing: 1px; white-space: nowrap; }
+.roleplay-view .roleplay-prompt { margin-top: var(--synth-space-4); }
+.roleplay-view .roleplay-rating fieldset, .roleplay-view .roleplay-explain { display: grid; gap: var(--synth-space-3); margin: var(--synth-space-5) 0 0; padding: var(--synth-space-4); border: 1px solid var(--synth-border-soft); border-radius: var(--synth-radius-sm); }
+.roleplay-view .roleplay-rating legend { padding: 0 var(--synth-space-2); color: var(--synth-text-muted); font-size: .85rem; }
+.roleplay-view .roleplay-stars { display: flex; gap: var(--synth-space-1); }
+.roleplay-view .roleplay-stars label { display: inline-flex; margin: 0; cursor: pointer; font-size: 1.4rem; line-height: 1; color: var(--synth-text-muted); }
+.roleplay-view .roleplay-stars input { position: absolute; opacity: 0; }
+.roleplay-view .roleplay-stars label:has(~ label input:checked), .roleplay-view .roleplay-stars label:has(input:checked) { color: var(--synth-accent); }
+.roleplay-view .roleplay-stars input:focus-visible + span { outline: 2px solid var(--synth-accent); outline-offset: 2px; }
+.roleplay-view .roleplay-answer { padding: var(--synth-space-4); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--synth-surface-2); border-left: 3px solid var(--synth-accent); border-radius: var(--synth-radius-sm); }
+.roleplay-view .roleplay-forgotten td { opacity: .6; }
+.roleplay-view dialog label { display: grid; gap: var(--synth-space-1); margin: 0 0 var(--synth-space-3); }
+
 /* Adventure: the calendar beside the open chapter; stacked on narrow screens. */
 .roleplay-view .adventure-layout { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--synth-space-6); align-items: start; }
 .roleplay-view .adventure-calendar { display: grid; gap: var(--synth-space-5); max-height: 75vh; overflow-y: auto; padding-right: var(--synth-space-2); }

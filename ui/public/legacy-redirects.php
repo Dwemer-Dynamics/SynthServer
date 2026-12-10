@@ -66,6 +66,13 @@ return [
         ['no_tab' => true, 'to' => '/?section=roleplay&tab=eventlog'],
         ['tab' => 'eventlog', 'to' => '/?section=roleplay&tab=eventlog'],
         ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure'],
+        ['tab' => 'responselog', 'to' => '/?section=roleplay&tab=responselog'],
+        ['tab' => 'memory', 'to' => '/?section=roleplay&tab=memory'],
+    ],
+    // P37b: AI Responses. ai-response.php keeps its ?export= download and Clean log (POST) until R13; its own paging
+    // arguments do not travel.
+    'ai-response.php' => [
+        ['to' => '/?section=roleplay&tab=responselog', 'drop' => ['tab', 'embed', 'page', 'limit', 'offset']],
     ],
     // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
     // old script (adventurelog.php skips the redirect for them) until R13.
