@@ -70,9 +70,10 @@ Control Panel views on the same pattern: Request Logs, Response Queue, Cost
 Breakdown, Audio & Image Cache, Relationship Logs and World Knowledge Audit
 (`?section=control&tab=requests|responses|audit|cache|rellogs|worldknowledgeaudit`,
 styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
-API). R13 retired the read-only classic scripts; `ui/request_logs.php` (Clear
-log) and `ui/relationship_logs.php` (clean-up of old evaluation requests) stay,
-linked from their page headers.
+API). R13 retired the read-only classic scripts; R13d moved Clear audit log (Request
+Logs) and Clean up requests (Relationship Logs) into the page headers
+(`managers/ServerLogs/RequestAuditCleanup`, `POST /api/v1/control/request-audit/*`)
+and deleted `ui/request_logs.php` and `ui/relationship_logs.php`.
 
 P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig`, `assets/server-logs.js`, data
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
@@ -108,8 +109,8 @@ that tool's session token). Every one of them reaches a provider only when press
 `.synth-test-modal` (`app.css`).
 
 Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
-no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
-footer). It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
+no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` answers 302 to it since R13d (its Fallout stats,
+audience control and word cloud were not ported). It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
 default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
 `assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there.
 R13c added the player voice (TTS connector, voice ID, ElevenLabs overrides, saved with the background; Preview over
@@ -249,8 +250,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 
 | Classic page | Kept for | Linked from |
 | --- | --- | --- |
-| `home.php` | Fallout stats, audience control, word cloud | Home footer |
-| `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 
 R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
 

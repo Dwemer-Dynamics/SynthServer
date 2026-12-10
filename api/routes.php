@@ -60,6 +60,9 @@ $synthApiRoutes = [
     'control/response-queue' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Request Logs' and Relationship Logs' clean-up of the request audit (R13d).
+    'control/request-audit/clear' => [['POST'], 'control/request-audit.php'],
+    'control/request-audit/clear-relationship' => [['POST'], 'control/request-audit.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
     // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
     'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
