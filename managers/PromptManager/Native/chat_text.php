@@ -619,7 +619,7 @@ function shouldStripPlayerInputAsterisks() {
 }
 
 function shouldStripNpcOutputAsterisks() {
-    if (array_key_exists('strip_emotes_from_output', $GLOBALS)) {
+    if (\Synth\Bootstrap::exists('strip_emotes_from_output')) {
         return (bool)\Synth\Bootstrap::config('strip_emotes_from_output');
     }
 

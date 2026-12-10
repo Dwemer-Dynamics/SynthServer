@@ -245,7 +245,7 @@ function returnLines($lines,$writeOutput=true,$modelResponse=false)
                 // Save the current NPC voice settings
                 $savedVoiceSettings = saveCurrentVoiceSettings();
                 $savedSYNTHName = \Synth\Bootstrap::config("SYNTH_NAME");
-                $hadSpeechRole = array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS);
+                $hadSpeechRole = \Synth\Bootstrap::exists('SYNTH_SPEECH_ROLE');
                 $savedSpeechRole = \Synth\Bootstrap::config('SYNTH_SPEECH_ROLE') ?? null;
 
                 Logger::info("[INLINE_NARRATION] Saved NPC name: " . $savedSYNTHName);
@@ -1319,7 +1319,7 @@ function offerMemory($gameRequest)
             && trim((string)($resFinal[0]['summary'] ?? '')) !== '';
         if (!$hasPrimaryCandidate && isMinimeT5Enabled()) {
             \Synth\Bootstrap::set('MEMORY_STRICT_FALLBACK_ATTEMPTED', true);
-            $hadBypassSetting = array_key_exists('PATCH_BYPASS_MINIME_EXTRACT', $GLOBALS);
+            $hadBypassSetting = \Synth\Bootstrap::exists('PATCH_BYPASS_MINIME_EXTRACT');
             $previousBypassSetting = \Synth\Bootstrap::config('PATCH_BYPASS_MINIME_EXTRACT') ?? null;
             try {
                 \Synth\Bootstrap::set('PATCH_BYPASS_MINIME_EXTRACT', true);

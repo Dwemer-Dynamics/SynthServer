@@ -441,7 +441,7 @@ function generatePlayerDiary($gameRequest, $eventType)
     $originalGameRequest = \Synth\Bootstrap::gameRequest() ?? null;
     \Synth\Bootstrap::set('gameRequest', [0 => "diary_player", 1 => time(), 2 => $gameRequest[2], 3 => "Diary for " . $playerName]);
 
-    $hadForce = array_key_exists('FORCE_MAX_TOKENS', $GLOBALS);
+    $hadForce = \Synth\Bootstrap::exists('FORCE_MAX_TOKENS');
     $prevForce = $hadForce ? \Synth\Bootstrap::config('FORCE_MAX_TOKENS') : null;
     if ($hadForce) {
         \Synth\Bootstrap::forget('FORCE_MAX_TOKENS');
@@ -1157,7 +1157,7 @@ function generateFollowerDiary($followerName, $gameRequest, $eventType) {
     // Build standard system prompt like main.php does
         
     // Use centralized function from data_functions.php
-    $dynamicBiography = buildDynamicBiography($GLOBALS);
+    $dynamicBiography = buildDynamicBiography(\Synth\Bootstrap::snapshot());
         
     $head[] = array('role' => 'system', 'content' =>  
     strtr(\Synth\Bootstrap::config("PROMPT_HEAD") . "\n\n#Character details\n".\Synth\Bootstrap::config("SYNTH_PERS") . $dynamicBiography . "\n\n#General Instructions\n". \Synth\Bootstrap::config("COMMAND_PROMPT"),
@@ -1229,7 +1229,7 @@ function generateFollowerDiary($followerName, $gameRequest, $eventType) {
     }
 
     // Temporarily disable any global FORCE_MAX_TOKENS to avoid accidental clamping
-    $hadForce = array_key_exists('FORCE_MAX_TOKENS', $GLOBALS);
+    $hadForce = \Synth\Bootstrap::exists('FORCE_MAX_TOKENS');
     $prevForce = $hadForce ? \Synth\Bootstrap::config('FORCE_MAX_TOKENS') : null;
     if ($hadForce) { \Synth\Bootstrap::forget('FORCE_MAX_TOKENS'); }
 

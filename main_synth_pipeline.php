@@ -131,9 +131,8 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
 }
 
 
-if (!isset($FUNCTIONS_ARE_ENABLED)) {
-    $FUNCTIONS_ARE_ENABLED=false;
-}
+// Defaults to off unless the CLI branch above enabled it.
+\Synth\Bootstrap::coalescePath('FUNCTIONS_ARE_ENABLED', [], false);
 
 if (!function_exists('synthSummarizePlayerConsumedPayload')) {
 function synthSummarizePlayerConsumedPayload(string $rawPayload): string
