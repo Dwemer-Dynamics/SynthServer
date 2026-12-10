@@ -100,6 +100,13 @@ if (preg_match('#^library/[a-z]+/[a-z.-]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [str_ends_with($route, '.csv') ? ['GET'] : ['POST'], 'library/files.php'];
 }
 
+// The SYNTH NPCs page's admin routes (R13c): gallery pictures, bulk actions and an NPC's picture; the handler checks the rest.
+if ($route === 'npcs/pictures') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'npc/admin.php'];
+} elseif (preg_match('#^npcs/(?:bulk/[a-z-]+|[0-9]+/picture)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'npc/admin.php'];
+}
+
 if (preg_match('#^narrator/private/[^/]+/retire$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['POST'], 'narrator/private.php'];
 }

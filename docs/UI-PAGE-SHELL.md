@@ -135,8 +135,11 @@ overrides, stored in `extended_data.PRIVATE_THOUGHTS_ENABLED`, the `dynamic_prof
 until the Background Life work), History (the newest save snapshots, read only) and Info.
 `GET /api/v1/edit/npc/{id}/settings` (`api/v1/editing/npc-settings.php`, read only, the edit API's read guard) says what
 Inherit means for each override and which playthrough the NPC's relationships belong to. The hub tab answers 302 there;
-`ui/core/npc_master.php` stays reachable, linked from the page, for bulk actions, import and export, pictures, history
-restore, AI generation and the diary and memory switches. Context Selections are not ported: SYNTH has no
+`ui/core/npc_master.php` stays reachable, linked from the page, for AI generation, the evolution report and the template
+reset. R13c added Import NPC (a classic export file), Bulk actions (Unlock all, Delete every unlocked NPC, Switch profile;
+`POST /api/v1/npcs/bulk/{action}` with the typed word), and in the editor Export, Import into this NPC, Picture (a gallery
+picture, `GET /api/v1/npcs/pictures`, `POST /api/v1/npcs/{id}/picture`) and Restore on a History snapshot
+(`managers/CharacterManager/NpcAdmin`; import, export and restore go through the edit API). Context Selections are not ported: SYNTH has no
 per-NPC prompt section store yet.
 
 Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/settings.css`:
@@ -226,7 +229,7 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | Classic page | Kept for | Linked from |
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
-| `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
+| `core/npc_master.php` (+ `core/npc_report.php`) | AI generation, the evolution report, the template reset (R13c moved the rest) | SYNTH NPCs header |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |

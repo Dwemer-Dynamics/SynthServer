@@ -11,8 +11,10 @@
  * - Private thoughts (P11): extended_data.PRIVATE_THOUGHTS_ENABLED (true, false or absent for Inherit);
  * - Dynamic profile: the dynamic_profile column (1, 0 or null) and metadata.DYNAMIC_PROFILE_FIELDS (absent: the profile's);
  * GET /edit/npc/{id}/settings explains what Inherit means for each. Authored relationships (P12) use the playthrough routes
- * of docs/AUTHORED-RELATIONSHIPS.md with the NPC's actor identity as the source. Background Life waits for P28; history
- * restore, bulk actions, import and export, pictures and AI generation stay on the classic page (ui/core/npc_master.php).
+ * of docs/AUTHORED-RELATIONSHIPS.md with the NPC's actor identity as the source. Background Life waits for P28.
+ * R13c: Export writes the classic export file from the record; Import (new or into the open NPC) and Restore of a History
+ * snapshot save through the edit API like Save; the bulk actions and Picture post to /api/v1/npcs/… with the session token.
+ * AI generation, the evolution report and the template reset stay on the classic page (ui/core/npc_master.php).
  */
 SynthUi.page('npcs', ctx => {
     'use strict';
@@ -378,8 +380,193 @@ SynthUi.page('npcs', ctx => {
             h('details', {}, h('summary', {text: 'Metadata'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.metadata ?? null, null, 2)})),
             h('details', {}, h('summary', {text: 'Extended data'}), h('pre', {class: 'npcs-json', text: JSON.stringify(record.extended_data ?? null, null, 2)})),
             h('p', {}, h('a', {href: url.ui('/core/npc_master.php'), text: 'Open the classic NPC page'}),
-                h('span', {class: 'synth-muted', text: ' for bulk actions, import and export, pictures, AI generation, diary and memory switches.'})));
+                h('span', {class: 'synth-muted', text: ' for AI generation, the evolution report and the template reset.'})));
     };
+
+    // ---- R13c: export, import, history restore, pictures and the bulk actions ----
+
+    const csrf = root.dataset.csrf || '';
+    const HISTORY_MARKER = '_synth_history_source';
+    const COPIED = ['npc_favorite', 'lock_profile', 'prompt_head', 'npc_static_bio', 'worldknowledge_tags', 'emote_moods', 'personality',
+        'occupation', 'appearance', 'skills', 'speechstyle', 'goals', 'voiceid', 'gender', 'race', 'dynamic_profile', 'base', 'core', 'tags'];
+    const asObject = value => {
+        if (value && typeof value === 'object' && !Array.isArray(value)) return {...value};
+        try { const parsed = JSON.parse(String(value ?? '')); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; }
+    };
+    const withoutMarker = value => { const data = asObject(value); delete data[HISTORY_MARKER]; return data; };
+    const post = (path, body) => api.json(url.root('/npcs' + path), {method: 'POST', purpose: api.EDIT, body: {...body, csrf_token: csrf}, signal});
+    const download = (name, text) => {
+        const link = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'application/json'})), download: name});
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
+    // The classic export file (export_version 1.0): the copied columns plus metadata and extended_data as objects.
+    $('[data-editor-export]').addEventListener('click', () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before exporting it.', 'error'); return; }
+        const record = editor.record;
+        const data = {export_version: '1.0', export_date: new Date().toISOString(), npc_name: record.npc_name ?? ''};
+        COPIED.forEach(column => { data[column] = record[column] ?? (column === 'dynamic_profile' ? null : ''); });
+        data.npc_favorite = record.npc_favorite ? 1 : 0;
+        data.lock_profile = record.lock_profile ? 1 : 0;
+        data.metadata = Object.keys(asObject(record.metadata)).length ? asObject(record.metadata) : null;
+        data.extended_data = Object.keys(withoutMarker(record.extended_data)).length ? withoutMarker(record.extended_data) : null;
+        download(String(record.npc_name || 'npc').toLowerCase().replace(/[^a-z0-9_-]+/g, '_') + '_export.json', JSON.stringify(data, null, 4));
+    });
+
+    // An export file as edit API columns. A relationships seed (a JSON object) goes to extended_data.relationships.
+    const importBody = file => {
+        const body = {};
+        COPIED.filter(column => column in file).forEach(column => { body[column] = file[column]; });
+        if (file.metadata && typeof file.metadata === 'object') body.metadata = file.metadata;
+        const extended = file.extended_data && typeof file.extended_data === 'object' ? withoutMarker(file.extended_data) : null;
+        const seed = typeof file.relationships === 'string' ? asObject(file.relationships) : (file.relationships && typeof file.relationships === 'object' ? file.relationships : null);
+        if (extended || (seed && Object.keys(seed).length)) body.extended_data = {...(extended ?? {}), ...(seed && Object.keys(seed).length ? {relationships: seed} : {})};
+        return body;
+    };
+    const readFile = async input => {
+        const chosen = input.files[0];
+        input.value = '';
+        if (!chosen) return null;
+        if (chosen.size > 1048576) throw new Error('The file is larger than 1 MiB.');
+        const parsed = JSON.parse(await chosen.text());
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('The file is not an NPC export.');
+        return parsed;
+    };
+    root.querySelector('[data-npc-import]')?.addEventListener('change', async event => {
+        try {
+            const file = await readFile(event.target);
+            if (!file) return;
+            const name = window.prompt('Name of the new NPC:', String(file.npc_name ?? '').trim());
+            if (name === null || !name.trim()) return;
+            const answer = await api.json(url.edit('/npc'), {method: 'POST', body: {...importBody(file), npc_name: name.trim()}, purpose: api.EDIT, signal});
+            toast(name.trim() + ' imported.');
+            await loadList();
+            openEditor((answer.item ?? answer).id);
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(failure(error, 'The NPC could not be imported.'), {kind: 'error'});
+        }
+    });
+    $('[data-editor-import]').addEventListener('change', async event => {
+        if (!editor || editor.id === null) { event.target.value = ''; status(editorLine, 'Save the NPC before importing into it.', 'error'); return; }
+        try {
+            const file = await readFile(event.target);
+            if (!file) return;
+            if (!window.confirm('Replace this NPC\'s biography with the file? Its name stays.')) return;
+            const body = importBody(file);
+            // Legacy expertise joins the background once; skills stay clear (the classic import's rule).
+            if (typeof body.skills === 'string' && body.skills.trim()) {
+                const background = String(body.npc_static_bio ?? editor.record.npc_static_bio ?? '').trim();
+                const expertise = body.skills.trim();
+                body.npc_static_bio = background.includes(expertise) ? background : (background ? background + '\n\n' : '') + 'Expertise: ' + expertise;
+                body.skills = '';
+            }
+            await api.json(url.edit('/npc/' + editor.id), {method: 'PATCH', body, purpose: api.EDIT, signal});
+            toast('Biography imported.');
+            const id = editor.id;
+            editor = null;
+            dialog.close();
+            await loadList();
+            openEditor(id);
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(editorLine, failure(error, 'The file could not be imported.'), 'error');
+        }
+    });
+
+    // Restore: copies one snapshot's columns back over the NPC (refused while the NPC is locked, as before).
+    const restoreButton = item => {
+        const button = h('button', {type: 'button', class: 'btn-sm', text: 'Restore this snapshot'});
+        button.addEventListener('click', async () => {
+            if (!editor || editor.id === null) return;
+            if (editor.record.lock_profile) { status(editorLine, 'Unlock the NPC before restoring a snapshot.', 'error'); return; }
+            if (!window.confirm('Copy this snapshot back over the NPC?')) return;
+            const body = {};
+            ['npc_name', 'profile_id', 'gender', 'race', 'voiceid', 'refid', 'core', 'base', 'npc_static_bio', 'personality', 'relationships',
+                'occupation', 'appearance', 'skills', 'speechstyle', 'goals', 'worldknowledge_tags', 'emote_moods', 'prompt_head', 'tags']
+                .filter(column => column in item).forEach(column => { body[column] = item[column] ?? ''; });
+            body.dynamic_profile = item.dynamic_profile ? 1 : 0;
+            if ('metadata' in item) body.metadata = item.metadata;
+            if ('extended_data' in item) body.extended_data = withoutMarker(item.extended_data);
+            button.disabled = true;
+            try {
+                await api.json(url.edit('/npc/' + editor.id), {method: 'PATCH', body, purpose: api.EDIT, signal});
+                toast('Snapshot restored.');
+                const id = editor.id;
+                editor = null;
+                dialog.close();
+                await loadList();
+                openEditor(id);
+            } catch (error) {
+                button.disabled = false;
+                if (error?.name !== 'AbortError') status(editorLine, failure(error, 'The snapshot could not be restored.'), 'error');
+            }
+        });
+        return button;
+    };
+
+    // Picture: one of the image gallery's pictures becomes the NPC's portrait.
+    const pictures = $('[data-pictures]');
+    $('[data-pictures-close]').addEventListener('click', () => pictures.close());
+    $('[data-editor-picture]').addEventListener('click', async () => {
+        if (!editor || editor.id === null) { status(editorLine, 'Save the NPC before choosing its picture.', 'error'); return; }
+        const id = editor.id;
+        const grid = $('[data-pictures-grid]');
+        const pictureLine = $('[data-pictures-status]');
+        grid.replaceChildren();
+        status(pictureLine, 'Loading the gallery…');
+        pictures.showModal();
+        try {
+            const data = await api.json(url.root('/npcs/pictures'), {signal});
+            const base = (root.dataset.uiBase || '').replace(/\/ui\/?$/, '');
+            status(pictureLine, data.pictures.length ? '' : 'The image gallery is empty. Add pictures in the image gallery first.');
+            grid.replaceChildren(...data.pictures.map(picture => {
+                const button = h('button', {type: 'button', class: 'npcs-picture', title: picture.name},
+                    h('img', {src: base + '/data/pictures/gallery/' + picture.path.split('/').map(encodeURIComponent).join('/'), alt: picture.name, loading: 'lazy'}));
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try {
+                        await post('/' + id + '/picture', {source: picture.path});
+                        pictures.close();
+                        toast('Picture set.');
+                        loadList();
+                    } catch (error) {
+                        button.disabled = false;
+                        if (error?.name !== 'AbortError') status(pictureLine, failure(error, 'The picture could not be set.'), 'error');
+                    }
+                });
+                return button;
+            }));
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(pictureLine, failure(error, 'The gallery could not be read.'), 'error');
+        }
+    });
+
+    // Bulk actions: each asks for its typed word, which the server checks again.
+    const bulkLine = $('[data-bulk-status]');
+    const bulk = async (action, word, question, body = {}) => {
+        const typed = window.prompt(question + '\n\nType ' + word + ' to continue.');
+        if (typed === null) return;
+        if (typed.trim() !== word) { status(bulkLine, 'Nothing changed: the word did not match.', 'error'); return; }
+        try {
+            const answer = await post('/bulk/' + action, {...body, confirm: word});
+            status(bulkLine, action === 'unlock' ? `Unlocked ${answer.unlocked} NPCs.` : action === 'delete' ? `Deleted ${answer.deleted} NPCs.`
+                : `Moved ${answer.updated} of ${answer.matched} NPCs` + (answer.skipped_locked ? ` (${answer.skipped_locked} locked ones skipped).` : '.'));
+            loadList();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(bulkLine, failure(error, 'The bulk action failed.'), 'error');
+        }
+    };
+    $('[data-bulk-unlock]').addEventListener('click', () => bulk('unlock', 'Unlock', 'Unlock every locked NPC? Save loads may then pull their history back.'));
+    $('[data-bulk-delete]').addEventListener('click', () => bulk('delete', 'Delete', 'Delete every unlocked NPC? This cannot be undone; locked NPCs stay.'));
+    $('[data-bulk-switch]').addEventListener('click', () => {
+        const source = Number($('[data-bulk-source]').value);
+        const target = Number($('[data-bulk-target]').value);
+        if (!source || !target || source === target) { status(bulkLine, 'Choose two different profiles.', 'error'); return; }
+        bulk('switch-profile', 'Switch', `Move the NPCs on ${profileName(source)} to ${profileName(target)}?`,
+            {source_profile_id: source, target_profile_id: target, include_locked: $('[data-bulk-locked]').checked});
+    });
 
     const loadHistory = async () => {
         if (!editor || editor.id === null || editor.historyLoaded) {
@@ -395,12 +582,13 @@ SynthUi.page('npcs', ctx => {
             if (!editor || editor.id !== id) return;
             const items = Array.isArray(data.items) ? data.items : [];
             box.replaceChildren(h('p', {class: 'synth-muted', text: items.length
-                    ? 'The newest ' + items.length + ' of ' + data.total + ' snapshots, taken when the game saves. Restore stays on the classic page.'
+                    ? 'The newest ' + items.length + ' of ' + data.total + ' snapshots, taken when the game saves. Restore copies one back over the NPC.'
                     : 'No snapshots yet. SYNTH takes one when the game saves.'}),
                 ...items.map(item => h('details', {class: 'npcs-history'},
                     h('summary', {}, h('strong', {text: when(item.created)}), h('span', {class: 'synth-muted', text: ' · ' + profileName(item.profile_id) + (item.gamets_last_updated ? ' · game time ' + item.gamets_last_updated : '')})),
                     h('dl', {class: 'npcs-info'}, ['core', 'personality', 'occupation', 'skills', 'speechstyle', 'goals'].filter(name => item[name])
-                        .map(name => [h('dt', {text: name}), h('dd', {text: String(item[name])})])))));
+                        .map(name => [h('dt', {text: name}), h('dd', {text: String(item[name])})])),
+                    restoreButton(item))));
         } catch (error) {
             if (error?.name === 'AbortError' || !editor || editor.id !== id) return;
             editor.historyLoaded = false;
@@ -688,6 +876,9 @@ SynthUi.page('npcs', ctx => {
         }
         const select = filters.elements.profile;
         select.append(...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        for (const bulkSelect of [$('[data-bulk-source]'), $('[data-bulk-target]')]) {
+            bulkSelect.append(h('option', {value: '', text: 'Choose a profile'}), ...profiles.map(profile => h('option', {value: String(profile.id), text: profile.label || 'Profile ' + profile.id})));
+        }
         await loadList();
         const wanted = params.get('npc');
         if (wanted === 'new' || /^[1-9][0-9]{0,9}$/.test(wanted ?? '')) openEditor(wanted);

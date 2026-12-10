@@ -70,3 +70,13 @@
     .npcs-page .npcs-info { grid-template-columns: minmax(0, 1fr); }
     .npcs-page .npcs-pager-count { flex-basis: 100%; margin: 0; }
 }
+
+/* R13c: import, bulk actions and the picture chooser. */
+.npcs-page .npcs-file { cursor: pointer; }
+.npcs-page .npcs-bulk { margin-bottom: var(--synth-space-4); }
+.npcs-page .npcs-bulk > summary { cursor: pointer; color: var(--synth-accent); }
+.npcs-page .npcs-bulk-row { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: end; margin-top: var(--synth-space-3); }
+.npcs-page .npcs-pictures { width: min(1100px, 95vw); }
+.npcs-page .npcs-picture-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--synth-space-3); max-height: 70vh; overflow-y: auto; }
+.npcs-page .npcs-picture { padding: 0; aspect-ratio: 1; overflow: hidden; }
+.npcs-page .npcs-picture img { width: 100%; height: 100%; object-fit: cover; display: block; }
