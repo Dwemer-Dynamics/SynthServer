@@ -23,7 +23,7 @@
             <a class="button btn-primary" href="{{ ui_base_path }}/?section=roleplay&amp;tab=eventlog">Event Log</a>
             <a class="button" href="{{ ui_base_path }}/configuration?tab=player">Player</a>
             <button type="button" data-home-saves aria-haspopup="dialog">Browse saves</button>
-            <a class="hd-link" href="{{ ui_base_path }}/playthrough_manager.php">Manage saves</a>
+            <a class="hd-link" href="{{ ui_base_path }}/?section=control&amp;tab=playthrough">Manage saves</a>
         </nav>
     </div>
     <div class="hd-hero-side">
@@ -88,7 +88,7 @@
 {# Browse saves: the saved playthroughs, read-only. #}
 <dialog class="hd-saves" data-saves-dialog aria-labelledby="home-saves-heading">
     <div class="hd-card-head"><h2 id="home-saves-heading">Saved playthroughs</h2><button type="button" class="btn-sm" data-saves-close aria-label="Close">×</button></div>
-    <p class="synth-muted">The game picks the active playthrough when a save loads. Manage saves renames, backs up and removes them.</p>
+    <p class="synth-muted">The game picks the active playthrough when a save loads. Manage saves lists them; saving and restoring snapshots are paused.</p>
     <p class="synth-status" data-saves-status role="status"></p>
     <div class="synth-table-scroll" tabindex="0" role="region" aria-label="Saved playthroughs" data-saves-region hidden>
         <table class="synth-table">

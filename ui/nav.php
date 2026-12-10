@@ -54,8 +54,8 @@ $navigation['hub'] = [
         ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/function_editor.php', 'page' => 'function_editor.php'],
         ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
         ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'route' => true],
-        ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/server_plugins.php', 'page' => 'server_plugins.php'],
-        ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/extensions.php', 'page' => 'extensions.php'],
+        ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/configuration?tab=serverplugins', 'route' => true],
+        ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/configuration?tab=extensions', 'route' => true],
     ]],
 ];
 
@@ -86,7 +86,7 @@ $navigation['control'] = [
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'route' => true],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'World Knowledge Audit', 'href' => '/?section=control&tab=worldknowledgeaudit', 'route' => true],
         ['key' => 'rellogs', 'icon' => '🔗', 'label' => 'Relationship Logs', 'href' => '/?section=control&tab=rellogs', 'page' => 'relationship_logs.php', 'route' => true],
-        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/relationships.php', 'page' => 'relationships.php'],
+        ['key' => 'relationships', 'icon' => '🤝', 'label' => 'Relationships', 'href' => '/?section=control&tab=relationships', 'route' => true],
     ]],
     ['key' => 'monitoring', 'label' => 'Monitoring', 'aria' => 'Monitoring pages', 'items' => [
         ['key' => 'audit', 'icon' => '📊', 'label' => 'Cost Breakdown', 'href' => '/?section=control&tab=audit', 'route' => true],
@@ -94,7 +94,7 @@ $navigation['control'] = [
     ]],
     ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
         ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'route' => true],
-        ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/playthrough_manager.php', 'page' => 'playthrough_manager.php'],
+        ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/?section=control&tab=playthrough', 'route' => true],
         ['key' => 'dbmgr', 'icon' => '🗄️', 'label' => 'Database Manager', 'href' => '/database-manager'],
     ]],
 ];

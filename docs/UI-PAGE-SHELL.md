@@ -215,13 +215,26 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
-| `core/narrator_management.php`, `function_editor.php`, `server_plugins.php`, `extensions.php` | no Slim page yet | their menu tabs |
-| `relationships.php`, `playthrough_manager.php` (+ `playthrough_stats.php`) | no Slim page yet | Control Panel tabs |
+| `core/narrator_management.php`, `function_editor.php` | no Slim page yet | their menu tabs |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |
 | `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
+
+R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
+
+- `/ui/configuration?tab=serverplugins` (`server-plugins.twig`, `assets/server-plugins.js`): the installed bundled packages
+  from `ui/api/plugin_packages.php?action=packages`. Read-only.
+- `/ui/configuration?tab=extensions` (`extensions.twig`, `assets/extensions.js`): `GET /api/v1/extensions`, with Enable and
+  Disable (`POST /api/v1/extensions/{id}/enable|disable`, which now also takes the edit API's write gate).
+- `?section=control&tab=relationships` (`control-relationships.twig`, `assets/relationships.js`): the authored relationships
+  editor. Its pickers come from the new `GET /api/v1/edit/playthrough/{pt}/relationships` (playthroughs, the chosen one's
+  NPCs, the evaluation connector and the types; `current` picks the loaded or newest playthrough). Build preview reaches
+  the relationship connector only when pressed.
+- `?section=control&tab=playthrough` (`control-playthroughs.twig`, `assets/playthroughs.js`): the saved playthroughs from the
+  read-only `playthrough-profile` entity. Saving, restoring and switching snapshots stay paused (owner), so the page has
+  no buttons for them.
 
 ## Page shell: `ui/assets/page-shell.css`
 
