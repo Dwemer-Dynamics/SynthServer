@@ -144,7 +144,7 @@ blanket approval (2026-12-08) for deleting a legacy file that a merged R package
 | `api/v1/LegacyEntry.php` | real `api/v1/<area>/` handlers | R06, R12 |
 | `Native/` and `Legacy/` folders under `managers/`, `drivers/` and `workers/` | classes in the same folder | R07 |
 | `core/dbmanager/Legacy/`, `core/dbmanager/repositories/`, `lib/postgresql.class.php`, raw SQL outside `core/` | DAOs and system entities | R08 |
-| `service/` and `processor/*worker*.php` | `workers/<Name>/`, `bin/worker.php`, `bin/synth-services.sh`, `examples/services/` | R09 |
+| `service/` and `processor/*worker*.php` | `workers/<Name>/`, `bin/worker.php`, `bin/synth-services.sh`, `examples/services/`; `service/start.sh` stays as a compatibility path to `bin/synth-services.sh run` | R09 |
 | `conf/`, `lib/settings.php`, settings in `$GLOBALS` | `config/` and `managers/ConfigManager` | R10 |
 | Legacy `ui/*.php` pages, the `ui/core/config_hub.php` and `ui/control_panel.php` iframe hubs, `?embed=1`, `ui/tmpl/nav_bridge.php`, `ui/tmpl/head.html`, `ui/tmpl/navbar.php` | Slim and Twig pages in `ui/` | R11, R12, R13 |
 | `debug/` | migrations and `tools/` | R14 |

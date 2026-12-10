@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/../lib/autoload.php';
+require_once __DIR__ . '/../../lib/autoload.php';
 error_reporting(E_ALL);
 ini_set("display_errors", "0");
 ini_set("log_errors", "1");
@@ -15,7 +15,7 @@ if (!is_array($job)) {
     exit(1);
 }
 
-$root = dirname(__DIR__);
+$root = dirname(__DIR__, 2);
 $path = $root . DIRECTORY_SEPARATOR;
 require_once $path . 'managers/MessageHandler/Native/synth_protocol_state.php';
 // Native five-provider jobs must be admitted and leased in PostgreSQL. Never

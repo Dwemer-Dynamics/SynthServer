@@ -107,7 +107,7 @@ try {
         'lib/core/core_profiles.class.php',
         'processor/request.php',
         'prompts/prompts.php',
-        'service/manager.php',
+        'workers/Legacy/manager.php',
         'ui/home.php',
         'ui/core/config_hub.php',
         'ui/tmpl/head.html',

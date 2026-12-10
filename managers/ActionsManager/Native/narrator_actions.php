@@ -240,7 +240,7 @@ function synthInvokeNarratorRolemasterInstruction(string $instruction): bool
         return false;
     }
 
-    $managerPath = realpath(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'service' . DIRECTORY_SEPARATOR . 'manager.php');
+    $managerPath = realpath(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'workers' . DIRECTORY_SEPARATOR . 'Legacy' . DIRECTORY_SEPARATOR . 'manager.php');
     if ($managerPath === false || !is_file($managerPath)) {
         return false;
     }

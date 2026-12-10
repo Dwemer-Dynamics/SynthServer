@@ -1,17 +1,17 @@
 <?php 
 
-require_once __DIR__ . '/../lib/autoload.php';
+require_once __DIR__ . '/../../lib/autoload.php';
 
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 @ob_end_clean();
 
-\Synth\Bootstrap::set('ENGINE_ROOT', __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR);
+\Synth\Bootstrap::set('ENGINE_ROOT', __DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR);
 
 error_reporting(E_ALL);
 echo "[MANAGER] START".PHP_EOL;
 
 
-require_once((\Synth\Bootstrap::engineRoot() . "/service/lib/core_utils.php"));
+require_once((\Synth\Bootstrap::engineRoot() . "/workers/Legacy/lib/core_utils.php"));
 require_once((\Synth\Bootstrap::engineRoot() . "/lib/runtime_bootstrap.php"));
 synthRuntimeBootstrap(\Synth\Bootstrap::engineRoot(), [
     'load_general_settings' => true,
@@ -30,7 +30,7 @@ Logger::deleteLogIfTooLarge(\Synth\Bootstrap::engineRoot()."log/manager.log");
 
 Logger::info("[SERVICE MANAGER] Run started / ".date("Y-m-d H:i:s"));
 
-requireFilesRecursivelyByPattern(\Synth\Bootstrap::engineRoot()."/service/processors/", '/^entrypoint\.php$/');
+requireFilesRecursivelyByPattern(\Synth\Bootstrap::engineRoot()."/workers/Legacy/processors/", '/^entrypoint\.php$/');
 
 require_once __DIR__.'/lib/task_runner.php';
 

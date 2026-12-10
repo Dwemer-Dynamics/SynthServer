@@ -3,7 +3,7 @@
 /**
  * The relationship worker's work: one dispatch pass over the three evaluation lanes, and one persisted job.
  *
- * `service/relationship_dispatch.php` and `service/relationship_worker.php` are thin hooks that call this class in a
+ * `workers/Relationships/relationship_dispatch.php` and `workers/Relationships/relationship_worker.php` are thin hooks that call this class in a
  * fresh CLI process; each process opens its own database connection through the runtime bootstrap. The evaluation
  * functions stay in `workers/Relationships/Native/` (jobs, dispatch, interaction queue) and in
  * `managers/Relationships/Native/` (state, evidence, policy).

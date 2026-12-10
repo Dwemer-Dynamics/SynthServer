@@ -1,6 +1,6 @@
 <?php 
-require_once(__DIR__ . '/../../../../lib/legacy_logger.php');
-require_once(__DIR__ . '/../../../../managers/ActionsManager/Native/synth_command_payload.php');
+require_once(__DIR__ . '/../../../../../lib/legacy_logger.php');
+require_once(__DIR__ . '/../../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 require_once(\Synth\Bootstrap::engineRoot() . ("/lib/" . \Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
 if (!\Synth\Bootstrap::has('db')) { \Synth\Bootstrap::set('db', new sql()); }
