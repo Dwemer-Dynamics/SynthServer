@@ -372,6 +372,22 @@ class HistoryEventDao
     }
 
     /**
+     * The party document (as JSON text) of the world event with this event id, recorded in this session and playthrough at or
+     * after $minSequence; null when none.
+     */
+    public function worldEventParty(string $sessionId, int $generation, string $playthroughId, string $eventId, int $minSequence): ?string
+    {
+        $party = $this->connection()->fetchOne(
+            "SELECT (event_payload->>'party')::jsonb AS party FROM public.core_history_event
+             WHERE session_id = ? AND generation = ? AND playthrough_id = ? AND event_payload->>'type' = 'world_event'
+               AND context_sequence >= ? AND (event_payload->>'party')::jsonb->>'event_id' = ? LIMIT 1",
+            [$sessionId, $generation, $playthroughId, $minSequence, $eventId]
+        );
+
+        return $party === false ? null : (string) $party;
+    }
+
+    /**
      * Publishes a native wait consequence in one statement: an emitted infoaction context event and the history event that wraps
      * it together with the consequence document. Throws when the statement fails.
      */

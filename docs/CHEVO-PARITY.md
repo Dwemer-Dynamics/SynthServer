@@ -139,7 +139,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | chevo manager | SYNTH today | Status |
 | --- | --- | --- |
 | ActionsManager | Folder with `TwoStepActions`, `TradeOffer`, `CompanionOrders` and `Native/` action code (combat, gifts, social, wait, script proxy). `synth_social_tasks.php` still holds the largest block of raw SQL. | partial (procedural) |
-| BookManager | `ReadingEvent`, `ReadingHistory`. | partial (no book entity) |
+| BookManager | `ReadingEvent`, `ReadingHistory`, `CompanionReading`; `core_book` (`Book`, `BookDao`). | partial (no reading comments or receipt-driven continuation) |
 | CharacterManager | `CharacterManager`, `NpcViewRead`, and `Native/` identity, biography and voice code. | parity (class); Native procedural |
 | ConfigManager | `ConfigManager` over `ConfigSettingDao` (five scopes, `setEditable()`, `explain()`) and `ConfigFile`. | parity |
 | ContextManager | `ContextManager`, `ConditionProjector`, `ActorConditionValidator`, and `Native/` context builders (history, nearby, location, world state, reactions). SQL moved to DAOs in #211; `data_history.php` keeps one history query. | partial (procedural) |
@@ -360,7 +360,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Action set | Caps, items, follow, wait, seat, move, equip, consume, barter, attack | partial | P15, P16 |
 | Decision service | One-off two-step call and Jev | partial | P05 |
 | Chat modes: Hypnosis, Smart Wait; Director scenes | Mode names and legacy Director only | partial | P18 |
-| Event comments, combat barks, bored lines, kill detail | `rpg_comment.php` (level-up), combat end, auto greeting | partial | P14 |
+| Event comments, combat barks, bored lines, kill detail | `EventCommentCatalog` and `EventCommentSpeaker` admission for v2 level-up and post-combat comments; client-chosen speaker; combat barks and bored lines from the client; no kill detail or new events yet | partial | P14 |
 | Gestures | — | missing | P49 |
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
@@ -369,7 +369,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Relationships | No authored storage editor, build preview or evaluation hook | partial | P12 |
 | Oghma, Dynamic Oghma, rumors | `WorldKnowledgeManager` and quest-aware knowledge; no NPC articles or gameplay layer | partial | P25 |
 | LocationManager | `LocationCatalog` classes; no stored catalog, prompt use or editor | partial | P03, P41 |
-| Books | Reading events (books, holotapes, terminals); no book entity or companion reading | partial | P27 |
+| Books | Reading events (books, holotapes, terminals), `core_book` and companion reading aloud by passage; no reading comments, receipt-driven continuation or inventory check | partial | P27 |
 | Quest engine | Quest access, knowledge and reactions; no watch, decide or AI progression | partial | P22 |
 | Quest authoring | — | missing | P23 |
 | Background Life (roster, tracking, inner life, letters, drive, economy, map) | — | missing | P28–P32 |

@@ -8,8 +8,9 @@ observed in combat before that end. It introduces no database schema change.
 Admission requires the current registered, living, calm teammate in the captured
 audience and in the stored encounter evidence. The original event must remain
 fresh, at least three seconds old, and this must be its first reaction claim.
-The existing RPG combat enable/chance controls apply; companion attempts share a
-separate 30-second cooldown. The prompt never infers victory or specific kills.
+The existing RPG combat enable/chance controls apply. Admission is the event-comment
+gate (gap, budget, combat_end cooldown, per-NPC cooldown; see
+`managers/ContextManager/README.md`), shared with player reactions and bored lines. The prompt never infers victory or specific kills.
 The internal observation remains `combatend`, excluded from ordinary player dialogue
 history. No fabricated player line starts the comment.
 

@@ -6,8 +6,18 @@ require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY
 
 abstract class DatabaseTestCase extends TestCase
 {
+    // Set from SYNTH_TEST_DB_SUFFIX by useRunDatabaseNames() at the end of this file.
     protected static string $testDatabaseName = "testdb";
     protected static string $testDatabaseBkpName = "testdb_bkp";
+    protected static string $keyStoreDatabaseName = "dwemer_unit_keys";
+
+    // Gives this run its own database names (testdb_<suffix>, ...) when SYNTH_TEST_DB_SUFFIX is set.
+    public static function useRunDatabaseNames(): void
+    {
+        self::$testDatabaseName = synthTestDatabaseName('testdb');
+        self::$testDatabaseBkpName = synthTestDatabaseName('testdb_bkp');
+        self::$keyStoreDatabaseName = synthTestDatabaseName('dwemer_unit_keys');
+    }
     protected string $testNPCName = "Unit Test";
 
     protected static function connectToAdminDatabase()
@@ -96,18 +106,18 @@ abstract class DatabaseTestCase extends TestCase
     {
         require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/ApiBadgeRepository.php';
         $admin = pg_connect('host=localhost dbname=postgres user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
-        if (!pg_fetch_row(pg_query($admin, "SELECT 1 FROM pg_database WHERE datname = 'dwemer_unit_keys'"))) {
-            pg_query($admin, 'CREATE DATABASE dwemer_unit_keys');
+        if (!pg_fetch_row(pg_query($admin, "SELECT 1 FROM pg_database WHERE datname = '".self::$keyStoreDatabaseName."'"))) {
+            pg_query($admin, 'CREATE DATABASE '.self::$keyStoreDatabaseName);
         }
         pg_close($admin);
-        $shared = pg_connect('host=localhost dbname=dwemer_unit_keys user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $shared = pg_connect(synthTestConnectionString('dwemer_unit_keys'), PGSQL_CONNECT_FORCE_NEW);
         pg_query($shared, "CREATE TABLE IF NOT EXISTS public.api_keys (key_id uuid PRIMARY KEY, provider varchar(32) NOT NULL, label varchar(64) NOT NULL,
             origin varchar(300) NOT NULL, status varchar(8) NOT NULL DEFAULT 'active', nonce bytea, ciphertext bytea, revision bigint NOT NULL DEFAULT 1,
             created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), deleted_at timestamptz, secret text)");
         pg_query($shared, 'TRUNCATE public.api_keys');
         pg_close($shared);
         \Synth\Core\ApiBadgeRepository::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
-            ['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'], 'dbname' => 'dwemer_unit_keys', 'user' => 'dwemer', 'password' => 'dwemer']));
+            ['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'], 'dbname' => self::$keyStoreDatabaseName, 'user' => 'dwemer', 'password' => 'dwemer']));
         (new \Synth\Core\ApiBadgeRepository($db))->add('OpenRouter', 'openrouterjson_key');
     }
 
@@ -370,3 +380,5 @@ abstract class DatabaseTestCase extends TestCase
     }
 
 }
+
+DatabaseTestCase::useRunDatabaseNames();

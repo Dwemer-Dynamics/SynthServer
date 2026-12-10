@@ -42,12 +42,12 @@ final class WireFixtureReplayTest extends DatabaseTestCase
 
     public function setUp(): void {
         parent::setUp();
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($this->connection);
         $this->log=tempnam(sys_get_temp_dir(),'synth-wire-replay-');
         $this->llmDir=sys_get_temp_dir().'/synth-wire-replay-llm-'.bin2hex(random_bytes(6));mkdir($this->llmDir,0700);
         file_put_contents($this->llmDir.'/reply',self::LLM_REPLY);
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $llm=$this->startServer(dirname(__DIR__).'/Fixtures/loopback_llm_router.php',$environment+['SYNTH_LOOPBACK_LLM_DIR'=>$this->llmDir]);

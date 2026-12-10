@@ -50,5 +50,8 @@ return [
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
         // P41: Locations has no legacy page; its hub tab opens the Slim page.
         ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
+        // P39: the NPC list and editor. ui/core/npc_master.php itself stays reachable until R13 (bulk actions, import and
+        // export, pictures, history restore, diary and memory controls), linked from the new page.
+        ['tab' => 'npc', 'to' => '/configuration?tab=npc'],
     ],
 ];

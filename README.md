@@ -208,13 +208,13 @@ rights.
 Unit-test dependencies are not committed. Run PHPUnit only against a **disposable** PostgreSQL 17
 cluster with pgvector and a `dwemer` superuser (password `dwemer`), never the live one. On the
 DwemerDistro machine the live cluster `17/dwemer` on port 5432 serves chevo, Dialectic and SYNTH;
-SYNTH tests use their own test cluster `17/synthtest` on port **5434**. CI builds the same kind of
+tests use the shared test cluster `17/regress` on port **5433**. CI builds the same kind of
 cluster on 5433 (see `.github/workflows/server.yml`). The suite is a small core (list in
 [docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md#tests)):
 
 ```bash
 composer install
-PGHOST=localhost PGPORT=5434 SYNTH_DB_PORT=5434 ./vendor/bin/phpunit
+PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit
 ```
 
 The test server is `SYNTH_DB_HOST`/`SYNTH_DB_PORT` when set, otherwise `PGHOST`/`PGPORT`, otherwise
@@ -228,10 +228,24 @@ CLI child a test spawns takes its environment from `synthTestDatabaseEnvironment
 name, and the 5432 fallback when no `SYNTH_DB_PORT` is set. Production never sets the marker. On a
 throwaway machine whose only cluster is 5432, `SYNTH_TEST_SHARE_LIVE_SERVER=1` turns the refusal off.
 
-SYNTH test runs on the shared WSL machine go **one at a time** across every chat and session:
-hold the lock file `D:\build\synth-test-db.lock` (`/mnt/d/build/synth-test-db.lock` in WSL) for
-the whole run, for example
-`flock /mnt/d/build/synth-test-db.lock env PGHOST=localhost PGPORT=5434 SYNTH_DB_PORT=5434 ./vendor/bin/phpunit`.
+Give every run its own databases with `SYNTH_TEST_DB_SUFFIX` (1-24 characters of a-z, 0-9
+and `_`): the tests then use `testdb_<suffix>`, `testdb_bkp_<suffix>` and
+`dwemer_unit_keys_<suffix>` instead of the shared names, so runs with different suffixes can
+run at the same time on the 5433 cluster without a lock. Run only the tests for the code you
+touched, capped at 10 minutes, and drop your databases afterwards:
+
+```bash
+SYNTH_TEST_DB_SUFFIX=p39 PGHOST=localhost PGPORT=5433 timeout 10m ./vendor/bin/phpunit --filter NpcEditor
+for db in testdb testdb_bkp dwemer_unit_keys; do
+  psql "host=localhost port=5433 dbname=postgres user=dwemer password=dwemer" -c "DROP DATABASE IF EXISTS ${db}_p39 WITH (FORCE)"
+done
+```
+
+A run without a suffix uses the shared names, so it still goes **one at a time** across every
+chat and session, SYNTH and CHIM 4 alike: hold the lock file `D:\build\chevo-test-db.lock`
+(`/mnt/d/build/chevo-test-db.lock` in WSL) only for that capped command, for example
+`flock /mnt/d/build/chevo-test-db.lock timeout 15m env PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit --filter <Test>`.
+The full suite runs in CI on the pull request; do not run it per lane on the shared machine.
 Never run tests, migrations or scratch databases against 5432, and never stop or restart the live
 cluster.
 
