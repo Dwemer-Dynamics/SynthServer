@@ -25,4 +25,10 @@ final class LlmConnector extends AbstractLlmConnector
     {
         return $this->id;
     }
+
+    /** One connector's label, or null (Quickstart's list of the other connectors in use). */
+    public static function labelById(int $id): ?string
+    {
+        return \Synth\Core\DbManager\Dao\LlmConnectorDao::current()->labelById($id);
+    }
 }

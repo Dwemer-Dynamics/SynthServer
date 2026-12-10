@@ -113,6 +113,13 @@ if ($route === 'npcs/pictures' || preg_match('#^npcs/[1-9][0-9]*/template$#D', $
     $synthApiRoutes[$route] = [['POST'], 'npc/ai.php'];
 }
 
+// The Quickstart page (R13d): its state and Save and Continue, the MiniMe check and the local model test and apply.
+if ($route === 'setup/quickstart') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD', 'POST'], 'setup/quickstart.php'];
+} elseif ($route === 'setup/minime-probe' || preg_match('#^setup/local-llm/[a-z]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'setup/quickstart.php'];
+}
+
 // The Image Gallery page (R13d): the list, upload, delete and the Reimagine tools; the handler checks the rest.
 if ($route === 'gallery/files') {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'gallery/files.php'];

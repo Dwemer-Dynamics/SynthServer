@@ -240,11 +240,8 @@ if (PHP_SAPI !== 'cli' && !defined('SYNTH_MANAGEMENT_REQUEST_CHECKED')) {
     }
     $synthManagementScope = synthManagementScriptScope($synthManagementScript, realpath(dirname(__DIR__)) ?: dirname(__DIR__));
     $synthManagementPath = strtolower(str_replace(DIRECTORY_SEPARATOR, '/', $synthManagementScript));
-    // A GET handler that reaches out to another service counts as unsafe: the Quickstart MiniMe probe.
-    $synthManagementGetEffect = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['minime_probe'])
-        && str_ends_with($synthManagementPath, '/ui/quickstart.php');
     $synthManagementRefusal = $synthManagementScope === null ? null
-        : synthManagementRequestRefusal($_SERVER, $synthManagementScope, $synthManagementGetEffect);
+        : synthManagementRequestRefusal($_SERVER, $synthManagementScope);
     if ($synthManagementRefusal === synthManagementHostRefusalMessage()) {
         // One structured line, no secrets: the Host value is control-character-stripped and truncated.
         \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'management_request_guard', json_encode([
@@ -259,6 +256,5 @@ if (PHP_SAPI !== 'cli' && !defined('SYNTH_MANAGEMENT_REQUEST_CHECKED')) {
         synthManagementRefuse(403, $synthManagementRefusal,
             preg_match('~/ui/(api|cmd)/~', $synthManagementPath) === 1 ? true : null);
     }
-    unset($synthManagementScript, $synthManagementCandidate, $synthManagementScope, $synthManagementRefusal,
-        $synthManagementGetEffect, $synthManagementPath);
+    unset($synthManagementScript, $synthManagementCandidate, $synthManagementScope, $synthManagementRefusal, $synthManagementPath);
 }
