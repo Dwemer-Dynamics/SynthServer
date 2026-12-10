@@ -1,9 +1,9 @@
 <?php
 
-namespace Synth\Core;
+namespace Synth\Core\DbManager\Dao;
 
 use Synth\Core\Contracts\ApiKeyRef;
-use Synth\Core\DbManager\Dao\ApiBadgeDao;
+use Synth\Core\SharedApiKeyStore;
 
 require_once dirname(__DIR__).'/SharedApiKeyStore.php';
 
@@ -13,7 +13,7 @@ require_once dirname(__DIR__).'/SharedApiKeyStore.php';
 // "shared:<uuid>" or "local:<integer>". A row is ['id', 'store', 'label', 'api_key', 'provider', 'origin', 'revision'].
 // Without a usable shared store there are no global keys: reads of them return [] / false, writes refuse, nothing is logged
 // and PHP raises no warning; SYNTH-only keys keep working. Keys are credentials: callers decide what may reach a page.
-class ApiBadgeRepository
+class ApiKeyRowsDao
 {
     private ApiBadgeDao $dao;
 

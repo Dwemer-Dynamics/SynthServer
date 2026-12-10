@@ -1,12 +1,12 @@
 <?php
 
-namespace Synth\Core;
+namespace Synth\Core\DbManager\Dao;
 
 require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Save-scoped reads over the shared native primitives: the claimed snapshot of the active generation and
 // playthrough, and saved-ancestry history in which older and newer saves stay non-destructively visible.
-class SaveRepository
+class SaveDao
 {
     public function __construct(private $db) {}
 

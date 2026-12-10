@@ -1,12 +1,12 @@
 <?php
 
-namespace Synth\Core;
+namespace Synth\Core\DbManager\Dao;
 
 require_once dirname(__DIR__, 3).'/workers/Profiles/Native/synth_profile_state.php';
 
 // Character registry reads. Registered = an existing actor_identity-bound NPC row with a profile and its
 // primary LLM connector; never resolved by display name.
-class CharacterRepository
+class CharacterDao
 {
     public function __construct(private $db) {}
 

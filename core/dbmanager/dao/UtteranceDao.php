@@ -1,12 +1,16 @@
 <?php
 
-namespace Synth\Core;
+namespace Synth\Core\DbManager\Dao;
+
+use Synth\Core\CharacterKey;
+use Synth\Core\PlacedCharacter;
+use Synth\Core\TurnRequest;
 
 require_once dirname(__DIR__, 2).'/entities/dialogue.php';
 
 // Turn and receipt persistence. History rows use the native insertion shape, so saved-ancestry scopes stay
 // non-destructive; every write runs under the explicit claimed owner's lock and transaction.
-class UtteranceRepository
+class UtteranceDao
 {
     // The released ordinary delivery-receipt capability. Bootstrap passes it; null (the default) leaves every
     // ordinary origin unreceiptable, so a repository built without it keeps the /talk-only behaviour.

@@ -2,13 +2,13 @@
 
 namespace Synth;
 
-use Synth\Core\CharacterRepository;
+use Synth\Core\DbManager\Dao\CharacterDao;
 use Synth\Core\NarratorOutput;
-use Synth\Core\PrivateNarratorRepository;
-use Synth\Core\SaveRepository;
-use Synth\Core\SettingsRepository;
+use Synth\Core\DbManager\Dao\PrivateNarratorDao;
+use Synth\Core\DbManager\Dao\SaveDao;
+use Synth\Core\DbManager\Dao\GeneralSettingsDao;
 use Synth\Core\TurnOutput;
-use Synth\Core\UtteranceRepository;
+use Synth\Core\DbManager\Dao\UtteranceDao;
 use Synth\Drivers\Llm\LlmWrapper;
 use Synth\Drivers\Llm\OpenAiCompatibleDriver;
 use Synth\Drivers\Tts\NarratorSpeechDriver;
@@ -46,8 +46,8 @@ final class Bootstrap
         require_once __DIR__.'/lib/postgresql.class.php';
         require_once __DIR__.'/lib/settings.php';
         require_once __DIR__.'/lib/core/llm_connector.class.php';
-        require_once __DIR__.'/core/dbmanager/repositories/CharacterRepository.php';
-        require_once __DIR__.'/core/dbmanager/repositories/SettingsRepository.php';
+        require_once __DIR__.'/core/dbmanager/dao/CharacterDao.php';
+        require_once __DIR__.'/core/dbmanager/dao/GeneralSettingsDao.php';
     }
 
     /** The instance the legacy runtime session started (Bootstrap::runtime), or null before it ran. */
@@ -292,30 +292,30 @@ final class Bootstrap
     public function dialogue(TurnOutput $output, \SYNTHClaimedRequest $owner, \Closure $legacy): DialogueManager
     {
         self::load();
-        $saves = new SaveState(new SaveRepository($this->db));
+        $saves = new SaveState(new SaveDao($this->db));
         // Shared connector normalization and API badge lookup; credentials stay inside the driver call.
         $connectors = new \LLMConnector();
-        return new DialogueManager(new SessionManager($saves), new CharacterManager(new CharacterRepository($this->db)),
+        return new DialogueManager(new SessionManager($saves), new CharacterManager(new CharacterDao($this->db)),
             new ContextManager($saves, $this->db, $owner), new PromptManager(),
             new LlmWrapper([new OpenAiCompatibleDriver($output->assertActive(...),
                 static fn(array $row): array => $legacy(fn() => $connectors->dialogueProviderConfig($row)))]),
             new SpeechManager(new TtsWrapper(new ProfileSpeechDriver($this->db, $this->root, $this->speechConfig(), $owner, $legacy))),
-            new UtteranceRepository($this->db, $owner, UtteranceRepository::DELIVERY_RECEIPTS), $output,
-            new WorldKnowledgeManager($this->db, $this->config, new SettingsRepository($this->db)));
+            new UtteranceDao($this->db, $owner, UtteranceDao::DELIVERY_RECEIPTS), $output,
+            new WorldKnowledgeManager($this->db, $this->config, new GeneralSettingsDao($this->db)));
     }
 
     /** Speech receipts: only the claimed snapshot binding and the owned receipt write; no turn services. */
     public function sessions(): SessionManager
     {
         self::load();
-        return new SessionManager(new SaveState(new SaveRepository($this->db)));
+        return new SessionManager(new SaveState(new SaveDao($this->db)));
     }
 
     public function receipts(\SYNTHClaimedRequest $owner): ReceiptManager
     {
         self::load();
-        return new ReceiptManager(new SessionManager(new SaveState(new SaveRepository($this->db))),
-            new UtteranceRepository($this->db, $owner, UtteranceRepository::DELIVERY_RECEIPTS));
+        return new ReceiptManager(new SessionManager(new SaveState(new SaveDao($this->db))),
+            new UtteranceDao($this->db, $owner, UtteranceDao::DELIVERY_RECEIPTS));
     }
 
     /** Private narrator requests: the same claimed owner, LLM driver family and legacy adapter scope. */
@@ -324,7 +324,7 @@ final class Bootstrap
         self::load();
         $connectors = new \LLMConnector();
         $event = $owner->event;
-        return new PrivateNarratorManager(new PrivateNarratorRepository($this->db, $owner),
+        return new PrivateNarratorManager(new PrivateNarratorDao($this->db, $owner),
             new LlmWrapper([new OpenAiCompatibleDriver($output->assertActive(...),
                 static fn(array $row): array => $legacy(fn() => $connectors->dialogueProviderConfig($row)))]),
             new TtsWrapper(new NarratorSpeechDriver($this->db, $this->root, $this->speechConfig(), $legacy)),
@@ -358,7 +358,7 @@ final class Bootstrap
     private function speechConfig(): array
     {
         $config = ['TTS_FFMPEG_FILTERS' => []];
-        $language = (new SettingsRepository($this->db))->value('LANG_LLM_XTTS');
+        $language = (new GeneralSettingsDao($this->db))->value('LANG_LLM_XTTS');
         if ($language !== null) {
             $config['LANG_LLM_XTTS'] = synthSettingsNormalizeScalar($language, synthGetSchemaDefinition('LANG_LLM_XTTS'));
         } elseif (array_key_exists('LANG_LLM_XTTS', $this->config)) {

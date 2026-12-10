@@ -4,7 +4,7 @@
 registered placed NPC (`PlacedCharacter`): the stable placed key, the current runtime binding, the profile that owns
 its model, backup models and voice, and the save-visible dynamic profile.
 
-- Reads go through `CharacterRepository`; the manager holds no SQL.
+- Reads go through `CharacterDao`; the manager holds no SQL.
 - A target without a placed reference, an unregistered NPC or an ambiguous load order throws `TurnRejected` with a
   fixed code (`target_missing`, `target_not_placed_reference`, `npc_not_registered`,
   `load_order_identity_ambiguous`); it never guesses by name.
