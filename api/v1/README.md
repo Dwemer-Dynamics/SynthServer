@@ -19,14 +19,14 @@ unchanged and the client does not call these routes yet.
 | `save/loaded` | POST | `main.php` | `init` |
 | `save/created` | POST | `main.php` | `save_created` |
 | `narrator/checkpoint` | POST | `main.php` | `narrator_command`, `narrator_receipt` |
-| `narrator/transcribe` | POST | `stt.php` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
+| `narrator/transcribe` | POST | `GameEndpoints\Transcription` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
 | `locations/save` | POST | `main.php` | `location_catalog` |
 | `books/read` | POST | `main.php` | `context` with `payload.reading_event` |
 | `npc/add` | POST | `gamedata.php` | `actor_profile` |
 | `npc/view` | POST | `CharacterManager\NpcViewRead` (read-only, over the NPC DAOs) | `npc.view.read`; body limit 1 KiB |
 | `plugins/manifest` | POST | `gamedata.php` | `loaded_plugins` |
-| `speech/transcribe` | POST | `stt.php` | multipart, validated by `stt.php` |
-| `vision/describe` | POST | `itt.php` | JSON, validated by `itt.php` |
+| `speech/transcribe` | POST | `GameEndpoints\Transcription` (the former `stt.php`) | multipart, validated by the endpoint |
+| `vision/describe` | POST | `GameEndpoints\VisualCapture` (the `itt.php` endpoint) | JSON, validated by the endpoint |
 | `messages/<id>` | GET | `tts_status.php` (`cache_key`) | n/a |
 | `tts/studio` | POST | `ui/api/player_tts_preview.php` | none; management guard and dashboard token |
 | `tts/voice-preview` | POST | `voice/preview.php` | none; management guard and dashboard token |
@@ -67,6 +67,8 @@ headers and bodies exactly as the root script had them; the domain work sits in 
 | `media.php/media/<sha256>` | `Media` | `MessageHandler\MediaObjects` |
 | `processor/npc_tts_play.php` | `NpcTtsPlay` | MessageHandler and TtsStudio (`synth_protocol_bind_trigger_context()`, `synth_tts_generate_for_response()`) |
 | `vsx.php` | `VoiceSample` | `TtsStudio\VoiceSampleImport` |
+| `itt.php` (and `vision/describe`) | `VisualCapture` | `VisualContext\CaptureProcessor` |
+| none: `speech/transcribe` and `narrator/transcribe` only (`stt.php` was deleted) | `Transcription` | `SpeechManager\Transcription` |
 
 Classes ported from a root script without `declare(strict_types=1)` keep coercive typing, so every call behaves as it did.
 

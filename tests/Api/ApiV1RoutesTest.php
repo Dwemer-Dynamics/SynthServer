@@ -161,10 +161,12 @@ final class ApiV1RoutesTest extends TestCase
         self::assertSame('route_type_mismatch', json_decode($answer, true)['code'] ?? null);
     }
 
-    public function testSpeechAndVisionReachTheirLegacyScripts(): void
+    public function testSpeechAndVisionReachTheirEndpoints(): void
     {
-        self::assertSame($this->call('POST', '/stt.php', 'x', ['Content-Type: text/plain']),
-            $this->call('POST', '/api/v1/speech/transcribe', 'x', ['Content-Type: text/plain']));
+        // stt.php was deleted (R06); the route answers a body without metadata itself.
+        [$status, $answer] = $this->call('POST', '/api/v1/speech/transcribe', 'x', ['Content-Type: text/plain']);
+        self::assertSame(400, $status);
+        self::assertSame('Missing STT metadata', json_decode($answer, true)['error'] ?? null);
         self::assertSame($this->call('POST', '/itt.php', '{bad'), $this->call('POST', '/api/v1/vision/describe', '{bad'));
     }
 
