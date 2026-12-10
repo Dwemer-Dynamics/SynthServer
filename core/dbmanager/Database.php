@@ -16,6 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Synth\Core\DbManager\Dao\ActionIssuedDao;
 use Synth\Core\DbManager\Dao\ActionReceiptDao;
+use Synth\Core\DbManager\Dao\NpcPerceptionDao;
 use Synth\Core\DbManager\Dao\ActionCustomDao;
 use Synth\Core\DbManager\Dao\ActionDao;
 use Synth\Core\DbManager\Dao\ActionIntentDao;
@@ -208,6 +209,7 @@ final class Database
         CatalogVersionDao::class,
         ActionIssuedDao::class,
         ActionReceiptDao::class,
+        NpcPerceptionDao::class,
         AuditRequestDao::class,
         ContextEventDao::class,
         DirectorNoteDao::class,

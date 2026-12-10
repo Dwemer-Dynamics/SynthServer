@@ -12,6 +12,16 @@ See [AUTO-CHAT.md](AUTO-CHAT.md#automated-checks).
   player line and the NPC reply.
 - [ ] Physical microphone input and heard player voice, flat and VR independently.
 
+## NPC perception
+
+See `managers/ContextManager/README.md` ("NpcPerception").
+
+- [ ] Automated: `tests/GameRpc` and the schema suites on PostgreSQL 17; the upgrade and fresh installs end in the same
+  `core_npc_perception` structure.
+- [ ] Flat in game: a reply's prompt carries `<in_sight>` for the answering NPC, with the player and nearby objects on the
+  right side and at rough distances; a stored scan is reused only in the same session and for 60 seconds.
+- [ ] VR: no `actor.perception` call and no section.
+
 ## Schema migration owner
 
 See [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md).

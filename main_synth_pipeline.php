@@ -2899,6 +2899,8 @@ $nearbySections .= synth_protocol_current_combat_target_prompt($turnActorStates,
 $nearbySections .= synth_enemy_awareness_prompt(\Synth\Bootstrap::requestEvent()['json'] ?? [],$turnActorStates,$targetIdentity,$playerIdentity);
 // What really happened to this NPC's recent actions (receipts and refusals), so it never claims one that did not.
 $nearbySections .= \Synth\Managers\ContextManager\NpcActionOutcomes::forCurrentRequest();
+// What the responding NPC can see from where it stands (game RPC actor.perception, flat only).
+$nearbySections .= \Synth\Managers\ContextManager\NpcPerception::forCurrentRequest($targetIdentity);
 if ($turnActorStates !== []) {
     $promptActorStates = synth_protocol_prompt_actor_states(
         $turnActorStates,

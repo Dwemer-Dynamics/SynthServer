@@ -375,7 +375,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Background Life (roster, tracking, inner life, letters, drive, economy, map) | — | missing | P28–P32 |
 | NPC tasks and schedules | Social visit tasks and MoveTo only | missing | P17 |
 | Interact | — | missing | P19 |
-| NPC perception scan | — | missing | P21 |
+| NPC perception scan | `ContextManager/NpcPerception` and `<in_sight>` from the game's `actor.perception` read (flat); no view picture, object notes or noticed sightings | partial | P21 |
 | Vision looks and policy | PipVision capture and gallery | partial | P26 |
 | Narrator triggers and pairing | Private narrator and talking objects | partial | P24 |
 | GameRpc, NpcRegistration, ReferenceResolver | Built; only tests call them | partial | P02, P04 |

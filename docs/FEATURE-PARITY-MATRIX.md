@@ -38,7 +38,7 @@ Cross-cutting view. S = Synthserver, C = SYNTH client, UI = Synthserver web UI.
 | NPC tasks and schedules | social visit tasks | social visit tasks | — | P17 |
 | Hypnosis, Smart Wait, Director scenes, Interact | missing (Director legacy only) | mode names only | — | P18, P19 |
 | Event comments and context events | partial | location, combat, deaths, level-up | — | P14, P20 |
-| NPC perception | missing | missing | — | P21 |
+| NPC perception | partial: text scan and `<in_sight>` | flat `actor.perception` read | — | P21 |
 | Memory, diaries, private thoughts | partial; no WaitDiary or private thoughts | — | partial | P10, P11, P37 |
 | Relationships, profiles, biographies | partial | — | parity (port) for profiles and bios | P12, P13, P38, P39 |
 | Quests (engine, authoring) | partial; authoring missing | stage events and tracking | missing | P22, P23 |
