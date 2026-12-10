@@ -217,15 +217,7 @@ if (!\Synth\Bootstrap::has('CURRENT_CONNECTOR') || (!\Synth\Drivers\Llm\LlmWrapp
             $action = make_replacements("$noteContent");
 
             // Insert into database
-            \Synth\Bootstrap::db()->insert(
-                'core_director_note',
-                array(
-                    'localts' => time(),
-                    'ttl' => 300,
-                    'type' => "scenenote",
-                    'data' => $action
-                )
-            );
+            (new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->addSceneNote(300, $action);
         }
 
 

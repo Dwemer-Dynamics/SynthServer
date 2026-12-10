@@ -71,7 +71,7 @@ if (!\Synth\Bootstrap::has('SYNTH_CORE_CURRENT_CONNECTOR_DATA') ) {
             $historyData .= $nearbySceneContext . PHP_EOL . PHP_EOL;
         }
         
-        $recap=\Synth\Bootstrap::db()->fetchOne("SELECT * FROM core_director_note where type='story_summary' ORDER BY rowid DESC LIMIT 1");
+        $recap=(new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->latestStorySummary();
         if (isset($recap["data"])) {
             $historyData=$recap["data"]."\n".$historyData;
 
@@ -323,15 +323,7 @@ user request: actor \"a\" leaves the place
             $action = make_replacements("$noteContent");
         
             // Insert into database
-            \Synth\Bootstrap::db()->insert(
-                'core_director_note',
-                array(
-                    'localts' => time(),
-                    'ttl' => 300,
-                    'type' => "scenenote",
-                    'data' => $action
-                )
-            );
+            (new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->addSceneNote(300, $action);
         }
         
         

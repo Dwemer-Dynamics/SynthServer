@@ -5,6 +5,7 @@ require_once(__DIR__ . DIRECTORY_SEPARATOR . "management_request_guard.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "autoload.php");
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "bootstrap.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "settings.php");
+require_once(dirname(__DIR__) . "/core/dbmanager/dao/RuntimeSchemaStateDao.php");
 require_once(dirname(__DIR__) . "/managers/ListenerManager/Native/synth_runtime.php");
 require_once(dirname(__DIR__) . "/lib/legacy_logger.php");
 
@@ -17,7 +18,7 @@ if (!function_exists('synthRuntimeDatabaseEncoding')) {
         }
 
         try {
-            $row = $db->fetchOne('SHOW server_encoding');
+            $row = \Synth\Core\DbManager\Dao\RuntimeSchemaStateDao::current($db)->serverEncodingRow();
             return strtoupper(trim(strval($row['server_encoding'] ?? '')));
         } catch (\Throwable $e) {
             Logger::warn('[DATABASE] Could not read SYNTH database encoding: ' . $e->getMessage());
@@ -132,13 +133,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
         ];
 
         try {
-            $relationRows = $db->fetchAll("
-                SELECT n.nspname || '.' || c.relname AS relation_name
-                  FROM pg_class c
-                  JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE c.relkind IN ('r', 'p', 'v')
-                   AND (n.nspname IN ('synth', 'synth_meta') OR (n.nspname = 'public' AND c.relname LIKE 'core\_%'))
-            ");
+            $relationRows = \Synth\Core\DbManager\Dao\RuntimeSchemaStateDao::current($db)->relationRows();
         } catch (\Throwable $e) {
             return true;
         }
@@ -163,32 +158,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
 
         try {
             $managedGeneralSettingIds = array_values(array_unique(synthGetManagedGeneralSettingIds()));
-            $managedGeneralSettingLiterals = implode(',', array_map(
-                static fn(string $settingId): string => $db->escapeLiteral($settingId),
-                $managedGeneralSettingIds
-            ));
-            $runtimeSeedState = $db->fetchOne("
-                SELECT
-                    (SELECT COUNT(*)
-                       FROM public.core_prompt
-                      WHERE prompt_key IN (
-                        'synth_system_prompt',
-                        'synth_response_rules',
-                        'synth_world_prompt',
-                        'synth_scene_prompt',
-                        'synth_memory_prompt'
-                      )) AS prompt_defaults,
-                    (SELECT COUNT(*) FROM public.core_profiles WHERE default_npc = '1') AS npc_defaults,
-                    (SELECT COUNT(*) FROM public.core_profiles WHERE default_narrator = '1') AS narrator_defaults,
-                    (SELECT COUNT(DISTINCT p.proname)
-                       FROM pg_proc p
-                       JOIN pg_namespace n ON n.oid = p.pronamespace
-                      WHERE n.nspname = 'synth_meta'
-                        AND p.proname IN ('clone_schema', 'drop_schema_safe', 'get_schema_size')) AS playthrough_functions,
-                    (SELECT COUNT(DISTINCT config_key)
-                       FROM public.core_config_setting
-                      WHERE scope = 'general' AND config_key IN ({$managedGeneralSettingLiterals})) AS managed_general_settings
-            ");
+            $runtimeSeedState = \Synth\Core\DbManager\Dao\RuntimeSchemaStateDao::current($db)->seedStateRow($managedGeneralSettingIds);
         } catch (\Throwable $e) {
             return true;
         }
@@ -250,15 +220,7 @@ if (!function_exists('synthRuntimeNeedsDbUpdates')) {
         ];
 
         try {
-            $versionNames = implode(',', array_map(
-                static fn(string $name): string => "'" . str_replace("'", "''", $name) . "'",
-                array_keys($requiredVersions)
-            ));
-            $versionRows = $db->fetchAll(
-                "SELECT catalog_key, version
-                 FROM public.core_catalog_version
-                WHERE catalog_key IN ({$versionNames})"
-            );
+            $versionRows = \Synth\Core\DbManager\Dao\RuntimeSchemaStateDao::current($db)->catalogVersionRows(array_keys($requiredVersions));
         } catch (\Throwable $e) {
             return true;
         }

@@ -45,7 +45,7 @@
 
     // Some functions need this setted
     //$res=\Synth\Bootstrap::db()->fetchAll("select max(gamets)+1 as gamets,max(ts)+1 as ts  from core_context_event order by gamets desc limit 1 offset 0");
-    $res=\Synth\Bootstrap::db()->fetchAll("SELECT max(gamets)+1 as gamets, max(ts)+1 as ts FROM core_context_event "); // without order is faster, pgsql can use a better exec plan
+    $res=(new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->nextGameTime();
     if ($res) {
         \Synth\Bootstrap::set('gameRequest', ["inputtext"]);
         \Synth\Bootstrap::setAt('gameRequest', 2, $res[0]["gamets"]+1);
