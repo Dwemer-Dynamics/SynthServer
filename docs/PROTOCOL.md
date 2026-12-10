@@ -866,3 +866,12 @@ delivered`, the owner `session_id`, `request_id`, `generation`, and the `synth.t
 `unknown`. A `message_available {message_id}` hint on the wake-up channel announces completion, and the client polls as
 the fallback when the channel is down. The client drops a result whose session or generation is not its current one.
 Schemas: `protocol/v2/schemas/message-result.schema.json`, `notify-hint.schema.json` and `protocol/v1/schemas/speech.schema.json`.
+
+## Every reply through the queue (`message.outbox`)
+
+The optional v2 capability `message.outbox` (listed with `message.queue`) stores every reply line of the session in the
+durable queue when the request's outcome commits, with ids, and returns them again until the client acknowledges them. A
+client whose stream broke reads `GET /api/v1/messages?session_id=&request_id=` (`synth.message.replay.v1`) and acknowledges
+with `POST /api/v1/messages/ack` (`synth.message.ack.v1`); queued speech results also repeat until acknowledged. The init
+status carries `message_outbox: true` only when granted. Schemas: `protocol/v2/schemas/message-replay.schema.json` and
+`message-ack.schema.json`; see `protocol/v2/README.md` and `managers/MessageHandler/README.md`.
