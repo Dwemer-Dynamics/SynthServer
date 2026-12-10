@@ -93,6 +93,7 @@ $navigation['control'] = [
     ]],
     ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
         ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'route' => true],
+        ['key' => 'gallery', 'icon' => '🖼️', 'label' => 'Image Gallery', 'href' => '/?section=control&tab=gallery', 'route' => true],
         ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/?section=control&tab=playthrough', 'route' => true],
         ['key' => 'database', 'icon' => '💾', 'label' => 'Database', 'href' => '/?section=control&tab=database', 'route' => true],
     ]],
@@ -116,10 +117,11 @@ $navigation['roleplay'] = [
     ]],
 ];
 
-// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus.
+// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus: the diary books and (R13d) the archive.
 $navigation['diaries'] = [
     ['key' => 'diaries', 'label' => 'Diaries', 'items' => [
-        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/diaries.php', 'page' => 'diaries.php', 'default' => true],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'default' => true, 'route' => true],
+        ['key' => 'diaryarchive', 'icon' => '🗄️', 'label' => 'Diary Archive', 'href' => '/?section=roleplay&tab=diaryarchive', 'route' => true],
     ]],
 ];
 
@@ -171,7 +173,7 @@ $navigation['synth'] = [
 // their own but belong to the menu, so the bar still marks it there.
 $navigation['menus'] = [];
 foreach ([
-    'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮', 'also' => ['diarylog.php', 'image_gallery.php']],
+    'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮'],
     'diaries' => ['label' => 'Diaries', 'icon' => '📔'],
     'world' => ['label' => 'World', 'icon' => '🗺️'],
     'settings' => ['label' => 'Settings', 'icon' => '⚙️', 'also' => ['synth_setup.php', 'quickstart.php']],

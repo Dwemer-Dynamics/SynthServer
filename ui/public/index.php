@@ -194,6 +194,8 @@ $sectionPages = [
         // P37c: the diary books (marks the Diaries menu, as its tab always has) and the PipVision gallery.
         'diaries' => ['template' => 'roleplay-diaries.twig', 'menu' => 'diaries', 'tab' => 'diaries', 'no_store' => true],
         'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
+        // R13d: the diary archive (formerly ui/diaries.php), the Diaries menu's second tab.
+        'diaryarchive' => ['template' => 'roleplay-diary-archive.twig', 'menu' => 'diaries', 'tab' => 'diaryarchive', 'no_store' => true],
     ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
@@ -209,6 +211,8 @@ $sectionPages = [
         // R13b: the authored relationships editor and the read-only playthrough list (snapshots stay paused).
         'relationships' => ['template' => 'control-relationships.twig', 'menu' => 'control', 'tab' => 'relationships', 'no_store' => true],
         'playthrough' => ['template' => 'control-playthroughs.twig', 'menu' => 'control', 'tab' => 'playthrough', 'no_store' => true],
+        // R13d: the image gallery (formerly ui/image_gallery.php).
+        'gallery' => ['template' => 'control-gallery.twig', 'menu' => 'control', 'tab' => 'gallery', 'no_store' => true],
         // P44: the Database page (backups, restore, maintenance, reset) over /api/v1/edit/database.
         'database' => ['template' => 'control-database.twig', 'menu' => 'control', 'tab' => 'database', 'no_store' => true],
     ],

@@ -122,7 +122,7 @@ return [
         ['match' => ['table' => 'openai_token_count'], 'to' => '/?section=control&tab=audit', 'drop' => $tableDrop],
         ['match' => ['table' => 'cache'], 'to' => '/?section=control&tab=cache', 'drop' => $tableDrop],
         ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
-        ['match' => ['export' => 'diary'], 'to' => '/diarylog.php?export=all_csv', 'drop' => $tableDrop],
+        ['match' => ['export' => 'diary'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
         ['to' => '/?section=home', 'drop' => $tableDrop],
     ],
     // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery.
@@ -177,4 +177,13 @@ return [
     // R13d: the classic NPC page and its evolution report; AI Generate, From template and the report are in the NPC editor.
     'core/npc_master.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'partial', 'edit', 'id', 'name', 'page', 'letter', 'search']]],
     'core/npc_report.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'npcid']]],
+    // R13d: the diary archive (its author, role, save, search and page filters travel), the older diary log (its tools are
+    // on SYNTH Diaries; its CSV modes download the diary CSV) and the image gallery.
+    'diaries.php' => [['to' => '/?section=roleplay&tab=diaryarchive']],
+    'diarylog.php' => [
+        ['match' => ['export' => 'csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['match' => ['export' => 'all_csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['to' => '/?section=roleplay&tab=diaries', 'drop' => ['tab', 'embed', 'filter', 'person', 'fallout', 'month', 'year', 'day', 'date', 'export']],
+    ],
+    'image_gallery.php' => [['to' => '/?section=control&tab=gallery', 'drop' => ['tab', 'embed', 'picker']]],
 ];

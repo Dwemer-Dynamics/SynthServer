@@ -55,6 +55,36 @@ final class Memory extends AbstractMemory
         return MemoryDao::current()->diaryEntriesForPerson($person);
     }
 
+    /** One diary entry (rowid, content, people), or null. @return array<string, mixed>|null */
+    public static function diaryEntry(int $rowid): ?array
+    {
+        return MemoryDao::current()->diaryEntry($rowid);
+    }
+
+    /** Every diary entry but sent letters and journal notes, oldest first. @return list<array<string, mixed>> */
+    public static function diaryEntriesAll(): array
+    {
+        return MemoryDao::current()->diaryEntriesAll();
+    }
+
+    /** Rewrites the topic and text of one diary entry. */
+    public static function updateDiaryEntry(int $rowid, string $topic, string $text): void
+    {
+        MemoryDao::current()->updateDiaryEntry($rowid, $topic, $text);
+    }
+
+    /** Deletes one diary entry. */
+    public static function deleteDiaryEntry(int $rowid): void
+    {
+        MemoryDao::current()->deleteDiaryEntry($rowid);
+    }
+
+    /** Deletes every diary entry, sent letter and journal note; how many went. */
+    public static function deleteAllDiaryEntries(): int
+    {
+        return MemoryDao::current()->deleteAllDiaryEntries();
+    }
+
     /** Deletes every summary memory (the Memories page's Delete all memory summaries) and returns how many went. */
     public static function deleteAllSummaries(): int
     {
