@@ -242,17 +242,6 @@ final class ActionCatalogDao
         return $result !== false;
     }
 
-    /** Deletes one custom row (any letter case); false when the statement failed. */
-    public function deleteCustom(string $codeName): bool
-    {
-        $result = $this->db->execQuery("
-        DELETE FROM public.core_action_custom
-        WHERE LOWER(code_name) = LOWER(" . $this->text($codeName) . ")
-    ");
-
-        return $result !== false;
-    }
-
     /** One script proxy program database insert into the table it names. */
     public function insertRow(string $table, array $data): void
     {

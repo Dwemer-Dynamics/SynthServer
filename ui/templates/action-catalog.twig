@@ -11,7 +11,7 @@
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'action-catalog', class: 'action-catalog-page', title: 'Action Catalog', note: 'What SYNTH NPCs can do in the Commonwealth: offers, cooldowns, confirmation and receipts. Details edits an action.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/action-catalog.css">{% endblock %}
-{% block page_head %}{% import 'components/ui.twig' as ui %}{{ ui.page_head(page.title, page.note, {actions_html: '<a class="button" href="' ~ ui_base_path ~ '/function_editor.php">Parameters &amp; config</a>'}) }}{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{{ ui.page_head(page.title, page.note) }}{% endblock %}
 {% block page_body %}
 <p class="synth-status" data-status role="status" tabindex="-1">Loading actions…</p>
 
