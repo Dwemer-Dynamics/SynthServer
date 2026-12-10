@@ -62,16 +62,16 @@ their arguments as before; later R07 packages type them.
 | Execution mode and its request rewrite (R14a) | `ContextManager\TurnExecutionMode` |
 | Prompt texts, prompt table, command prompts and action definitions (R14a) | `PromptManager\TurnPrompts` |
 | Player reaction, random narration, bored and Narrator welcome cues (R14a) | `PromptManager\TurnCueInjections` |
+| World Knowledge gate and articles (R14a) | `WorldKnowledgeManager\TurnWorldKnowledge` |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
 | Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
 
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
-(`processor/worldknowledge.php`, the
-relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the gift, wait, combat identification and reading shortcuts and the World Knowledge gate. They move once
-those included files become classes.
+(the relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables
+directly, or sit between such includes: the request setup and the gift, wait, combat identification, reading and RPG
+comment shortcuts. They move once those included files become classes.
 
 ## Model call (R07b)
 
@@ -82,10 +82,10 @@ those included files become classes.
 - `TurnModelCall::run()` stops on `AVOID_LLM_CALL`, writes a diary request without a reply, then runs `call_llm()` and
   its retry.
 
-(`processor/misc.php`, `narrator_init.php`, `funcret.php`, `worldknowledge.php`,
+(`processor/misc.php`, `narrator_init.php`, `funcret.php`,
 `postrequest.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the gift, wait, combat identification and reading shortcuts, the rechat
-action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
+or sit between such includes: the request setup, the fast commands and MAIN lock, the gift, wait, combat identification and reading shortcuts, the rechat
+action filter and Rolemaster state, compact history and chain history, the call building, the diary
 call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.
 
 ## ReplyReview

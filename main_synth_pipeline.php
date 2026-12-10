@@ -494,39 +494,8 @@ $memoryInjectionCtx = $turnHistory->memoryInjectionCtx;
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
-// WORLDKNOWLEDGE STUFF - Only run if WorldKnowledge is enabled in profile
-// Helper function to properly check boolean values (handles string "false" from form submissions)
-if (!function_exists('isWorldKnowledgeSettingEnabled')) {
-    function isWorldKnowledgeSettingEnabled($value) {
-        if ($value === null) return false;
-        if ($value === false || $value === 'false' || $value === '0' || $value === 0) return false;
-        if ($value === true || $value === 'true' || $value === '1' || $value === 1) return true;
-        return (bool)$value;
-    }
-}
-
-$minimeEnabled = isMinimeT5Enabled();
-$worldknowledgeCustomEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? false);
-$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
-$locationWorldKnowledgeEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("LOCATION_WORLDKNOWLEDGE") ?? true);
-
-// Debug: Log the actual values being checked BEFORE the conditional
-error_log("[WORLDKNOWLEDGE CHECK] MINIME_T5(auto)=" . ($minimeEnabled ? 'Y' : 'N')
-    . " | WORLDKNOWLEDGE_CUSTOM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? null, true)
-    . " (enabled=" . ($worldknowledgeCustomEnabled ? 'Y' : 'N') . ")"
-    . " | WORLDKNOWLEDGE_INFINIUM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? null, true)
-    . " (enabled=" . ($worldknowledgeInfiniumEnabled ? 'Y' : 'N') . ")");
-
-if ($worldknowledgeInfiniumEnabled) {
-    Logger::phaseStart("worldknowledge_processor", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    ]);
-    require(__DIR__."/processor/worldknowledge.php");
-    Logger::phaseEnd("worldknowledge_processor", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-        "hint_chars" => strlen((string)(\Synth\Bootstrap::config("WORLDKNOWLEDGE_HINT") ?? "")),
-    ], "info");
-}
+// World Knowledge articles for the turn, when WORLDKNOWLEDGE_INFINIUM is on (managers/WorldKnowledgeManager).
+\Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::run($turnContext);
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
