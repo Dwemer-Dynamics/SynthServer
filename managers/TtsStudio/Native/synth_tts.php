@@ -207,8 +207,8 @@ function synth_tts_generate_for_response(string $root, string $speaker, string $
     $phaseName = "npc_tts_direct:" . substr(md5($speaker . "|" . $text), 0, 8);
     $oldName = \Synth\Bootstrap::config("SYNTH_NAME") ?? null;
     $oldVoice = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE") ?? null;
-    $hadName = array_key_exists("SYNTH_NAME", $GLOBALS);
-    $hadVoice = array_key_exists("PATCH_OVERRIDE_VOICE", $GLOBALS);
+    $hadName = \Synth\Bootstrap::exists('SYNTH_NAME');
+    $hadVoice = \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE');
     $canonicalKeys=['SYNTH_CORE_CURRENT_NPC_DATA','SYNTH_CORE_CURRENT_PROFILE_DATA','SYNTH_SPEECH_ROLE',
         'TTS_NPC_RESOLVED_VOICE','TTS_NPC_RESOLVED_VOICE_SAMPLE','TTS_NPC_ORIGINAL_VOICE','TTS_NPC_FALLBACK_VOICE',
         'PATCH_OVERRIDE_VOICE_ID','SYNTH_ACTIVE_TTS_PLAN','LAST_LLM_RESPONSE','TTS_FALLBACK_FNCT'];

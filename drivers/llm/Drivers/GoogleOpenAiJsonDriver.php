@@ -392,7 +392,7 @@ class GoogleOpenAiJsonDriver
 
     public function process()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         static $numOutputTokens=0;
 
@@ -482,7 +482,7 @@ class GoogleOpenAiJsonDriver
     // Method to close the data processing operation
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         if ($this->_functionName) {
             require_once(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "managers/ActionsManager/Native/synth_command_payload.php");

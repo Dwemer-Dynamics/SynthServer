@@ -19,18 +19,8 @@ if (!function_exists('mb_scrub')) {
     }
 }
 
-\Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
-\Synth\Bootstrap::set('SYNTH_NO_EXAMPLES', true); // Keep prompt examples disabled for the SYNTH runtime.
-\Synth\Bootstrap::set('MEMORY_THRESHOLD_MODIFIER', 0);    // POST MEMORY
-\Synth\Bootstrap::set('fallout_start_date', '2287-10-23 00:00:00'); // Fallout 4 start period used for in-game date conversion.
-\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
-\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
-\Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', "");
-\Synth\Bootstrap::set('WORLDKNOWLEDGE_INJECTED_TOPICS', []);
-\Synth\Bootstrap::forget('_JSON_BUFFER');
-\Synth\Bootstrap::set('SEMAPHORES_TIMEOUT', 300);
-\Synth\Bootstrap::set('TTS_INJECT_NONVERBAL_VOCALIZATION', true); // Spice the TTS with non-verbal vocalization when expressing strong emotion.
-\Synth\Bootstrap::set('use_emotions_expression', true);
+// SYNTH runtime defaults; the configuration loaded below may override them (managers/DialogueManager).
+\Synth\Managers\DialogueManager\TurnRequestSetup::defaults();
 
 
 // Cooldown for some actions
@@ -131,10 +121,6 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
 }
 
 
-if (!isset($FUNCTIONS_ARE_ENABLED)) {
-    $FUNCTIONS_ARE_ENABLED=false;
-}
-
 if (!function_exists('synthSummarizePlayerConsumedPayload')) {
 function synthSummarizePlayerConsumedPayload(string $rawPayload): string
 {
@@ -191,26 +177,17 @@ ignore_user_abort(true);
 set_time_limit(1200);
 
 $momentum=time();
-\Synth\Bootstrap::set('runid', uniqid("run_",false));
-// Array with sentences talked so far
-$talkedSoFar = array();
-
-// Array with sentences sent so far
-$alreadysent = array();
-
-// Array with parameters to override
-$overrideParameters=array();
-
-$ERROR_TRIGGERED=false;
+// Per-turn values and the model call's state (managers/DialogueManager). The variables below are references to the
+// TurnState that call_llm(), the drivers and the speech output read: sentences talked so far, actions sent so far,
+// model call overrides, the error flag and the context messages.
+$turnState = \Synth\Managers\DialogueManager\TurnRequestSetup::begin();
+$talkedSoFar = &$turnState->talkedSoFar;
+$alreadysent = &$turnState->alreadySent;
+$overrideParameters = &$turnState->overrideParameters;
+$ERROR_TRIGGERED = &$turnState->errorTriggered;
+$contextData = &$turnState->contextData;
 
 $LAST_ROLE="user";
-
-// SCRIPT LINE QUEUE
-\Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', "");
-\Synth\Bootstrap::set('SCRIPTLINE_LISTENER', "");
-\Synth\Bootstrap::set('SCRIPTLINE_ANIMATION', "");
-
-\Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
 
 /**********************
 MAIN FLOW

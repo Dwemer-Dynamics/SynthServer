@@ -6,6 +6,7 @@ The one door to stored settings (`public.core_config_setting`), built on `Config
 | Class | Role |
 |---|---|
 | `ConfigManager` | Reads and writes the five storage scopes (`general`, `conf`, `player`, `narrator`, `meta`); validates writes to declared general settings; explains where an effective value comes from. |
+| `RuntimeConfig` | The runtime projection: effective settings and per-request values under their legacy names, behind the `Synth\Bootstrap` accessors (`config`, `set`, `ref`, ...). `Bootstrap::runtime()` loads it and writes no `$GLOBALS`; a plain variable that a legacy file creates at global scope stays the live value of its name while it exists. |
 | `ConfigFile` | Reads the optional `config/config.inc.php` (template `config/config.inc.tmpl.php`) and names its values as the legacy `SYNTH_DB_*` variables. |
 
 ```php
@@ -23,4 +24,5 @@ $config->explain('CONTEXT_HISTORY', $profile, $npc); // value + source: npc | pr
   manager.
 - `/api/v1/edit/config` is the HTTP face: see `api/v1/editing/index.php`.
 
-Not built yet (from the design): the dotted-key registry, `getForCharacter()`, `applyToGlobals()`, `$expected` stale-write tokens.
+Not built yet (from the design): the dotted-key registry, `getForCharacter()`, `$expected` stale-write tokens. The design's
+`applyToGlobals()` is `RuntimeConfig`: the loaders in `lib/settings.php` and the connector/profile classes write into it.

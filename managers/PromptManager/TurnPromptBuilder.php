@@ -21,7 +21,7 @@ final class TurnPromptBuilder
         \Logger::phaseStart("prompt_dynamic_context_build", [
             "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
         ]);
-        $dynamicBiography = buildDynamicBiography($GLOBALS);
+        $dynamicBiography = buildDynamicBiography(\Synth\Bootstrap::snapshot());
         $worldPrompt = buildWorldPrompt($gameRequest[2] ?? 0);
         require_once($path . 'managers/VisualContext/Native/visual_context.php');
         $visualContextPrompt = synthBuildVisualContextPrompt(

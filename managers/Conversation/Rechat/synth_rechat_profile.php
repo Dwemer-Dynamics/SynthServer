@@ -52,7 +52,7 @@ function synth_rechat_load_profile($db, array $event): array
 
             $inputKeys=['STTFUNCTION','TTSFUNCTION_PLAYER','TTSFUNCTION_PLAYER_VOICE','TTSFUNCTION_PLAYER_VOICE_ID',
                 'TTSFUNCTION_PLAYER_LANGUAGE'];
-            $inputSettings=array_intersect_key($GLOBALS,array_fill_keys($inputKeys,true));
+            $inputSettings=array_intersect_key(\Synth\Bootstrap::snapshot(),array_fill_keys($inputKeys,true));
             $connectorManager->setOldGlobals($connector);
             $profileManager->setOldGlobals($profile);
             if ($narrator!==null) {

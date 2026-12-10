@@ -383,7 +383,7 @@ if (!function_exists('gender_icon_class')) {
 if (!function_exists('synthUiAutoLockProfileEnabled')) {
  function synthUiAutoLockProfileEnabled(): bool
  {
- if (!array_key_exists('AUTO_LOCK_PROFILE', $GLOBALS)) {
+ if (!\Synth\Bootstrap::exists('AUTO_LOCK_PROFILE')) {
  return true;
  }
  $raw = \Synth\Bootstrap::config('AUTO_LOCK_PROFILE');

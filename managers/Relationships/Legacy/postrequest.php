@@ -206,8 +206,8 @@ if ($useRelLLM && $npcId) {
     $context = [];
 
     // Get recent dialogue
-    if (!empty(\Synth\Bootstrap::config('talkedSoFar'))) {
-        $context['dialogue'] = \Synth\Bootstrap::config("talkedSoFar");
+    if (!empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar)) {
+        $context['dialogue'] = \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar;
     }
 
     // Get recent events from buffer
@@ -251,7 +251,7 @@ if ($useRelLLM && $npcId) {
     $context['listener_name'] = $isNpcToNpcConversation ? $listenerName : 'Player';
 
     // Get the NPC's response
-    $npcResponse = !empty(\Synth\Bootstrap::config('talkedSoFar')) ? implode(" ", \Synth\Bootstrap::config("talkedSoFar")) : "";
+    $npcResponse = !empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar) ? implode(" ", \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar) : "";
 
     // Clean up: If NPC response starts with player's text (echo bug), remove it
     // This happens when the main LLM accidentally echoes the player's input
@@ -299,9 +299,9 @@ if ($useRelLLM && $npcId) {
     ]);
 }
 
-if (!$useRelLLM && !empty(\Synth\Bootstrap::config('talkedSoFar'))) {
+if (!$useRelLLM && !empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar)) {
     synthRelationshipProcessInlineCompletedResponse(
-        \Synth\Bootstrap::config("talkedSoFar"),
+        \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar,
         (string)$npcName
     );
 }
