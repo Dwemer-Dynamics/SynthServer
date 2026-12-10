@@ -287,7 +287,8 @@ if ($gameRequest[0] === "captured_dialogue") {
     exit;
 }
 
-require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
+// The execution mode and the request rewrite it makes (managers/ContextManager).
+\Synth\Managers\ContextManager\TurnExecutionMode::apply($turnContext, $receivedData);
 
 // The player's input: dialogue policy, Auto Chat, input adapters, echo, mode tags, user_input mark (managers/ListenerManager).
 \Synth\Managers\ListenerManager\TurnInput::prepare($turnContext);
