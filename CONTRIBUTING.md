@@ -34,7 +34,7 @@ client/server changes. A build or HTTP check does not prove in-game behavior.
   [schema conventions](docs/SCHEMA-MIGRATIONS.md#schema-conventions); `php tools/schema-check.php --offline`
   must pass.
 - Never commit `conf/conf.php`, credentials, logs, caches, generated audio, voice samples,
-  database dumps, `unittests/vendor/`, personal paths, or media without recorded provenance. The one
+  database dumps, `vendor/`, personal paths, or media without recorded provenance. The one
   database export is the curated, checksummed baseline install
   `core/dbmanager/migrations/Version20261117000000.fresh.sql` (schema and stock data only; provenance in
   [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md#fresh-install)).
@@ -107,15 +107,15 @@ git diff --check
 ```
 
 Run `php -l` on changed PHP files and the relevant PHPUnit tests against a disposable
-PostgreSQL database. To run one test file, from `unittests/` after `composer install`:
+PostgreSQL database. To run one test file, from the repository root after `composer install`:
 
 ```bash
-./vendor/bin/phpunit tests/NativeWaitActionTest.php
+./vendor/bin/phpunit tests/Core/SharedApiKeysTest.php
 ```
 
-`SYNTH_CLIENT_ROOT` applies to `AutoGreetingRuntimeTest`, not the example above: it points that
-test's cross-repository activation wiring check at your SYNTH checkout (default: a sibling `SYNTH`
-directory next to the server root; the check is skipped if the client source is not found). For UI changes, check the affected pages at desktop and narrow widths.
+The suite is a small core (see [docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md#tests)). Add a
+test only for a trust boundary, schema contract or wire contract that a manual check cannot cover. For UI
+changes, check the affected pages at desktop and narrow widths.
 
 ## Licensing
 

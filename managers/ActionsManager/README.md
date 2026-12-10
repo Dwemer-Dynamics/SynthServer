@@ -6,7 +6,7 @@ Model-named actions that the game applies. It holds `CompanionOrders` and the op
 
 `FollowPlayer`, `StopFollowing` and `TakeASeat` become typed `follow_player`, `stop_following` and
 `take_a_seat` actions. The server names the order and binds it to the NPC's own first reply line; the game
-applies it. See `docs/COMPANION-ORDERS.md` for the contract and `tests/ActionsManager/CompanionOrdersTest.php`.
+applies it. See `docs/COMPANION-ORDERS.md` for the contract.
 
 Legacy hooks (thin call-throughs): `functions/functions.php`, `managers/MessageHandler/Native/response.php`,
 `managers/ActionsManager/Native/synth_command_payload.php`, `managers/MessageHandler/Native/synth_protocol_state.php`.
@@ -14,8 +14,7 @@ Legacy hooks (thin call-throughs): `functions/functions.php`, `managers/MessageH
 ## TwoStepActions
 
 `Synth\Managers\ActionsManager\TwoStepActions` is the optional (off by default) second call that picks one
-negotiated action for an action-free reply. Contract, settings and limits: `docs/TWO-STEP-ACTIONS.md`;
-tests: `unittests/tests/TwoStepActionTest.php`.
+negotiated action for an action-free reply. Contract, settings and limits: `docs/TWO-STEP-ACTIONS.md`.
 
 Legacy hooks (thin call-throughs): `main_synth_pipeline.php` (`prepare`) and `lib/data_functions.php`
 (`filterActions`).

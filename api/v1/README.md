@@ -41,6 +41,7 @@ unchanged and the client does not call these routes yet.
 | `control/server-logs?view=sources`, `control/server-logs?sources=&levels=&q=&request=&since=&limit=&cursor=\|after=`, `control/server-logs/assist` | GET, HEAD; assist also POST | `api/v1/control/server-logs.php` (`managers/ServerLogs`) | none; management guard, no-store, redacted log text; the assist POST (Diagnose, the only model call) also needs a local client, `X-Synth-Request: diagnose` and a JSON body of at most 64 KiB |
 | `home/summary`, `player/summary` | GET, HEAD | `api/v1/home/summary.php` (`ContextEvent`, `Quest`, `LocationLegacy`, `Plugins`, `AuditRequest`, `DiaryResult`, `ConfigManager` player scope) | none; management guard, read-only, no-store; any query option answers 400 |
 | `player/background` | PATCH | `api/v1/player/background.php` (`ConfigManager::setMany('player', …)`) | JSON of appearance, bio, speech_style (text, 20000 characters at most) and bio_known_by_all, diary_enabled, auto_diary_enabled, auto_diary_wait_enabled (booleans); local access, management guard, `X-Synth-Request: edit-api` |
+| `prompts`, `prompts/{prompt_key}` | GET, HEAD; PATCH | `api/v1/prompts/texts.php` (`PromptManager\PromptTexts`) | list: management guard, read-only, no-store; PATCH `{"custom_prompt": text \| null}` (null or blank clears it, 65536 characters at most): local access, management guard, `X-Synth-Request: edit-api`; 404 unknown prompt; any query option answers 400 |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
 | `edit/{llm,tts,stt,itt}-connector/{id}/key` | PUT | `ConnectorKeyBinding` | `{"key": "shared:<uuid>" \| "local:<id>" \| null}`; local access, management guard, `X-Synth-Request: edit-api`; a global key is share-locked while the reference is written |
 | `edit/worldknowledge-library`, `edit/worldknowledge-library/{entry_id}/remove`, `/recover` | POST | `api/v1/editing/worldknowledge-library.php` (`WorldKnowledgeManager\WorldKnowledgeLibrary`) | save `{origin?, topic, aliases, topic_desc, knowledge_class, topic_desc_basic, knowledge_class_basic, tags, category}`, `{}` for remove/recover; local access, management guard, `X-Synth-Request: edit-api`, 256 KiB body; stock articles never change |
@@ -55,7 +56,7 @@ Serving: the `.htaccess` rewrite sends `/api/v1/*` that is not a real script (fo
 `api/v1/voice/*.php`) to `api/index.php`; `router.php` does the same for the development server; without
 rewriting, `/api/index.php/v1/<route>` works.
 
-Tests: `unittests/tests/ApiV1RoutesTest.php` sends the same probe to the legacy script and the new route and
+Tests: `tests/Api/ApiV1RoutesTest.php` sends the same probe to the legacy script and the new route and
 requires the same answer.
 
 See [api/v2/README.md](../v2/README.md) for the internal native-dispatch layer behind `main.php`.

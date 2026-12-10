@@ -66,10 +66,7 @@ jobs:
           composer validate --no-check-publish --no-check-all
           composer install --no-dev --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
           composer check-platform-reqs --no-dev
-      - name: Install focused test dependencies
-        working-directory: unittests
-        run: composer install --no-interaction --no-progress --prefer-dist
-      - name: Install root test dependencies
+      - name: Install test dependencies
         run: composer install --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
       - name: Audit tracked server tree
         shell: pwsh
@@ -82,10 +79,7 @@ jobs:
             (cd "protocol/$version" && sha256sum --check manifest.sha256)
           done
       - name: Run PHPUnit and disposable PostgreSQL checks
-        working-directory: unittests
         run: ./vendor/bin/phpunit --colors=always
-      - name: Run root tests suite
-        run: ./vendor/bin/phpunit --testsuite tests --colors=always
       - name: Record evidence boundary
         if: always()
         run: |

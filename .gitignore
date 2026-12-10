@@ -1,4 +1,5 @@
 /vendor/
+# Left behind by the retired unittests/ suite in older checkouts.
 /unittests/vendor/
 
 # Runtime logs

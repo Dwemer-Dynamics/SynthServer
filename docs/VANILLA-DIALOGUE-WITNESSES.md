@@ -20,7 +20,7 @@ here proves a voice start, audibility or that anyone listened.
 
 ## Status
 
-The opt-in loopback check (`unittests/loopback/`) compiles the real client driver against this
+The opt-in loopback check (deleted in R04) compiled the real client driver against this
 server's `main.php`, a private disposable database and the fake provider. It publishes synthetic
 game state, not engine or game state. It passes (3 tests, 778 assertions). Counting the
 observed-line marker in the prompts sent to the fake provider: the granted witness (Piper) has it

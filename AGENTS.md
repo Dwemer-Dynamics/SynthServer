@@ -74,7 +74,7 @@ The layout follows chevo (the CHIM 4 server) directory for directory, by the own
   DAOs in `core/dbmanager/dao` or the `Abstract*` classes in `core/entities/base`. Add the missing
   method to the system class instead of reaching past it.
 - **Legacy paths are frozen for new features: thin call-through hooks only.** That covers the
-  global-function files in `lib/`, `processor/`, `functions/`, `prompts/`, `service/`, `conf/`, `unittests/`, every `Native/` and `Legacy/` folder, and the logic
+  global-function files in `lib/`, `processor/`, `functions/`, `prompts/`, `service/`, `conf/`, every `Native/` and `Legacy/` folder, and the logic
   in `main.php`, `main_synth_pipeline.php` and the other root game files. Bug fixes and a few-line hook
   that calls new code are allowed; new logic, classes, SQL, providers and workers are not.
 - Do not move or rename existing files in an ordinary PR. The R-series packages in [PLAN.md](PLAN.md)
@@ -101,7 +101,7 @@ The layout follows chevo (the CHIM 4 server) directory for directory, by the own
 | CLI or long-running process | `bin/` (thin script) | none |
 | Configuration sample | `config/` | none |
 | Extension | `extensions/<id>/` (see `managers/ExtensionManager/README.md`) | `Synth\Extensions\<Id>\*` |
-| New automated test | `tests/<Area>/` (`unittests/` stays for existing suites until R04 merges it) | `Synth\Tests\*` |
+| New automated test | `tests/<Area>/` (shared helpers in `tests/Fixtures/`) | `Synth\Tests\*` |
 
 ## Working method
 
