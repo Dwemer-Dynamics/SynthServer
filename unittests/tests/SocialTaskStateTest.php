@@ -60,7 +60,7 @@ final class SocialTaskStateTest extends DatabaseTestCase {
     private SocialTaskFixtureDatabase $fixtureDb;private array $player,$performer,$recipient,$payload,$event;private int $serial=0;private array $saved=[];
     public function setUp(): void {
         parent::setUp();foreach(['db','SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED'] as $key)$this->saved[$key]=[array_key_exists($key,$GLOBALS),$GLOBALS[$key]??null];
-        $connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);$this->assertNotFalse($connection);
+        $connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);$this->assertNotFalse($connection);
         $this->fixtureDb=new SocialTaskFixtureDatabase($connection);$this->fixtureDb->execQuery('SET search_path TO synth,synth_meta,public');$GLOBALS['db']=$this->fixtureDb;$GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']=true;
         $this->player=$this->actor('0x00000014','Nora');$this->performer=$this->actor('0x00000015','Codsworth');$this->recipient=$this->actor('0x00000016','Jun');
         $state=static fn($a,$x,$f)=>['actor'=>$a,'alive'=>true,'disabled'=>false,'in_combat'=>false,'hostile_to_player'=>false,'teammate'=>$f,'position'=>['x'=>$x,'y'=>0,'z'=>0]];

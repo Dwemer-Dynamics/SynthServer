@@ -23,7 +23,7 @@ final class DashboardContentCatalogTest extends DatabaseTestCase
     private function render(string $page,array $get=[],array $post=[],bool $withConf=true): string
     {
         self::assertContains($page,['ui/home.php','ui/index.php','ui/events-memories.php','ui/npc_upload.php','ui/worldknowledge_upload.php']);
-        self::assertSame('testdb',self::$testDatabaseName);
+        self::assertSame(synthTestDatabaseName(),self::$testDatabaseName);
         // phpunit.xml sets "true"; an outer runner may already export "1". Both mean the disposable suite.
         self::assertContains(getenv('PHPUNIT_TEST'),['true','1'],'Render tests require the disposable PHPUnit suite flag.');
         $root=dirname(__DIR__,2);
@@ -37,7 +37,7 @@ final class DashboardContentCatalogTest extends DatabaseTestCase
             fwrite($owned,"<?php require __DIR__.'/conf.sample.php';\n");
             fclose($owned);
         }
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);
         $get=['embed'=>'1','dashboard_regression'=>'1']+$get;
         $bootstrap='$_GET='.var_export($get,true).';$_POST='.var_export($post,true).';'
             .'$_SERVER["SCRIPT_NAME"]='.var_export('/Synthserver/'.$page,true).';'

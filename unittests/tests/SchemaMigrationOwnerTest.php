@@ -50,12 +50,12 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         // narrator settings, seeding their missing keys), before setUp() adjusts test rows. setUp() replaces this copy.
         $process = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/tools/bootstrap-database.php'],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
-            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']));
+            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => synthTestDatabaseName()]));
         self::assertIsResource($process);
         $output = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         self::assertSame(0, proc_close($process), "The legacy fixture bootstrap failed: {$output}");
-        $pg = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $pg = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         self::$legacyInstall = self::installFingerprint($pg);
         // The per-test fixture is this install without its ledger record: a pre-ledger database whose frozen versions are
         // current, which the owner recognizes and records instead of installing again.
@@ -75,7 +75,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
     private function pg(): \PgSql\Connection
     {
-        return $this->pg ??= pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        return $this->pg ??= pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
     }
 
     private function rows(string $sql, array $params = []): array
@@ -170,7 +170,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $out = tempnam(sys_get_temp_dir(), 'synth-boot-out');
         $err = tempnam(sys_get_temp_dir(), 'synth-boot-err');
-        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
+        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => synthTestDatabaseName()]);
         $process = proc_open($command,
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']], $pipes, null, $env);
         self::assertIsResource($process);
@@ -348,7 +348,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer']);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer']);
         try {
             self::assertSame([], $owner->revertTo('first'));
         } finally {
@@ -401,7 +401,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     public function testConcurrentBootstrapsSerializeOnTheMigrationLock(): void
     {
         // A held lock: the bootstrap waits without recording anything, and a bounded waiter gives up explicitly.
-        $holder = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $holder = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         self::assertNotFalse(pg_query($holder, self::LOCK));
         $waiting = $this->startBootstrap();
         sleep(3);
@@ -410,7 +410,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $bounded = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer'], 1);
         try {
             $bounded->revertTo('first');
             self::fail('A bounded waiter must not run while the lock is held.');
@@ -662,7 +662,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $this->recreateEmptyDatabase();
         $run = $this->startBootstrap();
-        $writing = "SELECT count(*) FROM pg_stat_activity WHERE datname = 'testdb'
+        $writing = "SELECT count(*) FROM pg_stat_activity WHERE datname = '" . synthTestDatabaseName() . "'
             AND application_name = 'synth-schema-migrations' AND backend_xid IS NOT NULL";
         $deadline = microtime(true) + 120;
         while ($this->value($writing) === '0') {
@@ -673,7 +673,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         proc_terminate($run[0], 9);
         $this->finish($run);
         $deadline = microtime(true) + 120;
-        while ($this->value("SELECT count(*) FROM pg_stat_activity WHERE datname = 'testdb'
+        while ($this->value("SELECT count(*) FROM pg_stat_activity WHERE datname = '" . synthTestDatabaseName() . "'
                 AND application_name = 'synth-schema-migrations'") !== '0') {
             self::assertLessThan($deadline, microtime(true), 'The orphaned migration backend did not end.');
             usleep(100000);
@@ -693,7 +693,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         require_once dirname(__DIR__, 2).'/vendor/autoload.php';
         require_once dirname(__DIR__, 2).'/core/dbmanager/migrations/Version20261117000000.php';
         $connect = static fn (): \Doctrine\DBAL\Connection => \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pgsql',
-            'host' => 'localhost', 'port' => (int) synthTestDatabaseSettings()['port'], 'dbname' => 'testdb', 'user' => 'dwemer', 'password' => 'dwemer']);
+            'host' => 'localhost', 'port' => (int) synthTestDatabaseSettings()['port'], 'dbname' => synthTestDatabaseName(), 'user' => 'dwemer', 'password' => 'dwemer']);
         $connection = $connect();
         try {
             self::assertFalse(\Synth\Migrations\Version20261117000000::isEmptyDatabase($connection), 'A legacy install is not empty.');
@@ -769,7 +769,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
             VALUES ('kept', 0, 'existing', true, 'synth_profile_kept', 'schema', 7)");
         $before = $this->snapshotState();
 
-        $readOnly = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $readOnly = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         try {
             self::assertNotFalse(pg_query($readOnly, 'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY'));
             self::assertTrue(pts_metadata_schema_ready($readOnly), pg_last_error($readOnly));
@@ -799,7 +799,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1, $later ? [self::LATER] : []);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer'], 1, $later ? [self::LATER] : []);
         if ($later && !class_exists(self::LATER, false)) {
             eval('namespace Synth\Migrations; final class Version29990101000001 extends \Doctrine\Migrations\AbstractMigration
                 { public function up(\Doctrine\DBAL\Schema\Schema $schema): void {} }');
@@ -810,7 +810,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     // Whether the owner's lock is free, seen from another session (taken and dropped again when it is).
     private function migrationLockIsFree(): bool
     {
-        $probe = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $probe = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         try {
             $free = pg_fetch_result(pg_query($probe, "SELECT pg_try_advisory_lock(hashtextextended('synth-schema-migrations', 0))"), 0, 0) === 't';
             if ($free) pg_query($probe, "SELECT pg_advisory_unlock(hashtextextended('synth-schema-migrations', 0))");

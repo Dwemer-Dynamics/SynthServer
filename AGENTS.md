@@ -36,7 +36,8 @@ These instructions apply to the entire repository.
 - `docs/PROTOCOL.md` is the human-readable contract. Implement schemas and golden fixtures in a
   versioned `protocol/` tree, mirrored byte-for-byte in the SYNTH client repository.
 - Breaking contract changes require a new protocol version and coordinated support on both sides.
-- Add focused PHPUnit coverage for every migrated feature and negative tests for trust boundaries.
+- Add a focused PHPUnit test only where a migrated feature or trust boundary has no other reliable check,
+  following the testing budget below.
 - CI must lint PHP, validate schemas, bootstrap/migrate PostgreSQL with pgvector, run tests, execute
   a fake-client E2E, and audit the release tree for secrets, runtime files, and legacy game names.
 - Do not claim game integration from an HTTP test. Record Windows/WSL, flat in-game, and VR
