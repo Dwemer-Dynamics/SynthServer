@@ -1,0 +1,35 @@
+{#
+  Playthrough > PipVision Gallery (/ui/?section=roleplay&tab=pipvision): what PipVision captured in game, locked captures
+  first, from /api/v1/roleplay/pipvision. A capture can be kept as its place's look (locked), left out of prompts
+  (active), have a legacy description corrected, or be deleted, through /api/v1/edit/pipvision/{id}.
+  ui/assets/roleplay-pipvision.js fills it.
+#}
+{% extends 'layouts/page.twig' %}
+{% set page = {key: 'roleplay-pipvision', class: 'control-view roleplay-view', title: 'PipVision Gallery', note: 'What your Pip-Boy saw: every captured scene, and the looks kept for each place.'} %}
+{% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/control.css"><link rel="stylesheet" href="{{ ui_base_path }}/assets/roleplay.css">{% endblock %}
+{% block page_body %}
+{% import 'components/ui.twig' as ui %}
+<form class="control-filters" data-filters role="search" aria-label="Filter captures">
+    <label>Show<select name="show"><option value="">All captures</option><option value="looks">Kept looks (locked)</option><option value="prompts">Used in prompts</option><option value="unused">Left out of prompts</option></select></label>
+    <label class="control-grow">Search<input type="search" name="q" maxlength="200" placeholder="Place, subject or description"></label>
+</form>
+<p class="synth-status" data-status role="status">Loading captures…</p>
+<div class="pipvision-grid" data-grid></div>
+<dialog class="control-dialog" data-dialog aria-labelledby="capture-title">
+    <form method="dialog" data-form>
+        <div class="control-dialog-head">
+            <h2 id="capture-title" class="control-dialog-title" data-dialog-title>Capture</h2>
+            <div class="control-dialog-actions"><button type="submit" class="btn-primary">Save</button><button type="button" class="danger" data-delete>Delete</button><button type="button" data-close>Close</button></div>
+        </div>
+        <p class="synth-status" data-dialog-status role="status"></p>
+        <img class="pipvision-full" data-image alt="" hidden>
+        <p class="synth-muted" data-meta></p>
+        <label>Description<textarea name="description" rows="7" maxlength="12000"></textarea></label>
+        <p class="synth-muted" data-native-note hidden>This description is the game's own observation. Only its use can change.</p>
+        <label class="roleplay-check"><input type="checkbox" name="locked"> Keep as this place's look (across saves, beyond the scene time limit)</label>
+        <label class="roleplay-check"><input type="checkbox" name="active"> Use in prompts</label>
+    </form>
+</dialog>
+{{ ui.toast() }}
+{% endblock %}
+{% block scripts %}<script src="{{ ui_base_path }}/assets/roleplay-pipvision.js" defer></script>{% endblock %}

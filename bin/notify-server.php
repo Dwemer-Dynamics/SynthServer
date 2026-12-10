@@ -11,7 +11,7 @@
  * server and opens only that port. The publish listener is always loopback. There is no authentication because a
  * frame carries no content: it only tells the plugin to look again over the ordinary protocol.
  *
- * service/start.sh keeps one running beside the background workers (SYNTH_NOTIFY_SERVER=0 turns that off), and
+ * bin/synth-services.sh keeps one running beside the background workers (SYNTH_NOTIFY_SERVER=0 turns that off), and
  * tools/notify-server-wsl.sh restarts and health-checks it after a WSL deploy. With the channel absent the plugin polls
  * exactly as before. `--check` is the health check: exit 0 when a running channel answers on its loopback listener.
  */

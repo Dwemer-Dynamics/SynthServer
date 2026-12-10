@@ -188,23 +188,17 @@
         <link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/assets/page-shell.css" />
     </head>
 <?php
-// The shared navigation and synth_page_head() (tmpl/nav_bridge.php), for embedded pages too.
+// The shared navigation and synth_page_head() (tmpl/nav_bridge.php).
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'nav_bridge.php';
 $bodyClasses = ['synth-ui'];
 if (!empty($BODY_CLASS)) {
     $bodyClasses = array_merge($bodyClasses, preg_split('/\s+/', trim((string)$BODY_CLASS)) ?: []);
 }
-if (!empty($isEmbed)
-    || !empty($embedded)
-    || (isset($_GET['embed']) && strval($_GET['embed']) === '1')
-    || isset($_GET['partial'])) {
+if (isset($_GET['partial'])) {
     $bodyClasses[] = 'synth-embedded';
 }
-// Pages inside a hub iframe (?embed=1) and partial loads skip the menu; the hub page around them is the frame.
+// Popup tools ($HIDE_NAVBAR) and partial loads skip the menu. The iframe hubs and their ?embed=1 are gone (R13).
 $hideSharedNavbar = !empty($HIDE_NAVBAR)
-    || !empty($isEmbed)
-    || !empty($embedded)
-    || (isset($_GET['embed']) && strval($_GET['embed']) === '1')
     || isset($_GET['partial'])
     || (isset($_GET['navbar']) && strval($_GET['navbar']) === 'hidden');
 if (!$hideSharedNavbar && !in_array('synth-embedded', $bodyClasses, true)) {

@@ -558,7 +558,7 @@ if ($playerConnectorId !== '') {
  $usageMap[$playerConnectorId] += 1;
 }
 
-$apiRows = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labelsWithKeys('lower_label');
+$apiRows = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->labelsWithKeys('lower_label');
 $editId = intval($_GET['edit'] ?? 0);
 $editItem = $editId > 0 ? $ttsConnector->getById($editId) : false;
 $currentDriver = $ttsConnector->normalizeDriverValue($editItem['driver'] ?? '');

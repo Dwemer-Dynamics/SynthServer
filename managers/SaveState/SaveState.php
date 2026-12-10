@@ -2,9 +2,9 @@
 
 namespace Synth\Managers\SaveState;
 
-use Synth\Core\SaveRepository;
+use Synth\Core\DbManager\Dao\SaveDao;
 
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/SaveRepository.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/dao/SaveDao.php';
 
 // Save policy. A turn reads only its claimed snapshot of the active save, and history is that snapshot's saved
 // ancestry: an older save sees earlier ancestry without deleting newer history. Only lines receipted as
@@ -16,7 +16,7 @@ class SaveState
     // interrupted line is written to history only under dialogue.conversation, marked as cut off; it is never heard.
     public const CONTEXT_STATES = ['spoken', 'presented', 'interrupted'];
 
-    public function __construct(private SaveRepository $saves) {}
+    public function __construct(private SaveDao $saves) {}
 
     public function boundContext(array $event): ?array
     {

@@ -25,3 +25,29 @@ activity, market stock, plugins, world locations and factions, dialogue delivery
 points of interest, active quests, trade summary) and returns the extra answer fields, or null for an unknown type. The
 per-type handlers moved unchanged from the former root `gamedata.php` into `Native/game_data_records.php`; they become
 classes with R07. The HTTP boundary is `api/v1/GameEndpoints/GameData.php` (`/api/v1/npc/add`, `plugins/manifest`).
+
+## Turn input
+
+`TurnInput::prepare()` readies an admitted turn's player input before the MAIN lock: it captures the original dialogue
+policy, runs the Auto Chat rewrite, applies the structured input and PipVision adapters, echoes the transcript,
+converts the speaking-mode tags and writes the `user_input` mark. `TurnInput::rewritePlayerSpeech()` runs the optional
+`PLAYER_RESPEECH` rewrite of a `**` line. Both take the turn's `DialogueManager\TurnContext` and were moved unchanged
+from `main_synth_pipeline.php` (R07a); the `user_input` mark still writes through the legacy `sql` helper until R08.
+
+## Turn event gates
+
+`TurnEventGates::apply()` runs after the turn's profile has loaded: it cleans the request fields, applies the per-NPC
+diary cooldown, writes the event-only log rows (which end the request), redirects a server-side bored event to the
+Rolemaster and applies the combat bark cooldown. It takes the turn's `DialogueManager\TurnContext` and was moved
+unchanged from `main_synth_pipeline.php` (R07b). `TurnEventGates::deleteEvent()` handles `delete_event` (formerly in
+`processor/misc.php`): it removes the recent chat row with the given text and ends the request.
+
+## Turn events (formerly processor/comm.php)
+
+`TurnEvents::handle()` handles the game events of a legacy turn that need no model call (game load, wipe, the queued
+response poll, speech receipts, quest, setconf, saves, profile refreshes, waits, manual diaries, ...) and returns
+`MUST_END`: the request ends without a model call. A flagged Narrator welcome or quest comment turns the request into
+a `narrator_welcome` or `narrator_quest_comment` turn instead. Each event's code moved unchanged into its own method
+(R07b); `processor/comm.php` is deleted. The player-menu speech helpers that `comm.php`
+defined behind `function_exists()` guards were never used, because `TtsStudio/Native/player_tts_helpers.php` defines
+them first; they were dropped.
