@@ -42,4 +42,16 @@ final class Memory extends AbstractMemory
 
         return true;
     }
+
+    /** The people named in diary entries with their entry counts, most entries first. @return list<array<string, mixed>> */
+    public static function diaryPeople(): array
+    {
+        return MemoryDao::current()->diaryPeopleCounts();
+    }
+
+    /** The diary entries naming $person (a substring match, newest first); callers keep the exact names. @return list<array<string, mixed>> */
+    public static function diaryEntriesNaming(string $person): array
+    {
+        return MemoryDao::current()->diaryEntriesForPerson($person);
+    }
 }

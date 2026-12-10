@@ -7,6 +7,7 @@
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
  *   tab   optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
+ *   no_tab  optional: true makes the rule apply only to requests with no ?tab= (a hub's default tab).
  *   to    the new URL, relative to the UI base path (/ui), with its own query.
  *   drop  query names not carried to the new URL (default: tab and embed). Every other argument travels along,
  *         unless the new URL already names it.
@@ -58,12 +59,48 @@ return [
         ['tab' => 'globals', 'to' => '/configuration?tab=settings'],
         ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
-        // P43: TTS Studio. ui/xtts_clone.php stays reachable until R13 for provider uploads, sync and clean-up.
+        // P43: TTS Studio.
         ['tab' => 'xtts', 'to' => '/tts-studio'],
     ],
-    // P43: the classic studio's Voice Samples and Pronunciations tabs; its provider tabs stay until their actions are ported.
+    // P43, P43b: the classic studio is a redirect now; each tab opens its Studio tab, anything else the XTTS tab. The old
+    // action, message and language arguments are dropped.
     'xtts_clone.php' => [
         ['tab' => 'samples', 'to' => '/tts-studio?tab=samples'],
         ['tab' => 'pronunciations', 'to' => '/tts-studio/pronunciations'],
+        ['tab' => 'chatterbox', 'to' => '/tts-studio?tab=chatterbox', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'pockettts', 'to' => '/tts-studio?tab=pockettts', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'omnivoice', 'to' => '/tts-studio?tab=omnivoice', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'cartesia', 'to' => '/tts-studio?tab=cartesia', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'inworld', 'to' => '/tts-studio?tab=inworld', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['to' => '/tts-studio?tab=xtts', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+    ],
+    // P37: the Roleplay pages. events-memories.php keeps its other tabs (and its POST actions) until R13; with no tab it
+    // opened the Event Log, so it still does.
+    'events-memories.php' => [
+        ['no_tab' => true, 'to' => '/?section=roleplay&tab=eventlog'],
+        ['tab' => 'eventlog', 'to' => '/?section=roleplay&tab=eventlog'],
+        ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure'],
+        ['tab' => 'responselog', 'to' => '/?section=roleplay&tab=responselog'],
+        ['tab' => 'memory', 'to' => '/?section=roleplay&tab=memory'],
+        ['tab' => 'diaries', 'to' => '/?section=roleplay&tab=diaries'],
+        ['tab' => 'pipvision', 'to' => '/?section=roleplay&tab=pipvision'],
+    ],
+    // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery. ui/diaries.php, the
+    // Diaries menu's archive and consent page, stays.
+    'diary_book.php' => [
+        ['to' => '/?section=roleplay&tab=diaries'],
+    ],
+    'pipvision_gallery.php' => [
+        ['to' => '/?section=roleplay&tab=pipvision'],
+    ],
+    // P37b: AI Responses. ai-response.php keeps its ?export= download and Clean log (POST) until R13; its own paging
+    // arguments do not travel.
+    'ai-response.php' => [
+        ['to' => '/?section=roleplay&tab=responselog', 'drop' => ['tab', 'embed', 'page', 'limit', 'offset']],
+    ],
+    // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
+    // old script (adventurelog.php skips the redirect for them) until R13.
+    'adventurelog.php' => [
+        ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],
 ];
