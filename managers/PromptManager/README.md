@@ -11,3 +11,13 @@ called it. The `synth_*_prompt` settings that name it in their descriptions are 
 wording, and `setCustom()` stores or clears the custom wording of an existing prompt (blank text clears it; at most 65536
 characters). Defaults and descriptions are seeded by the server and never written here. `api/v1/prompts/texts.php` is its
 HTTP face; the reads go through the `Prompt` system class.
+
+## TurnPromptBuilder
+
+`TurnPromptBuilder::build()` builds the system prompt of a legacy dialogue turn: the dynamic biography and
+middle-term memory, world and PipVision context, the JSON response state, nearby actors, audience, equipment, combat,
+actor and world state, the action list, paralinguistic tags, prompt injections, the latest diary, World Knowledge and
+private thoughts, then the formatted system message with the compact history. It takes the turn's
+`DialogueManager\TurnContext` and the compact history block and returns a `TurnSystemPrompt` (the `$head` messages,
+the logged prompt sections and the captured actor and equipment observations the call building appends). Moved
+unchanged from `main_synth_pipeline.php` (R07a).
