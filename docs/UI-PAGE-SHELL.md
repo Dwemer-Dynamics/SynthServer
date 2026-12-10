@@ -86,7 +86,8 @@ no PostgreSQL extension. They replaced `ui/quickstart.php`, `ui/local_llm_quicks
 Control Panel > Data & Tools > Image Gallery (R13d) is `/ui/?section=control&tab=gallery` (`control-gallery.twig`,
 `assets/gallery.js`, `managers/ImageGallery/README.md`): the gallery's pictures and videos, Upload (JPEG or PNG, checked by
 content, at most 20 MB), Delete and the Reimagine tools (GPT, Replicate, OpenRouter; one paid provider call per press). It
-replaced `ui/image_gallery.php` and the `ui/cmd/gallery_*` scripts; the Animate tool was not ported.
+replaced `ui/image_gallery.php` and the `ui/cmd/gallery_*` scripts. R13e brought back Animate (`POST /api/v1/gallery/animate`):
+a short MP4 of the picture through OpenRouter and Replicate, only on a confirmed press.
 
 Control Panel > Data & Tools > Database (P44) is `/ui/?section=control&tab=database` (`control-database.twig`,
 `assets/database.js`, `assets/database.css` on top of `control.css`), over `/api/v1/edit/database`
@@ -106,8 +107,8 @@ that tool's session token). Every one of them reaches a provider only when press
 `.synth-test-modal` (`app.css`).
 
 Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
-no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` answers 302 to it since R13d (its Fallout stats,
-audience control and word cloud were not ported). It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
+no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` answers 302 to it since R13d. R13e brought back its word cloud of
+recent dialogue and its Fallout stats (both in `GET /api/v1/home/summary`); audience control stays retired. It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
 default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
 `assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there.
 R13c added the player voice (TTS connector, voice ID, ElevenLabs overrides, saved with the background; Preview over
@@ -224,7 +225,11 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`); it marks the Diaries menu.
   R13d moved the older diary log's tools here and deleted `ui/diarylog.php`: Edit and Delete of the open entry
   (`PATCH`/`DELETE /api/v1/roleplay/diaries/{rowid}`), Delete all (typed words DELETE ALL DIARIES) and Export
-  (`GET /api/v1/roleplay/diaries.csv[?npc=]`). The calendar view was not ported.
+  (`GET /api/v1/roleplay/diaries.csv[?npc=]`).
+- `?section=roleplay&tab=diarycalendar[&month=YYYY-MM&date=YYYY-MM-DD]` (`roleplay-diary-calendar.twig`,
+  `assets/roleplay-diary-calendar.js`, R13e): the classic diary log's calendar view in Fallout dates, the Diaries menu's third
+  tab. One month with the days that have entries marked; a marked day lists its entries (`/api/v1/roleplay/diary-calendar`).
+  The old `diarylog.php?fallout=true` link opens it.
 - `?section=roleplay&tab=diaryarchive` (`roleplay-diary-archive.twig`, `assets/roleplay-diary-archive.js`, R13d): the Diaries
   menu's archive of written diaries with the author, role, playthrough and text filters (`/api/v1/roleplay/diary-archive`).
   It replaced `ui/diaries.php`; the per-NPC diary consent is on the NPC editor's Info tab.

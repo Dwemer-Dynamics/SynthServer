@@ -195,6 +195,8 @@ $sectionPages = [
         'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
         // R13d: the diary archive (formerly ui/diaries.php), the Diaries menu's second tab.
         'diaryarchive' => ['template' => 'roleplay-diary-archive.twig', 'menu' => 'diaries', 'tab' => 'diaryarchive', 'no_store' => true],
+        // R13e: the diary calendar (the classic diary log's Fallout calendar view).
+        'diarycalendar' => ['template' => 'roleplay-diary-calendar.twig', 'menu' => 'diaries', 'tab' => 'diarycalendar', 'no_store' => true],
     ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],

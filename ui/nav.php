@@ -115,11 +115,13 @@ $navigation['roleplay'] = [
     ]],
 ];
 
-// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus: the diary books and (R13d) the archive.
+// The Diaries menu: a top-level menu (owner decision), beside the four chevo menus: the diary books, (R13d) the archive and
+// (R13e) the calendar.
 $navigation['diaries'] = [
     ['key' => 'diaries', 'label' => 'Diaries', 'items' => [
         ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'default' => true, 'route' => true],
         ['key' => 'diaryarchive', 'icon' => '🗄️', 'label' => 'Diary Archive', 'href' => '/?section=roleplay&tab=diaryarchive', 'route' => true],
+        ['key' => 'diarycalendar', 'icon' => '🗓️', 'label' => 'Diary Calendar', 'href' => '/?section=roleplay&tab=diarycalendar', 'route' => true],
     ]],
 ];
 
