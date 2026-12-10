@@ -205,8 +205,10 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   (`/api/v1/roleplay/pipvision`), filtered to the kept looks (locked), used or unused ones; a capture's flags and legacy
   description change, or it is deleted, through `/api/v1/edit/pipvision/{id}`.
 
-`events-memories.php` (any tab), `adventurelog.php`, `ai-response.php` (both except their `?export=` downloads, linked
-as Export from the Adventure and AI Responses headers), `diary_book.php` and `pipvision_gallery.php` answer 302 there.
+`events-memories.php` (any tab), `adventurelog.php`, `ai-response.php`, `diary_book.php` and `pipvision_gallery.php` answer
+302 there. R13c deleted `adventurelog.php` and `ai-response.php`; their `?export=` URLs answer 302 to the CSV downloads
+`GET /api/v1/roleplay/adventure.csv[?day=N]` and `/api/v1/roleplay/responses.csv` (`api/v1/roleplay/exports.php`), the
+Export buttons of both headers.
 Active Quests (`events-memories.php?tab=quests`) open the Player page's quest card.
 
 ## Classic pages after the cutover (R13)
@@ -223,7 +225,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `core/player_management.php` | player voice, stats, inventory | Player header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
-| `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |
 | `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
