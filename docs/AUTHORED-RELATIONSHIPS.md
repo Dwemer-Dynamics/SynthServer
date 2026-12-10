@@ -29,7 +29,7 @@ A row survives its characters (no foreign keys) and is never re-attached to anot
 | `Legacy/relationship_editor.php`, `npc_save_handler.php` | Legacy editor of the per-NPC, name-keyed relationship map in the NPC profile. Global, not per playthrough. Kept. |
 | `managers/Relationships/Native/synth_relationship_manual_state.php` | Administrative `relationship_manual` replacements of **evaluator state**, scoped to a saved snapshot. A different record. |
 | `managers/Relationships/Native/synth_relationship_prompt.php` | Native `[RELATIONSHIPS]` block from the saved graph. Kept beside the authored block. |
-| `ui/relationship_logs.php` | Read-only evaluation log, next to the editor in the Control Panel. |
+| Relationship Logs (`/ui/?section=control&tab=rellogs`) | Read-only relationship history, next to the editor in the Control Panel; its Clean up requests deletes old evaluation requests (R13d). |
 
 ## Fields
 

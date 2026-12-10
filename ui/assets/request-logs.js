@@ -3,7 +3,8 @@
  * (GET /api/v1/edit/llm-request-log), newest first, filtered by purpose, status, text and request ID. The filters,
  * page and open record live in the address, so a reload or a shared link shows the same view. A row's Details dialog
  * reads that record afresh and explains it: outcome, timing, tokens and error first, then the recorded request or
- * result payload. Read-only; nothing is sent or replayed.
+ * result payload. Nothing is sent or replayed. Clear audit log (R13d) posts to /api/v1/control/request-audit/clear with the
+ * session token; it empties the request audit (core_audit_request), not this list.
  */
 SynthUi.page('request-logs', ctx => {
     'use strict';
@@ -182,6 +183,16 @@ SynthUi.page('request-logs', ctx => {
     };
 
     loadPurposes();
+    root.querySelector('[data-clear-audit]').addEventListener('click', async () => {
+        if (!window.confirm('Delete every row of the request audit? Home\'s request counts start again from zero. The model requests listed here are kept.')) return;
+        try {
+            await api.json(url.root('/control/request-audit/clear'), {method: 'POST', purpose: api.EDIT, signal, body: {csrf_token: root.dataset.csrf || ''}});
+            status(line, 'The request audit was cleared.');
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(line, error.message || 'The request audit could not be cleared.', 'error');
+        }
+    });
+
     load().then(() => { if (validId(params.get('record'))) open(params.get('record')); });
     return () => { reading++; };
 });

@@ -190,4 +190,9 @@ return [
     'quickstart.php' => [['to' => '/quickstart', 'drop' => ['tab', 'embed', 'minime_probe', 'url']]],
     'local_llm_quickstart.php' => [['to' => '/quickstart']],
     'synth_setup.php' => [['to' => '/setup']],
+    // R13d: the classic Home (its Fallout stats, audience control and word cloud were not ported, by owner decision) and
+    // the classic log pages, whose clean-up buttons are now on their Slim pages.
+    'home.php' => [['to' => '/?section=home', 'drop' => ['tab', 'embed']]],
+    'request_logs.php' => [['to' => '/?section=control&tab=requests', 'drop' => ['tab', 'embed', 'page', 'limit', 'cleanlog']]],
+    'relationship_logs.php' => [['to' => '/?section=control&tab=rellogs', 'drop' => ['tab', 'embed', 'page', 'limit', 'type']]],
 ];

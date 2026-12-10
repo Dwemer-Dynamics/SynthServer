@@ -36,4 +36,16 @@ final class AuditRequest extends AbstractAuditRequest
 
         return $counts;
     }
+
+    /** Deletes every request audit row (Request Logs' Clear audit log, R13d). */
+    public static function deleteAll(): void
+    {
+        \Synth\Core\DbManager\Dao\AuditRequestDao::current()->deleteAll();
+    }
+
+    /** Deletes the relationship evaluator's request rows, or only those older than an interval ("1 week"; R13d). */
+    public static function deleteRelationship(?string $olderThanInterval = null): void
+    {
+        \Synth\Core\DbManager\Dao\AuditRequestDao::current()->deleteRelationship($olderThanInterval);
+    }
 }
