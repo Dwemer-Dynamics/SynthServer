@@ -116,8 +116,8 @@ World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`l
 Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
 
 World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
-`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
-Editor, which stays the place that changes an action's text and activation, so nothing redirects.
+`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). Since R13c it is also the Action Editor
+(see R13b below).
 
 World > Characters > SYNTH NPCs (P39) is `/ui/configuration?tab=npc` (`npcs.twig`, `assets/npcs.js`, `assets/npcs.css`):
 chevo's NPC list and editor. The list pages the edit API's `npc` entity 48 at a time by name, with search, the Profile,
@@ -222,8 +222,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
-| `core/narrator_management.php` (+ `narrator_private_definitions.php`) | the private narrator library (immutable revisions) | Narration header (Private narrators) |
-| `function_editor.php` | action parameters, configuration, custom actions | Action Catalog header (Parameters & config) |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
@@ -248,10 +246,14 @@ R13b's fourth part added Narration and the Action Editor's owner-scoped edits:
 
 - `/ui/configuration?tab=narrator` (`narrator.twig`, `assets/narrator.js`): every narrator setting the classic page had,
   over `GET`/`PATCH /api/v1/narrator/settings` (`managers/Narrator/NarratorSettings`, edit API write gate), links to the
-  narration prompts in the Prompts Manager, and the narrator actions' switches.
+  narration prompts in the Prompts Manager, and the narrator actions' switches. R13c added the private narrator library
+  (named narrators only the player hears; each save is a new immutable revision, Retire keeps the revisions saves use) over
+  `GET`/`POST /api/v1/narrator/private` and `POST /api/v1/narrator/private/{id}/retire` (`managers/Narrator/PrivateNarratorLibrary`,
+  edit API write gate and the session token) and deleted `ui/core/narrator_management.php`, which answers 302 to Narration.
 - Action Catalog: Details edits an action's prompt name, description, return message and activation
-  (`PATCH /api/v1/edit/action-catalog/{code}`, `managers/ActionsManager/ActionOverrides`). By the owner's decision the Slim
-  port stops at text and activation; parameters, configuration and custom actions stay on `function_editor.php`.
+  (`PATCH /api/v1/edit/action-catalog/{code}`, `managers/ActionsManager/ActionOverrides`). By the owner's decision the Action
+  Editor is text and activation only: R13c deleted `function_editor.php` (parameters, configuration, custom actions), and its
+  URL and the old `actions` tab answer 302 to the Action Catalog.
 
 ## Page shell: `ui/assets/page-shell.css`
 

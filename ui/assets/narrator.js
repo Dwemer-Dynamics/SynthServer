@@ -3,7 +3,8 @@
  * which sends one PATCH /api/v1/narrator/settings with the changed fields ({purpose: SynthUi.api.EDIT}); the server checks
  * them all before writing any. Profiles come from the edit API for the profile choice. Narrator actions are the catalog's
  * actions offered to the narrator, switched with PATCH /api/v1/edit/action-catalog/{code}?scope=narrator. Leaving with
- * unsaved changes asks first.
+ * unsaved changes asks first. Private narrators (R13c) come from GET /api/v1/narrator/private; Create or Save Revision and
+ * Retire post to it with the session token (data-csrf).
  */
 SynthUi.page('narrator', ctx => {
     'use strict';
@@ -166,6 +167,97 @@ SynthUi.page('narrator', ctx => {
         }
     };
 
+    // Private narrators: the library of named narrators only the player hears. Each save is a new immutable revision.
+    const privateCard = $('[data-private]');
+    const privateStatus = $('[data-private-status]');
+    const privateRows = $('[data-private-rows]');
+    const privateForm = $('[data-private-form]');
+    const privateSave = $('[data-private-save]');
+    const privateCancel = $('[data-private-cancel]');
+    const PRIVATE_FIELDS = ['name', 'voice', 'personality', 'background', 'style'];
+    let editingId = '';
+    const privatePost = (path, body) => api.json(url.root('/narrator/private' + path),
+        {method: 'POST', purpose: api.EDIT, body: {...body, csrf_token: root.dataset.csrf || ''}, signal});
+    const editPrivate = narrator => {
+        editingId = narrator ? narrator.definition_id : '';
+        PRIVATE_FIELDS.forEach(field => { privateForm.elements[field].value = narrator ? narrator[field] : ''; });
+        privateForm.elements.profile_id.value = narrator && narrator.profile_id !== null ? String(narrator.profile_id) : '';
+        $('[data-private-form-title]').textContent = narrator ? 'Edit ' + narrator.name + ' (new revision)' : 'New private narrator';
+        privateSave.textContent = narrator ? 'Save Revision' : 'Create Narrator';
+        privateCancel.hidden = !narrator;
+        if (narrator) privateForm.elements.name.focus();
+    };
+    const loadPrivate = async () => {
+        let library;
+        try {
+            library = await api.json(url.root('/narrator/private'), {signal});
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            privateCard.hidden = false;
+            status(privateStatus, error.message || 'The private narrators could not be read.', 'error');
+            return;
+        }
+        privateCard.hidden = false;
+        if (!library.ready) {
+            $('[data-private-list]').hidden = privateForm.hidden = true;
+            status(privateStatus, 'Private narrator tables are not installed yet. Run the database update, then reload this page.');
+            return;
+        }
+        const labels = new Map(library.profiles.map(item => [item.id, item.label || 'Profile ' + item.id]));
+        const select = privateForm.elements.profile_id;
+        const chosen = select.value;
+        select.replaceChildren(h('option', {value: '', text: 'Default narrator profile'}),
+            ...library.profiles.map(item => h('option', {value: String(item.id), text: labels.get(item.id)})));
+        select.value = chosen;
+        status(privateStatus, library.narrators.length ? '' : 'No private narrators yet. Create one below.');
+        $('[data-private-list]').hidden = library.narrators.length === 0;
+        privateRows.replaceChildren(...library.narrators.map(narrator => {
+            const edit = h('button', {type: 'button', class: 'btn-sm', text: 'Edit', 'aria-label': 'Edit ' + narrator.name});
+            edit.addEventListener('click', () => editPrivate(narrator));
+            const retire = h('button', {type: 'button', class: 'btn-sm', text: 'Retire', 'aria-label': 'Retire ' + narrator.name});
+            retire.addEventListener('click', async () => {
+                if (!window.confirm('Retire ' + narrator.name + '? Saves that already use it keep their revision.')) return;
+                retire.disabled = true;
+                try {
+                    await privatePost('/' + encodeURIComponent(narrator.definition_id) + '/retire', {});
+                    if (editingId === narrator.definition_id) editPrivate(null);
+                    toast('Narrator retired. Saves that already use it keep their revision.');
+                    await loadPrivate();
+                } catch (error) {
+                    if (error?.name === 'AbortError') return;
+                    retire.disabled = false;
+                    status(privateStatus, error.message || 'The narrator could not be retired.', 'error');
+                }
+            });
+            const history = h('details', {}, h('summary', {}, String(narrator.revision_id), ' ', h('span', {class: 'synth-muted', text: '(' + narrator.revisions + ' total)'})),
+                h('ul', {class: 'nr-private-history synth-muted'}, ...narrator.history.map(item => h('li', {text: item.revision_id + ' · ' + item.name + ' · ' + item.created_at}))));
+            return h('tr', {}, h('td', {text: narrator.name}), h('td', {}, history),
+                h('td', {text: narrator.profile_id === null ? 'Default narrator profile' : (labels.get(narrator.profile_id) ?? 'Profile ' + narrator.profile_id)}),
+                h('td', {}, narrator.voice === '' ? h('span', {class: 'synth-muted', text: 'Profile default'}) : narrator.voice),
+                h('td', {}, h('div', {class: 'nr-private-actions'}, edit, retire)));
+        }));
+    };
+    privateCancel.addEventListener('click', () => editPrivate(null));
+    privateForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!privateForm.elements.name.value.trim()) { status(privateStatus, 'A narrator needs a name.', 'error'); return; }
+        const body = Object.fromEntries(PRIVATE_FIELDS.map(field => [field, privateForm.elements[field].value]));
+        body.profile_id = privateForm.elements.profile_id.value === '' ? null : Number(privateForm.elements.profile_id.value);
+        if (editingId) body.definition_id = editingId;
+        privateSave.disabled = true;
+        try {
+            const answer = await privatePost('', body);
+            toast('Saved ' + body.name.trim() + ' as revision ' + answer.revision_id + '. Select it in game to apply it.');
+            editPrivate(null);
+            await loadPrivate();
+        } catch (error) {
+            if (error?.name === 'AbortError') return;
+            status(privateStatus, error.unknown ? 'The server did not confirm the change. Reload to see whether it was saved.' : error.message, 'error');
+        } finally {
+            privateSave.disabled = false;
+        }
+    });
+
     (async () => {
         let answer, profiles;
         try {
@@ -180,6 +272,7 @@ SynthUi.page('narrator', ctx => {
         status(line, '');
         render(answer.settings, {profiles: profiles.items ?? [], inline_modes: answer.inline_modes ?? [], dynamic_fields: answer.dynamic_fields ?? []});
         loadActions();
+        loadPrivate();
     })();
 
     return release;

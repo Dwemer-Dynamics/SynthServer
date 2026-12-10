@@ -69,7 +69,7 @@ return [
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
         ['tab' => 'xtts', 'to' => '/tts-studio'],
         ['tab' => 'narrator', 'to' => '/configuration?tab=narrator'],
-        ['tab' => 'actions', 'to' => '/function_editor.php'],
+        ['tab' => 'actions', 'to' => '/configuration?tab=actioncatalog'],
         ['tab' => 'serverplugins', 'to' => '/configuration?tab=serverplugins'],
         ['tab' => 'extensions', 'to' => '/configuration?tab=extensions'],
         ['to' => '/configuration?tab=npc'],
@@ -155,4 +155,9 @@ return [
     'relationships.php' => [['to' => '/?section=control&tab=relationships']],
     'playthrough_manager.php' => [['to' => '/?section=control&tab=playthrough']],
     'playthrough_stats.php' => [['to' => '/?section=control&tab=playthrough']],
+    // R13c: the classic Action Editor. The Action Catalog's Details edit its text and activation (owner decision); its own
+    // search and editing arguments do not travel.
+    // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
+    'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
+    'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],
 ];
