@@ -88,8 +88,7 @@ namespace Synth\Drivers\Tts\Drivers {
         $codename=strtr(strtolower(trim(\Synth\Bootstrap::config("SYNTH_NAME"))),[" "=>"_","'"=>"+"]);
         $codename=preg_replace('/[^a-zA-Z0-9_+]/u', '', $codename);
 
-        $cn=\Synth\Bootstrap::db()->escape("Voicetype/$codename");
-        $vtype=\Synth\Bootstrap::db()->fetchAll("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'conf' AND config_key='$cn'");
+        $vtype=(new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->voicetypeRows($codename);
         $voicetypeString=(isOk($vtype))?$vtype[0]["value"]:'';
         $voicetype=explode("\\",$voicetypeString);
         $voice=isset($voicetype[3]) ? strtolower($voicetype[3]) : '';

@@ -43,7 +43,7 @@ final class RequestBoundaryTest extends TestCase
     {
         foreach (['/main.php', '/itt.php', '/diary_status.php', '/tts_status.php', '/vsx.php', '/health.php',
             '/processor/npc_tts_play.php', '/media.php/media/' . str_repeat('a', 64), '/ui/', '/ui/home.php',
-            '/ui/core/config_hub.php', '/ui/cmd/deleteRow.php', '/ui/api/audience_control.php',
+            '/ui/core/npc_master.php', '/ui/cmd/deleteRow.php', '/ui/api/audience_control.php',
             '/ui/tests/tts-test.php', '/ui/core/tests/llmtest.php', '/ui/css/main.css', '/ui/lib/ui/bootstrap/bootstrap.min.css',
             '/ui/lib/ui/bootstrap/bootstrap.bundle.min.js', '/soundcache/a.wav',
             '/data/pictures/gallery/a.png', '/Synthserver/main.php', '/Synthserver/ui/home.php',
@@ -57,7 +57,7 @@ final class RequestBoundaryTest extends TestCase
     {
         foreach (['/debug/db_updates.php', '/debug/rollback_middleterm_20260907008.sql', '/gamedata.php', '/stt.php',
             '/main_synth_pipeline.php', '/csv_import.php', '/player_rewrite.php', '/bootstrap.php', '/router.php',
-            '/processor/npc_tts_worker.php', '/processor/runtime_status.php', '/service/manager.php', '/bin/install-db.php',
+            '/workers/Speech/npc_tts_worker.php', '/processor/runtime_status.php', '/workers/Legacy/manager.php', '/bin/install-db.php',
             '/tools/bootstrap-database.php', '/conf/conf.php', '/conf/conf.sample.php', '/composer.json', '/.htaccess',
             '/.git/config', '/log/synth.log', '/data/database_default.sql', '/data/voices/abc.wav', '/lib/runtime_bootstrap.php',
             '/ui/tmpl/head.html', '/ui/nav.php', '/ui/lib/ui/x.php', '/ui/lib/ui/bootstrap/x.php', '/ui/lib/ui/bootstrap/bootstrap.css', '/ui/tmp/x.php', '/ui/data/manualbackup/x.php', '/ui/profile_loader.php',

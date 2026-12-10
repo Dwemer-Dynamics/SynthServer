@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Synth\Managers\SaveState;
 
-use Synth\Core\SaveRepository;
+use Synth\Core\DbManager\Dao\SaveDao;
 
 require_once __DIR__ . '/SaveState.php';
 
@@ -53,7 +53,7 @@ final class HistoryRead
         $capabilities = is_array($session['capabilities']) ? $session['capabilities'] : (json_decode(strval($session['capabilities']), true) ?: []);
         $event = ['protocol_version' => 2, 'type' => 'context', 'session_id' => $sessionId, 'runtime_variant' => strval($session['runtime_variant']),
             'generation' => $generation, 'context_sequence' => intval($context['snapshot_sequence']), 'capabilities' => $capabilities, 'payload' => []];
-        $rows = (new SaveState(new SaveRepository($db)))->conversationRows($event, $target, $limit ?? self::DEFAULT_LIMIT);
+        $rows = (new SaveState(new SaveDao($db)))->conversationRows($event, $target, $limit ?? self::DEFAULT_LIMIT);
         foreach (array_reverse($rows) as $row) {
             $role = $row['type'] === 'inputtext' ? 'player' : (intval($row['own'] ?? 0) === 1 ? 'npc' : 'other');
             $answer['messages'][] = ['role' => $role, 'text' => mb_substr(strval($row['data']), 0, self::LINE_CHARS)];

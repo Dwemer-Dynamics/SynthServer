@@ -1,5 +1,10 @@
 <?php
 
+// The DAOs this file's statements run through; required here so they load even before the autoloader can find them.
+require_once dirname(__DIR__) . '/core/dbmanager/dao/GeneralSettingsDao.php';
+require_once dirname(__DIR__) . '/core/dbmanager/dao/NpcRowsDao.php';
+require_once dirname(__DIR__) . '/core/dbmanager/dao/TtsConnectorUsageDao.php';
+
 if (!function_exists('synthSettingsDb')) {
     function synthSettingsDb()
     {
@@ -225,7 +230,7 @@ if (!function_exists('synthReadLegacyGlobalValue')) {
         }
 
         $parts = explode('@', $flatId);
-        $cursor = $GLOBALS;
+        $cursor = \Synth\Bootstrap::snapshot();
         foreach ($parts as $part) {
             if (!is_array($cursor) || !array_key_exists($part, $cursor)) {
                 return $default;
@@ -884,9 +889,7 @@ if (!function_exists('synthGetGeneralSettingRowLegacy')) {
             return [];
         }
 
-        $query = "SELECT config_key AS id, config_value AS value, description, updated_at FROM public.core_config_setting WHERE scope = 'general' AND config_key = " . $db->escapeLiteral($safeId) . " LIMIT 1";
-        $row = $db->fetchOne($query);
-        return is_array($row) ? $row : [];
+        return \Synth\Core\DbManager\Dao\GeneralSettingsDao::current($db)->legacyRow($safeId);
     }
 }
 
@@ -956,7 +959,7 @@ if (!function_exists('synthGetAllGeneralSettingsLegacy')) {
         }
 
         try {
-            $rows = $db->fetchAll("SELECT config_key AS id, config_value AS value, description, updated_at FROM public.core_config_setting WHERE scope = 'general' ORDER BY config_key ASC");
+            $rows = \Synth\Core\DbManager\Dao\GeneralSettingsDao::current($db)->legacyRows();
         } catch (\Throwable $e) {
             return [];
         }
@@ -997,21 +1000,7 @@ if (!function_exists('synthSetGeneralSettingLegacy')) {
             return false;
         }
 
-        $valueLiteral = $db->escapeLiteral(synthSettingsStringifyValue($value));
-        $descriptionSql = ($description === null)
-            ? "description"
-            : $db->escapeLiteral($description);
-
-        $query = "
-            INSERT INTO public.core_config_setting (scope, config_key, config_value, description, updated_at)
-            VALUES ('general', " . $db->escapeLiteral($safeId) . ", {$valueLiteral}, " . (($description === null) ? "''" : $descriptionSql) . ", CURRENT_TIMESTAMP)
-            ON CONFLICT (scope, config_key) DO UPDATE SET
-                config_value = EXCLUDED.config_value,
-                description = " . (($description === null) ? "public.core_config_setting.description" : "EXCLUDED.description") . ",
-                updated_at = CURRENT_TIMESTAMP
-        ";
-
-        return $db->execQuery($query) !== false;
+        return \Synth\Core\DbManager\Dao\GeneralSettingsDao::current($db)->legacyUpsert($safeId, synthSettingsStringifyValue($value), $description);
     }
 }
 
@@ -1047,15 +1036,7 @@ if (!function_exists('synthSetGeneralSettingDescription')) {
             return false;
         }
 
-        $query = "
-            INSERT INTO public.core_config_setting (scope, config_key, config_value, description, updated_at)
-            VALUES ('general', " . $db->escapeLiteral($safeId) . ", '', " . $db->escapeLiteral($description) . ", CURRENT_TIMESTAMP)
-            ON CONFLICT (scope, config_key) DO UPDATE SET
-                description = EXCLUDED.description,
-                updated_at = CURRENT_TIMESTAMP
-        ";
-
-        return $db->execQuery($query) !== false;
+        return \Synth\Core\DbManager\Dao\GeneralSettingsDao::current($db)->legacyUpsertDescription($safeId, $description);
     }
 }
 
@@ -1264,12 +1245,7 @@ if (!function_exists('synthResolvePreferredTtsConnectorRow')) {
 
         $profileUsageMap = [];
         try {
-            $usageRows = \Synth\Bootstrap::db()->fetchAll(
-                "SELECT tts_connector_id, COUNT(*) AS c
-                 FROM core_profiles
-                 WHERE tts_connector_id IS NOT NULL
-                 GROUP BY tts_connector_id"
-            );
+            $usageRows = \Synth\Core\DbManager\Dao\TtsConnectorUsageDao::current(\Synth\Bootstrap::db())->profileCounts();
             foreach ($usageRows as $usageRow) {
                 $profileUsageMap[intval($usageRow['tts_connector_id'] ?? 0)] = intval($usageRow['c'] ?? 0);
             }
@@ -1278,7 +1254,7 @@ if (!function_exists('synthResolvePreferredTtsConnectorRow')) {
 
         $playerConnectorId = 0;
         try {
-            $playerRow = \Synth\Bootstrap::db()->fetchOne("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'player' AND config_key = 'tts_connector_id' LIMIT 1");
+            $playerRow = \Synth\Core\DbManager\Dao\TtsConnectorUsageDao::current(\Synth\Bootstrap::db())->playerConnectorRow();
             if (is_array($playerRow)) {
                 $playerConnectorId = intval($playerRow['value'] ?? 0);
             }
@@ -1582,10 +1558,7 @@ if (!function_exists('synthMaybeSyncPlayerName')) {
         }
 
         try {
-            $escaped = \Synth\Bootstrap::db()->escape($candidate);
-            $row = \Synth\Bootstrap::db()->fetchOne(
-                "SELECT 1 FROM core_npc WHERE LOWER(npc_name) = LOWER('{$escaped}') LIMIT 1"
-            );
+            $row = \Synth\Core\DbManager\Dao\NpcRowsDao::current(\Synth\Bootstrap::db())->withName($candidate);
             if ($row) {
                 $cache[$key] = false;
                 return false;

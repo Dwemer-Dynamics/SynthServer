@@ -62,8 +62,7 @@ function TkInsertAndCalcTotals($table, $data)
         
         
         // Fetch the last row
-        $latestRowQuery = "SELECT * FROM $table ORDER BY ROWID DESC LIMIT 1";
-        $latestRowResult = \Synth\Bootstrap::db()->fetchAll($latestRowQuery);
+        $latestRowResult = (new \Synth\Core\DbManager\Dao\ServerStatusDao(\Synth\Bootstrap::db()))->latestTokenRow($table);
 
         if (!empty($latestRowResult)) {
             // If the table is not empty
@@ -79,7 +78,7 @@ function TkInsertAndCalcTotals($table, $data)
         }
 
         // Insert new row
-       \Synth\Bootstrap::db()->execQuery("INSERT INTO $table (" . implode(",", array_keys($data)) . ") VALUES ('" . implode("','", $data) . "')");
+       (new \Synth\Core\DbManager\Dao\ServerStatusDao(\Synth\Bootstrap::db()))->insertTokenRow($table, $data);
     }
 
     

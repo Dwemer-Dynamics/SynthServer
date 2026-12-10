@@ -5,7 +5,7 @@ namespace Synth\Tests\Narrator;
 use PHPUnit\Framework\TestCase;
 use Synth\Core\LlmDriver;
 use Synth\Core\NarratorOutput;
-use Synth\Core\PrivateNarratorRepository;
+use Synth\Core\DbManager\Dao\PrivateNarratorDao;
 use Synth\Drivers\Tts\NarratorSpeechDriver;
 use Synth\Drivers\Tts\TtsWrapper;
 use Synth\Managers\Narrator\PrivateNarratorManager;
@@ -24,7 +24,7 @@ final class NarratorObjectRefusalTest extends TestCase
         $codes = [];
         $output = $this->createMock(NarratorOutput::class);
         $output->method('terminal')->willReturnCallback(static function (string $code) use (&$codes): void { $codes[] = $code; });
-        $repository = $this->createMock(PrivateNarratorRepository::class);
+        $repository = $this->createMock(PrivateNarratorDao::class);
         $repository->expects($this->never())->method($this->anything());
         $speech = new TtsWrapper((new \ReflectionClass(NarratorSpeechDriver::class))->newInstanceWithoutConstructor());
         $manager = new PrivateNarratorManager($repository, $this->createMock(LlmDriver::class), $speech, $output,

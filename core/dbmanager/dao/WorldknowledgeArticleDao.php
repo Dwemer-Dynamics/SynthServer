@@ -83,43 +83,6 @@ class WorldknowledgeArticleDao
         return $row === false ? null : $row;
     }
 
-    /** The distinct non-empty categories of the effective articles, sorted. @return list<string> */
-    public function effectiveCategories(): array
-    {
-        $rows = $this->connection()->fetchFirstColumn("SELECT DISTINCT category FROM synth.worldknowledge_effective WHERE category IS NOT NULL AND category <> '' ORDER BY category");
-
-        return array_map('strval', $rows);
-    }
-
-    /**
-     * The effective articles for the admin list, filtered by category, topic first letter and a search over topic, aliases and tags,
-     * ordered by topic ($descending flips it). Throws on a database error. @return list<array<string, mixed>>
-     */
-    public function searchEffective(string $category, string $letter, string $search, bool $descending): array
-    {
-        $where = [];
-        $params = [];
-        if ($category !== '') {
-            $params[] = $category;
-            $where[] = 'category = ?';
-        }
-        if ($letter !== '') {
-            $params[] = $letter.'%';
-            $where[] = 'topic ILIKE ?';
-        }
-        if ($search !== '') {
-            $like = '%'.$search.'%';
-            array_push($params, $like, $like, $like);
-            $where[] = "(topic ILIKE ? OR coalesce(aliases, '') ILIKE ? OR coalesce(tags, '') ILIKE ?)";
-        }
-
-        return $this->connection()->fetchAllAssociative(
-            'SELECT topic, aliases, topic_desc, knowledge_class, topic_desc_basic, knowledge_class_basic, tags, category, source_kind
-               FROM synth.worldknowledge_effective'.($where === [] ? '' : ' WHERE '.implode(' AND ', $where)).' ORDER BY topic '.($descending ? 'DESC' : 'ASC'),
-            $params
-        );
-    }
-
     /**
      * Inserts or updates the active custom article with that canonical topic. $f holds topic, aliases, topic_desc, knowledge_class,
      * topic_desc_basic, knowledge_class_basic, tags, category and canonical_topic. Throws on a database error. @param array<string, mixed> $f
@@ -138,21 +101,6 @@ class WorldknowledgeArticleDao
                 knowledge_class_basic = EXCLUDED.knowledge_class_basic, tags = EXCLUDED.tags, category = EXCLUDED.category,
                 updated_at = CURRENT_TIMESTAMP",
             [$f['topic'], $f['aliases'], $f['topic_desc'], $f['knowledge_class'], $f['topic_desc_basic'], $f['knowledge_class_basic'], $f['tags'], $f['category'], $f['canonical_topic']]
-        );
-    }
-
-    /**
-     * Rewrites the custom article stored under $originalCanonicalTopic with $f (same keys as upsertCustom), including its canonical topic.
-     * Returns the number of rows changed. Throws on a database error. @param array<string, mixed> $f
-     */
-    public function updateCustom(string $originalCanonicalTopic, array $f): int
-    {
-        return (int) $this->connection()->executeStatement(
-            "UPDATE public.core_worldknowledge_article
-                SET topic = ?, aliases = ?, topic_desc = ?, knowledge_class = ?, topic_desc_basic = ?, knowledge_class_basic = ?, tags = ?,
-                    category = ?, canonical_topic = ?, updated_at = CURRENT_TIMESTAMP
-              WHERE canonical_topic = ? AND source_kind = 'custom'",
-            [$f['topic'], $f['aliases'], $f['topic_desc'], $f['knowledge_class'], $f['topic_desc_basic'], $f['knowledge_class_basic'], $f['tags'], $f['category'], $f['canonical_topic'], $originalCanonicalTopic]
         );
     }
 
@@ -239,12 +187,6 @@ class WorldknowledgeArticleDao
     public function deleteAllCustom(): void
     {
         $this->connection()->executeStatement("DELETE FROM public.core_worldknowledge_article WHERE source_kind = 'custom'");
-    }
-
-    /** Deletes the custom article(s) with that topic; factory rows stay. Throws on a database error. */
-    public function deleteCustomByTopic(string $topic): void
-    {
-        $this->connection()->executeStatement("DELETE FROM public.core_worldknowledge_article WHERE topic = ? AND source_kind = 'custom'", [$topic]);
     }
 
     /** Topic and description of every article that has no 384-dimension vector yet. @return list<array<string, mixed>> */

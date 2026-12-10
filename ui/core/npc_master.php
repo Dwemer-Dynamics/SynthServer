@@ -383,7 +383,7 @@ if (!function_exists('gender_icon_class')) {
 if (!function_exists('synthUiAutoLockProfileEnabled')) {
  function synthUiAutoLockProfileEnabled(): bool
  {
- if (!array_key_exists('AUTO_LOCK_PROFILE', $GLOBALS)) {
+ if (!\Synth\Bootstrap::exists('AUTO_LOCK_PROFILE')) {
  return true;
  }
  $raw = \Synth\Bootstrap::config('AUTO_LOCK_PROFILE');
@@ -3571,7 +3571,7 @@ document.addEventListener('DOMContentLoaded', () => {
  }
  const npcName = String(profile.dataset.diaryPerson || '').trim();
  if (!npcName) { alert('Cannot determine NPC name'); return; }
- window.open('<?php echo $webRoot; ?>/ui/diary_book.php?person=' + encodeURIComponent(npcName), '_blank', 'noopener');
+ window.open('<?php echo $webRoot; ?>/ui/?section=roleplay&tab=diaries&npc=' + encodeURIComponent(npcName), '_blank', 'noopener');
  } catch(_e){
  console.error('Failed to open diary:', _e);
  }

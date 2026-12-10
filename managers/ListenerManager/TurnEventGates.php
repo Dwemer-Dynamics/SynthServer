@@ -111,7 +111,7 @@ final class TurnEventGates
                         ? PHP_BINARY
                         : "php";
                 }
-                $managerPath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . "service" . DIRECTORY_SEPARATOR . "manager.php";
+                $managerPath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . "workers" . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "manager.php";
                 $command = escapeshellarg($phpCli)
                     . " " . escapeshellarg($managerPath)
                     . " rolemaster instruction " . escapeshellarg("")

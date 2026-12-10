@@ -33,6 +33,7 @@ use Synth\Core\DbManager\Dao\ConfigPresetDao;
 use Synth\Core\DbManager\Dao\ConfigSettingDao;
 use Synth\Core\DbManager\Dao\ContextEventDao;
 use Synth\Core\DbManager\Dao\DialogueOriginPolicyDao;
+use Synth\Core\DbManager\Dao\DatabaseAdminDao;
 use Synth\Core\DbManager\Dao\DialogueRouteDao;
 use Synth\Core\DbManager\Dao\DialogueUtteranceDao;
 use Synth\Core\DbManager\Dao\DiaryControlRevisionDao;
@@ -199,6 +200,7 @@ final class Database
         McpAccessPolicyDao::class,
         EventRemovalDao::class,
         ReplyRatingDao::class,
+        DatabaseAdminDao::class,
         MemorySummaryDao::class,
         MemorySummaryRevisionDao::class,
         MiddletermControlRevisionDao::class,

@@ -38,10 +38,7 @@ function synth_relationship_interaction_context($db, int $responseId, int $entry
     if ($responseId<1 || $entryIndex<0 || $entryIndex>255) throw new InvalidArgumentException('Invalid relationship interaction key');
     if (empty(\Synth\Bootstrap::claimedRequest())) return null;
     return $db->withNativeRequestLock(static function($connection,array $event) use($db,$responseId,$entryIndex) {
-        $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true)
-            .'SELECT response_payload FROM relationship_response_evidence WHERE history_event_id=$1',[$responseId]);
-        if (!$result) throw new RuntimeException('Unable to resolve relationship interaction evidence');
-        $row=pg_fetch_assoc($result);if (!$row) return null;
+        $row=\Synth\Core\DbManager\Dao\NativeRelationshipDao::responsePayload($connection,synth_relationship_visible_cte($db,$event,true),$responseId);if (!$row) return null;
         $response=json_decode($row['response_payload'],true,flags:JSON_THROW_ON_ERROR);
         $snapshot=synth_protocol_current_context($db,$event);
         if (($response['schema'] ?? null)!=='synth.relationship.response.v3' || !$snapshot
@@ -58,12 +55,8 @@ function synth_relationship_interaction_context($db, int $responseId, int $entry
         }
         $states=[];
         foreach (['speaker'=>'listener','listener'=>'speaker'] as $role=>$subject) {
-            $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,false,$ids[$role])
-                .'SELECT EXISTS(SELECT 1 FROM native_ancestry WHERE depth=1) AS available,r.*
-                    FROM (SELECT 1) one LEFT JOIN LATERAL (SELECT history_event_id,affinity,relationship_type,details
-                        FROM native_relationships WHERE subject_identity_id=$1 ORDER BY history_event_id DESC LIMIT 1) r ON TRUE',[$ids[$subject]]);
-            if (!$result) throw new RuntimeException('Unable to read relationship participant state');
-            $row=pg_fetch_assoc($result);if (!$row || $row['available']!=='t') return null;
+            $row=\Synth\Core\DbManager\Dao\NativeRelationshipDao::participantState($connection,synth_relationship_visible_cte($db,$event,false,$ids[$role]),$ids[$subject]);
+            if (!$row || $row['available']!=='t') return null;
             $states[$role]=$row['history_event_id']===null ? null : ['revision'=>intval($row['history_event_id']),
                 'aff'=>$row['affinity']===null ? null : intval($row['affinity']),'type'=>$row['relationship_type']]+json_decode($row['details'],true,flags:JSON_THROW_ON_ERROR);
         }

@@ -19,6 +19,14 @@ inventory prompt text and the turn's start time. `$gameRequest` and the inventor
 pipeline's own variables, so the legacy code that still runs at global scope and the moved classes always see the
 same values.
 
+`TurnRequestSetup` (R10) is the request setup that used to open the pipeline: `defaults()` sets the SYNTH runtime defaults
+before the configuration loads (so stored settings still win), and `begin()` sets the per-turn values and starts a
+`TurnState`. `TurnState` holds what `call_llm()`, the LLM drivers and the speech output (`returnLines()`) used to read
+from the pipeline's globals by name: the context messages, the call overrides, the spoken lines, the sent actions and the
+error flag. The pipeline's `$contextData`, `$overrideParameters`, `$talkedSoFar`, `$alreadysent` and `$ERROR_TRIGGERED`
+are references to its properties. Settings and other runtime values are read from the ConfigManager projection
+(`RuntimeConfig`, through `Bootstrap::config()`), not from `$GLOBALS`.
+
 Each moved section returns what the rest of the pipeline still reads (`TurnProfile`, `TurnHistory`,
 `TurnSystemPrompt`), and the pipeline copies those values back into the same globals until the code that reads them
 moves too.
@@ -51,17 +59,19 @@ their arguments as before; later R07 packages type them.
 | Narrator profile and voice defaults, formerly `processor/narrator_init.php` (R07b) | `Narrator\TurnNarratorInit` |
 | Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
+| Execution mode and its request rewrite (R14a) | `ContextManager\TurnExecutionMode` |
+| Prompt texts, prompt table, command prompts and action definitions (R14a) | `PromptManager\TurnPrompts` |
+| Player reaction, random narration, bored and Narrator welcome cues (R14a) | `PromptManager\TurnCueInjections` |
+| World Knowledge gate and articles (R14a) | `WorldKnowledgeManager\TurnWorldKnowledge` |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
 | Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
 
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
-(`processor/worldknowledge.php`, `prompt.includes.php`, `synth_modes.php`, the
-relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the prompt includes and cue
-injections, the gift, wait, combat identification and reading shortcuts and the World Knowledge gate. They move once
-those included files become classes.
+(the relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables
+directly, or sit between such includes: the request setup and the gift, wait, combat identification, reading and RPG
+comment shortcuts. They move once those included files become classes.
 
 ## Model call (R07b)
 
@@ -72,10 +82,10 @@ those included files become classes.
 - `TurnModelCall::run()` stops on `AVOID_LLM_CALL`, writes a diary request without a reply, then runs `call_llm()` and
   its retry.
 
-(`processor/misc.php`, `narrator_init.php`, `funcret.php`, `worldknowledge.php`,
-`postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the gift, wait, combat identification and reading shortcuts, the rechat
-action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
+(`processor/misc.php`, `narrator_init.php`, `funcret.php`,
+`postrequest.php`) that read and write the pipeline's local variables directly,
+or sit between such includes: the request setup, the fast commands and MAIN lock, the gift, wait, combat identification and reading shortcuts, the rechat
+action filter and Rolemaster state, compact history and chain history, the call building, the diary
 call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.
 
 ## ReplyReview

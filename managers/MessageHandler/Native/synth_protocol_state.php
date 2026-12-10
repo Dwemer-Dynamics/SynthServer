@@ -2140,7 +2140,7 @@ function synth_protocol_response_is_narrator(?string $legacyName = null): bool
 // Player synthesis and split narration are temporary speech lanes, not a change of turn owner.
 function synth_protocol_current_speech_role(?string $legacyName = null): string
 {
-    if (array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS)) {
+    if (\Synth\Bootstrap::exists('SYNTH_SPEECH_ROLE')) {
         $role=\Synth\Bootstrap::config('SYNTH_SPEECH_ROLE');
         if (!in_array($role,['npc','player','narrator'],true)) throw new LogicException('invalid_speech_role');
         return $role;

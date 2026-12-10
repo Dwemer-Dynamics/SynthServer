@@ -50,6 +50,20 @@ final class ReplyRatingDao
         return ['items' => array_map(self::typed(...), $items), 'total' => $total];
     }
 
+    /**
+     * Up to $limit whole replies older than $beforeRowid (all when null), newest first, each with its prompt and rating:
+     * one batch of the AI Responses CSV export. @return list<array<string, mixed>>
+     */
+    public function exportBatch(?int $beforeRowid, int $limit): array
+    {
+        return array_map(self::typed(...), $this->connection()->fetchAllAssociative(
+            'SELECT l.rowid, l.localts, l.url, l.prompt, l.response, r.score, r.note
+             FROM public.core_log l LEFT JOIN public.core_reply_rating r ON r.log_rowid = l.rowid'
+            . ($beforeRowid === null ? '' : ' WHERE l.rowid < ?') . ' ORDER BY l.rowid DESC LIMIT ' . max(1, $limit),
+            $beforeRowid === null ? [] : [$beforeRowid]
+        ));
+    }
+
     /** One reply with its whole prompt and reply, and its rating, or null. @return array<string, mixed>|null */
     public function reply(int $rowid): ?array
     {

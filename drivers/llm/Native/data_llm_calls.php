@@ -179,15 +179,18 @@ function synth_try_llm_fallback($reason = "unknown") {
 
 function call_llm() {
     require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
-    $contextData = &\Synth\Bootstrap::ref('contextData'); $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
-    $ERROR_TRIGGERED = &\Synth\Bootstrap::ref('ERROR_TRIGGERED'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $alreadysent = &\Synth\Bootstrap::ref('alreadysent'); $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
-    $overrideParameters = &\Synth\Bootstrap::ref('overrideParameters'); $request = &\Synth\Bootstrap::ref('request');
+    // The turn's model call state (TurnState), the rest from the runtime projection.
+    $turnState = \Synth\Managers\DialogueManager\TurnState::current();
+    $contextData = &$turnState->contextData; $ERROR_TRIGGERED = &$turnState->errorTriggered; $talkedSoFar = &$turnState->talkedSoFar;
+    $alreadysent = &$turnState->alreadySent; $overrideParameters = &$turnState->overrideParameters;
+    $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
+    $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
 
     \Synth\Bootstrap::forget('SYNTH_LLM_ATTEMPTED_CONNECTOR_IDS'); \Synth\Bootstrap::forget('SYNTH_LLM_FALLBACK_DEPTH'); \Synth\Bootstrap::forget('IN_FALLBACK_MODE');
     // Call the internal function (which now handles the full fallback chain itself)
     try {
         $accepted=call_llm_internal();
-        synth_relationship_finish_response((bool)$accepted && empty(\Synth\Bootstrap::config('ERROR_TRIGGERED')) && empty(\Synth\Bootstrap::config('FORCED_STOP')));
+        synth_relationship_finish_response((bool)$accepted && empty(\Synth\Managers\DialogueManager\TurnState::current()->errorTriggered) && empty(\Synth\Bootstrap::config('FORCED_STOP')));
         return $accepted;
     } catch (Throwable $error) {
         synth_relationship_finish_response(false);
@@ -197,7 +200,8 @@ function call_llm() {
 
 function synthRecoverPlainLlmSpeech(): bool
 {
-    $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+    $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $turnState = \Synth\Managers\DialogueManager\TurnState::current();
+    $talkedSoFar = &$turnState->talkedSoFar; $alreadysent = &$turnState->alreadySent;
 
     if (($gameRequest[0] ?? '') === 'diary' || count($talkedSoFar ?? []) > 0 || count($alreadysent ?? []) > 0) {
         return false;
@@ -238,9 +242,12 @@ function call_llm_internal() {
     if (function_exists('synth_protocol_assert_request_active')) synth_protocol_assert_request_active();
     require_once dirname(__DIR__, 3).'/managers/Relationships/Native/relationship_response.php';
     synth_relationship_begin_response();
-    $contextData = &\Synth\Bootstrap::ref('contextData'); $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
-    $ERROR_TRIGGERED = &\Synth\Bootstrap::ref('ERROR_TRIGGERED'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $alreadysent = &\Synth\Bootstrap::ref('alreadysent'); $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
-    $overrideParameters = &\Synth\Bootstrap::ref('overrideParameters'); $request = &\Synth\Bootstrap::ref('request');
+    // The turn's model call state (TurnState), the rest from the runtime projection.
+    $turnState = \Synth\Managers\DialogueManager\TurnState::current();
+    $contextData = &$turnState->contextData; $ERROR_TRIGGERED = &$turnState->errorTriggered; $talkedSoFar = &$turnState->talkedSoFar;
+    $alreadysent = &$turnState->alreadySent; $overrideParameters = &$turnState->overrideParameters;
+    $gameRequest = &\Synth\Bootstrap::ref('gameRequest'); $receivedData = &\Synth\Bootstrap::ref('receivedData'); $startTime = &\Synth\Bootstrap::ref('startTime'); $db = &\Synth\Bootstrap::ref('db');
+    $FUNCTIONS_ARE_ENABLED = &\Synth\Bootstrap::ref('FUNCTIONS_ARE_ENABLED');
 
     $outputWasValid = true;
     $firstLlmChunkLogged = false;
@@ -558,7 +565,7 @@ function call_llm_internal() {
 
         }
         // This is intended to stop the generation as soon as user input is detected, so we will attend new request instead of keeping generating this
-        $user_input_after=\Synth\Bootstrap::db()->fetchAll("select rowid as N from core_context_event where type='user_input' and ts>$gameRequest[1] LIMIT 1"); // 2.1ms, faster than count(*)
+        $user_input_after=(new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->userInputAfter($gameRequest[1]);
         if (isset($user_input_after[0]))
             if (isset($user_input_after[0]["N"]))
                 if ($user_input_after[0]["N"]>0) {
@@ -793,9 +800,9 @@ function call_llm_internal() {
 
                             error_log("[ACTION POSTFILTER TravelTo]  $localtarget => {$mang4[0]} => $destination");
 
-                            $destinationName=\Synth\Bootstrap::db()->escape(trim($destination));
-                            $dbDestination=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(name, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
-                            $dbDestinationRegion=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(worldspace, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
+                            $locations=new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db());
+                            $dbDestination=$locations->nearestLocation(trim($destination));
+                            $dbDestinationRegion=$locations->nearestWorldspace(trim($destination));
 
                             $contextDestinations=DataPosibleLocationsToGo();
 
@@ -1014,8 +1021,7 @@ function call_llm_internal() {
                     continue;
                 }
 
-                \Synth\Bootstrap::db()->insert(
-                    'core_action_issued',
+                (new \Synth\Core\DbManager\Dao\ActionOutputDao(\Synth\Bootstrap::db()))->recordIssued(
                     array(
                         'action' => $actionName,
                         'fullcall' =>$singleaction,

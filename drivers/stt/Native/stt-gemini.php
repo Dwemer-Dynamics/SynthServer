@@ -26,8 +26,8 @@ function stt($filePath)
     foreach (['gemini', 'google'] as $label) {
         if ($apiKey !== '') break;
         try {
-            require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
-            $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel($label);
+            require_once dirname(__DIR__, 3) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
+            $row = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->keyByLowerLabel($label);
             if (is_array($row) && !empty($row['api_key'])) $apiKey = trim($row['api_key']);
         } catch (Throwable $_e) {
             \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'stt-gemini', "STT Gemini: DB error looking up {$label} badge: " . $_e->getMessage());

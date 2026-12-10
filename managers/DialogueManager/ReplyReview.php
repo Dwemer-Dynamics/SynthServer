@@ -57,6 +57,27 @@ final class ReplyReview
         return ReplyRating::rate($rowid, $score, trim($note));
     }
 
+    /**
+     * Writes every recorded reply as CSV to $out, newest first, 200 rows per read (R13c; formerly ai-response.php?export=):
+     * rowid, time (UTC), reply, prompt, request URL, rating and note, the fields the AI Responses page shows.
+     *
+     * @param resource $out
+     */
+    public function exportCsv($out): void
+    {
+        fputcsv($out, ['rowid', 'time_utc', 'reply', 'prompt', 'request_url', 'rating', 'rating_note'], ',', '"', '');
+        $before = null;
+        do {
+            $rows = ReplyRating::exportBatch($before, 200);
+            foreach ($rows as $row) {
+                $time = (int) ($row['localts'] ?? 0);
+                fputcsv($out, [$row['rowid'], $time > 0 ? gmdate('Y-m-d H:i:s', $time) : '', (string) ($row['response'] ?? ''),
+                    (string) ($row['prompt'] ?? ''), (string) ($row['url'] ?? ''), $row['score'] ?? '', (string) ($row['note'] ?? '')], ',', '"', '');
+                $before = (int) $row['rowid'];
+            }
+        } while (count($rows) === 200);
+    }
+
     /** Removes a reply's rating; false when it had none. */
     public function clear(int $rowid): bool
     {

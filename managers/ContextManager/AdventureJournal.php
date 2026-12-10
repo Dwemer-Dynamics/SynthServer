@@ -63,6 +63,24 @@ final class AdventureJournal
         return ['day' => $day, 'date' => $this->dateOf($day), 'events' => $events, 'truncated' => $truncated];
     }
 
+    /**
+     * Writes the journal as CSV to $out, one row per story event, oldest first: one day ($day) or every day (R13c;
+     * formerly adventurelog.php?export=). A day longer than CHAPTER_LIMIT events is cut there, as on the page.
+     *
+     * @param resource $out
+     */
+    public function exportCsv($out, ?int $day = null): void
+    {
+        fputcsv($out, ['day', 'fallout_date', 'fallout_time', 'type', 'text', 'nearby_people', 'location'], ',', '"', '');
+        foreach ($day === null ? array_column($this->days(), 'day') : [$day] as $number) {
+            $chapter = $this->chapter($number);
+            foreach ($chapter['events'] as $event) {
+                fputcsv($out, [$chapter['day'], $chapter['date'], $event['time'], $event['type'], $event['text'], $event['people'],
+                    $event['location']], ',', '"', '');
+            }
+        }
+    }
+
     /** A game time as its Fallout date and time (YYYY-MM-DD HH:MM), or null when the game sent none. */
     public function dateTimeOf(int|string|null $gamets): ?string
     {

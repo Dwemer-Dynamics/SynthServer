@@ -99,6 +99,14 @@ through its own owner. Moved unchanged from `main_synth_pipeline.php` (R07b).
 
 It returns a `TurnCompactHistory`. Moved unchanged from `main_synth_pipeline.php` (R07b).
 
+## TurnExecutionMode
+
+`TurnExecutionMode::apply()` sets a legacy turn's execution mode, formerly `processor/synth_modes.php`: the stored
+`synth_mode` or the mode the player input asks for (a native turn keeps its admission-time selection), stored as
+`SYNTH_EXECUTION_MODE`, then the request rewrite of each mode (Narrator, Director, Cheat Mode, event injection) and
+`CLEAN_CONTEXT_FOCUS_CHAT` from `synth_context_mode`. Director mode on legacy input and `INJECTION_LOG` end the request.
+The mode list is in the class comment. Moved unchanged (R14a); it creates no plain globals.
+
 ## Event Log edits and the Adventure journal
 
 The Roleplay pages' Event Log (P37). `EventLogEdits` deletes chosen lines, or the newest 5 to 100, and moves them in the

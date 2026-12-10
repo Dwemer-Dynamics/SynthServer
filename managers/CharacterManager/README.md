@@ -4,7 +4,7 @@
 registered placed NPC (`PlacedCharacter`): the stable placed key, the current runtime binding, the profile that owns
 its model, backup models and voice, and the save-visible dynamic profile.
 
-- Reads go through `CharacterRepository`; the manager holds no SQL.
+- Reads go through `CharacterDao`; the manager holds no SQL.
 - A target without a placed reference, an unregistered NPC or an ambiguous load order throws `TurnRejected` with a
   fixed code (`target_missing`, `target_not_placed_reference`, `npc_not_registered`,
   `load_order_identity_ambiguous`); it never guesses by name.
@@ -56,3 +56,11 @@ and welcome prompt for a welcome or quest comment. It then ends a turn that need
 `TurnNarratorScope::resync()` runs before the prompt is built. It marks direct Narrator dialogue
 (`DIRECT_NARRATOR_DIALOGUE`) and re-loads the Narrator's profile, connector and character for a Narrator-scoped turn that
 loaded an NPC profile. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## NpcAdmin
+
+`NpcAdmin` (R13c) serves the SYNTH NPCs page's actions the edit API does not cover: the bulk actions (unlock all, delete
+every unlocked NPC, move the NPCs on one profile to another; each needs its typed word) and the portrait chosen from the
+image gallery (copied to `data/pictures/profile`, stored as `metadata.portrait`). Routes: `GET /api/v1/npcs/pictures`,
+`POST /api/v1/npcs/bulk/{unlock|delete|switch-profile}` and `POST /api/v1/npcs/{id}/picture` (`api/v1/npc/admin.php`; the
+edit API write gate and the session token). Export, import and history restore run on the page through the edit API.

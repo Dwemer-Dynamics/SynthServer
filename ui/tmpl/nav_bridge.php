@@ -34,7 +34,7 @@ if (!function_exists('synth_nav')) {
     }
 
     /**
-     * The running script's path below ui/ (core/config_hub.php, events-memories.php), from SCRIPT_NAME. Empty when
+     * The running script's path below ui/ (core/npc_master.php, diaries.php), from SCRIPT_NAME. Empty when
      * the script is not below ui/.
      */
     function synth_nav_script(?array $server = null): string
@@ -68,7 +68,7 @@ if (!function_exists('synth_nav')) {
      * The menu and tab the page belongs to: ['menu' => key|null, 'current' => tab key|null].
      *
      * A tab whose href names this script (and, when the href has a ?tab=, the same tab) wins; with no matching ?tab=,
-     * the script's `default` tab; then a tab whose `page` is this script (a hub page opened on its own); then a
+     * the script's `default` tab; then a tab whose `page` is this script (a classic page opened on its own); then a
      * menu's `also` list. home.php is the Home menu. A tab's own `menu` overrides the menu that lists it.
      */
     function synth_nav_resolve(?string $script = null, ?array $query = null): array
@@ -129,15 +129,27 @@ if (!function_exists('synth_nav')) {
             if ((isset($rule['tab']) && $rule['tab'] !== $tab) || (!empty($rule['no_tab']) && $tab !== null)) {
                 continue;
             }
-            $to = (string) $rule['to'];
+            foreach ($rule['match'] ?? [] as $name => $value) {
+                if (($query[$name] ?? null) !== $value) {
+                    continue 2;
+                }
+            }
+            // A fragment (#player-quests) stays at the end, after any carried arguments.
+            [$to, $fragment] = array_pad(explode('#', (string) $rule['to'], 2), 2, null);
             parse_str((string) parse_url($to, PHP_URL_QUERY), $fixed);
             $carried = array_diff_key($query, array_flip($rule['drop'] ?? ['tab', 'embed']), $fixed);
-            $carried = array_filter($carried, static fn ($value): bool => is_string($value));
+            $carried = empty($rule['root']) ? array_filter($carried, static fn ($value): bool => is_string($value)) : [];
             if ($carried !== []) {
                 $to .= (str_contains($to, '?') ? '&' : '?') . http_build_query($carried, '', '&', PHP_QUERY_RFC3986);
             }
 
-            return rtrim($uiBase, '/') . $to;
+            // A root rule's URL is relative to the install root (the /api/v1 downloads), any other to the UI base path.
+            $base = rtrim($uiBase, '/');
+            if (!empty($rule['root']) && str_ends_with($base, '/ui')) {
+                $base = substr($base, 0, -3);
+            }
+
+            return $base . $to . ($fragment !== null ? '#' . $fragment : '');
         }
 
         return null;

@@ -3,11 +3,11 @@
 namespace Synth\Managers\ReceiptManager;
 
 use Synth\Core\CharacterKey;
-use Synth\Core\UtteranceRepository;
+use Synth\Core\DbManager\Dao\UtteranceDao;
 use Synth\Managers\SessionManager\SessionManager;
 
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/UtteranceRepository.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/dao/UtteranceDao.php';
 
 // Delivery receipts for emitted dialogue lines: binding to the claimed snapshot, the heard policy and the one
 // owned receipt write. It needs no provider, speech, knowledge or turn services.
@@ -20,7 +20,7 @@ final class ReceiptManager
     // Marks a line the player only partly heard, so a later prompt can tell it was cut off.
     public const CUT_OFF_MARK = ' [cut off]';
 
-    public function __construct(private SessionManager $sessions, private UtteranceRepository $utterances) {}
+    public function __construct(private SessionManager $sessions, private UtteranceDao $utterances) {}
 
     // Delivery receipt for one emitted line; returns the stored state. Text and speaker come from the server
     // record, never the request. Refusals throw a DomainException naming receipt_invalid, receipt_owner_mismatch

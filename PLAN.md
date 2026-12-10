@@ -55,7 +55,7 @@ classes before R05 and R07.
 | R10 | Configuration through `ConfigManager`; no settings in `$GLOBALS` | server | R07, R08 |
 | R11 | UI foundation: `SynthUi` library, tokens, primitives, Slim page tables, legacy-redirect table, four menus | server | none |
 | R12 | UI page ports, one PR per page group | server | R11 |
-| R13 | UI cutover: bare `/ui/` to Slim; iframe hubs, `?embed=1` and the nav bridge retired | server | R12 |
+| R13 | UI cutover: bare `/ui/` to Slim; iframe hubs, `?embed=1` and the fully ported classic pages retired (the nav bridge stays for the classic pages still in use, docs/UI-PAGE-SHELL.md) | server | R12 |
 | R14 | Final cleanup: `functions/`, `processor/` (except the `npc_tts_play.php` shim), `prompts/`, `service/`, `conf/`, `debug/` deleted; `index.php` gets the ServerStatus page | server | R05 to R13 |
 | R20 to R27 | Client moves and rewrites (see the client's `docs/design/ARCHITECTURE.md`) | client | R00, R01 |
 

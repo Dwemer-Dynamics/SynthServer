@@ -166,8 +166,7 @@ final class TurnEvents
         } catch (\Throwable $e) {
             \Logger::warn("[INIT] Could not abort stale in-flight dialogue rows: " . $e->getMessage());
         }
-        $db->insert(
-            'core_context_event',
+        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -239,8 +238,7 @@ final class TurnEvents
                 
                 if ($canTrigger) {
                     // Queue the event in eventlog so it shows up in context
-                    $db->insert(
-                        'core_context_event',
+                    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
                         array(
                             'ts' => $gameRequest[1],
                             'gamets' => $gameRequest[2],
@@ -292,8 +290,7 @@ final class TurnEvents
 
         //die(print_r($gameRequest,true));
         \Synth\Core\DbManager\Dao\ResponseLogDao::current($db)->markDialogueResponsesUnsent();
-        $db->insert(
-            'core_context_event',
+        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -687,8 +684,7 @@ final class TurnEvents
             \Logger::warn("[actions] ToggleModel requested before JSON response buffer was available");
         }
 
-        $db->insert(
-            'core_context_event',
+        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -763,8 +759,7 @@ final class TurnEvents
                         $MUST_END = true;
                     } else {
                         // Queue the event in eventlog so it shows up in context
-                        $db->insert(
-                            'core_context_event',
+                        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
                             array(
                                 'ts' => $gameRequest[1],
                                 'gamets' => $gameRequest[2],
@@ -827,27 +822,25 @@ final class TurnEvents
             \Logger::warn("TimelineBreak: Snapshot attempt (playerdied) failed: ".$e->getMessage());
         }
 
-        $lastSaveHistory=$db->fetchAll("select gamets from core_context_event where type='infosave' order by ts desc limit 1 offset 0");
+        $turnEvents=new \Synth\Core\DbManager\Dao\TurnEventsDao($db);
+        $lastSaveHistory=$turnEvents->lastSaveMarker();
         if (isset($lastSaveHistory[0]["ts"])) {
             $lastSave=$lastSaveHistory[0]["ts"];
-            
-            $db->delete("core_context_event", "gamets>$lastSave ");
-            
-            $db->delete("core_speech", "gamets>$lastSave  ");
+
+            $turnEvents->deleteEventsAfter($lastSave);
+
+            $turnEvents->deleteSpeechAfter($lastSave);
 
             if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["ENABLED"]) {
-                $results = $db->query("select gamets_truncated,uid from core_memory where source_type='summary' AND gamets_truncated>$lastSave");
-                while ($memoryRow = $db->fetchArray($results)) {
+                foreach ($turnEvents->summaryMemoriesAfter($lastSave) as $memoryRow) {
                     deleteElement($memoryRow["uid"]);
                 }
             }
-            $db->delete("core_memory", "gamets_truncated>$lastSave  ");
-            $db->delete("core_memory_log", "gamets>$lastSave  ");
+            $turnEvents->deleteMemoriesAfter($lastSave);
 
             //die(print_r($gameRequest,true));
-            $db->update("core_response_log", "sent=0", "sent=1 and (action='synth_dialogue_response')");
-            $db->insert(
-                'core_context_event',
+            $turnEvents->markDialogueResponsesUnsent();
+            (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
                 array(
                     'ts' => $gameRequest[1],
                     'gamets' => $gameRequest[2],
@@ -967,7 +960,7 @@ final class TurnEvents
                     "RenameNPC",
                     [
                         "refid" => $unsignedIntHex,
-                        "name" => $db->escape($vars[2]),
+                        "name" => (new \Synth\Core\DbManager\Dao\TurnEventsDao($db))->escapedName($vars[2]),
                     ]
                 );
                 
@@ -1111,8 +1104,8 @@ final class TurnEvents
             // Check if profile exists for this NPC
             if ($nativeBindings !== null) {
                 $binding = $nativeBindings[$npcName];
-                $npcData = empty($binding['narrator']) ? \Synth\Bootstrap::db()->fetchOne('SELECT * FROM public.core_npc WHERE id=' . intval($binding['npc_id'] ?? 0)
-                    . ' AND actor_identity_id=' . intval($binding['actor_identity_id'] ?? 0) . ' LIMIT 1') : null;
+                $npcData = empty($binding['narrator']) ? (new \Synth\Core\DbManager\Dao\TurnEventsDao(\Synth\Bootstrap::db()))
+                    ->boundNpc($binding['npc_id'] ?? 0, $binding['actor_identity_id'] ?? 0) : null;
             } else {
                 $npcMaster=new \NpcMaster();
                 $npcData=$npcMaster->getByName($npcName);
@@ -1193,8 +1186,7 @@ final class TurnEvents
 
         
         // Log the goodnight event
-        $db->insert(
-            'core_context_event',
+        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -1225,8 +1217,7 @@ final class TurnEvents
         $lastgameTs=['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'last_waitstart')];
         
         $elapsed=($gameRequest[2]-$lastgameTs["value"])* 0.0000024;
-        $db->insert(
-            'core_context_event',
+        (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],

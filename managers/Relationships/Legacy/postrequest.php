@@ -59,10 +59,7 @@ Logger::debug("[REL-ENTRY] postrequest.php loaded for SYNTH_NAME='{$_relEntryNpc
  */
 if (!function_exists('_relGetConversationListener')) {
     function _relGetConversationListener($speakerName) {
-        $escapedSpeaker = \Synth\Bootstrap::db()->escape($speakerName);
-        $row = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT listener FROM core_speech WHERE speaker = '{$escapedSpeaker}' ORDER BY localts DESC LIMIT 1"
-        );
+        $row = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->lastSpeechOf($speakerName);
         return $row ? $row['listener'] : null;
     }
 }
@@ -97,10 +94,7 @@ if (!function_exists('_relIsValidNpcTarget')) {
  */
 if (!function_exists('_relGetNpcIdByName')) {
     function _relGetNpcIdByName($npcName) {
-        $escapedName = \Synth\Bootstrap::db()->escape($npcName);
-        $npcRow = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT id FROM core_npc WHERE npc_name = '" . $escapedName . "' LIMIT 1"
-        );
+        $npcRow = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->npcIdByName($npcName);
         return $npcRow ? intval($npcRow['id']) : null;
     }
 }
@@ -194,10 +188,7 @@ if (!empty(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_NPC_DATA')["id"])) {
     $npcId = intval(\Synth\Bootstrap::config("SYNTH_ID"));
 } else {
     // Look up by name
-    $escapedName = \Synth\Bootstrap::db()->escape($npcName);
-    $npcRow = \Synth\Bootstrap::db()->fetchOne(
-        "SELECT id FROM core_npc WHERE npc_name = '" . $escapedName . "' LIMIT 1"
-    );
+    $npcRow = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->npcIdByName($npcName);
     if ($npcRow) {
         $npcId = intval($npcRow['id']);
     }
@@ -215,8 +206,8 @@ if ($useRelLLM && $npcId) {
     $context = [];
 
     // Get recent dialogue
-    if (!empty(\Synth\Bootstrap::config('talkedSoFar'))) {
-        $context['dialogue'] = \Synth\Bootstrap::config("talkedSoFar");
+    if (!empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar)) {
+        $context['dialogue'] = \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar;
     }
 
     // Get recent events from buffer
@@ -260,7 +251,7 @@ if ($useRelLLM && $npcId) {
     $context['listener_name'] = $isNpcToNpcConversation ? $listenerName : 'Player';
 
     // Get the NPC's response
-    $npcResponse = !empty(\Synth\Bootstrap::config('talkedSoFar')) ? implode(" ", \Synth\Bootstrap::config("talkedSoFar")) : "";
+    $npcResponse = !empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar) ? implode(" ", \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar) : "";
 
     // Clean up: If NPC response starts with player's text (echo bug), remove it
     // This happens when the main LLM accidentally echoes the player's input
@@ -308,9 +299,9 @@ if ($useRelLLM && $npcId) {
     ]);
 }
 
-if (!$useRelLLM && !empty(\Synth\Bootstrap::config('talkedSoFar'))) {
+if (!$useRelLLM && !empty(\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar)) {
     synthRelationshipProcessInlineCompletedResponse(
-        \Synth\Bootstrap::config("talkedSoFar"),
+        \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar,
         (string)$npcName
     );
 }

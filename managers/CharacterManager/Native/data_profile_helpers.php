@@ -985,27 +985,7 @@ function write_php_assignments(array $assignments, string $filePath): bool {
 
 function getInGameSkillDataFor($npcName) {
 
-    $npcEscapedName=\Synth\Bootstrap::db()->escape($npcName);
-    $query="
-WITH npc_weapons AS (
-  SELECT
-    TRIM(SUBSTRING(data FROM 'using weapon\s+(.+)$')) AS weapon
-  FROM public.core_context_event
-  WHERE type = 'death' AND data LIKE '%$npcEscapedName has defeated%'
-)
-
-SELECT
-  'weapon' AS type,
-  weapon AS item,
-  COUNT(*) AS usage_count
-FROM npc_weapons
-where weapon is not null
-GROUP BY weapon
-HAVING COUNT(*)>1
-
-ORDER BY type, usage_count DESC;
-";
-    $skillsData=\Synth\Bootstrap::db()->fetchAll($query);
+    $skillsData=(new \Synth\Core\DbManager\Dao\CharacterLegacyDao(\Synth\Bootstrap::db()))->weaponUse($npcName);
 
     if (sizeof ($skillsData)==0)
         return "";
@@ -1159,14 +1139,7 @@ function getBaseDataForNpcFromLog($npcname) {
         return null;
     }
 
-    $npcNameEscaped = \Synth\Bootstrap::db()->escape($npcname);
-    $result = \Synth\Bootstrap::db()->fetchOne("
-        SELECT gender, race, refid
-        FROM core_npc
-        WHERE npc_name = '$npcNameEscaped'
-        ORDER BY id DESC
-        LIMIT 1
-    ");
+    $result = (new \Synth\Core\DbManager\Dao\CharacterLegacyDao(\Synth\Bootstrap::db()))->baseData($npcname);
 
     if (!$result) {
         error_log("getBaseDataForNpcFromLog: No data found for NPC '$npcname'.");

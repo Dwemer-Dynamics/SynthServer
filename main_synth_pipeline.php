@@ -19,18 +19,8 @@ if (!function_exists('mb_scrub')) {
     }
 }
 
-\Synth\Bootstrap::set('AVOID_TTS_CACHE', true);
-\Synth\Bootstrap::set('SYNTH_NO_EXAMPLES', true); // Keep prompt examples disabled for the SYNTH runtime.
-\Synth\Bootstrap::set('MEMORY_THRESHOLD_MODIFIER', 0);    // POST MEMORY
-\Synth\Bootstrap::set('fallout_start_date', '2287-10-23 00:00:00'); // Fallout 4 start period used for in-game date conversion.
-\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
-\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
-\Synth\Bootstrap::set('WORLDKNOWLEDGE_HINT', "");
-\Synth\Bootstrap::set('WORLDKNOWLEDGE_INJECTED_TOPICS', []);
-\Synth\Bootstrap::forget('_JSON_BUFFER');
-\Synth\Bootstrap::set('SEMAPHORES_TIMEOUT', 300);
-\Synth\Bootstrap::set('TTS_INJECT_NONVERBAL_VOCALIZATION', true); // Spice the TTS with non-verbal vocalization when expressing strong emotion.
-\Synth\Bootstrap::set('use_emotions_expression', true);
+// SYNTH runtime defaults; the configuration loaded below may override them (managers/DialogueManager).
+\Synth\Managers\DialogueManager\TurnRequestSetup::defaults();
 
 
 // Cooldown for some actions
@@ -131,10 +121,6 @@ if (php_sapi_name()=="cli" && !getenv('PHPUNIT_TEST')) {
 }
 
 
-if (!isset($FUNCTIONS_ARE_ENABLED)) {
-    $FUNCTIONS_ARE_ENABLED=false;
-}
-
 if (!function_exists('synthSummarizePlayerConsumedPayload')) {
 function synthSummarizePlayerConsumedPayload(string $rawPayload): string
 {
@@ -191,26 +177,17 @@ ignore_user_abort(true);
 set_time_limit(1200);
 
 $momentum=time();
-\Synth\Bootstrap::set('runid', uniqid("run_",false));
-// Array with sentences talked so far
-$talkedSoFar = array();
-
-// Array with sentences sent so far
-$alreadysent = array();
-
-// Array with parameters to override
-$overrideParameters=array();
-
-$ERROR_TRIGGERED=false;
+// Per-turn values and the model call's state (managers/DialogueManager). The variables below are references to the
+// TurnState that call_llm(), the drivers and the speech output read: sentences talked so far, actions sent so far,
+// model call overrides, the error flag and the context messages.
+$turnState = \Synth\Managers\DialogueManager\TurnRequestSetup::begin();
+$talkedSoFar = &$turnState->talkedSoFar;
+$alreadysent = &$turnState->alreadySent;
+$overrideParameters = &$turnState->overrideParameters;
+$ERROR_TRIGGERED = &$turnState->errorTriggered;
+$contextData = &$turnState->contextData;
 
 $LAST_ROLE="user";
-
-// SCRIPT LINE QUEUE
-\Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', "");
-\Synth\Bootstrap::set('SCRIPTLINE_LISTENER', "");
-\Synth\Bootstrap::set('SCRIPTLINE_ANIMATION', "");
-
-\Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
 
 /**********************
 MAIN FLOW
@@ -310,7 +287,8 @@ if ($gameRequest[0] === "captured_dialogue") {
     exit;
 }
 
-require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
+// The execution mode and the request rewrite it makes (managers/ContextManager).
+\Synth\Managers\ContextManager\TurnExecutionMode::apply($turnContext, $receivedData);
 
 // The player's input: dialogue policy, Auto Chat, input adapters, echo, mode tags, user_input mark (managers/ListenerManager).
 \Synth\Managers\ListenerManager\TurnInput::prepare($turnContext);
@@ -404,83 +382,16 @@ error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime
 
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
-// Include prompts, command prompts and functions.
-Logger::phaseStart("prompt_includes", [
-    "type" => $gameRequest[0] ?? "",
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-]);
-require(__DIR__.DIRECTORY_SEPARATOR."prompt.includes.php");
-$gameRequest[0] = strtolower($gameRequest[0]); // one more time in case it was changed by an extension
-Logger::phaseEnd("prompt_includes", [
-    "type" => $gameRequest[0] ?? "",
-    "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    "functions" => is_array(\Synth\Bootstrap::config("FUNCTIONS") ?? null) ? count(\Synth\Bootstrap::config("FUNCTIONS")) : 0,
-], "info");
+// The prompt texts, the prompt table, the command prompts and the action definitions (managers/PromptManager).
+\Synth\Managers\PromptManager\TurnPrompts::build($turnContext, $currentNpcData);
 
 error_log("*TRACE: ".__LINE__. " at ".__FILE__.": ".(microtime(true) - $startTime)."");
 
 // A trainer NPC offers its training as an action (managers/ActionsManager).
 \Synth\Managers\ActionsManager\TurnTrainingAction::offer($currentNpcData);
 
-// Native facts override legacy/custom victory cues only after all prompt sources have loaded.
-if (($wireEvent['type'] ?? '')==='trigger'
-    && in_array($wireEvent['payload']['kind'] ?? '',['player_reaction','companion_combat_comment'],true)
-    && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'])) {
-    require_once __DIR__.'/managers/ContextManager/Native/player_reaction.php';
-    synthApplyPlayerReactionPrompt($PROMPTS,\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['player_change'],
-        strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''));
-}
-if ($gameRequest[0]==='world_reaction' && isset(\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'])) {
-    $worldChange=\Synth\Bootstrap::config('SYNTH_EXTERNAL_REQUEST')['world_change'];
-    $PROMPTS['world_reaction']=\Synth\Managers\ContextManager\WorldEventComment::prompt($worldChange,
-        strval(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? ''),shouldTriggerRPGComment($worldChange['kind']));
-}
-
-// Inject random narration prompt if this is a narration event
-// This must happen AFTER prompts.php is loaded to avoid being overwritten
-// Inject as the "cue" so it appears as the penultimate user message (like section 81 for normal NPCs)
-if (\Synth\Bootstrap::has('RANDOM_NARRATION_PROMPT') && $gameRequest[0] == "narration") {
-    $PROMPTS["narration"]["cue"] = [\Synth\Bootstrap::config("RANDOM_NARRATION_PROMPT")];
-    Logger::info("[RANDOM_NARRATION] Injected narration prompt as cue");
-}
-
-if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE')) && $gameRequest[0]==='bored') {
-    $ambient=synth_ambient_npc_projection(\Synth\Bootstrap::requestEvent()['json'] ?? []);
-    if ($ambient===null) throw new LogicException('ambient_prompt_owner_changed');
-    $PROMPTS['bored']['cue']=[synth_ambient_npc_cue($ambient).' '.(\Synth\Bootstrap::config('TEMPLATE_DIALOG') ?? '')];
-    $PROMPTS['bored']['player_request']=[];
-} elseif (!empty(\Synth\Bootstrap::config('NARRATOR_BORED_EVENT_ACTIVE')) && $gameRequest[0] == "bored") {
-    $boredPrompt = null;
-    try {
-        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('narrator_bored_prompt');
-        if ($promptData) {
-            $boredPrompt = !empty($promptData['custom_prompt']) ? $promptData['custom_prompt'] : ($promptData['default_prompt'] ?? null);
-        }
-    } catch (Exception $e) {
-        Logger::warn("[NARRATOR_BORED] Failed to load narrator_bored_prompt from database: " . $e->getMessage());
-    }
-
-    if (!$boredPrompt) {
-        $boredPrompt = '({SYNTH_NAME} makes one short comment directly to {PLAYER_NAME} about something happening right now in the current scene. Keep it grounded in the present moment, do not ask follow-up questions, and do not continue the conversation.) {TEMPLATE_DIALOG}';
-    }
-
-    $PROMPTS["bored"]["cue"] = [strtr($boredPrompt, [
-        '{SYNTH_NAME}' => function_exists('synthGetPromptCharacterName') ? synthGetPromptCharacterName() : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator'),
-        '{NARRATOR_NAME}' => function_exists('synthGetNarratorRoleplayName') ? synthGetNarratorRoleplayName() : 'The Narrator',
-        '{PLAYER_NAME}' => \Synth\Bootstrap::config("PLAYER_NAME") ?? 'Player',
-        '{TEMPLATE_DIALOG}' => \Synth\Bootstrap::config("TEMPLATE_DIALOG") ?? '',
-    ])];
-    Logger::info("[NARRATOR_BORED] Injected narrator bored prompt");
-}
-
-// Inject narrator welcome prompt if this is a narrator_welcome event
-if ($gameRequest[0] == "narrator_welcome") {
-    $welcomePrompt = \Synth\Bootstrap::has('NARRATOR_WELCOME_PROMPT') && !empty(\Synth\Bootstrap::config('NARRATOR_WELCOME_PROMPT'))
-        ? \Synth\Bootstrap::config("NARRATOR_WELCOME_PROMPT")
-        : "Give a brief (2-3 sentence) recap of recent events and adventures. Welcome the player back to their journey.";
-
-    $PROMPTS["narrator_welcome"]["cue"] = [$welcomePrompt];
-}
+// The player reaction, random narration, bored and Narrator welcome cues (managers/PromptManager).
+\Synth\Managers\PromptManager\TurnCueInjections::apply($turnContext);
 
 // The model request (formerly processor/request.php), the combat bark limits and the safe stop (managers/PromptManager).
 $request = \Synth\Managers\PromptManager\TurnRequestBuilder::build($turnContext, $momentum, $overrideParameters, $MUST_END);
@@ -585,39 +496,8 @@ $memoryInjectionCtx = $turnHistory->memoryInjectionCtx;
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 
-// WORLDKNOWLEDGE STUFF - Only run if WorldKnowledge is enabled in profile
-// Helper function to properly check boolean values (handles string "false" from form submissions)
-if (!function_exists('isWorldKnowledgeSettingEnabled')) {
-    function isWorldKnowledgeSettingEnabled($value) {
-        if ($value === null) return false;
-        if ($value === false || $value === 'false' || $value === '0' || $value === 0) return false;
-        if ($value === true || $value === 'true' || $value === '1' || $value === 1) return true;
-        return (bool)$value;
-    }
-}
-
-$minimeEnabled = isMinimeT5Enabled();
-$worldknowledgeCustomEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? false);
-$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
-$locationWorldKnowledgeEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("LOCATION_WORLDKNOWLEDGE") ?? true);
-
-// Debug: Log the actual values being checked BEFORE the conditional
-error_log("[WORLDKNOWLEDGE CHECK] MINIME_T5(auto)=" . ($minimeEnabled ? 'Y' : 'N')
-    . " | WORLDKNOWLEDGE_CUSTOM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_CUSTOM") ?? null, true)
-    . " (enabled=" . ($worldknowledgeCustomEnabled ? 'Y' : 'N') . ")"
-    . " | WORLDKNOWLEDGE_INFINIUM=" . var_export(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? null, true)
-    . " (enabled=" . ($worldknowledgeInfiniumEnabled ? 'Y' : 'N') . ")");
-
-if ($worldknowledgeInfiniumEnabled) {
-    Logger::phaseStart("worldknowledge_processor", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-    ]);
-    require(__DIR__."/processor/worldknowledge.php");
-    Logger::phaseEnd("worldknowledge_processor", [
-        "npc" => \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
-        "hint_chars" => strlen((string)(\Synth\Bootstrap::config("WORLDKNOWLEDGE_HINT") ?? "")),
-    ], "info");
-}
+// World Knowledge articles for the turn, when WORLDKNOWLEDGE_INFINIUM is on (managers/WorldKnowledgeManager).
+\Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::run($turnContext);
 
 error_log("TRACE:\t".__LINE__. "\t".__FILE__.":\t".(microtime(true) - $startTime));
 

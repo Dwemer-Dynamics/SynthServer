@@ -74,6 +74,9 @@ $synthApiBodyLimits = [
     'tts/voice-samples' => 4096,
     'tts/voice-sample-audio' => 4096,
     'tts/voice-samples/upload' => 67108864 + 65536, // TTS Studio's sample upload: 64 MiB of .wav or .zip plus multipart framing
+    'library/npcbio/import' => 8388608 + 65536,       // a library page's CSV import: one 8 MiB file plus multipart framing
+    'library/items/import' => 8388608 + 65536,
+    'library/worldknowledge/import' => 8388608 + 65536,
 ];
 // An extension route takes a small JSON object (api/v1/ext.php); a DELETE without a body is fine.
 if (in_array($method, ['POST', 'PUT', 'PATCH'], true) && str_starts_with($route, 'ext/')) {
