@@ -436,12 +436,12 @@ function synthWorldKnowledgeInstallFactoryCatalog(object $db, string $rootPath, 
 
     $transactionOpen = false;
     try {
-        if ($manageTransaction && !$db->execQuery('BEGIN')) {
+        if ($manageTransaction && !(new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->begin()) {
             throw new RuntimeException('Unable to begin World Knowledge catalog installation');
         }
         $transactionOpen = $manageTransaction;
         foreach (['worldknowledge_topic_unique_idx', 'worldknowledge_canonical_topic_unique_idx'] as $legacyIndex) {
-            if (!$db->execQuery('DROP INDEX IF EXISTS synth.' . $legacyIndex)) {
+            if (!(new \Synth\Core\DbManager\Dao\WorldknowledgeInstallDao($db))->dropLegacyIndex($legacyIndex)) {
                 throw new RuntimeException("Unable to remove obsolete World Knowledge index {$legacyIndex}");
             }
         }
@@ -469,13 +469,13 @@ function synthWorldKnowledgeInstallFactoryCatalog(object $db, string $rootPath, 
         $npcTemplateTagsInstalled = synthWorldKnowledgeInstallNpcAccessTags($db, $rootPath);
         synthWorldKnowledgeAssertCatalogComplete($db, $catalogId, $catalogVersion);
 
-        if ($manageTransaction && !$db->execQuery('COMMIT')) {
+        if ($manageTransaction && !(new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->commit()) {
             throw new RuntimeException('Unable to commit World Knowledge catalog installation');
         }
         $transactionOpen = false;
     } catch (Throwable $exception) {
         if ($transactionOpen) {
-            $db->execQuery('ROLLBACK');
+            (new \Synth\Core\DbManager\Dao\SessionTransactionDao($db))->rollback();
         }
         throw $exception;
     }

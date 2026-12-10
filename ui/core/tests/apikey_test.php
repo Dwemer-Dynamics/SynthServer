@@ -85,7 +85,7 @@ $webRoot = rtrim($webRoot === '/' ? '' : $webRoot, '/');
 $TITLE = 'API Key Test';
 $HIDE_NAVBAR = true;
 ob_start();
-include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.html');
+include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'tool_head.php');
 echo "<style>
  .wrap{max-width:900px; margin:0 auto;}
  .panel{background:var(--synth-surface-2); border:1px solid var(--synth-border); border-radius:var(--synth-radius-md); padding:12px; margin:10px 0;}

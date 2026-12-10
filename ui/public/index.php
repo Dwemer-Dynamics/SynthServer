@@ -1,14 +1,14 @@
 <?php
 
 /**
- * Runs the Slim/Twig dashboard under the application's /ui path, next to the legacy ui/*.php pages.
+ * Runs the Slim/Twig dashboard under the application's /ui path.
  *
  * .htaccess (and router.php, which reads it) sends the bare /ui/ (Home), extension-less paths such as /ui/configuration,
  * the /ui/assets/ files and the URLs of the retired classic scripts (R13: the iframe hubs and the replaced pages) here.
- * The classic ui/*.php pages still in use answer their own URLs. Pages are ported one at a time (docs/CHEVO-PARITY.md):
- * each port adds a row to a page table below, its legacy URLs to legacy-redirects.php and a `route` flag to its
- * ui/nav.php tab. Navigation is ui/nav.php; every page renders inside layouts/shell.twig (through layouts/page.twig),
- * the same shell the classic pages draw with ui/tmpl/nav_bridge.php.
+ * R13d retired the last classic pages and their shell; only the connector test tools (ui/tests, ui/core/tests) answer
+ * their own URLs. A page adds a row to a page table below, its old URLs to legacy-redirects.php and a `route` flag to its
+ * ui/nav.php tab. Navigation is ui/nav.php (read through navigation.php); every page renders inside layouts/shell.twig
+ * (through layouts/page.twig).
  *
  * Routes, as in chevo (abeiro/chevo ui/public/index.php):
  *   /configuration?tab=<hub tab>               $configurationPages
@@ -70,12 +70,12 @@ $twigEnvironment->addGlobal('api_root_path', $synthApiRootPath);
 $twigEnvironment->addGlobal('api_base_path', $synthApiBasePath);
 // The legacy theme (ui/css/synth-theme.css) is linked, not copied; it imports the --synth-* tokens (ui/assets/css/tokens.css).
 $twigEnvironment->addGlobal('synth_theme_href', $synthAppBasePath . '/ui/css/synth-theme.css');
-// The navigation (ui/nav.php) through the legacy shell bridge, so both shells read the same lists the same way.
-require_once dirname(__DIR__) . '/tmpl/nav_bridge.php';
+// The navigation (ui/nav.php) and the legacy redirect lookup (navigation.php).
+require_once __DIR__ . '/navigation.php';
 $navigation = synth_nav();
 $twigEnvironment->addGlobal('nav', $navigation);
 $twigEnvironment->addGlobal('synth_dev_build', synth_nav_dev_build());
-// The session form token shared with the legacy pages. It is created only when a template asks for it.
+// The dashboard session token (lib/management_request_guard.php). It is created only when a template asks for it.
 $twigEnvironment->addFunction(new TwigFunction('csrf_token', static fn(): string => synthManagementCsrfToken()));
 
 // Middleware runs last added first: errors, then the guard, then routing, then Twig.
@@ -131,8 +131,7 @@ $app->get('/about-style', static function (ServerRequestInterface $request, Resp
 
 // Old bookmarks the Slim side still answers: the rows of ui/public/legacy-redirects.php keyed by a Slim path
 // (configuration, tts-studio, …). Each redirects (302, Cache-Control: no-store) before any page is chosen. The rows
-// keyed by a classic script are answered by that script itself (synth_legacy_redirect_send()) while it exists, and
-// here once R13 retired it (the route at the end).
+// keyed by a retired classic script are answered by the route at the end, where .htaccess sends those URLs.
 $legacyRedirect = static function (ServerRequestInterface $request) use ($synthUiBasePath): ?string {
     $path = substr($request->getUri()->getPath(), strlen($synthUiBasePath));
     $path = trim($path, '/');
@@ -149,17 +148,16 @@ $legacyRedirect = static function (ServerRequestInterface $request) use ($synthU
 //   loader     the one server-side read the page needs, from $dataLoaders below;
 //   vars       fixed template variables (the connector pages name their entity and wording here).
 // The four connector menus share one workbench (connectors.twig, assets/connectors.js), as in chevo.
-// `classic` is the kind's classic page below ui/, which keeps the connector tests.
-$connectorPage = static fn (string $tab, string $entity, string $kind, string $note, string $classic): array => [
+$connectorPage = static fn (string $tab, string $entity, string $kind, string $note): array => [
     'template' => 'connectors.twig', 'menu' => 'settings', 'tab' => $tab, 'no_store' => true,
-    'vars' => ['connector' => ['entity' => $entity, 'kind' => $kind, 'tab' => $tab, 'note' => $note, 'classic' => $classic]],
+    'vars' => ['connector' => ['entity' => $entity, 'kind' => $kind, 'tab' => $tab, 'note' => $note]],
 ];
 $configurationPages = [
-    'llm' => $connectorPage('llm', 'llm-connector', 'LLM', 'The language models that write SYNTH dialogue.', 'core/llm_connectors.php'),
-    'ttscfg' => $connectorPage('ttscfg', 'tts-connector', 'TTS', 'The text-to-speech services that voice dialogue.', 'core/tts_connectors.php'),
-    'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.', 'stt_connectors.php'),
-    'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.', 'itt_connectors.php'),
-    'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true],
+    'llm' => $connectorPage('llm', 'llm-connector', 'LLM', 'The language models that write SYNTH dialogue.'),
+    'ttscfg' => $connectorPage('ttscfg', 'tts-connector', 'TTS', 'The text-to-speech services that voice dialogue.'),
+    'sttcfg' => $connectorPage('sttcfg', 'stt-connector', 'STT', 'The speech-to-text services that turn push-to-talk into text.'),
+    'pipvision' => $connectorPage('pipvision', 'itt-connector', 'ITT', 'The image-to-text services behind PipVision.'),
+    'keys' => ['template' => 'keys.twig', 'menu' => 'settings', 'tab' => 'keys', 'no_store' => true, 'loader' => 'apiKeyTestToken'],
     // The library pages (P38): World > Characters and World > Places & Lore.
     'npcbio' => ['template' => 'biographies.twig', 'menu' => 'world', 'tab' => 'npcbio', 'no_store' => true],
     'worldknowledge' => ['template' => 'worldknowledge.twig', 'menu' => 'world', 'tab' => 'worldknowledge', 'no_store' => true],
@@ -177,6 +175,10 @@ $configurationPages = [
     'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],
     'profiles' => ['template' => 'profiles.twig', 'menu' => 'world', 'tab' => 'profiles', 'no_store' => true, 'loader' => 'settingLabels'],
     'prompts' => ['template' => 'prompts.twig', 'menu' => 'settings', 'tab' => 'prompts', 'no_store' => true],
+    // R13b: the last classic Settings and World pages.
+    'serverplugins' => ['template' => 'server-plugins.twig', 'menu' => 'settings', 'tab' => 'serverplugins', 'no_store' => true],
+    'extensions' => ['template' => 'extensions.twig', 'menu' => 'settings', 'tab' => 'extensions', 'no_store' => true],
+    'narrator' => ['template' => 'narrator.twig', 'menu' => 'world', 'tab' => 'narrator', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
@@ -191,6 +193,8 @@ $sectionPages = [
         // P37c: the diary books (marks the Diaries menu, as its tab always has) and the PipVision gallery.
         'diaries' => ['template' => 'roleplay-diaries.twig', 'menu' => 'diaries', 'tab' => 'diaries', 'no_store' => true],
         'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
+        // R13d: the diary archive (formerly ui/diaries.php), the Diaries menu's second tab.
+        'diaryarchive' => ['template' => 'roleplay-diary-archive.twig', 'menu' => 'diaries', 'tab' => 'diaryarchive', 'no_store' => true],
     ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
@@ -203,6 +207,11 @@ $sectionPages = [
         'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
         // P34: Server Logs and Diagnose, from /api/v1/control/server-logs.
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
+        // R13b: the authored relationships editor and the read-only playthrough list (snapshots stay paused).
+        'relationships' => ['template' => 'control-relationships.twig', 'menu' => 'control', 'tab' => 'relationships', 'no_store' => true],
+        'playthrough' => ['template' => 'control-playthroughs.twig', 'menu' => 'control', 'tab' => 'playthrough', 'no_store' => true],
+        // R13d: the image gallery (formerly ui/image_gallery.php).
+        'gallery' => ['template' => 'control-gallery.twig', 'menu' => 'control', 'tab' => 'gallery', 'no_store' => true],
         // P44: the Database page (backups, restore, maintenance, reset) over /api/v1/edit/database.
         'database' => ['template' => 'control-database.twig', 'menu' => 'control', 'tab' => 'database', 'no_store' => true],
     ],
@@ -249,6 +258,22 @@ $dataLoaders = [
         $current = is_string($tab) && isset($tabs[$tab]) && !empty($tabs[$tab]['route']) ? $tabs[$tab] : $tabs['samples'];
 
         return ['vars' => ['studio_tab' => $current['key'], 'studio_item' => $current]];
+    },
+    // API Keys: the session token ui/core/tests/apikey_test.php checks before it sends a key to a provider.
+    'apiKeyTestToken' => static function (): array {
+        if (session_status() === PHP_SESSION_NONE) {
+            @session_start();
+        }
+        $token = $_SESSION['synth_api_key_csrf'] ?? null;
+        if (!is_string($token) || preg_match('/^[a-f0-9]{64}$/D', $token) !== 1) {
+            $token = bin2hex(random_bytes(32));
+            $_SESSION['synth_api_key_csrf'] = $token;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        return ['vars' => ['key_test_token' => $token], 'no_store' => true];
     },
     // The running server's build (.version_number.txt), shown under System Health.
     'serverBuild' => static function (): array {
@@ -355,6 +380,14 @@ $app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
         'entity' => $entity,
         'entity_label' => \Synth\Core\DbManager\Editor\EntityCatalog::get($entity)['label'] ?? $entity,
     ]);
+});
+
+// Quickstart and the setup guidance (R13d; formerly ui/quickstart.php and ui/synth_setup.php). Both mark the Settings menu.
+$app->get('/quickstart', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'quickstart.twig', 'menu' => 'settings', 'no_store' => true]);
+});
+$app->get('/setup', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'setup.twig', 'menu' => 'settings', 'no_store' => true]);
 });
 
 // The old Control Panel > Database Manager link (the DwemerDistro dashboard's page) now opens the Database page (P44).

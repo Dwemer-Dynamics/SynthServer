@@ -62,7 +62,6 @@
             "managers/**/Legacy/",
             "managers/**/Native/",
             "managers/Conversation/Rechat/",
-            "managers/WorldKnowledgeManager/Fallout/fallout_catalogue_sql.php",
             "lib/legacy_logger.php",
             "lib/postgresql.class.php",
             "tests/Fixtures/PhpUnitDriver.php",

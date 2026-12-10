@@ -9,10 +9,12 @@
  *                                                           Explain would use (null when none can).
  * - GET    roleplay/responses/{rowid}                       one whole reply with its prompt and rating.
  * - POST   roleplay/responses/{rowid}/explain {"question"?} one Explain answer from the Summaries connector.
+ * - POST   roleplay/responses/delete-all {"confirm", "csrf_token"} deletes every reply and rating (R13d); the typed words
+ *                                                           DELETE ALL REPLIES, checked here again. Not undoable.
  * - PUT    edit/reply-ratings/{rowid} {"score": 1-5, "note"?} sets a rating; DELETE removes it.
  *
  * Gates: every route needs the dashboard's management guard and is never cached. Ratings also need a direct loopback
- * peer and "X-Synth-Request: edit-api" (the edit API's write guards). Explain, the only provider call, needs a local client
+ * peer and "X-Synth-Request: edit-api" (the edit API's write guards); Delete all also the dashboard session token. Explain, the only provider call, needs a local client
  * and "X-Synth-Request: explain", runs one at a time, and only when the player presses it. Unknown query names answer 400.
  */
 declare(strict_types=1);
@@ -37,17 +39,18 @@ if (!isset($route, $method)) {
     preg_match('#^(?:roleplay/responses(?:/(summary|[^/]+)(/explain)?)?|edit/reply-ratings/([^/]+))$#D', $route, $match);
     $rating = isset($match[3]) && $match[3] !== '';
     $explain = ($match[2] ?? '') !== '';
-    $idText = $rating ? $match[3] : (($match[1] ?? '') !== 'summary' ? ($match[1] ?? '') : '');
-    $allowed = $rating ? ['PUT', 'DELETE'] : ($explain ? ['POST'] : ['GET', 'HEAD']);
+    $deleteAll = !$explain && ($match[1] ?? '') === 'delete-all';
+    $idText = $rating ? $match[3] : (!in_array($match[1] ?? '', ['summary', 'delete-all'], true) ? ($match[1] ?? '') : '');
+    $allowed = $rating ? ['PUT', 'DELETE'] : ($explain || $deleteAll ? ['POST'] : ['GET', 'HEAD']);
     if (!in_array($method, $allowed, true)) {
         header('Allow: ' . implode(', ', $allowed));
         synthApiRefuse(405, 'Method not allowed');
         return;
     }
-    $isWrite = $rating || $explain;
+    $isWrite = $rating || $explain || $deleteAll;
     if (PHP_SAPI !== 'cli') {
         $refused = synthManagementRequestRefusal($_SERVER, 'browser', $isWrite) !== null
-            || ($rating && (!\Synth\Lib\LocalAccess::isDirectLoopbackClient($_SERVER) || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api'))
+            || (($rating || $deleteAll) && (!\Synth\Lib\LocalAccess::isDirectLoopbackClient($_SERVER) || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api'))
             || ($explain && (!\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts()) || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'explain'));
         if ($refused) {
             synthApiRefuse(403, 'Request not allowed', 'forbidden');
@@ -62,7 +65,7 @@ if (!isset($route, $method)) {
         }
         $rowid = (int) $idText;
     }
-    $listing = !$isWrite && $idText === '' && ($match[1] ?? '') !== 'summary';
+    $listing = !$isWrite && $idText === '' && ($match[1] ?? '') === '';
     foreach ($_GET as $name => $value) {
         if (!$listing || !in_array($name, ['limit', 'offset', 'q', 'rated'], true) || !is_string($value)) {
             synthApiRefuse(400, 'Unknown or repeated query option: ' . (is_string($name) ? $name : '?'), 'unknown_parameter');
@@ -92,6 +95,10 @@ if (!isset($route, $method)) {
             synthApiRefuse(400, 'Send a JSON object', 'invalid');
             return;
         }
+        if ($deleteAll && !synthManagementCsrfValid($body['csrf_token'] ?? null)) {
+            synthApiRefuse(403, 'The page expired. Reload it and try again.', 'csrf');
+            return;
+        }
     }
 
     $lock = null;
@@ -99,6 +106,10 @@ if (!isset($route, $method)) {
         synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
         \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
         $review = new ReplyReview();
+        if ($deleteAll) {
+            synthApiSend(200, ['ok' => true] + $review->deleteAll($body['confirm'] ?? null));
+            return;
+        }
         if ($rating) {
             $done = $method === 'PUT' ? $review->rate($rowid, $body['score'] ?? null, $body['note'] ?? null) : $review->clear($rowid);
             if (!$done) {

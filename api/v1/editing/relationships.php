@@ -7,6 +7,10 @@ declare(strict_types=1);
  * /api/v1/edit/playthrough/{playthrough_id}/relationships routes. Characters are core_actor_identity ids of that playthrough;
  * the playthrough id is percent-encoded in the path (it may hold ':').
  *
+ * - GET  edit/playthrough/{pt}/relationships                             the editor's pickers: the playthroughs with characters
+ *        (newest first), the loaded one, and the non-player characters of {pt}, or of the loaded (else newest) playthrough
+ *        when {pt} is not one of them ("current" asks for that). Answers the playthrough it chose as playthrough_id, the
+ *        evaluation connector id (null when unset) and the relationship types.
  * - GET  edit/playthrough/{pt}/relationships/{source}?limit=50&offset=0   pages the source's stored rows: target, name,
  *        baseline, stance, lock, signals and revision. Private notes are not selected.
  * - GET  edit/playthrough/{pt}/relationships/{source}/{target}            reads how one character sees another, private
@@ -87,6 +91,31 @@ function synthRelationshipEditBody(int $limit): ?array
     $parts = array_map('rawurldecode', explode('/', (string) $route));
     $count = count($parts);
     $pt = $parts[2] ?? '';
+    if ($count === 4 && $parts[3] === 'relationships' && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\z/', $pt) === 1) {
+        if (!in_array($method, ['GET', 'HEAD'], true) || $_GET !== []) {
+            header('Allow: GET, HEAD');
+            synthApiRefuse($_GET !== [] ? 400 : 405, $_GET !== [] ? 'This route accepts no query parameters.' : 'Method not allowed',
+                $_GET !== [] ? 'unknown_parameter' : 'method_not_allowed');
+            return;
+        }
+        try {
+            synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+            \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+            $dao = RelationshipConfigDao::current();
+            $playthroughs = $dao->playthroughs();
+            $loaded = $dao->loadedPlaythroughId();
+            $known = array_column($playthroughs, 'playthrough_id');
+            $chosen = in_array($pt, $known, true) ? $pt : (in_array($loaded, $known, true) ? $loaded : ($known[0] ?? null));
+            synthApiSend(200, ['ok' => true, 'playthroughs' => $playthroughs, 'loaded_playthrough_id' => $loaded,
+                'playthrough_id' => $chosen, 'characters' => $chosen === null ? [] : $dao->nonPlayerCharacters($chosen),
+                'connector_id' => \Synth\Managers\Relationships\RelationshipSettings::connectorId(),
+                'types' => class_exists(\RelationshipManager::class) ? \RelationshipManager::TYPES : []]);
+        } catch (\Throwable $error) {
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'edit', 'relationship pickers read failed: ' . get_class($error));
+            synthApiRefuse(500, 'The relationships could not be read.', 'internal');
+        }
+        return;
+    }
     $id = static fn(string $text): ?int => preg_match('/\A[1-9][0-9]{0,9}\z/', $text) === 1 && (int) $text <= 2147483647 ? (int) $text : null;
     $source = $id($parts[4] ?? '');
     if ($count < 5 || $count > 6 || $parts[0] !== 'edit' || $parts[1] !== 'playthrough' || $parts[3] !== 'relationships'

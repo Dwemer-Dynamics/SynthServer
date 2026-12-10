@@ -172,7 +172,7 @@ function synth_autochat_record_history($db, array $data): void
         || !in_array($data['delivery_state'] ?? null, [null, 'received'], true)) {
         throw new LogicException('autochat_history_mismatch');
     }
-    $db->insertNativeHistoryOnce(['utterance_id' => $line['utterance_id'], 'delivery_state' => 'received'] + $data);
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordNativeHistoryOnce(['utterance_id' => $line['utterance_id'], 'delivery_state' => 'received'] + $data);
 }
 
 // Publishes the accepted line once per owner as the player's own speech, addressed to the exact target under the

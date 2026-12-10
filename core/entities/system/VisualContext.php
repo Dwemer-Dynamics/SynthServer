@@ -32,6 +32,12 @@ final class VisualContext extends AbstractVisualContext
         return VisualContextDao::current()->find($id) !== null;
     }
 
+    /** One row keyed by column name, or null (the gallery's capture actions). @return array<string, mixed>|null */
+    public static function row(int $id): ?array
+    {
+        return VisualContextDao::current()->find($id)?->toArray();
+    }
+
     /** The metadata JSON text of one row, or null. */
     public static function metadataJson(int $id): ?string
     {

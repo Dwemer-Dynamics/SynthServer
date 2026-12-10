@@ -65,6 +65,26 @@ final class ApiBadge
         return $this->hasKey;
     }
 
+    /** Quickstart (R13d): whether the provider's global key (by lower-case label, oldest first) holds a non-blank secret. */
+    public static function presetConfigured(string $lowerLabel): bool
+    {
+        $row = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->keyByLowerLabel($lowerLabel, true);
+
+        return trim((string) ($row['api_key'] ?? '')) !== '';
+    }
+
+    /** Quickstart (R13d): writes the provider's global key, or a new global key named $label; false when refused. */
+    public static function savePreset(string $lowerLabel, string $label, string $apiKey): bool
+    {
+        return (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->saveKeyForLowerLabel($lowerLabel, $label, $apiKey);
+    }
+
+    /** One fixed sentence when global keys cannot be stored, or ''. */
+    public static function storeUnavailableMessage(): string
+    {
+        return \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableMessage();
+    }
+
     /** The page/array form: ref (as 'id'), label, store, provider, origin, revision, configured; never the secret. */
     public function toArray(): array
     {

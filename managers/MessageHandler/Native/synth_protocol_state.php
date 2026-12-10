@@ -2140,7 +2140,7 @@ function synth_protocol_response_is_narrator(?string $legacyName = null): bool
 // Player synthesis and split narration are temporary speech lanes, not a change of turn owner.
 function synth_protocol_current_speech_role(?string $legacyName = null): string
 {
-    if (array_key_exists('SYNTH_SPEECH_ROLE',$GLOBALS)) {
+    if (\Synth\Bootstrap::exists('SYNTH_SPEECH_ROLE')) {
         $role=\Synth\Bootstrap::config('SYNTH_SPEECH_ROLE');
         if (!in_array($role,['npc','player','narrator'],true)) throw new LogicException('invalid_speech_role');
         return $role;
@@ -2447,6 +2447,10 @@ function synth_protocol_current_context($db, array $event): ?array
         $context['payload']=synth_protocol_action_inventory_view($db,$event,$context['payload']);
         $context['inventory_source']='accepted_action_ancestry';
     }
+    // A server-picked event comment speaker (synth_protocol_bind_trigger_context) is this request's target.
+    $picked=\Synth\Bootstrap::config('SYNTH_EVENT_COMMENT_SPEAKER');
+    if ($context!==null && is_array($picked) && ($event['type'] ?? '')==='trigger'
+        && $picked['request_id']===($event['request_id'] ?? null)) $context['target']=$picked['identity'];
     return $context;
 }
 
@@ -2594,6 +2598,7 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
 {
     \Synth\Bootstrap::forget('SYNTH_TURN_QUEST_PROMPT');
     \Synth\Bootstrap::forget('SYNTH_AMBIENT_NPC_EXCHANGE');
+    \Synth\Bootstrap::forget('SYNTH_EVENT_COMMENT_SPEAKER');
     $stopReason=null;
     if (($wireEvent['type'] ?? '') !== 'trigger') {
         return true;
@@ -2651,6 +2656,22 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
         if ($playerReaction===null) return false;
         $internalType=$playerReaction['kind']==='level_up'?'rpg_lvlup':'combatend';
     }
+    $worldReaction=null;
+    if ($kind==='world_reaction') {
+        $worldReaction=\Synth\Managers\ContextManager\WorldEventComment::bind($db,$wireEvent,$context);
+        if ($worldReaction===null) return false;
+    }
+    // Offered speakers: the server picks who comments, and every later read of this request's context sees that NPC.
+    if (isset($wireEvent['payload']['candidates'])) {
+        $picked=\Synth\Managers\ContextManager\EventCommentSpeaker::pick($db,$wireEvent,$context,
+            ($worldReaction ?? $playerReaction)['kind'],\Synth\Bootstrap::config('RPG_COMMENTS'));
+        if ($picked['identity']===null) {$stopReason=$picked['reason'];return false;}
+        \Synth\Bootstrap::set('SYNTH_EVENT_COMMENT_SPEAKER',['request_id'=>$wireEvent['request_id'],'identity'=>$picked['identity']]);
+        $context=synth_protocol_current_context($db,$wireEvent);
+        $target=$context['target'];
+        $actorName=trim(strval($target['display_name'] ?? ''));
+        if ($actorName==='') throw new RuntimeException('display_identity_required');
+    }
     if ($kind==='quest_updated') {
         require_once dirname(__DIR__, 3).'/managers/QuestManager/Native/quest_reaction.php';
         $questReaction=synthBindQuestReaction($db,$wireEvent,$context);
@@ -2705,6 +2726,10 @@ function synth_protocol_bind_trigger_context($db, array $wireEvent, array &$game
     if ($playerReaction!==null) {
         $structured['text']=$playerReaction['text'];
         $structured['player_change']=$playerReaction;
+    }
+    if ($worldReaction!==null) {
+        $structured['text']=$worldReaction['text'];
+        $structured['world_change']=$worldReaction;
     }
     $actorStates = is_array($context['payload']['actor_states'] ?? null)
         ? $context['payload']['actor_states']

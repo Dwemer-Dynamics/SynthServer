@@ -35,7 +35,7 @@ final class TurnPostRequest
         $gameRequest = &$turn->gameRequest;
 
         $minimeEnabled = isMinimeT5Enabled();
-        $worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
+        $worldknowledgeInfiniumEnabled = \Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::settingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
 
         if ($minimeEnabled) {
             // Use the managed WORLDKNOWLEDGE_INFINIUM global setting.
@@ -44,7 +44,7 @@ final class TurnPostRequest
 
                     //$TEST_TEXT=lastSpeech(\Synth\Bootstrap::config("SYNTH_NAME"));
                     //$TEST_TEXT="{\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ",\Synth\Bootstrap::config("talkedSoFar"));
-                    $TEST_TEXT = implode(" ", \Synth\Bootstrap::config("talkedSoFar"));
+                    $TEST_TEXT = implode(" ", \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar);
 
                     $topic = json_decode(minimePostTopic($TEST_TEXT), true);
 
@@ -197,8 +197,7 @@ final class TurnPostRequest
                     \Logger::info("[SCENE CLASSIFIER] Disabled, skipping scene genre detection");
                 }
                 if ($topic["generated_tags"] == "relax") {
-                    \Synth\Bootstrap::db()->insert(
-                        'core_director_note',
+                    (new \Synth\Core\DbManager\Dao\EventWriterDao(\Synth\Bootstrap::db()))->recordDirectorNote(
                         [
                             'localts' => time(),
                             'ttl'     => 60,
@@ -210,8 +209,7 @@ final class TurnPostRequest
                     $status = "relax";
 
                 } else if ($topic["generated_tags"] == "romance") {
-                    \Synth\Bootstrap::db()->insert(
-                        'core_director_note',
+                    (new \Synth\Core\DbManager\Dao\EventWriterDao(\Synth\Bootstrap::db()))->recordDirectorNote(
                         [
                             'localts' => time(),
                             'ttl'     => 60,

@@ -11,8 +11,10 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Without PHP's PostgreSQL extension the setup guidance (/ui/setup, a Slim page that needs no database) opens instead.
 if (!function_exists('pg_connect')) {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "synth_setup.php");
+    $setupUiPos = strpos(strval($_SERVER['SCRIPT_NAME'] ?? ''), '/ui/');
+    header('Location: ' . ($setupUiPos === false ? '' : substr(strval($_SERVER['SCRIPT_NAME']), 0, $setupUiPos)) . '/ui/setup', true, 302);
     exit;
 }
 

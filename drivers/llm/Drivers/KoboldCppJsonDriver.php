@@ -433,7 +433,7 @@ class KoboldCppJsonDriver
 
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         \Synth\Bootstrap::forget('_JSON_BUFFER');    // __jpd_decode_lazy has a cache
         

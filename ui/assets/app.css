@@ -62,6 +62,9 @@
 /* Dialogs (native <dialog>, components/ui.twig modal()). */
 .synth-shell-twig :where(dialog) { max-width: calc(100vw - 2rem); max-height: 90vh; overflow: auto; padding: 18px; color: var(--synth-text); background: var(--synth-surface-1); border: 1px solid var(--synth-border); border-radius: var(--synth-radius-lg); box-shadow: 0 18px 48px rgba(0, 0, 0, .42); }
 .synth-shell-twig :where(dialog)::backdrop { background: rgba(0, 0, 0, .72); }
+/* A classic test tool (connector or key test) framed in a modal. */
+.synth-test-modal { width: min(1100px, calc(100vw - 2rem)); }
+.synth-test-modal iframe { display: block; width: 100%; height: min(760px, 72vh); border: 0; background: var(--synth-bg); }
 
 /* Callouts: a coloured left rule and tinted text, so the meaning never rests on colour alone. */
 .synth-callout, .synth-shell-twig .error, .synth-shell-twig .success, .synth-shell-twig .warning {

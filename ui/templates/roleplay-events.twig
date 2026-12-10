@@ -2,7 +2,8 @@
   Playthrough > Event Log (/ui/?section=roleplay&tab=eventlog): every line core_context_event holds, newest first, from the
   read-only edit API (/api/v1/edit/context-event) and the type list (/api/v1/roleplay/event-types). Lines can be deleted
   (chosen rows or the newest 5 to 100) through /api/v1/edit/event-edits; each delete can be undone for 30 days, from the
-  bar that follows it or from Recently deleted. ui/assets/roleplay-events.js fills it.
+  bar that follows it or from Recently deleted. Delete all events (typed confirmation, not undoable) and the saved hidden
+  types go through the same route. ui/assets/roleplay-events.js fills it.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'roleplay-events', class: 'control-view roleplay-view', title: 'Event Log', note: 'Everything the server recorded in your playthrough: dialogue, combat, quests, places and finds.'} %}
@@ -18,7 +19,9 @@
 <div class="synth-toolbar roleplay-edit-bar">
     <button type="button" class="danger" data-delete-selected disabled>Delete selected</button>
     <span class="control-inline">Delete the newest<select data-latest aria-label="How many of the newest events"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select><button type="button" data-delete-latest>Delete</button></span>
-    <button type="button" class="control-push" data-recent>Recently deleted</button>
+    <button type="button" class="control-push" data-hidden-open>Hidden types</button>
+    <button type="button" data-recent>Recently deleted</button>
+    <button type="button" class="danger" data-delete-all>Delete all events</button>
 </div>
 <div class="roleplay-undo" data-undo-bar role="status" hidden><span data-undo-text></span><button type="button" class="btn-sm" data-undo>Undo</button></div>
 <p class="synth-status" data-status role="status">Loading events…</p>
@@ -40,6 +43,17 @@
     <p class="synth-muted">Deletes from the last 30 days. Undo puts the lines back where they were; memories and diaries made from them were never changed.</p>
     <p class="synth-status" data-recent-status role="status"></p>
     <ul class="roleplay-recent" data-recent-list></ul>
+</dialog>
+<dialog class="control-dialog" data-hidden-dialog aria-labelledby="hidden-types-title">
+    <form method="dialog" data-hidden-form>
+        <div class="control-dialog-head">
+            <h2 id="hidden-types-title" class="control-dialog-title">Hidden types</h2>
+            <div class="control-dialog-actions"><button type="submit" class="btn-primary" value="save">Save</button><button type="button" data-close>Close</button></div>
+        </div>
+        <p class="synth-muted">Ticked types are left out of the list until you untick them. Choosing a type in the filter still shows it. Nothing is deleted.</p>
+        <p class="synth-status" data-hidden-status role="status"></p>
+        <div class="roleplay-type-picks" data-hidden-list></div>
+    </form>
 </dialog>
 {{ ui.toast() }}
 {% endblock %}

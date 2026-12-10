@@ -2,7 +2,8 @@
  * Relationship Logs (templates/control-relationship-logs.twig): relationship revisions from
  * GET /api/v1/control/relationship-logs, newest first, 50 a page. Each row shows the affinity and relationship type
  * before and after, and the evaluator's note with its best and worst moments. The type filter and page live in the
- * address (?kind=&offset=). Read-only.
+ * address (?kind=&offset=). Clean up requests (R13d) posts to /api/v1/control/request-audit/clear-relationship with the
+ * session token: it deletes the evaluator's request audit rows, all or older than the chosen age; the history stays.
  */
 SynthUi.page('relationship-logs', ctx => {
     'use strict';
@@ -59,5 +60,17 @@ SynthUi.page('relationship-logs', ctx => {
             if (error?.name !== 'AbortError') status(line, error.message || 'Relationship history could not be read.', 'error');
         }
     };
+    root.querySelector('[data-cleanup]').addEventListener('click', async () => {
+        const age = root.querySelector('[data-cleanup-age]').value;
+        if (!window.confirm((age ? 'Delete relationship evaluation requests older than ' + age + '?' : 'Delete ALL relationship evaluation requests?')
+            + ' This cannot be undone. The relationship changes listed here stay.')) return;
+        try {
+            await api.json(url.root('/control/request-audit/clear-relationship'), {method: 'POST', purpose: api.EDIT, signal,
+                body: {csrf_token: root.dataset.csrf || '', older_than: age}});
+            status(line, age ? 'Requests older than ' + age + ' were deleted.' : 'Every relationship evaluation request was deleted.');
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(line, error.message || 'The clean-up failed.', 'error');
+        }
+    });
     load();
 });

@@ -224,11 +224,7 @@ final class ActorProfileRegistration
 
         $baseid = \firstNonEmptyString([$data['baseid'] ?? '', $data['identity']['baseid'] ?? '']);
         if ($baseid !== '') {
-            \Synth\Bootstrap::db()->execQuery("
-                UPDATE public.core_npc
-                SET base = '" . \Synth\Bootstrap::db()->escape($baseid) . "'
-                WHERE id = " . intval($currentData['id']) . "
-            ");
+            (new \Synth\Core\DbManager\Dao\NpcRegistrationDao(\Synth\Bootstrap::db()))->setBase(intval($currentData['id']), $baseid);
         }
 
         $currentData = $npcMaster->getByName($currentData['npc_name']) ?: $currentData;

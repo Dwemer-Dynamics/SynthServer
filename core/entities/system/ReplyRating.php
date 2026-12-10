@@ -32,6 +32,12 @@ final class ReplyRating extends AbstractReplyRating
         return ReplyRatingDao::current()->reply($rowid);
     }
 
+    /** One batch of whole replies older than $beforeRowid, newest first (the CSV export). @return list<array<string, mixed>> */
+    public static function exportBatch(?int $beforeRowid, int $limit): array
+    {
+        return ReplyRatingDao::current()->exportBatch($beforeRowid, $limit);
+    }
+
     /** Sets a reply's rating; false when the reply does not exist. */
     public static function rate(int $rowid, int $score, string $note): bool
     {
@@ -42,6 +48,12 @@ final class ReplyRating extends AbstractReplyRating
     public static function clear(int $rowid): bool
     {
         return ReplyRatingDao::current()->clear($rowid);
+    }
+
+    /** Deletes every recorded reply and with them every rating; the number of replies deleted. */
+    public static function deleteAllReplies(): int
+    {
+        return ReplyRatingDao::current()->deleteAllReplies();
     }
 
     /** Counts per score and per reply URL. @return array{scores: array<int, int>, by_url: list<array<string, mixed>>} */

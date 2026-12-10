@@ -66,8 +66,11 @@ capability the actions are never sent. Contract: `protocol/v2/README.md`, "Playe
 
 ### Action Catalog
 
-`ActionCatalog` feeds the read-only Action Catalog page (`/ui/configuration?tab=actioncatalog`, routes
-`GET /api/v1/edit/action-catalog` and `.../actor?name=&scope=`). `build()` lists every declaration with its Action Editor
+`ActionCatalog` feeds the Action Catalog page (`/ui/configuration?tab=actioncatalog`, routes
+`GET /api/v1/edit/action-catalog` and `.../actor?name=&scope=`). `ActionOverrides` (R13b) is the page's one writer,
+`PATCH /api/v1/edit/action-catalog/{code}`: an action's text (prompt name, description, return message, stored with the
+`#PLAYER_NAME#`/`#SYNTH_NAME#` tokens) and activation, through the Native catalog upserts; the Narrator page uses it with
+`?scope=narrator`. Parameters and configuration are no longer editable (R13c deleted the classic Action Editor). `build()` lists every declaration with its Action Editor
 row merged over it (`ActionRegistry::rows`, the same "copied text is not an edit" rule as the runtime) and names the
 fields the row changed; custom (non-built-in) editor rows are listed apart. `actorView()` gives one NPC's state per
 action in a scope: `off`, `not_offered`, `cooldown` (game seconds left), `confirm` (needs the player's Yes) or `offered`.

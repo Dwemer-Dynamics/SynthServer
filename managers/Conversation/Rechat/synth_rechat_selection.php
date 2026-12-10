@@ -138,7 +138,7 @@ function synth_rechat_select_responder($db, array $event): array
 {
     return $db->withNativeRequestLock(static function($connection,array $owner) use($db,$event) {
         if ($owner!==$event) throw new LogicException('rechat_selection_owner_changed');
-        if (!@pg_query($connection,'SAVEPOINT synth_rechat_selection')) throw new RuntimeException('rechat_selection_savepoint_failed');
+        if (!\Synth\Core\DbManager\Dao\SavepointDao::open($connection,'synth_rechat_selection')) throw new RuntimeException('rechat_selection_savepoint_failed');
         try {
             $proof=synth_rechat_completed_parent($db,$event);
             if ($proof===null) throw new LogicException('rechat_selection_parent_unavailable');
@@ -190,11 +190,11 @@ function synth_rechat_select_responder($db, array $event): array
                     throw new RuntimeException('rechat_selection_terminal_failed');
             }
             $selected['identity']=$selected['identity']===null ? null : json_decode($selected['identity'],true,flags:JSON_THROW_ON_ERROR);
-            if (!@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_selection')) throw new RuntimeException('rechat_selection_release_failed');
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_selection')) throw new RuntimeException('rechat_selection_release_failed');
             return $selected;
         } catch (Throwable $error) {
-            if (!@pg_query($connection,'ROLLBACK TO SAVEPOINT synth_rechat_selection')
-                || !@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_selection')) throw new RuntimeException('rechat_selection_rollback_failed',0,$error);
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::rollbackTo($connection,'synth_rechat_selection')
+                || !\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_selection')) throw new RuntimeException('rechat_selection_rollback_failed',0,$error);
             throw $error;
         }
     },2000);

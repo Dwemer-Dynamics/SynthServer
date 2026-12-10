@@ -66,13 +66,7 @@ function synth_profile_history_cte($db, array $event, int $actorId, bool $narrat
 function synth_profile_visible($db, array $event, int $actorId, bool $narrator=false, bool $strict=false): ?array
 {
     if ($actorId<1) return null;
-    $sql=synth_profile_history_cte($db,$event,$actorId,$narrator)
-        .' SELECT history_event_id,result_fields FROM native_profiles ORDER BY history_event_id DESC LIMIT 1';
-    if ($strict) {
-        $result=$db->execQuery($sql);
-        if (!$result) throw new RuntimeException('Unable to read saved native profile.');
-        $row=pg_fetch_assoc($result);
-    } else $row=$db->fetchOne($sql);
+    $row=(new \Synth\Core\DbManager\Dao\ProfileHistoryDao($db))->latestProfile(synth_profile_history_cte($db,$event,$actorId,$narrator),$strict);
     if (!$row) return null;
     $fields=synth_protocol_decode_json($row['result_fields']);
     $keys=array_keys($fields);sort($keys);$expected=array_keys(synth_profile_fields([]));sort($expected);
@@ -145,7 +139,7 @@ function synth_profile_record_result($db, string $name, array $updates): bool
             return true;
         }
         // Narrator settings can be absent rows; a short table lock also excludes concurrent insertions.
-        if ($narrator && !@pg_query($connection,'LOCK TABLE public.core_config_setting IN SHARE MODE')) throw new RuntimeException('Unable to lock narrator baseline.');
+        if ($narrator && !\Synth\Core\DbManager\Dao\ProfileHistoryDao::lockNarratorBaseline($connection)) throw new RuntimeException('Unable to lock narrator baseline.');
         $current=$narrator ? (new Narrator())->getAll() : \Synth\Core\DbManager\Dao\NpcDao::current($db)->row(intval(\Synth\Bootstrap::config('SYNTH_NATIVE_PROFILE_BINDINGS')[$name]['npc_id']));
         if (synth_profile_fields($current)!==synth_profile_fields($input['baseline_fields'])) throw new LogicException('Base profile changed during generation.');
         $visible=synth_profile_visible($db,$event,$actor,$narrator);

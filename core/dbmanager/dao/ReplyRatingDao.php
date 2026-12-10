@@ -13,6 +13,12 @@ final class ReplyRatingDao
 {
     use UsesEntityManager;
 
+    /** AI Responses' Delete all replies (R13d): every recorded reply; their ratings go with them (ON DELETE CASCADE). */
+    public function deleteAllReplies(): int
+    {
+        return (int) $this->connection()->executeStatement('DELETE FROM public.core_log');
+    }
+
     /** One rating by its reply's rowid, or null. */
     public function find(int|string $logRowid): ?AbstractReplyRating
     {
@@ -48,6 +54,20 @@ final class ReplyRatingDao
         );
 
         return ['items' => array_map(self::typed(...), $items), 'total' => $total];
+    }
+
+    /**
+     * Up to $limit whole replies older than $beforeRowid (all when null), newest first, each with its prompt and rating:
+     * one batch of the AI Responses CSV export. @return list<array<string, mixed>>
+     */
+    public function exportBatch(?int $beforeRowid, int $limit): array
+    {
+        return array_map(self::typed(...), $this->connection()->fetchAllAssociative(
+            'SELECT l.rowid, l.localts, l.url, l.prompt, l.response, r.score, r.note
+             FROM public.core_log l LEFT JOIN public.core_reply_rating r ON r.log_rowid = l.rowid'
+            . ($beforeRowid === null ? '' : ' WHERE l.rowid < ?') . ' ORDER BY l.rowid DESC LIMIT ' . max(1, $limit),
+            $beforeRowid === null ? [] : [$beforeRowid]
+        ));
     }
 
     /** One reply with its whole prompt and reply, and its rating, or null. @return array<string, mixed>|null */

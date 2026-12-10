@@ -960,8 +960,7 @@ class OpenRouterJsonDriver
             Logger::error(trim(print_r($error,true)));
 
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => $error["message"],
@@ -979,8 +978,7 @@ class OpenRouterJsonDriver
                 trigger_error($error_message, E_USER_WARNING);
 
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $error_message,
@@ -1039,7 +1037,7 @@ class OpenRouterJsonDriver
 
     public function process()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         // Seed the parser before appending the first provider chunk; never overwrite that chunk.
         if (isset(\Synth\Bootstrap::config('PATCH')["PREAPPEND"])) {
@@ -1198,8 +1196,7 @@ class OpenRouterJsonDriver
         
         if ($json_response) {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => "Ok",
@@ -1212,8 +1209,7 @@ class OpenRouterJsonDriver
         }
         else {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($this->_dataSent),
                             'result' => "ERROR|INVALID JSON RESPONSE",
@@ -1233,7 +1229,7 @@ class OpenRouterJsonDriver
     // Method to close the data processing operation
     public function processActions()
     {
-        $alreadysent = &\Synth\Bootstrap::ref('alreadysent');
+        $alreadysent = &\Synth\Managers\DialogueManager\TurnState::current()->alreadySent;
 
         if ($this->_functionName) {
             Logger::info("Old function scheme");
@@ -1554,8 +1550,7 @@ class OpenRouterJsonDriver
                 }
                 \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'fast_request', "API error from '{$this->_url}': " . json_encode($text_response["error"]));
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $errorMsg,
@@ -1573,8 +1568,7 @@ class OpenRouterJsonDriver
                     FILE_APPEND
                 );
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => "Ok",
@@ -1592,8 +1586,7 @@ class OpenRouterJsonDriver
                     FILE_APPEND
                 );
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => "ERROR|INVALID JSON RESPONSE|" . substr($json_response, 0, 200),
@@ -1616,8 +1609,7 @@ class OpenRouterJsonDriver
             $errorDetail = $lastError ? $lastError['message'] : 'unknown';
             \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'fast_request', "No response from '{$this->_url}': {$errorDetail}");
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => "ERROR|NO RESPONSE|" . substr($errorDetail, 0, 200),

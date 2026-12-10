@@ -49,6 +49,14 @@ use Synth\Managers\ExtensionManager\ExtensionManager;
             synthApiRefuse(404, 'Extension not found', 'extension_not_found');
             return;
         }
+        // A switch is an edit API write: local access and the header no cross-site form can send. Checked after the id,
+        // so an unknown extension still answers 404.
+        if (PHP_SAPI !== 'cli' && (!\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
+            || synthManagementRequestRefusal($_SERVER, 'browser', true) !== null
+            || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api')) {
+            synthApiRefuse(403, 'Request not allowed', 'forbidden');
+            return;
+        }
         if ($action === 'enable') {
             try {
                 $manager->enable($id);

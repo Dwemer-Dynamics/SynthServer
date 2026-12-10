@@ -27,7 +27,7 @@ $webRoot = rtrim($webRoot === '/' ? '' : $webRoot, '/');
 $TITLE = 'LLM Connector Test';
 $HIDE_NAVBAR = true;
 ob_start();
-include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.html');
+include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'tool_head.php');
 ?><style>
  .test-wrap { max-width: 1100px; margin: 0 auto; }
  .panel { background:var(--synth-surface-2); border-radius:var(--synth-radius-md); padding:14px 16px; margin:12px 0; border:1px solid var(--synth-border); box-shadow:none; }
@@ -101,7 +101,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRE
  $FUNCTION_PARM_MOVETO = [\Synth\Bootstrap::config("PLAYER_NAME") ?? 'Player'];
  $FUNCTION_PARM_INSPECT = [\Synth\Bootstrap::config("PLAYER_NAME") ?? 'Player', 'monster'];
 
- require_once($enginePath . "prompts" . DIRECTORY_SEPARATOR . "command_prompt.php");
+ \Synth\Managers\PromptManager\TurnPrompts::commandPromptsOnce();
  require_once($enginePath . "functions" . DIRECTORY_SEPARATOR . "functions.php");
 
  // Execute with error capture

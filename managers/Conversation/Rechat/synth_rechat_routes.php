@@ -396,15 +396,15 @@ function synth_rechat_record_emitted_route($db, array $event, string $wire, arra
             $marked=json_decode($wire,true,flags:JSON_THROW_ON_ERROR);
             $marked['payload']['receipt_required']=true;
             $marked=json_encode($marked,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
-            if (@pg_query($connection,'SAVEPOINT synth_delivery_receipt')===false) throw new RuntimeException('Unable to open receipt enrolment');
+            if (\Synth\Core\DbManager\Dao\SavepointDao::open($connection,'synth_delivery_receipt')===false) throw new RuntimeException('Unable to open receipt enrolment');
             $persist($marked);
             if (\Synth\Core\DbManager\Dao\UtteranceDao::enrollEmittedLine($connection,$event,$marked,'npc',
                 \Synth\Core\DbManager\Dao\UtteranceDao::DELIVERY_RECEIPTS)) {
-                if (@pg_query($connection,'RELEASE SAVEPOINT synth_delivery_receipt')===false) throw new RuntimeException('Unable to close receipt enrolment');
+                if (\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_delivery_receipt')===false) throw new RuntimeException('Unable to close receipt enrolment');
                 return $marked;
             }
-            if (@pg_query($connection,'ROLLBACK TO SAVEPOINT synth_delivery_receipt')===false
-                || @pg_query($connection,'RELEASE SAVEPOINT synth_delivery_receipt')===false) throw new RuntimeException('Unable to reset receipt enrolment');
+            if (\Synth\Core\DbManager\Dao\SavepointDao::rollbackTo($connection,'synth_delivery_receipt')===false
+                || \Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_delivery_receipt')===false) throw new RuntimeException('Unable to reset receipt enrolment');
         }
         $persist($wire);
         return $wire;

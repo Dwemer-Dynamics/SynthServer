@@ -6,13 +6,14 @@ require_once __DIR__.'/synth_relationship_worker.php';
 function synth_relationship_reserve_dispatch($db, bool $interaction=false, bool $deliveryInline=false): ?array
 {
     if (!$db->isTransactionIdle()) throw new LogicException('Relationship dispatch requires an idle database connection');
-    if ($db->execQuery('BEGIN ISOLATION LEVEL READ COMMITTED')===false) throw new RuntimeException('Unable to begin relationship dispatch');
+    $session=new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+    if (!$session->beginReadCommitted()) throw new RuntimeException('Unable to begin relationship dispatch');
     try {
-        if ($db->execQuery("SET LOCAL statement_timeout='2s'")===false) throw new RuntimeException('Unable to bound relationship dispatch');
+        if (!$session->limitStatementTime()) throw new RuntimeException('Unable to bound relationship dispatch');
         $origin=\Synth\Core\DbManager\Dao\RuntimeSessionDao::current($db)->reserveRelationshipDispatch($interaction,$deliveryInline);
-        if ($db->execQuery('COMMIT')===false) throw new RuntimeException('Unable to reserve relationship dispatch');
+        if (!$session->commit()) throw new RuntimeException('Unable to reserve relationship dispatch');
     } finally {
-        if (!$db->isTransactionIdle()) $db->execQuery('ROLLBACK');
+        $session->rollbackOpen();
     }
     return $origin;
 }
@@ -58,37 +59,9 @@ function synth_relationship_dispatch($db, ?callable $generate=null, bool $player
             if ($retry!==null) return ['job'=>$retry];
             $frozen=\Synth\Core\DbManager\Dao\RelationshipEvaluationDao::current($db)->unqueuedFrozen($event['session_id'],$event['generation'],$event['turn_id'],strval($event['context_sequence']),$playerOnly);
             if ($frozen) return ['evaluation'=>$frozen];
-            $responseScope=$playerOnly ? "AND response.response_payload->>'schema'='synth.relationship.response.v3'
-                AND EXISTS(SELECT 1 FROM native_ancestry n JOIN public.core_runtime_context c ON c.session_id=n.session_id
-                    AND c.generation=n.generation AND c.snapshot_sequence=n.snapshot_sequence,
-                    jsonb_array_elements(CASE WHEN jsonb_typeof(response.response_payload->'entries')='array'
-                        THEN response.response_payload->'entries' ELSE '[]'::jsonb END) WITH ORDINALITY entry(value,ordinality)
-                    WHERE n.depth=1 AND entry.ordinality<=256 AND entry.value#>>'{routing,availability}'='addressed'
-                        AND upper(entry.value#>>'{speaker,form_id}')=upper(c.context_payload#>>'{target,form_id}')
-                        AND lower(entry.value#>>'{speaker,origin_plugin}')=lower(c.context_payload#>>'{target,origin_plugin}')
-                        AND entry.value#>>'{speaker,playthrough_id}'=c.playthrough_id
-                        AND upper(entry.value#>>'{routing,listener,form_id}')=upper(c.context_payload#>>'{player,form_id}')
-                        AND lower(entry.value#>>'{routing,listener,origin_plugin}')=lower(c.context_payload#>>'{player,origin_plugin}')
-                        AND entry.value#>>'{routing,listener,playthrough_id}'=c.playthrough_id)" : '';
-            $result=@pg_query_params($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[])."
-                SELECT response.history_event_id FROM relationship_response_evidence response
-                WHERE response.response_payload->>'evaluation_mode'='dedicated' $responseScope
-                    AND NOT EXISTS(SELECT 1 FROM public.core_relationship_actor_control control
-                        JOIN public.core_protocol_event origin ON origin.session_id=response.session_id AND origin.request_id=response.request_id
-                        WHERE control.actor_identity_id=response.actor_identity_id AND (control.locked OR origin.id<=control.barrier_event_id))
-                    AND NOT EXISTS(SELECT 1 FROM native_relationship_results r WHERE r.response_history_event_id=response.history_event_id)
-                    AND NOT EXISTS(SELECT 1 FROM public.core_relationship_evaluation i
-                        WHERE i.response_history_event_id=response.history_event_id AND i.session_id=$1 AND i.generation=$2 AND i.context_sequence::text=$3)
-                    AND NOT EXISTS(SELECT 1 FROM public.core_relationship_result r JOIN public.core_relationship_evaluation i ON i.id=r.evaluation_id
-                        WHERE i.response_history_event_id=response.history_event_id AND i.session_id=$1 AND i.generation=$2
-                            AND r.history_event_id>(SELECT history_event_id FROM public.core_runtime_context
-                                WHERE session_id=$1 AND generation=$2 AND snapshot_sequence::text=$3))
-                    -- relationships.update_chance: each reply is in or out once and for all, so a skipped one is never retried.
-                    AND ($4::integer>=100 OR ((hashtext(response.history_event_id::text)::bigint%100)+100)%100<$4::integer)
-                ORDER BY response.history_event_id LIMIT 1",[$event['session_id'],$event['generation'],strval($event['context_sequence']),
-                \Synth\Managers\Relationships\RelationshipSettings::updateChance()]);
-            if (!$result) throw new RuntimeException('Unable to discover dedicated relationship response');
-            $row=pg_fetch_assoc($result);return $row ? ['response'=>intval($row['history_event_id'])] : [];
+            $response=\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::nextDedicatedResponse($connection,synth_relationship_visible_cte($db,$event,true,sourceHistoryIds:[]),$playerOnly,$event,
+                \Synth\Managers\Relationships\RelationshipSettings::updateChance());
+            return $response!==null ? ['response'=>$response] : [];
         },2000);
         if (isset($candidate['job'])) return $candidate['job'];
         if (isset($candidate['evaluation'])) {

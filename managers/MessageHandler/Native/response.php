@@ -563,6 +563,8 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     // World events (crime seen, fast travel, furniture, pickups, companion exchanges, downed) are flat-only.
     require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEvent.php';
     $worldEvents=$status==='init_accepted' && \Synth\Managers\ContextManager\WorldEvent::isOffered($event);
+    // Server-picked event comment speakers and world reactions are flat-only.
+    $eventComments=$status==='init_accepted' && \Synth\Managers\ContextManager\EventCommentSpeaker::isOffered($event);
     if ($status === 'init_accepted' && ($event['type'] ?? '') === 'init'
         && ($event['protocol_version'] ?? 1) === 2 && ($event['runtime_variant'] ?? '') === 'flat') {
         $quests = in_array('context.quest_events', $event['capabilities'] ?? [], true);
@@ -626,6 +628,7 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($observedDialogue) $statusPayload['observed_dialogue'] = true;
     if ($readingEvents) $statusPayload['reading_events'] = true;
     if ($worldEvents) $statusPayload['world_events'] = true;
+    if ($eventComments) $statusPayload['event_comments'] = true;
     if ($nativeTurn) $statusPayload['native_turn'] = true;
     if ($deliveryReceipts) $statusPayload['delivery_receipts'] = true;
     if ($status === 'init_accepted' && \Synth\Managers\Conversation\ConversationManager::initGranted($event)) $statusPayload['conversation'] = true;
