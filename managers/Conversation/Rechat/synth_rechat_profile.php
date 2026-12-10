@@ -11,7 +11,7 @@ function synth_rechat_load_profile($db, array $event): array
 {
     $load=static function($connection,array $owner) use($db,$event) {
         if ($owner!==$event) throw new LogicException('rechat_profile_owner_changed');
-        if (!@pg_query($connection,'SAVEPOINT synth_rechat_profile')) throw new RuntimeException('rechat_profile_savepoint_failed');
+        if (!\Synth\Core\DbManager\Dao\SavepointDao::open($connection,'synth_rechat_profile')) throw new RuntimeException('rechat_profile_savepoint_failed');
         try {
             $selection=synth_rechat_prepared_selection($db,$event);
             if ($selection['role']==='terminal') throw new LogicException('rechat_profile_terminal');
@@ -75,11 +75,11 @@ function synth_rechat_load_profile($db, array $event): array
             // Profile/NPC overrides cannot restore actions which the admitted chain disabled.
             \Synth\Bootstrap::set('RECHAT_ALLOW_ACTIONS', $selection['policy']['allow_actions']);
             \Synth\Bootstrap::set('RECHAT_MODE', $selection['policy']['mode']);
-            if (!@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_profile')) throw new RuntimeException('rechat_profile_release_failed');
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_profile')) throw new RuntimeException('rechat_profile_release_failed');
             return ['selection'=>$selection,'character'=>$character,'profile'=>$profile,'connector'=>$connector];
         } catch (Throwable $error) {
-            if (!@pg_query($connection,'ROLLBACK TO SAVEPOINT synth_rechat_profile')
-                || !@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_profile')) throw new RuntimeException('rechat_profile_rollback_failed',0,$error);
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::rollbackTo($connection,'synth_rechat_profile')
+                || !\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_profile')) throw new RuntimeException('rechat_profile_rollback_failed',0,$error);
             throw $error;
         }
     };
