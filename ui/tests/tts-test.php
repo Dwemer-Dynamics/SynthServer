@@ -62,10 +62,10 @@ if (!$isEmbed) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $connector) {
     $originalTtsFunction = \Synth\Bootstrap::config("TTSFUNCTION") ?? '';
     $originalName = \Synth\Bootstrap::config("SYNTH_NAME") ?? '';
-    $hadVoiceOverride = array_key_exists("PATCH_OVERRIDE_VOICE", $GLOBALS);
+    $hadVoiceOverride = \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE');
     $oldVoiceOverride = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE") ?? null;
-    $hadVoiceIdGlobal = array_key_exists("PATCH_OVERRIDE_VOICE_ID", $GLOBALS);
-    $hadLanguageGlobal = array_key_exists("PATCH_OVERRIDE_TTS_LANGUAGE", $GLOBALS);
+    $hadVoiceIdGlobal = \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE_ID');
+    $hadLanguageGlobal = \Synth\Bootstrap::exists('PATCH_OVERRIDE_TTS_LANGUAGE');
     $oldVoiceIdGlobal = \Synth\Bootstrap::config("PATCH_OVERRIDE_VOICE_ID") ?? null;
     $oldLanguageGlobal = \Synth\Bootstrap::config("PATCH_OVERRIDE_TTS_LANGUAGE") ?? null;
 

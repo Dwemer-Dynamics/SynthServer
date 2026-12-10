@@ -183,19 +183,19 @@ function synth_call_planned_npc_tts(?array $plan, string $text, string $mood, st
 function saveCurrentVoiceSettings() {
     return [
         'tts' => \Synth\Bootstrap::has('TTS') ? \Synth\Bootstrap::config('TTS') : [],
-        'has_tts_function' => array_key_exists('TTSFUNCTION', $GLOBALS),
+        'has_tts_function' => \Synth\Bootstrap::exists('TTSFUNCTION'),
         'tts_function' => \Synth\Bootstrap::config('TTSFUNCTION') ?? null,
-        'has_tts_function_alias' => array_key_exists('TTS_FUNCTION', $GLOBALS),
+        'has_tts_function_alias' => \Synth\Bootstrap::exists('TTS_FUNCTION'),
         'tts_function_alias' => \Synth\Bootstrap::config('TTS_FUNCTION') ?? null,
-        'has_current_tts_connector_id' => array_key_exists('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID', $GLOBALS),
+        'has_current_tts_connector_id' => \Synth\Bootstrap::exists('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID'),
         'current_tts_connector_id' => \Synth\Bootstrap::config('SYNTH_CORE_CURRENT_TTS_CONNECTOR_ID') ?? null,
-        'has_patch_override_voice' => array_key_exists('PATCH_OVERRIDE_VOICE', $GLOBALS),
+        'has_patch_override_voice' => \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE'),
         'patch_override_voice' => \Synth\Bootstrap::config('PATCH_OVERRIDE_VOICE') ?? null,
-        'has_patch_override_voice_id' => array_key_exists('PATCH_OVERRIDE_VOICE_ID', $GLOBALS),
+        'has_patch_override_voice_id' => \Synth\Bootstrap::exists('PATCH_OVERRIDE_VOICE_ID'),
         'patch_override_voice_id' => \Synth\Bootstrap::config('PATCH_OVERRIDE_VOICE_ID') ?? null,
-        'has_patch_override_tts_language' => array_key_exists('PATCH_OVERRIDE_TTS_LANGUAGE', $GLOBALS),
+        'has_patch_override_tts_language' => \Synth\Bootstrap::exists('PATCH_OVERRIDE_TTS_LANGUAGE'),
         'patch_override_tts_language' => \Synth\Bootstrap::config('PATCH_OVERRIDE_TTS_LANGUAGE') ?? null,
-        'has_patch_override_tts_options' => array_key_exists('PATCH_OVERRIDE_TTS_OPTIONS', $GLOBALS),
+        'has_patch_override_tts_options' => \Synth\Bootstrap::exists('PATCH_OVERRIDE_TTS_OPTIONS'),
         'patch_override_tts_options' => \Synth\Bootstrap::config('PATCH_OVERRIDE_TTS_OPTIONS') ?? null,
     ];
 }
