@@ -4,7 +4,7 @@
 // configuration, log or database work (the bare index.php landing redirects here).
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
 if (!function_exists('pg_connect')) {
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . "synth_setup.php");
+    header('Location: setup', true, 302);
     exit;
 }
 

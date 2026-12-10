@@ -383,6 +383,14 @@ $app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
     ]);
 });
 
+// Quickstart and the setup guidance (R13d; formerly ui/quickstart.php and ui/synth_setup.php). Both mark the Settings menu.
+$app->get('/quickstart', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'quickstart.twig', 'menu' => 'settings', 'no_store' => true]);
+});
+$app->get('/setup', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'setup.twig', 'menu' => 'settings', 'no_store' => true]);
+});
+
 // The old Control Panel > Database Manager link (the DwemerDistro dashboard's page) now opens the Database page (P44).
 $app->get('/database-manager', static function (ServerRequestInterface $request, ResponseInterface $response) use ($redirect, $synthUiBasePath): ResponseInterface {
     return $redirect($response, $synthUiBasePath . '/?section=control&tab=database');

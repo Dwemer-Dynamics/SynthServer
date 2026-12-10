@@ -186,4 +186,8 @@ return [
         ['to' => '/?section=roleplay&tab=diaries', 'drop' => ['tab', 'embed', 'filter', 'person', 'fallout', 'month', 'year', 'day', 'date', 'export']],
     ],
     'image_gallery.php' => [['to' => '/?section=control&tab=gallery', 'drop' => ['tab', 'embed', 'picker']]],
+    // R13d: Quickstart (its local model part was an include of the same page) and the setup guidance.
+    'quickstart.php' => [['to' => '/quickstart', 'drop' => ['tab', 'embed', 'minime_probe', 'url']]],
+    'local_llm_quickstart.php' => [['to' => '/quickstart']],
+    'synth_setup.php' => [['to' => '/setup']],
 ];

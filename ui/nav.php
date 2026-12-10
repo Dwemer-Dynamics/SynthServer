@@ -176,7 +176,7 @@ foreach ([
     'playthrough' => ['label' => 'Playthrough', 'icon' => '🎮'],
     'diaries' => ['label' => 'Diaries', 'icon' => '📔'],
     'world' => ['label' => 'World', 'icon' => '🗺️'],
-    'settings' => ['label' => 'Settings', 'icon' => '⚙️', 'also' => ['synth_setup.php', 'quickstart.php']],
+    'settings' => ['label' => 'Settings', 'icon' => '⚙️'],
     'control' => ['label' => 'Control Panel', 'icon' => '🛠️', 'also' => ['tests/tts-test.php', 'tests/stt-test.php']],
 ] as $key => $menu) {
     if ($key === 'control' || $key === 'diaries') {

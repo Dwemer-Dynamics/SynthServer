@@ -78,6 +78,13 @@ P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
 default tab; `control_panel.php?tab=srvlogs` answers 302 there, as does the retired `ui/server_logs.php`.
 
+Settings > Quickstart (R13d) is `/ui/quickstart` (`quickstart.twig`, `assets/quickstart.js`, `managers/Setup/README.md`):
+the OpenRouter and Deepgram keys (write-only; a blank field keeps the saved key), the TTS and STT services, Player2 for every
+LLM and the local model's Test and Apply, over `/api/v1/setup/*` (edit API write gate and session token). Only Test, Apply and
+the MiniMe check reach another service. `/ui/setup` (`setup.twig`) is the static guidance that classic pages open when PHP has
+no PostgreSQL extension. They replaced `ui/quickstart.php`, `ui/local_llm_quickstart.php`, `ui/synth_setup.php` and
+`ui/api/local_llm_setup.php` (302 to the new pages).
+
 Control Panel > Data & Tools > Image Gallery (R13d) is `/ui/?section=control&tab=gallery` (`control-gallery.twig`,
 `assets/gallery.js`, `managers/ImageGallery/README.md`): the gallery's pictures and videos, Upload (JPEG or PNG, checked by
 content, at most 20 MB), Delete and the Reimagine tools (GPT, Replicate, OpenRouter; one paid provider call per press). It
@@ -244,7 +251,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
-| `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
 
 R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
 

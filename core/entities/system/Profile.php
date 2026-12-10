@@ -55,4 +55,10 @@ final class Profile extends AbstractProfile
 
         return $ids;
     }
+
+    /** Moves the profiles Quickstart's TTS choice covers to the chosen connector (ProfileDao::applyQuickstartTts). */
+    public static function applyQuickstartTts(int $previousId, int $selectedId): void
+    {
+        \Synth\Core\DbManager\Dao\ProfileDao::current()->applyQuickstartTts($previousId, $selectedId);
+    }
 }
