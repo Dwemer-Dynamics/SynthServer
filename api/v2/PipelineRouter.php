@@ -4,6 +4,7 @@ namespace Synth\Api\V2;
 
 use Synth\Managers\ActionsManager\SocialTaskEvents;
 use Synth\Managers\ContextManager\ControlEvent;
+use Synth\Managers\Diary\DiaryRequestEvent;
 use Synth\Managers\SessionManager\SessionEvents;
 
 // The family dispatch for v2 events without a native route (WireRouter::family). main_synth_pipeline.php calls it once
@@ -34,5 +35,6 @@ final class PipelineRouter
         // Speech receipts and explicit conversation intent (/talk) never reach this router: main.php dispatches
         // them natively. Unmarked typed text keeps the existing action-capable turn unchanged.
         if ($family === 'control') { ControlEvent::acknowledge($db, $event); exit; }
+        if ($family === 'diary') { DiaryRequestEvent::admit($db); exit; }
     }
 }

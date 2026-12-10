@@ -280,7 +280,7 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     $wireEvent = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
         ? \Synth\Bootstrap::requestEvent()['json']
         : [];
-    // The v2 wire router claims the request and ends a session, control or social task event in its manager (api/v2 PipelineRouter).
+    // The v2 wire router claims the request and ends a session, control, social task or diary event in its manager (api/v2 PipelineRouter).
     \Synth\Api\V2\PipelineRouter::admit($db, $wireEvent, $gameRequest);
     $transcript = null;
     if (($wireEvent['type'] ?? '') === 'input_audio') {
@@ -352,21 +352,6 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
             synth_protocol_emit_terminal_error('trigger_invalid', $error->getMessage());
             exit;
         }
-    }
-    if (($wireEvent['type'] ?? '') === 'diary_request') {
-        require_once $path.'workers/Memory/Native/synth_diary_jobs.php';
-        try {
-            $body=synth_diary_admit_request($db);
-            header('Content-Type: application/x-ndjson; charset=utf-8');
-            header('Cache-Control: no-store');
-            \Synth\Bootstrap::set('SYNTH_PROTOCOL_RESPONSE_BODY', $body);
-            echo $body;
-        } catch (SYNTHProtocolCancelled $error) { throw $error; }
-        catch (Throwable $error) {
-            Logger::warn('Native diary admission rejected; no generation was queued.');
-            synth_protocol_emit_terminal_error('diary_rejected','Diary admission failed; no generation was queued.');
-        }
-        exit;
     }
     if (($wireEvent['type'] ?? '') === 'profile_refresh') {
         try {
