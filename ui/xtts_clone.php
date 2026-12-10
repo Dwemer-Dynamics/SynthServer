@@ -1,4 +1,7 @@
 <?php
+// P43: tabs ported to /ui/tts-studio answer 302 there (ui/public/legacy-redirects.php).
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+synth_legacy_redirect_send();
 require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
 // Get the relative web path from document root to our application
 $scriptPath = $_SERVER['SCRIPT_NAME'];
