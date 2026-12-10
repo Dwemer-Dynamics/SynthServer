@@ -44,7 +44,7 @@ final class EntityEditor
     public const MAX_LIMIT = 500;
 
     /** Query parameters a list accepts; anything else is refused. */
-    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter'];
+    private const LIST_PARAMETERS = ['limit', 'offset', 'order', 'q', 'filter', 'prefix'];
 
     /** Longest text a key part may have. */
     private const MAX_KEY_LENGTH = 512;
@@ -122,7 +122,8 @@ final class EntityEditor
 
     /**
      * Lists records: limit (1..500, default 50), offset, order ("column" or "-column"), q (text search across text
-     * columns) and filter[column]=value (exact match).
+     * columns), filter[column]=value (exact match) and prefix[column]=text (a text column starting with text, any case;
+     * the NPC list's letter filter).
      *
      * @param array<string, mixed> $query
      * @return array{items: list<array<string, mixed>>, total: int, limit: int, offset: int}
@@ -132,7 +133,7 @@ final class EntityEditor
         $columns = $this->columns($name);
         foreach (array_keys($query) as $parameter) {
             if (!in_array($parameter, self::LIST_PARAMETERS, true)) {
-                throw EditError::invalid('Lists accept only limit, offset, order, q and filter[column].', 'unknown_parameter');
+                throw EditError::invalid('Lists accept only limit, offset, order, q, filter[column] and prefix[column].', 'unknown_parameter');
             }
         }
         $limit = $this->readPageNumber($query, 'limit', self::DEFAULT_LIMIT);
@@ -159,6 +160,23 @@ final class EntityEditor
             $where[] = $this->quote($column['column']) . ' = ?';
             $params[] = $this->convertQueryText($column, $text);
             $types[] = $column['type'];
+        }
+
+        $prefixes = $query['prefix'] ?? [];
+        if (!is_array($prefixes)) {
+            throw EditError::invalid('prefix must be given as prefix[column]=text.');
+        }
+        foreach ($prefixes as $columnName => $text) {
+            $column = $this->readableColumn($name, (string) $columnName);
+            if (!in_array($column['type'], self::TEXT_TYPES, true)) {
+                throw EditError::invalid('Only text columns take a prefix.', 'unfilterable');
+            }
+            if (!is_string($text) || $text === '') {
+                throw EditError::invalid('A prefix must be a single, non-empty text.');
+            }
+            $where[] = 'LOWER(' . $this->quote($column['column']) . ') LIKE ?';
+            $params[] = addcslashes(mb_strtolower(mb_substr($text, 0, 200)), '%_\\') . '%';
+            $types[] = 'text';
         }
 
         $search = $query['q'] ?? '';
