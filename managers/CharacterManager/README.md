@@ -25,3 +25,20 @@ is still unlocked and every one of those fields is still empty, so authored text
 
 See the CharacterManager row in
 [docs/CHEVO-PARITY.md](../../docs/CHEVO-PARITY.md).
+
+## TurnProfileBinding
+
+`TurnProfileBinding::bind()` picks the active runtime profile for a legacy dialogue turn before the profile loads: a
+game event (bored, auto_greeting, level-up, combat, ...) binds to its named NPC, player input and external speech bind
+to the addressed NPC (created or updated from the turn's actor state), and a bored event can route to The Narrator by
+the narrator's `bored_chance` roll. It takes the turn's `DialogueManager\TurnContext` and was moved unchanged from
+`main_synth_pipeline.php` (R07a).
+
+## TurnProfileLoader
+
+`TurnProfileLoader::load()` then loads the profile the turn speaks with: the captured ambient or rechat speaker, the
+active NPC or The Narrator (with the unknown-hash recovery to a default profile), the connector slot and the legacy
+settings globals each row installs. It also refuses a request model slot the profile leaves empty, checks the voice
+refresh, stops an empty player line and sets the final active profile. It returns a `TurnProfile` with the NPC,
+profile and connector rows and the legacy objects the rest of the pipeline still reads; the pipeline copies them back
+into its globals. Moved unchanged from `main_synth_pipeline.php` (R07a).

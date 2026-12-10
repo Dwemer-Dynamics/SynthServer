@@ -25,3 +25,11 @@ activity, market stock, plugins, world locations and factions, dialogue delivery
 points of interest, active quests, trade summary) and returns the extra answer fields, or null for an unknown type. The
 per-type handlers moved unchanged from the former root `gamedata.php` into `Native/game_data_records.php`; they become
 classes with R07. The HTTP boundary is `api/v1/GameEndpoints/GameData.php` (`/api/v1/npc/add`, `plugins/manifest`).
+
+## Turn input
+
+`TurnInput::prepare()` readies an admitted turn's player input before the MAIN lock: it captures the original dialogue
+policy, runs the Auto Chat rewrite, applies the structured input and PipVision adapters, echoes the transcript,
+converts the speaking-mode tags and writes the `user_input` mark. `TurnInput::rewritePlayerSpeech()` runs the optional
+`PLAYER_RESPEECH` rewrite of a `**` line. Both take the turn's `DialogueManager\TurnContext` and were moved unchanged
+from `main_synth_pipeline.php` (R07a); the `user_input` mark still writes through the legacy `sql` helper until R08.
