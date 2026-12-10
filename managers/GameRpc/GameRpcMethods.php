@@ -18,8 +18,9 @@ final class GameRpcMethods
     public const GAME_STATE = 'game.state';
     public const QUESTS_ACTIVE = 'quests.active';
     public const ACTOR_INVENTORY = 'actor.inventory';
+    public const ACTOR_PERCEPTION = 'actor.perception';
     public const METHODS = [self::PING, self::SESSION_INFO, self::INVENTORY_PLAYER, self::NEARBY_ITEMS, self::GAME_STATE,
-        self::QUESTS_ACTIVE, self::ACTOR_INVENTORY];
+        self::QUESTS_ACTIVE, self::ACTOR_INVENTORY, self::ACTOR_PERCEPTION];
     /** The `error` codes a game may answer with; no free text crosses the wire. */
     public const ERRORS = ['method_unavailable', 'invalid_params', 'busy', 'failed'];
     public const MIN_TIMEOUT_MS = 100;
@@ -42,7 +43,7 @@ final class GameRpcMethods
         if ($method === self::QUESTS_ACTIVE) {
             return self::cleanScoped($params, [], ['playthrough_id', 'request_id']);
         }
-        if ($method === self::ACTOR_INVENTORY) {
+        if ($method === self::ACTOR_INVENTORY || $method === self::ACTOR_PERCEPTION) {
             $clean = self::cleanScoped($params, ['form_id', 'origin_plugin', 'playthrough_id'], ['request_id']);
             if ($clean === null || preg_match('/^0x[0-9A-F]{8}$/D', $clean['form_id']) !== 1
                 || strlen($clean['origin_plugin']) > 255 || preg_match('#^[^/\\\\]+\.(esm|esp|esl)$#D', $clean['origin_plugin']) !== 1) {
