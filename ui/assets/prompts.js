@@ -3,6 +3,8 @@
  * The list is searched by key and description; the editor shows the default read-only and the custom wording as a draft.
  * Save sends PATCH /api/v1/prompts/{prompt_key} {custom_prompt} ({purpose: SynthUi.api.EDIT}); Clear sends null, so the
  * default is used again (an empty draft saves the same). Switching prompts or leaving with an unsaved draft asks first.
+ * Export CSV writes the custom prompts as the classic page did (prompt_key,custom_prompt); Import CSV reads that file
+ * and sends one PATCH per known prompt (an empty cell clears it), then reports what it skipped.
  */
 SynthUi.page('prompts', ctx => {
     'use strict';
@@ -106,6 +108,74 @@ SynthUi.page('prompts', ctx => {
         changed();
         drawList();
     };
+
+    // ---- CSV export and import (the classic file)
+    const cell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+    $('[data-pm-export]').addEventListener('click', () => {
+        const rows = prompts.filter(isCustom);
+        if (!rows.length) { toast('No prompt has custom wording to export.'); return; }
+        const text = 'prompt_key,custom_prompt\r\n' + rows.map(item => cell(item.prompt_key) + ',' + cell(item.custom_prompt)).join('\r\n') + '\r\n';
+        const link = h('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/csv'})), download: 'custom_prompts_' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + '.csv'});
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+    // Quoted cells may hold commas, doubled quotes and line breaks.
+    const parseCsv = text => {
+        const rows = [];
+        let row = [], value = '', quoted = false;
+        text = text.replace(/^\uFEFF/, '');
+        for (let i = 0; i <= text.length; i++) {
+            const c = i === text.length ? '\n' : text[i];
+            if (quoted) {
+                if (i === text.length) throw new Error('a quoted value is not closed');
+                if (c === '"' && text[i + 1] === '"') { value += '"'; i++; } else if (c === '"') quoted = false; else value += c;
+            } else if (c === ',' || c === '\n' || c === '\r') {
+                row.push(value); value = '';
+                if (c !== ',') { if (row.some(part => part.trim() !== '')) rows.push(row); row = []; if (c === '\r' && text[i + 1] === '\n') i++; }
+            } else if (c === '"' && value === '') quoted = true;
+            else value += c;
+        }
+        return rows;
+    };
+    const importFile = $('[data-pm-import-file]');
+    $('[data-pm-import]').addEventListener('click', () => { if (!busy && leaveCurrent()) importFile.click(); });
+    importFile.addEventListener('change', async () => {
+        const file = importFile.files[0];
+        importFile.value = '';
+        if (!file || busy) return;
+        let rows;
+        try {
+            if (file.size > 2097152) throw new Error('the file is larger than 2 MB');
+            rows = parseCsv(await file.text()).slice(1).filter(row => row.length >= 2 && row[0].trim() !== '');
+        } catch (error) {
+            toast('Not imported: ' + error.message + '.', {kind: 'error'});
+            return;
+        }
+        const known = new Set(prompts.map(item => item.prompt_key));
+        const unknown = rows.filter(row => !known.has(row[0].trim())).map(row => row[0].trim());
+        const wanted = rows.filter(row => known.has(row[0].trim()));
+        if (!wanted.length) { toast('No prompt in the file matches a prompt here.' + (unknown.length ? ' Unknown: ' + unknown.slice(0, 5).join(', ') : ''), {kind: 'error'}); return; }
+        if (!window.confirm(`Replace the custom wording of ${wanted.length} prompt${wanted.length === 1 ? '' : 's'} from ${file.name}?`)) return;
+        busy = true;
+        let done = 0;
+        const failed = [];
+        for (const [key, text] of wanted) {
+            try {
+                const answer = await api.json(url.root('/prompts/' + encodeURIComponent(key.trim())), {method: 'PATCH', body: {custom_prompt: text.trim() === '' ? null : text}, purpose: api.EDIT, signal});
+                prompts = prompts.map(entry => (entry.prompt_key === key.trim() ? {...entry, custom_prompt: answer.item?.custom_prompt ?? null} : entry));
+                done += 1;
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+                failed.push(key.trim());
+            }
+        }
+        busy = false;
+        const key = current?.item.prompt_key;
+        current = null;
+        if (key) open(key); else drawList();
+        toast(`Imported ${done} prompt${done === 1 ? '' : 's'}.` + (failed.length ? ` Refused: ${failed.slice(0, 5).join(', ')}.` : '')
+            + (unknown.length ? ` Unknown keys skipped: ${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? '…' : ''}.` : ''), {kind: failed.length ? 'error' : undefined});
+    });
 
     (async () => {
         try {

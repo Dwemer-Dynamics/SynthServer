@@ -274,7 +274,7 @@ Pages never name tables or build SQL for settings.
 
 | Page | Reads | Writes |
 |---|---|---|
-| `ui/global_settings.php` (and quickstart, local LLM setup, presets) | `ConfigManager::definitions()` for the form, `all()` for stored globals | `set($key, $value, $expected)`; one request writes a set of keys and reports a per-key result (the partial-success model of chevo PR #269). |
+| The Settings page through the edit API `config` route (and quickstart, local LLM setup, presets) | `ConfigManager::definitions()` for the form, `all()` for stored globals | `set($key, $value, $expected)`; one request writes a set of keys and reports a per-key result (the partial-success model of chevo PR #269). |
 | Profile editor (`ui/core/core_profiles.php`, override editor with `mode=profile`) | `definitions()` filtered to scope `profile`; stored `settings` object; `explainProfile()` per key for "inherited from" | Writes the object `{"settings": {...}}` after `validateMetadata('profile', …)`. Inherit removes the key. |
 | NPC editor (`ui/core/npc_master.php`, `mode=npc`) | `definitions()` filtered to scope `npc`; `explain($key, $characterId)` for source badges | Same, `validateMetadata('npc', …)`. |
 | Narrator management (`ui/core/narrator_management.php`) | The narrator-owned keys | `set()` of global-only keys. |

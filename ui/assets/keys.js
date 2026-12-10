@@ -20,6 +20,29 @@ SynthUi.page('keys', ctx => {
     let busy = false;
     let storeUp = false;
 
+    // Test (OpenRouter and OpenAI only, the providers ui/core/tests/apikey_test.php knows): posts the typed key, or the
+    // saved key's id, with the page's session token into the test dialog. Only a press reaches the provider.
+    const TESTABLE = ['openrouter', 'openai'];
+    const testForm = root.querySelector('[data-key-test-form]');
+    const testDialog = root.querySelector('#key-test');
+    testDialog.querySelector('[data-close]').addEventListener('click', () => testDialog.close());
+    testDialog.addEventListener('close', () => { testDialog.querySelector('iframe').src = 'about:blank'; });
+    const testButton = (provider, secret, item) => {
+        const button = h('button', {type: 'button', class: 'btn-sm', text: 'Test', title: 'Send a one-word request to the provider with this key'});
+        button.addEventListener('click', () => {
+            const typedKey = secret.value.trim();
+            if (!typedKey && !item?.configured) { status(statusLine, 'Paste a key or save one first.', 'error'); return; }
+            testForm.elements.provider.value = provider;
+            testForm.elements.api_key.value = typedKey;
+            testForm.elements.badge_id.value = typedKey ? '' : item.store + ':' + item.key_id;
+            testForm.elements.csrf_token.value = root.dataset.keyTestToken || '';
+            testDialog.showModal();
+            testForm.submit();
+            testForm.elements.api_key.value = '';
+        });
+        return button;
+    };
+
     // A key typed but not saved blocks leaving the page.
     const typed = () => [...root.querySelectorAll('input[type="password"]')].some(input => input.value !== '');
     const unguard = guard(typed);
@@ -85,6 +108,7 @@ SynthUi.page('keys', ctx => {
             }
         });
         buttons.push(remove);
+        if (shared && TESTABLE.includes(item.provider)) buttons.splice(1, 0, testButton(item.provider, secret, item));
         return h('div', {class: 'keys-controls'}, pill(item), label, secret, ...buttons);
     };
 
@@ -99,7 +123,8 @@ SynthUi.page('keys', ctx => {
             secret.value = '';
             write(endpoint, {method: 'POST', body: {store: 'shared', label: name, provider, api_key: key}}, name + ' saved.');
         });
-        return h('div', {class: 'keys-controls'}, h('span', {class: 'synth-pill', text: 'None'}), secret, save);
+        return h('div', {class: 'keys-controls'}, h('span', {class: 'synth-pill', text: 'None'}), secret, save,
+            TESTABLE.includes(provider) ? testButton(provider, secret, null) : null);
     };
 
     const savedRow = item => h('div', {class: 'keys-row', role: 'group', 'aria-label': item.label},

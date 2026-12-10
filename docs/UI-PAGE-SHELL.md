@@ -81,7 +81,12 @@ default tab; `control_panel.php?tab=srvlogs` answers 302 there, as does the reti
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
-classic connector and key pages stay for their provider and key tests, linked as Test connectors and Test keys.
+classic connector and key pages were retired in R13b: Test opens the kind's test tool (`ui/core/tests/llmtest.php`,
+`ui/tests/tts-test.php`, `stt-test.php`, `itt-test.php`) in a dialog, Clone starts a draft from a saved connector, Models
+lists an OpenRouter or Groq endpoint's models as suggestions, STT keeps Google Free STT (`ui/addons/pmstt`), and API Keys
+tests an OpenRouter or OpenAI key through `ui/core/tests/apikey_test.php` (the `apiKeyTestToken` loader gives the page
+that tool's session token). Every one of them reaches a provider only when pressed. The test dialogs share
+`.synth-test-modal` (`app.css`).
 
 Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
 no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
@@ -151,9 +156,19 @@ every `xtts_clone.php?tab=` URL answers 302 to its Studio tab (the classic page 
 `assets/pronunciations.js`): the rules over `/api/v1/tts/pronunciations` (edit API write gate), with ▶ buttons that speak a
 spelling through the Audition route; `xtts_clone.php?tab=pronunciations` answers 302 there.
 
-Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
-`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable, linked from their pages, for presets, connector
-tests, import and export.
+Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there. R13b moved the classic pages' rest here
+and retired `ui/global_settings.php`, `ui/core/core_profiles.php` and `ui/prompts_manager.php` (302 to these pages):
+
+- Settings: presets (`ui/api/global_settings_presets.php`, which now also takes the edit API's host, origin and
+  `X-Synth-Request` checks), Test Global Connectors and a Browse picker beside each filter list
+  (`ui/api/filter_candidates.php`).
+- Profiles: Test and Clone in the editor, and Import, Export, Metadata JSON and Rules (the `npc-profile-rule` entity) in
+  the header. Export writes the classic JSON file without keys; Import creates the connectors and then the profile through
+  the edit API and removes the connectors it made if a later step is refused. Key bindings are not imported.
+- Prompts: Import CSV and Export CSV (the classic `prompt_key,custom_prompt` file).
+
+Test Global Connectors and the profile Test share `ui/assets/lib/connector-tests.js` (`SynthUi.connectorTests`), loaded by
+those two pages only, over `ui/api/profile_connector_tests.php`.
 
 The Roleplay pages followed (P37), styled by `assets/roleplay.css` (and `assets/control.css` for the list pages), with
 the Event Log's two views (`components/roleplay-views.twig`) under the header:
@@ -197,13 +212,8 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | Classic page | Kept for | Linked from |
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
-| `global_settings.php` | presets, Test Global Connectors, filter pickers | Settings header |
-| `core/core_profiles.php` | import and export, rules, metadata JSON | Profiles header |
-| `prompts_manager.php` | CSV import and export | Prompts header |
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
-| `core/llm_connectors.php`, `core/tts_connectors.php`, `stt_connectors.php`, `itt_connectors.php` | provider tests, model lists | Test connectors (connector header) |
-| `core/api_badge.php` | key tests | API Keys header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
 | `core/narrator_management.php`, `function_editor.php`, `server_plugins.php`, `extensions.php` | no Slim page yet | their menu tabs |
 | `relationships.php`, `playthrough_manager.php` (+ `playthrough_stats.php`) | no Slim page yet | Control Panel tabs |
