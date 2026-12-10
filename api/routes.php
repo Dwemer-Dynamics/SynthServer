@@ -48,6 +48,8 @@ $synthApiRoutes = [
     'tts/voice-sample-audio' => [['POST'], 'tts/voice-sample-audio.php'],
     // TTS Studio's pronunciation rules (P43): the list and a new rule; one rule's change or removal below.
     'tts/pronunciations' => [['GET', 'HEAD', 'POST'], 'tts/pronunciations.php'],
+    // TTS Studio's sample upload (P43b): .wav files or a .zip of them into data/voices.
+    'tts/voice-samples/upload' => [['POST'], 'tts/cloning.php'],
     // The Control Panel's read-only views (P33a); one handler answers them all.
     'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
@@ -72,6 +74,11 @@ if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
 
 if (preg_match('#^tts/pronunciations/[^/]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'tts/pronunciations.php'];
+}
+
+// TTS Studio's provider voice cloning (P43b): a provider's state (GET) and its actions (POST); the handler checks the rest.
+if (preg_match('#^tts/cloning/[a-z]+(?:/[a-z]+)?$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [str_contains(substr($route, strlen('tts/cloning/')), '/') ? ['POST'] : ['GET', 'HEAD'], 'tts/cloning.php'];
 }
 
 if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
