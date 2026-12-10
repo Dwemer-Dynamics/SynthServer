@@ -151,6 +151,10 @@
             "files": {
                 "Version20261209190000.php": "1d201e586c2f3111b4eaf9680bcc783405562fa97445407d52d40a797262fd92",
                 "Version20261209190000.structure.txt": "cd723fcc1cab4214a90475f97e825614258c117809ed33b07a7f2c7a80635f5f"
+            },
+            "structure": {
+                "file": "Version20261209190000.structure.txt",
+                "entries": 31
             }
         }
     }
