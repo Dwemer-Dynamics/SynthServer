@@ -39,13 +39,13 @@ uses for the server (typically `0.0.0.0` inside WSL behind a Windows port rule, 
 port; never forward the publish port. The channel has no authentication because a frame carries nothing a listener could
 use. The plugin connects to the host of its `BaseUrl` on the acknowledged port.
 
-`service/start.sh` keeps one running beside the workers and starts it again within 5 seconds if it stops;
+`bin/synth-services.sh` keeps one running beside the workers and starts it again within 5 seconds if it stops;
 `SYNTH_NOTIFY_SERVER=0` turns that off. `tools/deploy-synthserver-wsl.ps1` restarts it from the new code through
 `tools/notify-server-wsl.sh` and warns when `php bin/notify-server.php --check` fails. Without it the plugin polls.
 
 ## Publishers
 
-`service/tts_worker.php` publishes `speech` when a speech job reaches any terminal state, after its status is stored.
+`workers/Speech/tts_worker.php` publishes `speech` when a speech job reaches any terminal state, after its status is stored.
 `MessageHandler::complete()` publishes `message_available` after the payload is stored (`NotifyPublisher::publishMessage()`:
 `POST /notify {"topic":"message","message_id":N}`). notify-server answers 204 when at least one client received the frame
 and 409 when none is connected, so the caller records a failed announcement and retries it later.

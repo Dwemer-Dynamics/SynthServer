@@ -8,4 +8,4 @@ The `Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager` class is `World
 | --- | --- | --- |
 | `Native/worldknowledge_catalog.php`, `_topic.php`, `_vocabulary.php` | The shipped factory catalogue and its validation, topic identifiers, everyday vocabulary. | `lib/` |
 | `Native/worldknowledge_runtime.php`, `_retrieval.php`, `_forced_context.php`, `_llm_service.php` | Effective settings, deterministic retrieval, forced context and the LLM topic extractor. | `lib/` |
-| `Fallout/fallout_content_pack.php`, `_catalog.php`, `_stats.php`, `fallout_catalogue_sql.php` | The Fallout content pack installers and catalogue SQL connection. | `lib/` |
+| `Fallout/fallout_content_pack.php`, `_catalog.php`, `_stats.php` | The Fallout content pack installers. | `lib/` |

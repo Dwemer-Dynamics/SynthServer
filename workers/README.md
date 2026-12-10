@@ -40,14 +40,14 @@ later), so the contracts survive that change unchanged.
 | `memory-context` | `MemoryContext/MemoryContextWorker` | native: `synth_memory_dispatch()` (summaries published without an embedding) |
 | `memory-sources` | `MemorySources/MemorySourcesWorker` | native: copies published diaries into `core_memory` as `source_type='diary'`, no LLM call |
 | `memory-embedding` | `MemoryEmbedding/MemoryEmbeddingWorker` | native: MiniMe vectors for summaries and diaries published without one |
-| `middleterm` | `Memory/MiddleTermWorker` | native: `synth_middleterm_dispatch()`, then `service/task_dispatch.php middleterm-legacy` once |
-| `relationship` | `Relationships/RelationshipWorker` | `service/relationship_dispatch.php` (thin hook over `Relationships/RelationshipRunner`) |
-| `dynamicprofile` | `Profiles/DynamicProfileWorker` | manager task `dynamicprofile`, via `service/task_dispatch.php` |
+| `middleterm` | `Memory/MiddleTermWorker` | native: `synth_middleterm_dispatch()`, then `workers/Legacy/task_dispatch.php middleterm-legacy` once |
+| `relationship` | `Relationships/RelationshipWorker` | `workers/Relationships/relationship_dispatch.php` (thin hook over `Relationships/RelationshipRunner`) |
+| `dynamicprofile` | `Profiles/DynamicProfileWorker` | manager task `dynamicprofile`, via `workers/Legacy/task_dispatch.php` |
 | `biography-autofill` | `BiographyAutofill/BiographyAutofillWorker` | native: a first biography for blank, unlocked NPCs that answered `BIOGRAPHY_AUTOFILL_MIN_LINES` lines (`CharacterManager/BiographyGenerator`, one LLM call per NPC); off unless `BIOGRAPHY_AUTOFILL_ENABLED` |
-| `player2health` | `Player2/Player2HealthWorker` | manager task `player2health`, via `service/task_dispatch.php` |
+| `player2health` | `Player2/Player2HealthWorker` | manager task `player2health`, via `workers/Legacy/task_dispatch.php` |
 | `extension-events` | `ExtensionEvents/ExtensionEventsWorker` | native: drains `ExtensionManager`'s `FileEventQueue` (no database) |
-| `tts` | `Speech/SpeechWorker` | `service/tts_dispatch.php --loop --max-seconds=N` (one dispatch window per run) |
-| `profile` | `Profiles/ProfileAutofillWorker` | `processor/profile_autofill_worker.php`, on demand only |
+| `tts` | `Speech/SpeechWorker` | `workers/Speech/tts_dispatch.php --loop --max-seconds=N` (one dispatch window per run) |
+| `profile` | `Profiles/ProfileAutofillWorker` | `workers/Profiles/profile_autofill_worker.php`, on demand only |
 | `memory` | `Memory/MemoryWorker` | the former name of `memory-context`, in no lane |
 
 **Native workers** extend `RuntimeWorker`: the run boots the runtime once in the `bin/worker.php` process (already a
@@ -61,12 +61,14 @@ The remaining workers extend `Legacy/LegacyDispatchWorker` (the task workers thr
 thin adapter: each pass launches the dispatch script in a fresh CLI process (it opens its own connection), counts a
 pass as one unit when the script prints its completion line, and treats a non-zero exit as a failed unit without
 relaying any output. The legacy dispatch scripts still reserve and lease their own jobs, so running them through the
-supervisor and through `service/manager.php` at once is safe but redundant. `pendingUnits()` returns 1, because a
+supervisor and through `workers/Legacy/manager.php` at once is safe but redundant. `pendingUnits()` returns 1, because a
 dispatch script cannot count without reserving work; `--check` therefore only says "a pass is worth trying". A
-native worker class replaces its adapter when the logic moves out of `service/`.
+native worker class replaces its adapter when the logic moves out of the script.
 
-`service/tts_worker.php <job-id>` (one speech job), `service/memory_worker.php` and `service/relationship_worker.php` (the latter is a hook into `Relationships/RelationshipRunner`)
-are the per-job runners that the dispatchers launch; they are the work itself and stay where they are.
+`workers/Speech/tts_worker.php <job-id>` (one speech job), `workers/Memory/memory_worker.php` and `workers/Relationships/relationship_worker.php` (the latter is a hook into `Relationships/RelationshipRunner`)
+are the per-job runners that the dispatchers launch; they are the work itself. `Speech/npc_tts_worker.php`,
+`Speech/player_tts_worker.php` and `Profiles/profile_autofill_worker.php` are the per-job runners the request path
+launches (deferred NPC speech, player menu speech, profile autofill).
 
 ### Wake signals
 
@@ -101,17 +103,22 @@ php bin/worker-supervisor.php [--workers=a,b] [--idle-seconds=30] [--max-idle-se
 
 ## Runtime
 
-`service/start.sh` is the one launcher (the launcher and `workers/Supervisor/Native/background_processor.php` start it and probe
+`bin/synth-services.sh` is the one launcher (the launcher and `workers/Supervisor/Native/background_processor.php` start it and probe
 the heartbeat port 12348 that it keeps bound, unchanged). It starts the `speech` and `general` supervisors, each
-restarted if it exits. `SYNTH_LEGACY_MANAGER=1` (or `start.sh --legacy-manager`) starts the previous runtime instead,
-the shell speech loop plus `service/manager.php`; it stays for one release and is also used when
+restarted if it exits. `bin/synth-services.sh run` is that supervisor in the foreground; `start`, `stop`,
+`restart` and `status` control it from a shell with the same environment (`SYNTH_BACKGROUND_PORT`,
+`SYNTH_BACKGROUND_STATE_DIR`, `TMPDIR`, `SYNTH_NOTIFY_*`). `service/start.sh` remains as a compatibility path that
+runs `bin/synth-services.sh run` in the same process, for start wrappers that name it.
+`examples/services/` has an example start wrapper, cron entry and logrotate file. `SYNTH_LEGACY_MANAGER=1` (or `bin/synth-services.sh run --legacy-manager`) starts the previous runtime instead,
+the shell speech loop plus `workers/Legacy/manager.php`; it stays for one release and is also used when
 `vendor/autoload.php` is missing. Do not run both at once: the legacy manager's `native_memory` (memory-context,
 memory-sources, memory-embedding), `native_diary` (wait-diary) and `native_relationship` tasks are hooks over the
 same registry workers.
 
 ## Legacy
 
-`service/` (`manager.php`, `*_worker.php`, `*_dispatch.php`, `processors/`) and the `*_worker.php`
-scripts in `processor/` are frozen for new features. A new worker is a class here, started from
+The process scripts here (`Legacy/manager.php`, `Legacy/task_dispatch.php`, `Legacy/processors/`, and the
+`*_worker.php` and `*_dispatch.php` scripts in `Speech/`, `Memory/`, `Relationships/` and `Profiles/`) moved from
+`service/` and `processor/` in R09 and are frozen for new features. A new worker is a class here, started from
 `bin/`; the legacy supervisor gets at most a thin hook that launches it.
 See [docs/SERVER-FILE-LAYOUT.md](../docs/SERVER-FILE-LAYOUT.md).

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Registers the native relationship dispatch (`service/relationship_dispatch.php`) as the "relationship" worker.
+ * Registers the native relationship dispatch (`workers/Relationships/relationship_dispatch.php`) as the "relationship" worker.
  */
 declare(strict_types=1);
 
@@ -28,7 +28,7 @@ final class RelationshipWorker extends LegacyDispatchWorker
 
     protected function script(): string
     {
-        return 'service/relationship_dispatch.php';
+        return 'workers/Relationships/relationship_dispatch.php';
     }
 
     /** Relationship evaluation waits while the player's game is paused (game.state); without a game channel it runs as before. */

@@ -17,24 +17,9 @@ function synth_history_speech_routes($db, array $event, string $actor, array $ro
         if ($owner!==$event) throw new LogicException('history_speech_owner_changed');
         $deadline=hrtime(true)+250000000;
         $scope=synth_protocol_history_cte($db,$event,$actor);
-        $result=@pg_query($connection,$scope." SELECT h.id,h.session_id,h.request_id,h.generation,h.context_sequence,
-                h.playthrough_id,h.event_payload,p.canonical_event,p.event_sha256,p.event_type,e.turn_id,
-                c.context_payload,c.player_identity_id,c.target_identity_id,c.audience_identity_ids,
-                octet_length(e.response_body) AS response_bytes,visible.receipt_speech
-            FROM native_history visible JOIN public.core_history_event h ON h.id=visible.history_event_id
-            JOIN public.core_runtime_context c ON c.session_id=h.session_id AND c.generation=h.generation
-                AND c.snapshot_sequence=h.context_sequence AND c.playthrough_id=h.playthrough_id
-            JOIN public.core_request_execution e ON e.session_id=h.session_id AND e.request_id=h.request_id
-                AND e.generation=h.generation
-            JOIN public.core_protocol_event p ON p.session_id=e.session_id AND p.request_id=e.request_id
-                AND p.generation=e.generation AND p.turn_id=e.turn_id AND p.event_type=e.event_type
-                AND p.event_sha256=e.request_sha256
-            WHERE h.id IN (".implode(',',$ids).") AND h.event_payload->>'type'='chat'
-                AND (visible.receipt_speech IS NOT NULL OR (e.state='complete'
-                    AND octet_length(e.response_body) BETWEEN 1 AND 2097152)) ORDER BY h.id DESC LIMIT 256");
-        if (!$result) throw new RuntimeException('history_speech_source_query_failed');
+        $sources=\Synth\Core\DbManager\Dao\ContextHistoryDao::speechSources($connection,$scope,$ids);
         $proofs=[]; $responses=[]; $bytes=0;
-        foreach (pg_fetch_all($result) as $source) {
+        foreach ($sources as $source) {
             if (hrtime(true)>$deadline && $source['receipt_speech']===null) continue;
             $request=json_decode($source['canonical_event'],true,flags:JSON_THROW_ON_ERROR);
             if (!synth_protocol_owns_dialogue_turn($request)

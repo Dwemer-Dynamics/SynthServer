@@ -32,8 +32,7 @@ if (!function_exists('synthRollbackTableExists')) {
                 return false;
             }
 
-            $escaped = $db->escape($table);
-            $rows = $db->fetchAll("SELECT 1 FROM information_schema.tables WHERE table_schema IN ('synth','public') AND table_name='{$escaped}' LIMIT 1");
+            $rows = (new \Synth\Core\DbManager\Dao\SaveRollbackDao($db))->tableRows($table);
             $cache[$table] = is_array($rows) && count($rows) > 0;
             return $cache[$table];
         } catch (Throwable $e) {
@@ -58,7 +57,7 @@ if (!function_exists('synthRollbackDelete')) {
 
         $count = 0;
         try {
-            $rows = $db->fetchAll("SELECT COUNT(*) AS n FROM {$table} WHERE {$where}");
+            $rows = (new \Synth\Core\DbManager\Dao\SaveRollbackDao($db))->countWhere($table, $where);
             if (is_array($rows) && isset($rows[0]["n"])) {
                 $count = intval($rows[0]["n"]);
             }
@@ -72,7 +71,7 @@ if (!function_exists('synthRollbackDelete')) {
         }
 
         try {
-            if ($db->delete($table, $where)) {
+            if ((new \Synth\Core\DbManager\Dao\SaveRollbackDao($db))->deleteWhere($table, $where)) {
                 $stats[$table] = ($stats[$table] ?? 0) + $count;
             }
         } catch (Throwable $e) {
@@ -93,8 +92,7 @@ if (!function_exists('synthRollbackClearConfOpt')) {
             return;
         }
 
-        $escaped = $db->escape($id);
-        synthRollbackDelete('core_config_setting', "scope='conf' AND config_key='{$escaped}'", $stats);
+        synthRollbackDelete('core_config_setting', (new \Synth\Core\DbManager\Dao\SaveRollbackDao($db))->confSettingWhere($id), $stats);
     }
 }
 

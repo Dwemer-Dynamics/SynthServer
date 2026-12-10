@@ -83,7 +83,7 @@ function synth_autochat_rewrite($db, array $event, ?string $transcript): array
     };
     $assertActive();
     $intent = synth_dialogue_origin_input($event, $transcript);
-    $saves = new Synth\Managers\SaveState\SaveState(new Synth\Core\SaveRepository($db));
+    $saves = new Synth\Managers\SaveState\SaveState(new Synth\Core\DbManager\Dao\SaveDao($db));
     $context = $saves->boundContext($event);
     $target = is_array($context['target'] ?? null) ? $context['target'] : null;
     $key = $target === null ? null : Synth\Core\CharacterKey::of($target);
@@ -172,7 +172,7 @@ function synth_autochat_record_history($db, array $data): void
         || !in_array($data['delivery_state'] ?? null, [null, 'received'], true)) {
         throw new LogicException('autochat_history_mismatch');
     }
-    $db->insertNativeHistoryOnce(['utterance_id' => $line['utterance_id'], 'delivery_state' => 'received'] + $data);
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordNativeHistoryOnce(['utterance_id' => $line['utterance_id'], 'delivery_state' => 'received'] + $data);
 }
 
 // Publishes the accepted line once per owner as the player's own speech, addressed to the exact target under the

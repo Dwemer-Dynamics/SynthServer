@@ -8,17 +8,7 @@ function synth_relationship_paired_response_consumed($connection, $db, array $ev
 {
     if (!$listenerIds) return false;
     foreach ($listenerIds as $id) if (!is_int($id) || $id<1) throw new InvalidArgumentException('Invalid evaluated relationship subject');
-    $result=@pg_query_params($connection,synth_protocol_history_cte($db,$event)."
-        SELECT 1 FROM public.core_relationship_interaction_result result
-        JOIN public.core_relationship_interaction_evaluation i ON i.id=result.interaction_id
-        JOIN public.core_history_event h ON h.id=result.history_event_id
-        WHERE i.response_history_event_id=$1 AND i.listener_identity_id=ANY($2::bigint[])
-            AND (EXISTS(SELECT 1 FROM native_history_scopes scope WHERE scope.session_id=h.session_id
-                AND scope.generation=h.generation AND scope.playthrough_id=h.playthrough_id AND h.id<=scope.cutoff)
-                OR (h.session_id=$3 AND h.generation=$4)) LIMIT 1",
-        [$responseId,'{'.implode(',',array_unique($listenerIds)).'}',$event['session_id'],$event['generation']]);
-    if (!$result) throw new RuntimeException('Unable to check paired response consumption');
-    return pg_fetch_assoc($result)!==false;
+    return \Synth\Core\DbManager\Dao\RelationshipVisibilityDao::pairedResponseConsumed($connection,synth_protocol_history_cte($db,$event),$responseId,$listenerIds,$event);
 }
 
 // Publication never impersonates the listener: the result and both revisions retain the original canonical request.
@@ -49,16 +39,8 @@ function synth_relationship_complete_interaction($db, int $jobId, string $token,
         if (synth_relationship_paired_response_consumed($connection,$db,$event,intval($job['response_history_event_id']),[$actors['listener']])) {
             throw new LogicException('NPC interaction response already evaluated');
         }
-        $result=@pg_query_params($connection,synth_protocol_history_cte($db,$event)."
-            SELECT 1 FROM public.core_relationship_result r JOIN public.core_relationship_evaluation i ON i.id=r.evaluation_id
-            JOIN public.core_history_event h ON h.id=r.history_event_id
-            WHERE i.response_history_event_id=$1 AND i.actor_identity_id=$2
-                AND i.input_payload->'subjects' @> jsonb_build_array(jsonb_build_object('subject_id',$5::bigint)) AND (
-                EXISTS(SELECT 1 FROM native_history_scopes scope WHERE scope.session_id=h.session_id AND scope.generation=h.generation
-                    AND scope.playthrough_id=h.playthrough_id AND h.id<=scope.cutoff) OR (h.session_id=$3 AND h.generation=$4)) LIMIT 1",
-            [$job['response_history_event_id'],$actors['speaker'],$event['session_id'],$event['generation'],$actors['listener']]);
-        if (!$result) throw new RuntimeException('Unable to verify single-speaker response consumption');
-        if (pg_fetch_assoc($result)) throw new LogicException('Relationship response already evaluated');
+        if (\Synth\Core\DbManager\Dao\RelationshipVisibilityDao::speakerResponseConsumed($connection,synth_protocol_history_cte($db,$event),
+            $job['response_history_event_id'],$actors['speaker'],$actors['listener'],$event)) throw new LogicException('Relationship response already evaluated');
         // Both controls are held in sorted order. Pair locks also coordinate with ordinary inline/single-owner writers.
         $directions=[$actors['speaker']=>$actors['listener'],$actors['listener']=>$actors['speaker']];ksort($directions,SORT_NUMERIC);
         foreach ($directions as $actor=>$subject) {

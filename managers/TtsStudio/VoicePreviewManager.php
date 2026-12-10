@@ -62,17 +62,12 @@ final class VoicePreviewManager
     /**
      * Lists the NPCs that have a saved voice, for the Studio picker.
      *
-     * This is the one query of the feature; it moves into the NPC system entity with the schema redesign.
-     *
      * @return list<array{id:int,npc_name:string,voiceid:string}>
      */
     public function listNpcsWithVoice(int $limit = 500): array
     {
         try {
-            $rows = \Synth\Bootstrap::db()->fetchAll(
-                "SELECT id, npc_name, voiceid FROM core_npc WHERE coalesce(voiceid, '') <> '' ORDER BY lower(npc_name) LIMIT "
-                . max(1, min(1000, $limit))
-            );
+            $rows = (new \Synth\Core\DbManager\Dao\TtsStudioDao(\Synth\Bootstrap::db()))->npcsWithVoice(max(1, min(1000, $limit)));
         } catch (Throwable) {
             return [];
         }

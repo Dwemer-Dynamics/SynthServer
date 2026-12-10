@@ -1016,9 +1016,7 @@ function getCartesiaVoiceName() {
                     require_once(SYNTH_TTS_SCRIPT_DIR . ("/../lib/" . \Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
                     \Synth\Bootstrap::set('db', new sql());
                 }
-                $npcRow = \Synth\Bootstrap::db()->fetchOne(
-                    "SELECT voiceid FROM core_npc WHERE lower(npc_name) = lower('" . \Synth\Bootstrap::db()->escape(\Synth\Bootstrap::config("SYNTH_NAME") ?? '') . "') LIMIT 1"
-                );
+                $npcRow = (new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->npcVoiceId(\Synth\Bootstrap::config("SYNTH_NAME") ?? '');
                 if (is_array($npcRow) && !empty($npcRow['voiceid'])) {
                     $voice = trim($npcRow['voiceid']);
                 }
