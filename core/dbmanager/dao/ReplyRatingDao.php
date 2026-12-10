@@ -13,6 +13,12 @@ final class ReplyRatingDao
 {
     use UsesEntityManager;
 
+    /** AI Responses' Delete all replies (R13d): every recorded reply; their ratings go with them (ON DELETE CASCADE). */
+    public function deleteAllReplies(): int
+    {
+        return (int) $this->connection()->executeStatement('DELETE FROM public.core_log');
+    }
+
     /** One rating by its reply's rowid, or null. */
     public function find(int|string $logRowid): ?AbstractReplyRating
     {

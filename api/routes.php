@@ -60,6 +60,9 @@ $synthApiRoutes = [
     'control/response-queue' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Request Logs' and Relationship Logs' clean-up of the request audit (R13d).
+    'control/request-audit/clear' => [['POST'], 'control/request-audit.php'],
+    'control/request-audit/clear-relationship' => [['POST'], 'control/request-audit.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
     // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
     'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
@@ -78,9 +81,12 @@ $synthApiRoutes = [
     'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/looks' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    // The Diary Archive (R13d): the written diaries with their author, playthrough and text filters.
+    'roleplay/diary-archive' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     // The Roleplay pages' CSV downloads (R13c): AI Responses and the Adventure journal.
     'roleplay/responses.csv' => [['GET'], 'roleplay/exports.php'],
     'roleplay/adventure.csv' => [['GET'], 'roleplay/exports.php'],
+    'roleplay/diaries.csv' => [['GET'], 'roleplay/exports.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
@@ -101,11 +107,35 @@ if (preg_match('#^library/[a-z]+/[a-z.-]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [str_ends_with($route, '.csv') ? ['GET'] : ['POST'], 'library/files.php'];
 }
 
-// The SYNTH NPCs page's admin routes (R13c): gallery pictures, bulk actions and an NPC's picture; the handler checks the rest.
-if ($route === 'npcs/pictures') {
+// The SYNTH NPCs page's admin routes (R13c): gallery pictures, bulk actions and an NPC's picture; R13d added the template
+// read, and the model calls (AI Generate Profile, the evolution report) in npc/ai.php. The handlers check the rest.
+if ($route === 'npcs/pictures' || preg_match('#^npcs/[1-9][0-9]*/template$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'npc/admin.php'];
 } elseif (preg_match('#^npcs/(?:bulk/[a-z-]+|[0-9]+/picture)$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['POST'], 'npc/admin.php'];
+} elseif (preg_match('#^npcs/[0-9]+/(?:ai-profile(?:/preview)?|evolution-report)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'npc/ai.php'];
+}
+
+// The Quickstart page (R13d): its state and Save and Continue, the MiniMe check and the local model test and apply.
+if ($route === 'setup/quickstart') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD', 'POST'], 'setup/quickstart.php'];
+} elseif ($route === 'setup/minime-probe' || preg_match('#^setup/local-llm/[a-z]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'setup/quickstart.php'];
+}
+
+// The Image Gallery page (R13d): the list, upload, delete and the Reimagine tools; the handler checks the rest.
+if ($route === 'gallery/files') {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'gallery/files.php'];
+} elseif (preg_match('#^gallery/(?:upload|delete|reimagine/[a-z]+)$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'gallery/files.php'];
+}
+
+// The SYNTH Diaries page's entry edits, deletes and Delete all (R13d); the handler checks the rest.
+if ($route === 'roleplay/diaries/delete-all') {
+    $synthApiRoutes[$route] = [['POST'], 'roleplay/diary-edits.php'];
+} elseif (preg_match('#^roleplay/diaries/[0-9]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'roleplay/diary-edits.php'];
 }
 
 if (preg_match('#^narrator/private/[^/]+/retire$#D', $route) === 1) {

@@ -1,11 +1,9 @@
 <?php
 
 /**
- * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page or a classic page still in use.
- * ui/public/index.php reads it as $legacyRedirect, and the classic ui/*.php scripts that still answer read it through
- * synth_legacy_redirect_send() (ui/tmpl/nav_bridge.php), so a bookmark of a moved page answers 302 whichever server
- * path it takes. The scripts the cutover (R13) retired are gone; .htaccess sends their URLs to ui/public/index.php,
- * which answers them from this table.
+ * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page. ui/public/index.php reads it as
+ * $legacyRedirect (synth_legacy_redirect() in navigation.php). The classic scripts the cutover (R13, R13d) retired are
+ * gone; .htaccess sends their URLs to ui/public/index.php, which answers them from this table.
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
  *   tab     optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
@@ -122,7 +120,7 @@ return [
         ['match' => ['table' => 'openai_token_count'], 'to' => '/?section=control&tab=audit', 'drop' => $tableDrop],
         ['match' => ['table' => 'cache'], 'to' => '/?section=control&tab=cache', 'drop' => $tableDrop],
         ['match' => ['export' => 'log'], 'to' => '/api/v1/roleplay/responses.csv', 'root' => true],
-        ['match' => ['export' => 'diary'], 'to' => '/diarylog.php?export=all_csv', 'drop' => $tableDrop],
+        ['match' => ['export' => 'diary'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
         ['to' => '/?section=home', 'drop' => $tableDrop],
     ],
     // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery.
@@ -174,4 +172,25 @@ return [
     // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
     'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
     'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],
+    // R13d: the classic NPC page and its evolution report; AI Generate, From template and the report are in the NPC editor.
+    'core/npc_master.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'partial', 'edit', 'id', 'name', 'page', 'letter', 'search']]],
+    'core/npc_report.php' => [['to' => '/configuration?tab=npc', 'drop' => ['tab', 'embed', 'npcid']]],
+    // R13d: the diary archive (its author, role, save, search and page filters travel), the older diary log (its tools are
+    // on SYNTH Diaries; its CSV modes download the diary CSV) and the image gallery.
+    'diaries.php' => [['to' => '/?section=roleplay&tab=diaryarchive']],
+    'diarylog.php' => [
+        ['match' => ['export' => 'csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['match' => ['export' => 'all_csv'], 'to' => '/api/v1/roleplay/diaries.csv', 'root' => true],
+        ['to' => '/?section=roleplay&tab=diaries', 'drop' => ['tab', 'embed', 'filter', 'person', 'fallout', 'month', 'year', 'day', 'date', 'export']],
+    ],
+    'image_gallery.php' => [['to' => '/?section=control&tab=gallery', 'drop' => ['tab', 'embed', 'picker']]],
+    // R13d: Quickstart (its local model part was an include of the same page) and the setup guidance.
+    'quickstart.php' => [['to' => '/quickstart', 'drop' => ['tab', 'embed', 'minime_probe', 'url']]],
+    'local_llm_quickstart.php' => [['to' => '/quickstart']],
+    'synth_setup.php' => [['to' => '/setup']],
+    // R13d: the classic Home (its Fallout stats, audience control and word cloud were not ported, by owner decision) and
+    // the classic log pages, whose clean-up buttons are now on their Slim pages.
+    'home.php' => [['to' => '/?section=home', 'drop' => ['tab', 'embed']]],
+    'request_logs.php' => [['to' => '/?section=control&tab=requests', 'drop' => ['tab', 'embed', 'page', 'limit', 'cleanlog']]],
+    'relationship_logs.php' => [['to' => '/?section=control&tab=rellogs', 'drop' => ['tab', 'embed', 'page', 'limit', 'type']]],
 ];

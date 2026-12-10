@@ -1,11 +1,15 @@
 /**
  * SYNTH Diaries (templates/roleplay-diaries.twig): a shelf of every NPC with diary entries (GET /api/v1/roleplay/diaries)
  * and the open NPC's book (GET …/diaries?npc=Name), one entry per page, oldest first. The open NPC and page live in the
- * address (?npc=, &entry=); the old diary_book.php link's ?person= opens the same book. Read-only.
+ * address (?npc=, &entry=); the old diary_book.php link's ?person= opens the same book.
+ * R13d (formerly ui/diarylog.php): Edit and Delete of the open entry (PATCH/DELETE /api/v1/roleplay/diaries/{rowid}), Delete
+ * all (POST …/diaries/delete-all, typed words) and Export (GET /api/v1/roleplay/diaries.csv[?npc=]); writes send the session
+ * token and X-Synth-Request: edit-api.
  */
 SynthUi.page('roleplay-diaries', ctx => {
     'use strict';
-    const {root, h, api, status, signal, url} = ctx;
+    const {root, h, api, status, signal, url, toast} = ctx;
+    const csrf = root.dataset.csrf || '';
     const line = root.querySelector('[data-status]');
     const layout = root.querySelector('[data-layout]');
     const shelf = root.querySelector('[data-shelf]');
@@ -39,6 +43,7 @@ SynthUi.page('roleplay-diaries', ctx => {
         root.querySelector('[data-text]').replaceChildren(...String(entry.text ?? '').split(/\n{2,}/).map(part => h('p', {text: part})));
         root.querySelector('[data-position]').textContent = `Entry ${at + 1} of ${book.entries.length}`;
         index.value = String(at);
+        root.querySelector('[data-export]').href = url.root('/roleplay/diaries.csv?' + new URLSearchParams({npc: book.npc}));
         previous.disabled = at === 0;
         next.disabled = at === book.entries.length - 1;
         page.hidden = false;
@@ -82,6 +87,68 @@ SynthUi.page('roleplay-diaries', ctx => {
             if (error?.name !== 'AbortError' && sequence === reading) status(bookStatus, error.message || 'The diary could not be read.', 'error');
         }
     };
+
+    // ---- R13d: edit, delete, delete all ----
+    const editor = root.querySelector('[data-editor]');
+    const editorForm = root.querySelector('[data-editor-form]');
+    const write = (path, method, body) => api.json(url.root('/roleplay/diaries/' + path), {method, purpose: api.EDIT, signal, body: {...body, csrf_token: csrf}});
+    const reopen = async () => {
+        const npc = book?.npc;
+        const keep = at;
+        authors = ((await api.json(url.root('/roleplay/diaries'), {signal})).authors ?? []).filter(item => typeof item?.name === 'string' && item.name);
+        const known = authors.find(author => author.name === npc);
+        if (known) open(known.name, Math.min(keep, known.entries - 1));
+        else if (authors.length) open(authors[0].name, null);
+        else window.location.reload();
+    };
+    root.querySelector('[data-edit]').addEventListener('click', () => {
+        const entry = book?.entries[at];
+        if (!entry) return;
+        editorForm.elements.topic.value = entry.topic || '';
+        editorForm.elements.text.value = entry.text || '';
+        status(root.querySelector('[data-editor-status]'), '');
+        editor.showModal();
+    });
+    editorForm.addEventListener('submit', async event => {
+        if (event.submitter?.value !== 'save') return;
+        event.preventDefault();
+        const entry = book?.entries[at];
+        if (!entry) return;
+        try {
+            await write(String(entry.rowid), 'PATCH', {topic: editorForm.elements.topic.value, text: editorForm.elements.text.value});
+            editor.close();
+            toast('Entry saved.');
+            await reopen();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(root.querySelector('[data-editor-status]'), error.message || 'The entry could not be saved.', 'error');
+        }
+    });
+    root.querySelector('[data-delete]').addEventListener('click', async () => {
+        const entry = book?.entries[at];
+        if (!entry || !window.confirm('Delete this diary entry? This cannot be undone.')) return;
+        try {
+            await write(String(entry.rowid), 'DELETE', {});
+            toast('Entry deleted.');
+            await reopen();
+        } catch (error) {
+            if (error?.name !== 'AbortError') status(bookStatus, error.message || 'The entry could not be deleted.', 'error');
+        }
+    });
+    root.querySelector('[data-delete-all]').addEventListener('click', async () => {
+        const words = 'DELETE ALL DIARIES';
+        const typed = window.prompt(`This deletes every diary entry, sent letter and journal note, and cannot be undone. Export first to keep a copy.
+
+Type ${words} to continue.`);
+        if (typed === null) return;
+        if (typed.trim() !== words) { toast('Nothing was deleted: the words did not match.', {kind: 'error'}); return; }
+        try {
+            const result = await write('delete-all', 'POST', {confirm: words});
+            toast(`Deleted ${result.deleted} entries.`);
+            window.location.reload();
+        } catch (error) {
+            if (error?.name !== 'AbortError') toast(error.message || 'The diaries could not be deleted.', {kind: 'error'});
+        }
+    });
 
     (async () => {
         try {

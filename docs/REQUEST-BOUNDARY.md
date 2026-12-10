@@ -41,7 +41,7 @@ body. The development router answers the dashboard to a direct loopback client o
 | `ui/tests/vector-compact-chromadb.php`, `vector-delete-memory_summary.php` | the Memories page's confirmed POST actions |
 | `ui/core/tests/{apikey_test,llmtest}.php` | the API key and LLM connector test buttons |
 | `ui/{css,js,images,addons/pmstt}/**` static files | dashboard styles, scripts, images and fonts |
-| `ui/lib/ui/bootstrap/bootstrap.min.css`, `bootstrap.bundle.min.js` | the bundled Bootstrap the legacy pages load (`ui/tmpl/head.html`, quickstart); nothing else in `ui/lib` |
+| `ui/lib/ui/bootstrap/bootstrap.min.css`, `bootstrap.bundle.min.js` | the bundled Bootstrap the connector test tools load (`ui/tmpl/tool_head.php`); nothing else in `ui/lib` |
 | `soundcache/**.{wav,mp3,ogg}` | cached speech the dashboard plays (control panel, cache browser, previews) |
 | `data/pictures/**` images | image gallery, Pip-Boy vision gallery and NPC portraits |
 | `data/fonts/*.{ttf,otf,woff,woff2}` | the diary font |
@@ -76,7 +76,8 @@ limit 413, then reads are bounded through `Synth\Lib\RequestBody`.
 
 ## Slim/Twig dashboard
 
-`ui/public/index.php` runs next to the legacy pages; the bare `ui/` and every `ui/*.php` URL stay legacy. Its base
+`ui/public/index.php` answers the bare `ui/`, the extension-less `ui/` paths and every retired classic `ui/*.php` URL
+(302 from `ui/public/legacy-redirects.php`); only the connector test tools stay classic PHP. Its base
 path is whatever precedes `/ui` in the request, so it also answers below the `/Synthserver` alias. It requires
 `lib/management_request_guard.php` first, and `Synth\Lib\Ui\ManagementGuardMiddleware` applies the same browser
 rules to every Slim request again, because behind the development router `SCRIPT_FILENAME` can name the router

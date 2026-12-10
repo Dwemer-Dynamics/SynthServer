@@ -50,6 +50,12 @@ final class ReplyRating extends AbstractReplyRating
         return ReplyRatingDao::current()->clear($rowid);
     }
 
+    /** Deletes every recorded reply and with them every rating; the number of replies deleted. */
+    public static function deleteAllReplies(): int
+    {
+        return ReplyRatingDao::current()->deleteAllReplies();
+    }
+
     /** Counts per score and per reply URL. @return array{scores: array<int, int>, by_url: list<array<string, mixed>>} */
     public static function summary(): array
     {

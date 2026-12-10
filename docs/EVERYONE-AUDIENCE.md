@@ -68,8 +68,8 @@ The wire contract (`dialogue.everyone`, status `control_audience`, control `sett
 - Every global mode writer uses that path: the native control claim, legacy `setconf`, legacy requested
   modes and the legacy Director reset. Legacy writers use one bounded management transaction that commits
   before any service call. Ordinary Normal input takes no gate and makes no extra query.
-- `ui/api/audience_control.php` edits the preference of one explicitly chosen session generation. The
-  dashboard home page's Audience fieldset lists active Everyone-capable sessions without preselecting or
+- `ui/api/audience_control.php` edits the preference of one explicitly chosen session generation. (R13d removed the
+  classic home page that called it; no Slim page offers the control yet.) The classic home page's Audience fieldset lists active Everyone-capable sessions without preselecting or
   polling; Apply saves Normal or Everyone on the server for that session and generation, and the game uses
   it for future input after the existing `SYNTHControl` refresh. A timed-out save is reported as unknown
   and asks for a list refresh. Access keeps the ordinary dashboard network trust plus a CSRF token; there is

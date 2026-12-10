@@ -49,6 +49,18 @@ class NpcBiographyTemplateDao
         return $this->connection()->fetchAllAssociative('SELECT core FROM combined_bio_templates WHERE npc_name = ?', [$npcName]);
     }
 
+    /**
+     * The SYNTH NPCs page's Reset from template (R13d): the first combined template whose name matches without case, or null.
+     * @return array<string, mixed>|null
+     */
+    public function combinedByNameIgnoreCase(string $npcName): ?array
+    {
+        $row = $this->connection()->fetchAssociative('SELECT ' . self::TEMPLATE_FIELDS
+            . ' FROM synth.combined_bio_templates WHERE lower(npc_name) = lower(?) ORDER BY npc_name LIMIT 1', [$npcName]);
+
+        return $row === false ? null : $row;
+    }
+
     private const TEMPLATE_FIELDS = 'npc_name, core, npc_static_bio, worldknowledge_tags, personality, relationships, occupation, appearance, skills, speechstyle, goals, voiceid, gender, race, refid';
 
     /**
