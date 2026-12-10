@@ -10,6 +10,9 @@
 .library-page .library-card > summary { cursor: pointer; }
 .library-page .library-card > summary h2 { display: inline; margin: 0; font-size: 1.05rem; color: var(--synth-accent); }
 .library-page .library-card p { margin: var(--synth-space-3) 0 0; }
+.library-page .library-files { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: center; margin-top: var(--synth-space-4); }
+.library-page .library-import { display: flex; flex-wrap: wrap; gap: var(--synth-space-3); align-items: center; }
+.library-page .library-import input[type=file] { max-width: 100%; }
 
 /* Toolbar: the letter and Source filters, then Add New Entry and Search on one row. */
 .library-page .library-toolbar { display: flex; flex-direction: column; gap: var(--synth-space-3); margin-bottom: var(--synth-space-3); }

@@ -7,10 +7,9 @@
 #}
 {% extends 'layouts/library.twig' %}
 {% set page = {key: 'descriptions', class: 'library-page descriptions-page', title: 'Descriptions', note: 'What NPCs know about items by base ID and plugin. Yours replace the stock description of the same item.'} %}
-{% set library = {noun: 'descriptions', search_label: 'Search names, IDs and text'} %}
+{% set library = {noun: 'descriptions', search_label: 'Search names, IDs and text', kind: 'items', delete_words: 'DELETE ALL DESCRIPTIONS'} %}
 {% block library_batch %}
     <p>A description applies to the item with this base ID in this plugin. Stock descriptions stay read-only: <strong>Edit copy</strong> saves your own for the same item, and deleting it brings the stock one back.</p>
-    <p>CSV upload, the example CSV, exporting your descriptions and deleting all of them stay on the classic page until the cutover:
-        <a href="{{ ui_base_path }}/description_upload.php">open the classic Descriptions page</a>.</p>
+    <p>A CSV needs the header plugin, baseid, name, description; a row replaces your description of the same item.</p>
 {% endblock %}
 {% block scripts %}{{ parent() }}<script src="{{ ui_base_path }}/assets/descriptions.js" defer></script>{% endblock %}

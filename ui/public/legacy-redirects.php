@@ -163,6 +163,12 @@ return [
     'playthrough_stats.php' => [['to' => '/?section=control&tab=playthrough']],
     // R13c: the classic Action Editor. The Action Catalog's Details edit its text and activation (owner decision); its own
     // search and editing arguments do not travel.
+    // R13c: the classic library pages; their CSV tools are on the Batch card of each page. Their filter and action
+    // arguments do not travel.
+    'npc_upload.php' => [['to' => '/configuration?tab=npcbio', 'drop' => ['tab', 'embed', 'letter', 'search', 'action']]],
+    'description_upload.php' => [['to' => '/configuration?tab=items', 'drop' => ['tab', 'embed', 'letter', 'search', 'action']]],
+    'worldknowledge_upload.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'letter', 'search', 'cat', 'action', 'message', 'error']]],
+    'worldknowledge_reset.php' => [['to' => '/configuration?tab=worldknowledge', 'drop' => ['tab', 'embed', 'message', 'error']]],
     // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
     'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
     'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],

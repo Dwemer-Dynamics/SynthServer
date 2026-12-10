@@ -27,29 +27,6 @@ class NpcBiographyTemplateDao
         return array_values($this->fresh()->getRepository(AbstractNpcBiographyTemplate::class)->findBy([], ['npcName' => 'ASC'], max(1, $limit)));
     }
 
-    /**
-     * Rows of the combined_bio_templates view for the admin list, by npc_name. $letter (name starts with) and $search (name contains)
-     * are both optional. Throws on a database error. @return list<array<string, mixed>>
-     */
-    public function searchCombined(string $letter = '', string $search = ''): array
-    {
-        $clauses = [];
-        $params = [];
-        if ($letter !== '') {
-            $clauses[] = 'LOWER(npc_name) LIKE LOWER(?)';
-            $params[] = $letter.'%';
-        }
-        if ($search !== '') {
-            $clauses[] = 'LOWER(npc_name) LIKE LOWER(?)';
-            $params[] = '%'.$search.'%';
-        }
-
-        return $this->connection()->fetchAllAssociative(
-            'SELECT * FROM synth.combined_bio_templates'.($clauses === [] ? '' : ' WHERE '.implode(' AND ', $clauses)).' ORDER BY npc_name ASC',
-            $params
-        );
-    }
-
     /** Number of installed Fallout 4 character templates, creatures excluded (home dashboard). */
     public function dashboardFo4CharacterCount(): int
     {
