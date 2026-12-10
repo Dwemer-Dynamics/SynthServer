@@ -525,7 +525,7 @@ open. Full goal stays active.
 SOURCE / SYNTHETIC PIPELINE VERIFIED / NOT DEPLOYED THIS TURN / FULL GOAL ACTIVE.
 
 Product d02ec3b closes the previously observed terminal-status rendering gap.
-processor/funcret.php attaches the bound effective status to its exact tool
+DialogueManager\TurnCallBuilder (formerly processor/funcret.php) attaches the bound effective status to its exact tool
 message as internal _synth_action_status metadata (including server-derived
 unavailable inventory). Raw detail and tool-call identity remain unchanged.
 Five JSON connectors and the paired Kobold text-template lowering path now
@@ -628,7 +628,7 @@ Evidence:
 NEXT VERIFIED GAP: failed/unavailable status is correctly persisted, but the
 actual action-receipt6 model request says the actor "inspects ... and sees this"
 followed by the failure detail; it omits the explicit terminal status.
-processor/funcret.php passes only result detail to the tool role, and provider
+DialogueManager\TurnCallBuilder (formerly processor/funcret.php) passes only result detail to the tool role, and provider
 return templates still assume success. Preserve paired action ownership/history
 while making native terminal outcomes explicit and non-success narration
 truthful across JSON and text-template connectors. The successful transport/

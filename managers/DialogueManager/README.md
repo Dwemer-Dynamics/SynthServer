@@ -41,6 +41,11 @@ their arguments as before; later R07 packages type them.
 | Trainer NPC training action (R07b) | `ActionsManager\TurnTrainingAction` |
 | Model request, formerly `processor/request.php`, combat bark limits, safe stop (R07b) | `PromptManager\TurnRequestBuilder` (returns the request) |
 | People, location and party caches, audience scope, event log row (R07b) | `ContextManager\TurnPeopleScope` |
+| Rechat action catalog, action enforcement, Rolemaster state (R07b) | `ActionsManager\TurnActionCatalogFilter` |
+| Offered memory row, short-term memory, compact history, owned rechat chain (R07b) | `ContextManager\TurnHistoryCompaction` (returns `TurnCompactHistory`) |
+| Model call messages, formerly `processor/funcret.php` for follow-ups (R07b) | `DialogueManager\TurnCallBuilder` (returns `$contextData`) |
+| `AVOID_LLM_CALL`, diary request, model call and retry (R07b) | `DialogueManager\TurnModelCall` |
+| Topic, post-reply memory search, scene classifier, formerly `processor/postrequest.php` (R07b) | `MemoryManager\TurnPostRequest` |
 | Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
@@ -49,6 +54,21 @@ their arguments as before; later R07 packages type them.
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
+(`processor/misc.php`, `narrator_init.php`, `worldknowledge.php`, `prompt.includes.php`, `synth_modes.php`, the
+relationship hooks `context_pre.php` and `postrequest.php`) that read and write the pipeline's local variables directly,
+or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue
+injections, the gift, wait, combat identification and reading shortcuts and the World Knowledge gate. They move once
+those included files become classes.
+
+## Model call (R07b)
+
+- `TurnCallBuilder::build()` returns the model call's messages (`$contextData`): the system prompt, context and request,
+  or for a funcret follow-up the action's tool call and result (formerly `processor/funcret.php`), then the combat, wait
+  and equipment observations and the prompt composition log. The pipeline stores the result in `$contextData`, which
+  `call_llm()` reads.
+- `TurnModelCall::run()` stops on `AVOID_LLM_CALL`, writes a diary request without a reply, then runs `call_llm()` and
+  its retry.
+
 (`processor/misc.php`, `narrator_init.php`, `funcret.php`, `worldknowledge.php`,
 `postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
 or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the gift, wait, combat identification and reading shortcuts, the rechat

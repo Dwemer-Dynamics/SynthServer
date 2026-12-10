@@ -76,6 +76,18 @@ request's audience: the authoritative snapshot, the rechat chain, the Whisper li
 It then writes the request's `core_context_event` row; combat grunts are skipped, and Auto Chat's player row goes
 through its own owner. Moved unchanged from `main_synth_pipeline.php` (R07b).
 
+## TurnHistoryCompaction
+
+`TurnHistoryCompaction::apply()` prepares a legacy turn's history for the prompt, in this order:
+- logs the offered memory for the speaker
+- hides Narrator-only lines from NPCs (legacy protocol)
+- adds short-term memory
+- compacts the history when the profile asks for it (`SYNTH_CONTEXT`)
+- joins the world context
+- appends the protocol-owned rechat chain
+
+It returns a `TurnCompactHistory`. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
 ## Event Log edits and the Adventure journal
 
 The Roleplay pages' Event Log (P37). `EventLogEdits` deletes chosen lines, or the newest 5 to 100, and moves them in the
