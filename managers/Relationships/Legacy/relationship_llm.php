@@ -213,7 +213,7 @@ class RelationshipLLM {
         $connectorLabel = $this->connector['label'] ?? 'RelationshipLLM';
         $model = $this->modelName ?? 'unknown';
 
-        $this->db->insert('core_audit_request', [
+        (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao($this->db))->recordAudit([
             'request' => json_encode([
                 'type' => $callType,
                 'model' => $model,
@@ -512,13 +512,7 @@ PROMPT;
         ];
 
         // Get NPCs with TEXT relationships
-        $query = "SELECT id, npc_name, relationships, extended_data
-                  FROM core_npc
-                  WHERE relationships IS NOT NULL AND relationships != ''
-                  ORDER BY id
-                  LIMIT " . intval($limit);
-
-        $npcs = $this->db->fetchAll($query);
+        $npcs = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao($this->db))->npcsWithRelationshipText(intval($limit));
 
         foreach ($npcs as $npc) {
             // Check if already processed
@@ -593,10 +587,7 @@ PROMPT;
             if (abs($myAffinity) < 30) continue;
 
             // Find the target NPC
-            $escapedTarget = $this->db->escape($targetName);
-            $targetNpc = $this->db->fetchOne(
-                "SELECT id, extended_data FROM core_npc WHERE npc_name = '" . $escapedTarget . "' LIMIT 1"
-            );
+            $targetNpc = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao($this->db))->npcExtendedByName($targetName);
 
             if (!$targetNpc) continue;
 
