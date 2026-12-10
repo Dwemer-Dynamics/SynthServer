@@ -108,7 +108,6 @@ try {
         'processor/request.php',
         'prompts/prompts.php',
         'workers/Legacy/manager.php',
-        'ui/home.php',
         'ui/public/index.php',
         'ui/tmpl/head.html',
         'ui/tmpl/navbar.php',
