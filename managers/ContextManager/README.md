@@ -75,3 +75,15 @@ the speaker is outside it. Moved unchanged from `main_synth_pipeline.php` (R07b)
 request's audience: the authoritative snapshot, the rechat chain, the Whisper listener or the event's spatial scope.
 It then writes the request's `core_context_event` row; combat grunts are skipped, and Auto Chat's player row goes
 through its own owner. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## TurnHistoryCompaction
+
+`TurnHistoryCompaction::apply()` prepares a legacy turn's history for the prompt, in this order:
+- logs the offered memory for the speaker
+- hides Narrator-only lines from NPCs (legacy protocol)
+- adds short-term memory
+- compacts the history when the profile asks for it (`SYNTH_CONTEXT`)
+- joins the world context
+- appends the protocol-owned rechat chain
+
+It returns a `TurnCompactHistory`. Moved unchanged from `main_synth_pipeline.php` (R07b).

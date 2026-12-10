@@ -97,3 +97,9 @@ request type and strips the speaker prefix from instructions and suggestions. It
 
 `TurnTrainingAction::offer()` adds a trainer NPC's `Train<Skill>` action, with its tier, when the Training action is
 enabled. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn action catalog filter
+
+`TurnActionCatalogFilter::apply()` runs after a legacy turn's history has loaded. A rechat or narration that allows
+actions keeps only the canonical rechat actions. It clears the action enforcement prompts and marks a
+Rolemaster-controlled NPC. Moved unchanged from `main_synth_pipeline.php` (R07b).

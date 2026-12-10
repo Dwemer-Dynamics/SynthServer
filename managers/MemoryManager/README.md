@@ -27,3 +27,9 @@ Forgetting is soft. A forgotten row keeps its place: a forgotten native summary 
 after it remain valid, but recall and new middle-term digests leave it out. Legacy recall (`MemoryDao`) skips forgotten
 rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
 and the Memories page (`ui/events-memories.php`), where Forget and Restore replace Delete.
+
+## TurnPostRequest
+
+`TurnPostRequest::run()` runs after a legacy turn's reply was sent, formerly `processor/postrequest.php`: the MiniMe
+topic of what was said, the post-reply memory search, and the scene classifier's genre for the speaker. Output it prints
+is discarded when the reply was already emitted. Moved unchanged (R07b).
