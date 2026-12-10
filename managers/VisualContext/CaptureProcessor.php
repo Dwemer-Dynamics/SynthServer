@@ -124,44 +124,7 @@ final class CaptureProcessor
             if (!$npcData) {
                 throw new \SynthVisualRequestException(404, 'npc_profile_not_found', 'Targeted NPC profile was not found for this actor identity.');
             }
-            $rawImage = @file_get_contents($media['path']);
-            $source = is_string($rawImage) ? @imagecreatefromstring($rawImage) : false;
-            if ($source === false) {
-                throw new \SynthVisualRequestException(422, 'invalid_image', 'Published image could not be decoded.');
-            }
-            $targetWidth = 512;
-            $targetHeight = 768;
-            $targetRatio = $targetWidth / $targetHeight;
-            $sourceRatio = $width / $height;
-            $cropWidth = $sourceRatio > $targetRatio ? max(1, intval(round($height * $targetRatio))) : $width;
-            $cropHeight = $sourceRatio > $targetRatio ? $height : max(1, intval(round($width / $targetRatio)));
-            $portrait = imagecreatetruecolor($targetWidth, $targetHeight);
-            if ($portrait === false || !imagecopyresampled(
-                $portrait,
-                $source,
-                0,
-                0,
-                max(0, intval(($width - $cropWidth) / 2)),
-                max(0, intval(($height - $cropHeight) / 2)),
-                $targetWidth,
-                $targetHeight,
-                $cropWidth,
-                $cropHeight
-            )) {
-                imagedestroy($source);
-                if ($portrait !== false) {
-                    imagedestroy($portrait);
-                }
-                throw new \RuntimeException('NPC portrait crop failed.');
-            }
-            ob_start();
-            $encoded = imagejpeg($portrait, null, max(45, min(synthGetGeneralSettingInt('PIPVISION_IMAGE_QUALITY', 88), 95)));
-            $portraitBytes = ob_get_clean();
-            imagedestroy($source);
-            imagedestroy($portrait);
-            if (!$encoded || !is_string($portraitBytes) || $portraitBytes === '') {
-                throw new \RuntimeException('NPC portrait encoding failed.');
-            }
+            $portraitBytes = self::portraitJpeg($media['path'], $width, $height);
             synth_visual_validate_runtime($db, $request);
             $portraitMedia = synth_media_publish_bytes($enginePath, $portraitBytes, 'image/jpeg');
             synth_media_register($db, $portraitMedia, [
@@ -210,6 +173,23 @@ final class CaptureProcessor
                     $request['nearby_actors']
                 ))),
             ];
+            // The equipment the game observed on the people in the picture, so the description names it correctly.
+            try {
+                $context = isset($request['context_sequence'])
+                    ? \Synth\Core\DbManager\Dao\RuntimeContextDao::current($db)->payload($request['session_id'], $request['generation'], $request['context_sequence'])
+                    : null;
+            } catch (\Throwable) {
+                $context = null;
+            }
+            if ($context !== null) {
+                foreach (array_slice(array_merge($subject !== [] ? [$subject] : [], $request['nearby_actors']), 0, 8) as $identity) {
+                    $worn = VisionLooks::worn($context, $identity);
+                    $name = trim(strval($identity['display_name'] ?? ''));
+                    if ($worn !== '' && $name !== '') {
+                        $connectorMetadata['worn'][$name] = $worn;
+                    }
+                }
+            }
             $result = synthIttDescribe($media['path'], $connectorMetadata);
             synth_visual_validate_runtime($db, $request);
             $description = $result['description'];
@@ -228,6 +208,9 @@ final class CaptureProcessor
             'provider' => $provider,
             'model' => $model,
         ]);
+        if ($description !== '') {
+            VisionLooks::recordPlace($world['worldspace'], $world['location'], $description, $recordId);
+        }
         \Logger::phaseEnd('itt', [
             'capture_id' => $request['capture_id'],
             'record_id' => $recordId,
@@ -235,6 +218,54 @@ final class CaptureProcessor
             'model' => $model,
         ]);
         return [200, true, $extra];
+    }
+
+    /**
+     * The centred 2:3 area of an image, scaled to 512x768 and encoded as JPEG at the PipVision image quality: an NPC
+     * portrait. Used by the in-game portrait capture and the gallery's "Use as portrait".
+     */
+    public static function portraitJpeg(string $path, int $width, int $height): string
+    {
+        $rawImage = @file_get_contents($path);
+        $source = is_string($rawImage) ? @imagecreatefromstring($rawImage) : false;
+        if ($source === false) {
+            throw new \SynthVisualRequestException(422, 'invalid_image', 'Published image could not be decoded.');
+        }
+        $targetWidth = 512;
+        $targetHeight = 768;
+        $targetRatio = $targetWidth / $targetHeight;
+        $sourceRatio = $width / $height;
+        $cropWidth = $sourceRatio > $targetRatio ? max(1, intval(round($height * $targetRatio))) : $width;
+        $cropHeight = $sourceRatio > $targetRatio ? $height : max(1, intval(round($width / $targetRatio)));
+        $portrait = imagecreatetruecolor($targetWidth, $targetHeight);
+        if ($portrait === false || !imagecopyresampled(
+            $portrait,
+            $source,
+            0,
+            0,
+            max(0, intval(($width - $cropWidth) / 2)),
+            max(0, intval(($height - $cropHeight) / 2)),
+            $targetWidth,
+            $targetHeight,
+            $cropWidth,
+            $cropHeight
+        )) {
+            imagedestroy($source);
+            if ($portrait !== false) {
+                imagedestroy($portrait);
+            }
+            throw new \RuntimeException('NPC portrait crop failed.');
+        }
+        ob_start();
+        $encoded = imagejpeg($portrait, null, max(45, min(synthGetGeneralSettingInt('PIPVISION_IMAGE_QUALITY', 88), 95)));
+        $portraitBytes = ob_get_clean();
+        imagedestroy($source);
+        imagedestroy($portrait);
+        if (!$encoded || !is_string($portraitBytes) || $portraitBytes === '') {
+            throw new \RuntimeException('NPC portrait encoding failed.');
+        }
+
+        return $portraitBytes;
     }
 
     /**
