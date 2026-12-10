@@ -19,6 +19,14 @@ inventory prompt text and the turn's start time. `$gameRequest` and the inventor
 pipeline's own variables, so the legacy code that still runs at global scope and the moved classes always see the
 same values.
 
+`TurnRequestSetup` (R10) is the request setup that used to open the pipeline: `defaults()` sets the SYNTH runtime defaults
+before the configuration loads (so stored settings still win), and `begin()` sets the per-turn values and starts a
+`TurnState`. `TurnState` holds what `call_llm()`, the LLM drivers and the speech output (`returnLines()`) used to read
+from the pipeline's globals by name: the context messages, the call overrides, the spoken lines, the sent actions and the
+error flag. The pipeline's `$contextData`, `$overrideParameters`, `$talkedSoFar`, `$alreadysent` and `$ERROR_TRIGGERED`
+are references to its properties. Settings and other runtime values are read from the ConfigManager projection
+(`RuntimeConfig`, through `Bootstrap::config()`), not from `$GLOBALS`.
+
 Each moved section returns what the rest of the pipeline still reads (`TurnProfile`, `TurnHistory`,
 `TurnSystemPrompt`), and the pipeline copies those values back into the same globals until the code that reads them
 moves too.

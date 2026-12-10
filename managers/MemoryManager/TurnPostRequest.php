@@ -44,7 +44,7 @@ final class TurnPostRequest
 
                     //$TEST_TEXT=lastSpeech(\Synth\Bootstrap::config("SYNTH_NAME"));
                     //$TEST_TEXT="{\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ",\Synth\Bootstrap::config("talkedSoFar"));
-                    $TEST_TEXT = implode(" ", \Synth\Bootstrap::config("talkedSoFar"));
+                    $TEST_TEXT = implode(" ", \Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar);
 
                     $topic = json_decode(minimePostTopic($TEST_TEXT), true);
 
