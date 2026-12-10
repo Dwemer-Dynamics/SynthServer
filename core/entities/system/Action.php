@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\ActionDao;
 use Synth\Core\Entities\Base\AbstractAction;
 
 /** One row of core_action. */
@@ -17,5 +18,15 @@ final class Action extends AbstractAction
     public static function fromMapped(AbstractAction $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /**
+     * The stored base rows the Action Editor compares against (catalog columns, JSON as text), ordered by code name.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function catalogRows(): array
+    {
+        return ActionDao::current()->catalogRows();
     }
 }

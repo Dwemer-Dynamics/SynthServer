@@ -19,6 +19,9 @@ and map position, cleared/discovered state per playthrough). Design: [`docs/LOCA
   `map_marker`, `world_marker`, `center_marker` (centre, then outside entrance, outdoors) or `parent`.
 - `LocationTags` (pure): the Fallout 4 tag table (`city`, `settlement`, `workshop`, `vault`, `dungeon`, `inhabited`,
   `military`, `raider`, `inn`, `shop`), from keyword editor IDs plus a workshop marker.
+- `LocationBrowser`: the Locations page's reads (`api/v1/locations/catalog`): one filtered page with the filter choices
+  and the sync state (`sync()`, using `LocationStore::syncStatusNow()` against the latest init's plugins), and one location
+  with its markers and children. Read only.
 - `LocationVicinity`: the prompt's place note (appended to the ancestry line) and the `nearby` line of discovered places,
   both limited to the current map worldspace; setting `location.vicinity` (`LOCATION_VICINITY`, on by default).
 
