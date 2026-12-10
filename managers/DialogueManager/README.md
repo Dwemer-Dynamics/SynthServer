@@ -14,9 +14,14 @@ Every other v2 turn (`input_text` without conversation intent, `input_audio`, `t
 receives.
 
 `TurnContext` is the turn's explicit state, built once after admission and passed to each moved section instead of the
-pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection and
-the inventory prompt text. `$gameRequest` and the inventory prompt text are references to the pipeline's own
-variables, so the legacy code that still runs at global scope and the moved classes always see the same values.
+pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection, the
+inventory prompt text and the turn's start time. `$gameRequest` and the inventory prompt text are references to the
+pipeline's own variables, so the legacy code that still runs at global scope and the moved classes always see the
+same values.
+
+Each moved section returns what the rest of the pipeline still reads (`TurnProfile`, `TurnHistory`,
+`TurnSystemPrompt`), and the pipeline copies those values back into the same globals until the code that reads them
+moves too.
 
 The moved sections keep their legacy calls (settings through `Bootstrap::config()`, the legacy `sql` helper, the
 global helper functions) and the legacy log lines. They carry no `declare(strict_types=1)` so the moved calls coerce
@@ -27,3 +32,17 @@ their arguments as before; later R07 packages type them.
 | Input preparation and the `**` player rewrite | `ListenerManager\TurnInput` |
 | Profile binding before the profile loads | `CharacterManager\TurnProfileBinding` |
 | Profile loading, model-slot refusal, active profile | `CharacterManager\TurnProfileLoader` (returns `TurnProfile`) |
+| History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
+| System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
+| Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
+
+### Still in the pipeline
+
+These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
+(`processor/misc.php`, `narrator_init.php`, `comm.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
+`postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
+or sit between such includes: the request setup, the fast commands and MAIN lock, the event-only and diary handling,
+rechat pre-management, the narrator welcome and quest comment, the prompt includes and cue injections, the request
+override, the people scope and event log row, the gift, wait, combat identification and reading shortcuts, the rechat
+action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
+call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.
