@@ -1,7 +1,7 @@
 # ReadingManager
 
 Owns what the player reads in Fallout 4 (protocol v2 `context.reading_events`): the bounded title and text of
-a terminal entry, magazine, holotape title or mod book (paper notes are not captured here; see Notes below),
+a terminal entry, magazine, holotape title or mod book (paper notes are private and arrive only through an explicit share; see SynthServer #41),
 the stored readables, and companion reading aloud. Client side: the SYNTH repository's
 `docs/design/READING-EVENTS.md`. Schema: `protocol/v2/schemas/reading-event.schema.json`.
 
