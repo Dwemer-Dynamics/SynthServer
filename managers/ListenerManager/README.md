@@ -17,3 +17,11 @@ actors, per-sentence segmentation and player aliases are not implemented because
 binding that fills the legacy `$gameRequest`, the social task directive shortcut, and the suppressed-trigger and
 refusal answers. An admitted turn returns to `main_synth_pipeline.php` for the dialogue itself. api/v2 `PipelineRouter`
 calls it.
+
+## Game data records
+
+`GameDataRecords::apply()` applies one game data record (actor profile, equipment, inventory, skills, stats, survival,
+activity, market stock, plugins, world locations and factions, dialogue delivery, world context, nearby actors and items,
+points of interest, active quests, trade summary) and returns the extra answer fields, or null for an unknown type. The
+per-type handlers moved unchanged from the former root `gamedata.php` into `Native/game_data_records.php`; they become
+classes with R07. The HTTP boundary is `api/v1/GameEndpoints/GameData.php` (`/api/v1/npc/add`, `plugins/manifest`).

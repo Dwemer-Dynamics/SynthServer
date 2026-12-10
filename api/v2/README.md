@@ -30,8 +30,8 @@ once and asks `WireRouter` where it goes:
 
 ## Relationship to `api/v1`
 
-- `api/v1/<area>/` routes are thin adapters that include the root entry point (`main.php`, `gamedata.php`) or call
-  its `api/v1/GameEndpoints` class (`Transcription`, `VisualCapture`, `TtsStatus`). For the event routes (`dialogue/*`, `user/input`, `save/*`,
+- `api/v1/<area>/` routes are thin adapters that include the root entry point (`main.php`) or call an
+  `api/v1/GameEndpoints` class (`GameData`, `Transcription`, `VisualCapture`, `TtsStatus`). For the event routes (`dialogue/*`, `user/input`, `save/*`,
   `narrator/checkpoint`, `locations/save`) the work still reaches `api/v2/dispatch.php` through `main.php`, so v1
   *calls* v2; it does not duplicate it.
 - The F4SE client posts to the root `main.php` (client `tests/fake_server` asserts `/main.php`) and does not call

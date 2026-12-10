@@ -22,9 +22,9 @@ unchanged and the client does not call these routes yet.
 | `narrator/transcribe` | POST | `GameEndpoints\Transcription` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
 | `locations/save` | POST | `main.php` | `location_catalog` |
 | `books/read` | POST | `main.php` | `context` with `payload.reading_event` |
-| `npc/add` | POST | `gamedata.php` | `actor_profile` |
+| `npc/add` | POST | `GameEndpoints\GameData` (the former `gamedata.php`) | `actor_profile` |
 | `npc/view` | POST | `CharacterManager\NpcViewRead` (read-only, over the NPC DAOs) | `npc.view.read`; body limit 1 KiB |
-| `plugins/manifest` | POST | `gamedata.php` | `loaded_plugins` |
+| `plugins/manifest` | POST | `GameEndpoints\GameData` | `loaded_plugins` |
 | `speech/transcribe` | POST | `GameEndpoints\Transcription` (the former `stt.php`) | multipart, validated by the endpoint |
 | `vision/describe` | POST | `GameEndpoints\VisualCapture` (the `itt.php` endpoint) | JSON, validated by the endpoint |
 | `messages/<id>` | GET | `tts_status.php` (`cache_key`) | n/a |
@@ -69,6 +69,7 @@ headers and bodies exactly as the root script had them; the domain work sits in 
 | `vsx.php` | `VoiceSample` | `TtsStudio\VoiceSampleImport` |
 | `itt.php` (and `vision/describe`) | `VisualCapture` | `VisualContext\CaptureProcessor` |
 | none: `speech/transcribe` and `narrator/transcribe` only (`stt.php` was deleted) | `Transcription` | `SpeechManager\Transcription` |
+| none: `npc/add` and `plugins/manifest` only (`gamedata.php` was deleted) | `GameData` | `ListenerManager\GameDataRecords` (handlers in `Native/game_data_records.php`) |
 
 Classes ported from a root script without `declare(strict_types=1)` keep coercive typing, so every call behaves as it did.
 
