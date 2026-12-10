@@ -6,9 +6,10 @@
  * key the profile stores is kept as read. Switches and backup connectors are stored as the classic page stores them
  * ("1" when on, removed when off; a connector id as text, removed when none).
  *
- * NPC defaults: the profile with default_npc "1" is the one new NPCs start with. It is protected here: no Delete, and its
- * default flag is changed only by making another profile the default on the classic page. The Narrator's default profile
- * cannot be deleted either. Leaving or switching profiles with unsaved changes asks first.
+ * NPC defaults: the profile with default_npc "1" is the one new NPCs start with; default_narrator "1" marks the Narrator's.
+ * Neither can be deleted (the server refuses it too). Make NPC default and Make Narrator default move a flag with
+ * PUT /api/v1/edit/profile/{id}/default, which unflags the previous default in the same step. Secret values in metadata
+ * read as "" and are kept by the server when written back. Leaving or switching profiles with unsaved changes asks first.
  */
 SynthUi.page('profiles', ctx => {
     'use strict';
@@ -139,6 +140,29 @@ SynthUi.page('profiles', ctx => {
         const remove = h('button', {type: 'button', class: 'danger', text: 'Delete', disabled: protectedProfile || profiles.length <= 1,
             title: protectedProfile ? 'A default profile cannot be deleted. Make another profile the default first.' : ''});
         const line = h('p', {class: 'synth-status', role: 'status'});
+        const makeDefault = (role, text) => {
+            const button = h('button', {type: 'button', class: 'btn-sm', text});
+            button.addEventListener('click', async () => {
+                if (busy) return;
+                if (current?.dirty()) { status(line, 'Save All or undo your changes first.', 'error'); return; }
+                const column = role === 'npc' ? 'default_npc' : 'default_narrator';
+                busy = true;
+                status(line, 'Saving…');
+                try {
+                    const answer = await api.json(url.edit('/profile/' + id + '/default'), {method: 'PUT', body: {role}, purpose: api.EDIT, signal});
+                    profiles = profiles.map(item => (item.id === id ? answer.item : {...item, [column]: String(item[column] ?? '') === '1' ? '0' : item[column]}));
+                    busy = false;
+                    current = null;
+                    open(id);
+                    toast(role === 'npc' ? 'New NPCs now start with this profile.' : 'The Narrator now uses this profile by default.');
+                } catch (error) {
+                    if (error?.name === 'AbortError') return;
+                    busy = false;
+                    status(line, error.unknown ? 'The server did not confirm the change. Reload to see whether it was saved.' : error.message, 'error');
+                }
+            });
+            return button;
+        };
 
         const label = h('input', {type: 'text', id: 'pf-label', maxlength: 200, value: profile.label ?? ''});
         fields.label = () => label.value.trim();
@@ -240,9 +264,11 @@ SynthUi.page('profiles', ctx => {
 
         const head = h('div', {class: 'pf-editor-head'}, h('h2', {text: profile.label || 'Profile #' + profile.id}),
             npcDefaults ? h('span', {class: 'synth-pill is-ok', text: 'NPC defaults'}) : '',
-            isNarratorDefault(profile) ? h('span', {class: 'synth-pill', text: 'Narrator default'}) : '', remove, saveAll);
+            isNarratorDefault(profile) ? h('span', {class: 'synth-pill', text: 'Narrator default'}) : '',
+            npcDefaults ? '' : makeDefault('npc', 'Make NPC default'),
+            isNarratorDefault(profile) ? '' : makeDefault('narrator', 'Make Narrator default'), remove, saveAll);
         const note = npcDefaults
-            ? h('p', {class: 'synth-callout is-warning', text: 'NPC defaults: newly registered NPCs start with this profile. It is protected: it cannot be deleted, and only making another profile the default (on the classic Profiles page) moves the defaults.'})
+            ? h('p', {class: 'synth-callout is-warning', text: 'NPC defaults: newly registered NPCs start with this profile. It cannot be deleted; make another profile the NPC default to move it.'})
             : '';
         editorBox.replaceChildren(head, note, line, core, switches, connectors, overrides);
         editorBox.oninput = changed;
@@ -307,7 +333,7 @@ SynthUi.page('profiles', ctx => {
         busy = true;
         status(sideStatus, 'Creating…');
         try {
-            const answer = await api.json(url.edit('/profile'), {method: 'POST', body: {label: name, default_npc: '0', default_narrator: '0'}, purpose: api.EDIT, signal});
+            const answer = await api.json(url.edit('/profile'), {method: 'POST', body: {label: name}, purpose: api.EDIT, signal});
             profiles = [...profiles, answer.item];
             input.value = '';
             status(sideStatus, '');

@@ -129,13 +129,14 @@ Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/set
   per changed setting, and leaving with drafts asks first. Labels come from the `settingLabels` loader (`lib/settings.php`).
 - `/ui/configuration?tab=profiles` (`profiles.twig`, `assets/profiles.js`): the profile list beside one profile's editor over
   `/api/v1/edit/profile`, including the backup dialogue connectors and setting overrides. The default NPC profile is shown as
-  the protected NPC defaults (no Delete; the default moves only on the classic page).
+  the protected NPC defaults. Neither it nor the default Narrator profile can be deleted (the server refuses it too);
+  Make NPC default and Make Narrator default move them with `PUT /api/v1/edit/profile/{id}/default`.
 - `/ui/configuration?tab=prompts` (`prompts.twig`, `assets/prompts.js`): `GET /api/v1/prompts` and
   `PATCH /api/v1/prompts/{prompt_key}` (custom wording; null clears it).
 
 Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
-`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import,
-export and default changes.
+`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import
+and export.
 
 ## Page shell: `ui/assets/page-shell.css`
 
