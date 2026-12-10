@@ -69,6 +69,13 @@ memory statement is removed) and returns a `TurnHistory`. Moved unchanged from `
 `TurnPartyContext::prepare()` caches the current party (`CACHE_PARTY`) for a legacy dialogue turn and sets `IS_NPC` when
 the speaker is outside it. Moved unchanged from `main_synth_pipeline.php` (R07b).
 
+## TurnPeopleScope
+
+`TurnPeopleScope::apply()` caches a legacy turn's nearby people, location and party, then scopes the people to the
+request's audience: the authoritative snapshot, the rechat chain, the Whisper listener or the event's spatial scope.
+It then writes the request's `core_context_event` row; combat grunts are skipped, and Auto Chat's player row goes
+through its own owner. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
 ## Event Log edits and the Adventure journal
 
 The Roleplay pages' Event Log (P37). `EventLogEdits` deletes chosen lines, or the newest 5 to 100, and moves them in the
