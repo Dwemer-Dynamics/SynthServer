@@ -27,8 +27,8 @@ $navigation = [
     // The Configuration hub's Settings group (ui/core/config_hub.php). SYNTH has no separate Global categories page,
     // so this list is that group; the hub list below uses it as its first group.
     'settings' => [
-        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/core/config_hub.php?tab=globals', 'page' => 'global_settings.php'],
-        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/core/config_hub.php?tab=profiles', 'page' => 'core/core_profiles.php'],
+        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'page' => 'global_settings.php', 'route' => true],
+        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'page' => 'core/core_profiles.php', 'route' => true],
         ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/core/config_hub.php?tab=npc', 'page' => 'core/npc_master.php', 'default' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
@@ -53,7 +53,7 @@ $navigation['hub'] = [
         ['key' => 'items', 'icon' => '📖', 'label' => 'Descriptions', 'href' => '/configuration?tab=items', 'page' => 'description_upload.php', 'route' => true],
         ['key' => 'locations', 'icon' => '📍', 'label' => 'Locations', 'href' => '/configuration?tab=locations', 'route' => true],
         ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/core/config_hub.php?tab=actions', 'page' => 'function_editor.php'],
-        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/core/config_hub.php?tab=prompts', 'page' => 'prompts_manager.php'],
+        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'page' => 'prompts_manager.php', 'route' => true],
         ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
         ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
     ]],

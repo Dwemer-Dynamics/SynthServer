@@ -164,6 +164,11 @@ $configurationPages = [
     'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
     // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
     'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
+    // P35: Settings (five categories over /api/v1/edit/config), Profiles (/api/v1/edit/profile) and the Prompts Manager
+    // (/api/v1/prompts). Settings is chevo's tab=settings; it marks the ui/nav.php `globals` tab.
+    'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],
+    'profiles' => ['template' => 'profiles.twig', 'menu' => 'world', 'tab' => 'profiles', 'no_store' => true, 'loader' => 'settingLabels'],
+    'prompts' => ['template' => 'prompts.twig', 'menu' => 'settings', 'tab' => 'prompts', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
@@ -216,6 +221,21 @@ $dataLoaders = [
         $build = is_file($file) ? trim((string) file_get_contents($file, false, null, 0, 200)) : '';
 
         return ['vars' => ['server_build' => preg_match('/^[A-Za-z0-9._+ -]{1,64}$/', $build) === 1 ? $build : '']];
+    },
+    // The Settings and Profiles pages' labels: each declared setting's display name (lib/settings.php, the names the
+    // classic pages show) and the Context Selections choices with their defaults. Read from code and conf_schema.json
+    // only: no database. Values and overrides come from the edit API.
+    'settingLabels' => static function (): array {
+        require_once dirname(__DIR__, 2) . '/lib/settings.php';
+        $labels = [];
+        foreach (array_keys(synthFlattenConfSchema()) as $key) {
+            $labels[$key] = synthPrettySettingLabel((string) $key);
+        }
+
+        return ['vars' => ['setting_labels' => $labels, 'context_options' => [
+            'catalog' => synthGetPromptContextOptionCatalog(),
+            'defaults' => synthGetDefaultPromptContextOptions(),
+        ]]];
     },
 ];
 

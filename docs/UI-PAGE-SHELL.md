@@ -98,6 +98,22 @@ World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`l
 `assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
 Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
 
+Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/settings.css`:
+
+- `/ui/configuration?tab=settings&settings_tab=prompt-rechat|global-connectors|ai-memory|context-knowledge|world` (`settings.twig`,
+  `assets/settings.js`): the global settings in chevo's five categories (Dialogue, Models, Memory, Context, World rules), read
+  from `/api/v1/edit/config` and its `_schema`. Categories switch in place; Save All sends one `PATCH /api/v1/edit/config/{key}`
+  per changed setting, and leaving with drafts asks first. Labels come from the `settingLabels` loader (`lib/settings.php`).
+- `/ui/configuration?tab=profiles` (`profiles.twig`, `assets/profiles.js`): the profile list beside one profile's editor over
+  `/api/v1/edit/profile`, including the backup dialogue connectors and setting overrides. The default NPC profile is shown as
+  the protected NPC defaults (no Delete; the default moves only on the classic page).
+- `/ui/configuration?tab=prompts` (`prompts.twig`, `assets/prompts.js`): `GET /api/v1/prompts` and
+  `PATCH /api/v1/prompts/{prompt_key}` (custom wording; null clears it).
+
+Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
+`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import,
+export and default changes.
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

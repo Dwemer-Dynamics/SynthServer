@@ -48,5 +48,10 @@ return [
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
         // P41: Locations has no legacy page; its hub tab opens the Slim page.
         ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
+        // P35: Settings, Profiles and the Prompts Manager. global_settings.php, core/core_profiles.php and
+        // prompts_manager.php stay reachable until R13 (presets, connector tests, import/export, default changes).
+        ['tab' => 'globals', 'to' => '/configuration?tab=settings'],
+        ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
+        ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
     ],
 ];
