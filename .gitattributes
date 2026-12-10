@@ -19,4 +19,4 @@
 /data/fallout_worldknowledge_manifest.json text eol=lf
 /data/fallout4_catalogue_sql_manifest.json text eol=lf
 # Wire replay goldens are compared byte-for-byte by WireFixtureReplayTest.
-/unittests/fixtures/wire_replay/** text eol=lf
+/tests/Fixtures/wire_replay/** text eol=lf

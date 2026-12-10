@@ -21,7 +21,7 @@ pending -> completed -> delivered        completed or pending -> cancelled | exp
   fetches exactly one gets the row. `GET /api/v1/messages/<id>` answers it with 200; every later fetch gets 409
   `{"status":"delivered"}`, a message still being produced gets 409 `{"status":"pending"}`, and a cancelled, expired or
   unknown id gets 404 with that status. `HEAD` reports the same code without consuming the message. The 20-parallel-fetch
-  proof is `MessageQueueTest::testTwentyParallelFetchesDeliverTheMessageExactlyOnce`.
+  proof was `MessageQueueTest::testTwentyParallelFetchesDeliverTheMessageExactlyOnce` (deleted in R04).
 - `cancelRequest()`, `cancelOlderGenerations()` and `cancelCancelledWork()` (a cancelled turn or halt revokes the messages of
   the speech jobs it cancelled), `expire()` and `purge()` retire work. A message past `expires_at` (600 seconds after
   admission) is never completed or delivered, even before the maintenance run records it.

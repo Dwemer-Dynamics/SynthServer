@@ -28,8 +28,8 @@ and checks the deployed WSL tree for stale source files.
 
 ## Deliberately Retained Development Files
 
-- `unittests/tests/`, `unittests/composer.json`, and `unittests/composer.lock`:
-  maintained regression tests. `unittests/vendor/` is generated and ignored.
+- `tests/` and the root `phpunit.xml`: maintained regression tests. Their PHPUnit dependency is
+  in the root `composer.json` and `composer.lock`; `vendor/` is generated and ignored.
 - `ui/tests/`: manually invoked connector diagnostics. The STT diagnostic reads an
   optional, locally supplied and Git-ignored `debug/data/test.wav`; no sample is distributed.
 - `docs/`: protocol schemas and implementation audits.
