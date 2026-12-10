@@ -76,6 +76,7 @@ final class TurnAdmission
                 if (!synth_protocol_bind_trigger_context($db, $event, $gameRequest, $triggerStopReason)) {
                     synth_protocol_emit_ack(match($event['payload']['kind'] ?? '') {
                         'player_reaction' => 'player_reaction_suppressed',
+                        'world_reaction' => 'world_reaction_suppressed',
                         'companion_combat_comment' => 'companion_combat_comment_suppressed',
                         'rechat' => 'rechat_complete',
                         'bored' => 'ambient_exchange_suppressed',

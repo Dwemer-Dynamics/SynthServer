@@ -7,7 +7,7 @@ use Synth\Managers\DialogueManager\TurnContext;
 // The model request of an admitted legacy turn, formerly processor/request.php: the cue for the request type (funcret
 // follow-up, memory, diary, Narrator welcome, quest comment or the type's own cue and player request), the dialogue
 // target note, the combat bark limits, then the safe stop ("wake up" halts). Returns the request text. Moved unchanged
-// (R07b); $PROMPTS is the prompt table prompts/ builds at global scope, bound by reference.
+// (R07b); $PROMPTS is the prompt table TurnPrompts builds (runtime configuration PROMPTS), bound by reference.
 // No strict_types: the moved code calls legacy functions with the same loosely typed values as before.
 final class TurnRequestBuilder
 {

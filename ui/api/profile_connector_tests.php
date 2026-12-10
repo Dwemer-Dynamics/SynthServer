@@ -599,7 +599,7 @@ function profileConnectorTestsTestTts(int $connectorId): array
     require_once(\Synth\Bootstrap::enginePath() . "drivers/llm/Native/model_dynmodel.php");
     require_once(\Synth\Bootstrap::enginePath() . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
     require_once(\Synth\Bootstrap::enginePath() . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-    require_once(\Synth\Bootstrap::enginePath() . "prompt.includes.php");
+    \Synth\Managers\PromptManager\TurnPrompts::loadOnce();
 
     $run = profileConnectorTestsRunWithCapturedErrors(function () use ($tts, $connector) {
         $originalTtsFunction = \Synth\Bootstrap::config("TTSFUNCTION") ?? null;

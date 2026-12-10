@@ -28,6 +28,7 @@ namespace Synth\Managers\ContextManager;
 
 use Closure;
 use Synth\Core\DbManager\Dao\ConfigSettingDao;
+use Synth\Core\DbManager\Dao\NpcDao;
 use Synth\Core\DbManager\Dao\ProtocolEventDao;
 use Synth\Core\Doctrine\EntityManagerFactory;
 
@@ -36,6 +37,8 @@ final class EventCommentSpeaker
     public const MIN_GAP_SECONDS = 30;
     public const MAX_PER_10_MINUTES = 3;
     public const NPC_COOLDOWN_SECONDS = 90;
+    // NPCs one trigger may offer as speakers.
+    public const MAX_CANDIDATES = 8;
     // Real seconds the budget counts lines over.
     public const BUDGET_WINDOW_SECONDS = 600;
 
@@ -133,22 +136,8 @@ final class EventCommentSpeaker
         if ($target === null || !is_array($context['payload'] ?? null) || !EventCommentCatalog::has($name)) {
             throw new \DomainException('event_comment_context_required');
         }
-        $rows = ProtocolEventDao::current($db)->unpromptedLinesSince(strval($event['session_id'] ?? ''), intval($event['generation'] ?? 0),
-            strval($context['payload']['playthrough_id'] ?? ''), self::historySeconds(), strval($event['request_id'] ?? ''));
-        if ($rows === false) {
-            throw new \RuntimeException('event_comment_history_read_failed');
-        }
-        $history = array_map(static fn (array $row): array => [
-            'event' => match ($row['kind']) {
-                'companion_combat_comment' => EventCommentCatalog::COMBAT_END,
-                'player_reaction' => $row['player_event_kind'],
-                default => null,
-            },
-            'speaker' => self::key(json_decode((string) $row['actor'], true) ?: []),
-            'at' => (float) $row['at'],
-        ], $rows);
         $result = (new self(static fn (string $key): mixed => $key === $target ? $types : null))
-            ->choose($name, self::candidatesFromContext($context['payload'], [$target]), $history, microtime(true));
+            ->choose($name, self::candidatesFromContext($context['payload'], [$target]), self::history($db, $event, $context), microtime(true));
         if ($result['reason'] !== self::CHOSEN) {
             return $result['reason'];
         }
@@ -156,6 +145,119 @@ final class EventCommentSpeaker
         require_once dirname(__DIR__, 2) . '/core/dbmanager/EntityManagerFactory.php';
         return ConfigSettingDao::using(EntityManagerFactory::forSharedSession($db))->claimCooldown('conf', $gapKey, self::MIN_GAP_SECONDS)
             ? self::CHOSEN : 'gap_claimed';
+    }
+
+    /**
+     * Picks which offered NPC of a v2 trigger's candidates comments on $rpgType, without claiming anything: the offered
+     * NPCs the captured context heard and holds as alive, calm, free and registered, each with its own profile's
+     * RPG_COMMENTS list. admit() later checks the pick again and claims the gap. Returns the picked identity as the
+     * context captured it, or the reason nothing is said.
+     *
+     * @param array<string, mixed> $event The admitted trigger with payload.candidates.
+     * @param array<string, mixed> $context synth_protocol_current_context() for it.
+     * @param mixed $defaultTypes The RPG_COMMENTS list of a profile that sets none.
+     * @return array{reason: string, identity: ?array<string, mixed>}
+     * @throws \DomainException When the context or event is unusable.
+     * @throws \RuntimeException When a read failed.
+     */
+    public static function pick($db, array $event, array $context, string $rpgType, mixed $defaultTypes): array
+    {
+        $name = EventCommentCatalog::canonical($rpgType);
+        $offered = self::offeredKeys($event['payload'] ?? []);
+        if ($offered === null || !is_array($context['payload'] ?? null) || !EventCommentCatalog::has($name)) {
+            throw new \DomainException('event_comment_context_required');
+        }
+        // Who the context heard, by key, with the name it captured.
+        $heard = [];
+        foreach ($context['payload']['audience'] ?? [] as $member) {
+            $key = is_array($member) ? self::key($member) : null;
+            if ($key !== null && in_array($key, $offered, true)) {
+                $heard[$key] ??= $member;
+            }
+        }
+        $free = [];
+        foreach ($context['payload']['actor_states'] ?? [] as $state) {
+            $key = is_array($state['actor'] ?? null) ? self::key($state['actor']) : null;
+            if ($key !== null && ($state['disabled'] ?? true) === false && ($state['talking_to_player'] ?? true) === false
+                && ($state['life_state'] ?? '') === 'alive') {
+                $free[$key] = true;
+            }
+        }
+        $candidates = array_values(array_filter(self::candidatesFromContext($context['payload'], array_keys($heard)),
+            static fn (array $candidate): bool => isset($free[$candidate['key']])));
+        $types = [];
+        if ($candidates !== []) {
+            $found = NpcDao::current()->rechatCandidates(json_encode(array_values(array_intersect_key($heard,
+                array_flip(array_column($candidates, 'key')))), JSON_THROW_ON_ERROR), (string) $event['session_id']);
+            if ($found === null) {
+                throw new \RuntimeException('event_comment_candidates_read_failed');
+            }
+            foreach ($found as $row) {
+                $metadata = json_decode((string) ($row['profile_metadata'] ?? '{}'), true) ?: [];
+                $key = self::key(json_decode((string) $row['identity'], true) ?: []);
+                if ($key !== null) {
+                    $types[$key] = array_key_exists('RPG_COMMENTS', $metadata) ? $metadata['RPG_COMMENTS'] : $defaultTypes;
+                }
+            }
+        }
+        $result = (new self(static fn (string $key): mixed => $types[$key] ?? null))
+            ->choose($name, $candidates, self::history($db, $event, $context), microtime(true));
+
+        return ['reason' => $result['reason'], 'identity' => $result['candidate'] === null ? null : $heard[$result['candidate']['key']]];
+    }
+
+    /**
+     * The actor keys a trigger offers as speakers, or null when its candidates are malformed: 1 to MAX_CANDIDATES
+     * distinct identities of the actor's playthrough, the actor among them. Shapes are checked at ingress first.
+     *
+     * @param array<string, mixed> $payload The trigger payload.
+     * @return list<string>|null
+     */
+    public static function offeredKeys(array $payload): ?array
+    {
+        $candidates = $payload['candidates'] ?? null;
+        $actor = is_array($payload['actor'] ?? null) ? self::key($payload['actor']) : null;
+        if (!is_array($candidates) || !array_is_list($candidates) || $candidates === [] || count($candidates) > self::MAX_CANDIDATES
+            || $actor === null) {
+            return null;
+        }
+        $keys = [];
+        foreach ($candidates as $candidate) {
+            $key = is_array($candidate) ? self::key($candidate) : null;
+            if ($key === null || in_array($key, $keys, true) || $candidate['playthrough_id'] !== $payload['actor']['playthrough_id']) {
+                return null;
+            }
+            $keys[] = $key;
+        }
+
+        return in_array($actor, $keys, true) ? $keys : null;
+    }
+
+    /** Whether an init asks for server-chosen event comments on a lane that may have them: v2, flat and listed. */
+    public static function isOffered(array $event): bool
+    {
+        return ($event['type'] ?? '') === 'init' && ($event['protocol_version'] ?? 1) === 2 && ($event['runtime_variant'] ?? '') === 'flat'
+            && in_array('dialogue.event_comments', $event['capabilities'] ?? [], true);
+    }
+
+    // The spoken unprompted lines of this session and playthrough over historySeconds(), newest first, as choose() reads them.
+    private static function history($db, array $event, array $context): array
+    {
+        $rows = ProtocolEventDao::current($db)->unpromptedLinesSince(strval($event['session_id'] ?? ''), intval($event['generation'] ?? 0),
+            strval($context['payload']['playthrough_id'] ?? ''), self::historySeconds(), strval($event['request_id'] ?? ''));
+        if ($rows === false) {
+            throw new \RuntimeException('event_comment_history_read_failed');
+        }
+
+        return array_map(static fn (array $row): array => [
+            'event' => match ($row['kind']) {
+                'companion_combat_comment' => EventCommentCatalog::COMBAT_END,
+                'player_reaction', 'world_reaction' => $row['event_kind'],
+                default => null,
+            },
+            'speaker' => self::key(json_decode((string) $row['speaker'], true) ?: []),
+            'at' => (float) $row['at'],
+        ], $rows);
     }
 
     /**
