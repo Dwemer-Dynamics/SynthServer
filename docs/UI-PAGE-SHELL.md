@@ -150,6 +150,20 @@ Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there
 `ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import
 and export.
 
+The Roleplay pages followed (P37), styled by `assets/roleplay.css` (and `assets/control.css` for the list pages), with
+the Event Log's two views (`components/roleplay-views.twig`) under the header:
+
+- `?section=roleplay&tab=eventlog` (`roleplay-events.twig`, `assets/roleplay-events.js`): `core_context_event` from the
+  read-only edit API (`/api/v1/edit/context-event`, newest first) with the type list from `/api/v1/roleplay/event-types`.
+  Delete chosen lines or the newest 5 to 100 through `/api/v1/edit/event-edits`; a bar offers Undo after each delete, and
+  Recently deleted lists the deletes of the last 30 days.
+- `?section=roleplay&tab=adventure` (`roleplay-adventure.twig`, `assets/roleplay-adventure.js`): one chapter per game day
+  from `/api/v1/roleplay/adventure`, picked from a calendar of the Fallout dates that hold story events.
+
+`events-memories.php` with no tab or `?tab=eventlog|adventure`, and `adventurelog.php` (except its `?export=` downloads),
+answer 302 there; a legacy redirect rule with `no_tab` matches only a request without `?tab=`. The other Roleplay tabs
+stay on `events-memories.php` until their port.
+
 ## Page shell: `ui/assets/page-shell.css`
 
 Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for

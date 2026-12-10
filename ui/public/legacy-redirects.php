@@ -7,6 +7,7 @@
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
  *   tab   optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
+ *   no_tab  optional: true makes the rule apply only to requests with no ?tab= (a hub's default tab).
  *   to    the new URL, relative to the UI base path (/ui), with its own query.
  *   drop  query names not carried to the new URL (default: tab and embed). Every other argument travels along,
  *         unless the new URL already names it.
@@ -65,5 +66,17 @@ return [
     'xtts_clone.php' => [
         ['tab' => 'samples', 'to' => '/tts-studio?tab=samples'],
         ['tab' => 'pronunciations', 'to' => '/tts-studio/pronunciations'],
+    ],
+    // P37: the Roleplay pages. events-memories.php keeps its other tabs (and its POST actions) until R13; with no tab it
+    // opened the Event Log, so it still does.
+    'events-memories.php' => [
+        ['no_tab' => true, 'to' => '/?section=roleplay&tab=eventlog'],
+        ['tab' => 'eventlog', 'to' => '/?section=roleplay&tab=eventlog'],
+        ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure'],
+    ],
+    // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
+    // old script (adventurelog.php skips the redirect for them) until R13.
+    'adventurelog.php' => [
+        ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],
 ];

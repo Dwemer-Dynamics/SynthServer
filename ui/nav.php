@@ -101,13 +101,13 @@ $navigation['control'] = [
 ];
 
 // The Roleplay tabs (ui/events-memories.php?tab=; ui/tmpl/events_memories_navigation.php draws them). AI Responses
-// is its own page (`external`: a plain link, not switched in place). The diaries tab marks the Diaries menu
-// (`menu`), as it always has.
+// is its own page (`external`: a plain link, not switched in place), as is every `route` tab (P37: the Slim Roleplay
+// pages, /?section=roleplay&tab=). The diaries tab marks the Diaries menu (`menu`), as it always has.
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
-        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/events-memories.php?tab=eventlog', 'default' => true],
+        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
         ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/ai-response.php', 'page' => 'ai-response.php', 'external' => true],
-        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/events-memories.php?tab=adventure', 'page' => 'adventurelog.php'],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
         ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/events-memories.php?tab=memory'],

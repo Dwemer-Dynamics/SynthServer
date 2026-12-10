@@ -64,6 +64,9 @@ $synthApiRoutes = [
     'player/background' => [['PATCH'], 'player/background.php'],
     // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
     'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
+    // The Roleplay pages' reads (P37): Event Log types and the Adventure journal.
+    'roleplay/event-types' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
@@ -86,6 +89,12 @@ if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
 // Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
 if ($route === 'edit/memory-edits') {
     require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
+// Event Log deletes and Undo from the Roleplay page (managers/ContextManager/EventLogEdits) answer their own methods and gates.
+if ($route === 'edit/event-edits') {
+    require __DIR__ . '/v1/editing/event-edits.php';
     return;
 }
 

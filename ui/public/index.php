@@ -178,7 +178,11 @@ $configurationPages = [
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
     'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
-    'roleplay' => [],
+    // P37: the Roleplay pages. Event Log (with delete and undo) and its Adventure view; the other tabs open their legacy page.
+    'roleplay' => [
+        'eventlog' => ['template' => 'roleplay-events.twig', 'menu' => 'playthrough', 'tab' => 'eventlog', 'no_store' => true],
+        'adventure' => ['template' => 'roleplay-adventure.twig', 'menu' => 'playthrough', 'tab' => 'adventure', 'no_store' => true],
+    ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
         // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).

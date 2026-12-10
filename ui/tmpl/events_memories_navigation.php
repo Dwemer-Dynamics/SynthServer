@@ -14,7 +14,8 @@ foreach (synth_nav()['roleplay'] ?? [] as $eventsMemoriesGroup) {
             'label' => $eventsMemoriesItem['label'],
             'icon' => htmlspecialchars((string) ($eventsMemoriesItem['icon'] ?? ''), ENT_QUOTES, 'UTF-8'),
             'href' => $eventsMemoriesUiRoot . $eventsMemoriesItem['href'],
-            'external' => !empty($eventsMemoriesItem['external']),
+            // A tab ported to the Slim pages (`route`) is a plain link too, never switched in place.
+            'external' => !empty($eventsMemoriesItem['external']) || !empty($eventsMemoriesItem['route']),
         ];
     }
     $eventsMemoriesGroups[] = [

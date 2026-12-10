@@ -126,7 +126,7 @@ if (!function_exists('synth_nav')) {
         }
         $tab = isset($query['tab']) && is_string($query['tab']) ? $query['tab'] : null;
         foreach ($table[$path] ?? [] as $rule) {
-            if (isset($rule['tab']) && $rule['tab'] !== $tab) {
+            if ((isset($rule['tab']) && $rule['tab'] !== $tab) || (!empty($rule['no_tab']) && $tab !== null)) {
                 continue;
             }
             $to = (string) $rule['to'];

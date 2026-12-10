@@ -415,7 +415,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
 | Home | `?section=home` (P40): playthrough hero with Browse saves and Event Log, service status row, alerts, Test LLM (button only), Recent Dialogue, Active Quests, At a Glance. Fallout stats, the audience control and the word cloud stay on the classic `ui/home.php` until R13 | partial | P40 |
 | Player | `/configuration?tab=player` (P40): background and diary switches (saved through `PATCH /api/v1/player/background`), player diary, Active Quests, Books & Terminals. Player voice, stats and inventory stay on the classic `ui/core/player_management.php` until R13 | partial | P40 |
-| Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
+| Event Log and Adventure journal | `?section=roleplay&tab=eventlog\|adventure` (P37): type and text filters, delete chosen lines or the newest 5 to 100, Undo and Recently deleted (30 days, `core_event_removal`); the Adventure journal has one chapter per game day and a calendar of Fallout dates. No preview of dependent memories (nothing is cascaded), no playthrough scope (SYNTH's event log has none), no journal export (the old `adventurelog.php?export=` stays until R13) | partial | P37 |
 | AI Responses | `ui/ai-response.php`: no ratings, review or explain | partial | P37 |
 | Memories | `events-memories.php?tab=memory`: delete only | partial | P10, P37 |
 | Diaries | `diaries.php`, `diary_book.php`: no request consent flow | partial | P10, P37 |

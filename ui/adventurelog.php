@@ -1,4 +1,10 @@
 <?php
+// The Adventure journal moved to the Slim/Twig dashboard (P37); this script answers 302 there before any other work,
+// except for its ?export= downloads, which have no new home yet.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+if (!isset($_GET['export'])) {
+    synth_legacy_redirect_send();
+}
 require_once __DIR__ . '/../lib/autoload.php';
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
 session_start();
