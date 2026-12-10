@@ -245,6 +245,14 @@ class NpcDao
             WHERE id = ?", [$portrait, $id]) > 0;
     }
 
+    /** Sets metadata.portrait_media_id of one NPC to a published media id (PipVision "Use as portrait"); false when the NPC does not exist. */
+    public function setPortraitMedia(int $id, string $mediaId): bool
+    {
+        return $this->connection()->executeStatement("UPDATE public.core_npc SET metadata = jsonb_set(
+                CASE WHEN jsonb_typeof(metadata) = 'object' THEN metadata ELSE '{}'::jsonb END, '{portrait_media_id}', to_jsonb(?::text))
+            WHERE id = ?", [$mediaId, $id]) > 0;
+    }
+
     /** Number of characters (home dashboard). */
     public function dashboardCount(): int
     {

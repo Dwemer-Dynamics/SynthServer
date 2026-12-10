@@ -80,6 +80,7 @@ $synthApiRoutes = [
     'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/looks' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     // The Diary Archive (R13d): the written diaries with their author, playthrough and text filters.
     'roleplay/diary-archive' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     // The Roleplay pages' CSV downloads (R13c): AI Responses and the Adventure journal.
@@ -169,9 +170,16 @@ if (preg_match('#^(?:roleplay/responses(?:/[^/]+(?:/explain)?)?|edit/reply-ratin
     return;
 }
 
-// PipVision gallery changes from the Roleplay page (managers/VisualContext/PipVisionGallery) answer their own methods and gates.
-if (preg_match('#^edit/pipvision/[^/]+$#D', $route) === 1) {
+// PipVision gallery changes and capture actions from the Roleplay page (managers/VisualContext/PipVisionGallery) answer
+// their own methods and gates.
+if (preg_match('#^edit/pipvision/[^/]+(?:/(?:portrait|appearance|place-look))?$#D', $route) === 1) {
     require __DIR__ . '/v1/editing/pipvision.php';
+    return;
+}
+
+// PipVision looks from the Roleplay page's Looks view (managers/VisualContext/VisionLooks) answer their own methods and gates.
+if (preg_match('#^edit/looks/[^/]+(?:/forget)?$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/vision-looks.php';
     return;
 }
 

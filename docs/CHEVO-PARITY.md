@@ -115,7 +115,7 @@ are added only where a package needs a server endpoint (for the web UI or a new 
 | `dialogue/` action-receipt, combat-bark, director, director-note, director-scene, director-scene-line, npc-greeting | request, spoken, cancel, observe | P06, P14, P18 |
 | `diary/*`, `context/history-delete`, `context/pickup-policy` | — | P10, P48, P15 |
 | `locations/place`, `locations/sync-status` | `locations/save`; `locations/catalog` (the Locations page's reads, P41) | P03 |
-| `vision/` background, equipment, policy, status | `vision/describe` | P26 |
+| `vision/` background, equipment, policy, status | `vision/describe`. Background frames, the policy and status routes and the equipment report are not ported (P26: background frames would call the vision provider without a click) | P26 |
 | `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
 | `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
 | `config/*`, `player-summary`, `npc-info`, `player-voice/menu`, `gallery/file` | Served by `ui/*.php` pages | P35, P40, P37 |
@@ -167,7 +167,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | PrivateThoughts | — | not started (P11) |
 | Diary | Diary code inside `MemoryManager/Native`; no WaitDiary. | partial (P10) |
 | QuestEngine, QuestAuthoring | `QuestManager` (access, knowledge, reactions). | partial (P22); authoring not started (P23) |
-| VisionManager | `VisualContext` and PipVision capture. | partial (P26) |
+| VisionManager | `VisualContext`: PipVision capture, looks (`VisionLooks`, `core_vision_look`), gallery actions. No background vision | partial (P26) |
 | ReplyReview | Response viewer and replay CLI. | partial (P37) |
 | DatabaseBackups, PlaythroughCopies | Automatic backup in `ServerStatus/Native`; playthrough snapshots in `SaveState`. | partial (P44) |
 | McpAdapter | `managers/McpAdapter`: loopback-only MCP endpoint over the edit API; 11 read (three server-log tools over `ServerLogTools`) and 4 write tools. No `journal_list` (no Background Life journal yet). | partial (P46) |
@@ -375,7 +375,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | NPC tasks and schedules | Social visit tasks and MoveTo only | missing | P17 |
 | Interact | — | missing | P19 |
 | NPC perception scan | — | missing | P21 |
-| Vision looks and policy | PipVision capture and gallery | partial | P26 |
+| Vision looks and policy | Place and NPC looks in `core_vision_look`: a Describe capture keeps its place's look, Describe appearance keeps an NPC's, authored text and lock win; prompts show the place's and the speaker's look with the equipment seen. No background policy | partial | P26 |
 | Narrator triggers and pairing | Private narrator and talking objects | partial | P24 |
 | GameRpc, NpcRegistration, ReferenceResolver | Built; only tests call them | partial | P02, P04 |
 | Save timelines, playthrough copies, rollback prompt | Snapshot restore and delete paused | partial | P44, P50 |
@@ -418,7 +418,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | AI Responses | `?section=roleplay&tab=responselog` (P37b): recorded replies with search and rated filter, Review (reply and prompt), 1 to 5 star ratings with a note, a summary by service, and Explain through the Summaries connector on click. No replay or side-by-side connector compare (SYNTH's `core_log` keeps no request to resend); CSV export at `/api/v1/roleplay/responses.csv` (R13c); Delete all replies with the typed words (R13d) | partial | P37 |
 | Memories | `?section=roleplay&tab=memory` (P37b): status and text filters, Edit, Forget and Restore (one or the selection), Undo and Change history, Sync now and Rebuild digest (legacy store), Delete all memory summaries (typed words, R13b). Native summaries and the native digest plan stay API-only (`edit/memory-edits`) | partial | P10, P37 |
 | Diaries | `?section=roleplay&tab=diaries` (P37c): one book per NPC, entry by entry, Fallout dates, print. Edit, Delete, Delete all and CSV export of entries (R13d); the Diary Archive tab with its filters (R13d); the diary consent on the NPC editor; no in-page diary request | partial | P10, P37 |
-| Soulgaze gallery and Looks | `?section=roleplay&tab=pipvision` (P37c): captures with kept-look (locked), use-in-prompts and text filters, description and flag edits, delete. SYNTH stores no per-NPC or per-place Looks, portraits or reimagined pictures, so those are not ported; the Image Gallery page (`?section=control&tab=gallery`, R13d) has upload, delete and the GPT, Replicate and OpenRouter Reimagine tools | partial | P26, P37 |
+| Soulgaze gallery and Looks | `?section=roleplay&tab=pipvision` (P37c): captures with kept-look (locked), use-in-prompts and text filters, description and flag edits, delete. P26 adds the Looks view (authored text, lock, forget, delete) and the capture actions Use as portrait, Describe appearance (one vision call per click) and Keep as place look; the Image Gallery page (`?section=control&tab=gallery`, R13d) has upload, delete and the GPT, Replicate and OpenRouter Reimagine tools | partial | P26, P37 |
 | NPC list and editor | `/ui/configuration?tab=npc` (P39, R13c, R13d): list, editor, overrides, import and export, bulk actions, picture, history restore, From template, AI Generate, evolution report, diary consent. No context selections | partial | P39 |
 | Narrators | Narration page (`/ui/configuration?tab=narrator`): settings and the private narrator library (retire, no pairing) | partial | P24 |
 | Oghma Infinium | `/ui/configuration?tab=worldknowledge` (P38): Source column (Stock, Custom, Removed), Edit copy of a stock article, recoverable remove and recover. CSV, export and catalog sync stay on the legacy page; dynamic (quest-driven) rules need P25's backend | partial | P38, P25 |

@@ -28,6 +28,19 @@ if (!function_exists('synthIttBuildHints')) {
                 $hints[] = 'Nearby actors reported by the game: ' . implode(', ', array_slice($names, 0, 20)) . '.';
             }
         }
+        // Equipment the game observed on people in the picture (VisualContext\VisionLooks::worn), name => "Item, Item".
+        $worn = is_array($captureMetadata['worn'] ?? null) ? $captureMetadata['worn'] : [];
+        foreach (array_slice($worn, 0, 8, true) as $name => $items) {
+            $name = trim(strval($name));
+            $items = trim(strval($items));
+            if ($name !== '' && $items !== '') {
+                $hints[] = "Equipment the game reports {$name} wearing: {$items}.";
+            }
+        }
+        $instruction = trim(strval($captureMetadata['instruction'] ?? ''));
+        if ($instruction !== '') {
+            $hints[] = $instruction;
+        }
         return implode("\n", $hints);
     }
 }

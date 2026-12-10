@@ -343,22 +343,30 @@ if (!function_exists('synthBuildVisualContextPrompt')) {
             }
         }
 
+        $maxChars = max(200, min(synthGetGeneralSettingInt('VISUAL_CONTEXT_PROMPT_MAX_CHARS', 1800), 12000));
+        // The kept looks of this place and of the speaking NPC (VisualContext\VisionLooks), already escaped.
+        $playerIdentity = \Synth\Bootstrap::config('SYNTH_PLAYER_IDENTITY');
+        $looks = \Synth\Managers\VisualContext\VisionLooks::promptSection(
+            $worldPayload,
+            trim(strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? '')),
+            is_array($playerIdentity) ? strval($playerIdentity['playthrough_id'] ?? '') : '',
+            $maxChars
+        );
         $location = trim(strval($worldPayload['location'] ?? ''));
         $worldspace = trim(strval($worldPayload['worldspace'] ?? ''));
         $cellId = strtolower(trim(strval($worldPayload['cell_formid'] ?? '')));
         if ($location === '' && $worldspace === '' && $cellId === '') {
-            return '';
+            return $looks === '' ? '' : "<visual_context>{$looks}\n</visual_context>";
         }
 
         $ttlMinutes = max(1, min(synthGetGeneralSettingInt('VISUAL_CONTEXT_SCENE_TTL_MINUTES', 10), 1440));
-        $maxChars = max(200, min(synthGetGeneralSettingInt('VISUAL_CONTEXT_PROMPT_MAX_CHARS', 1800), 12000));
 
         try {
             $rows = ($event['protocol_version'] ?? 1)===2
                 ? synthVisualContextSavedHistory($db,$event,$worldPayload,$ttlMinutes)
                 : \Synth\Core\DbManager\Dao\VisualContextDao::current($db)->forPrompt($cellId, $location, $worldspace, $ttlMinutes);
         } catch (Throwable $e) {
-            return '';
+            $rows = [];
         }
 
         $entries = [];
@@ -371,11 +379,11 @@ if (!function_exists('synthBuildVisualContextPrompt')) {
             $entries[] = ($name !== '' ? $name . ': ' : '') . $description;
         }
         if (!$entries) {
-            return '';
+            return $looks === '' ? '' : "<visual_context>{$looks}\n</visual_context>";
         }
 
         $body = synthVisualContextText(implode("\n", $entries), $maxChars);
         $body = htmlspecialchars($body, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        return "<visual_context>\n# RECENT PIPVISION CONTEXT\n{$body}\n</visual_context>";
+        return "<visual_context>\n# RECENT PIPVISION CONTEXT\n{$body}{$looks}\n</visual_context>";
     }
 }

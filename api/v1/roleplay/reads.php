@@ -11,6 +11,7 @@
  * - GET roleplay/diaries?npc=Name      one NPC's diary book, oldest first: {npc, entries: [{rowid, topic, text, location,
  *                                      date, localts}], truncated}.
  * - GET roleplay/pipvision             the PipVision gallery, locked first: {"items": [...]} (managers/VisualContext).
+ * - GET roleplay/looks                 the kept PipVision looks of places and NPCs, places first: {"items": [...]}.
  * - GET roleplay/diary-archive?author=&role=&save=&search=&page=   the Diary Archive (R13d; formerly ui/diaries.php): 20
  *                                      written diaries per page, newest first, with the author and playthrough lists.
  *
@@ -28,6 +29,7 @@ use Synth\Core\Entities\System\ContextEvent;
 use Synth\Managers\ContextManager\AdventureJournal;
 use Synth\Managers\MemoryManager\DiaryBook;
 use Synth\Managers\VisualContext\PipVisionGallery;
+use Synth\Managers\VisualContext\VisionLooks;
 
 if (!isset($route, $method)) {
     http_response_code(404);
@@ -48,6 +50,7 @@ if (!isset($route, $method)) {
         'roleplay/adventure' => ['day'],
         'roleplay/diaries' => ['npc'],
         'roleplay/pipvision' => [],
+        'roleplay/looks' => [],
         'roleplay/diary-archive' => ['author', 'role', 'save', 'search', 'page'],
     ][$route];
     foreach ($_GET as $name => $value) {
@@ -79,6 +82,7 @@ if (!isset($route, $method)) {
             'roleplay/adventure' => $day === null ? ['days' => (new AdventureJournal())->days()] : (new AdventureJournal())->chapter($day),
             'roleplay/diaries' => $npc === null ? ['authors' => (new DiaryBook())->authors()] : (new DiaryBook())->book($npc),
             'roleplay/pipvision' => ['items' => (new PipVisionGallery(dirname(__DIR__, 3)))->items()],
+            'roleplay/looks' => ['items' => (new VisionLooks())->items()],
             // A thin call-through to the archive's legacy reads (frozen path), which validate the filters.
             'roleplay/diary-archive' => (static function (): array {
                 require_once dirname(__DIR__, 3) . '/managers/MemoryManager/Native/synth_diary_browser.php';
