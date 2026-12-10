@@ -804,8 +804,6 @@ $promptModalContentById = [];
 
 $TITLE = "AI Responses";
 $BODY_CLASS = 'hub-page';
-// The Roleplay tab row (tmpl/events_memories_navigation.php, from ui/nav.php) is this page's section row.
-$SYNTH_NAV_OWN_ROW = true;
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.html");
 ?>
@@ -1186,8 +1184,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 <main class="container-fluid ai-response-page">
     <div class="tab-container">
         <?php
-        $eventsMemoriesActiveTab = 'responselog';
-        include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'events_memories_navigation.php');
         echo synth_page_head('AI Responses', 'Every AI response, with the context sent to the LLM.');
         ?>
 

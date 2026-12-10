@@ -17,17 +17,15 @@ from it:
 
 - the Slim/Twig dashboard, as the Twig global `nav`
   (`ui/templates/components/top-nav.twig` and `synth-nav.twig`);
-- the legacy `ui/*.php` pages, through `ui/tmpl/nav_bridge.php`, which
-  `ui/tmpl/navbar.php` calls. The Configuration hub, Control Panel and Roleplay
-  rows are drawn from the same lists, with their `data-tab` and `data-category`
-  hooks.
+- the classic `ui/*.php` pages still in use, through `ui/tmpl/nav_bridge.php`,
+  which `ui/tmpl/navbar.php` calls.
 
 Each tab's `href` is its current URL below `/ui`. `page` names the script the
 tab shows, so a page opened on its own still marks its menu and tab; `default`
-is the tab a hub opens without `?tab=`; a menu's `also` lists pages without a
-tab of their own; `route` marks a tab ported to the Slim/Twig dashboard (its
-`href` is the Slim URL, and the Control Panel hub opens it as a page instead of
-an iframe). No filename list lives anywhere else. Add a tab here once.
+is the tab a section opens without `?tab=`; a menu's `also` lists pages without
+a tab of their own; `route` marks a tab ported to the Slim/Twig dashboard (its
+`href` is the Slim URL). A tab without `route` links its classic page directly.
+No filename list lives anywhere else. Add a tab here once.
 
 ## Slim/Twig pages (R11 foundation)
 
@@ -39,14 +37,16 @@ The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
   (`$sectionPages`), `/tts-studio` (`$studioPage`) and `/entity/{entity}` (a
   read-only record browser for any generic edit API entity). An entry names its
   template, the menu and tab it marks, `no_store` and an optional named
-  `loader` (`$dataLoaders`). A tab with no page yet answers 302 to its legacy
-  page, and an unknown tab to the section's legacy home. Until the cutover
-  (R13) the bare `/ui/` stays legacy; `ui/index.php` hands a request with
-  `?section=` to the Slim app.
+  `loader` (`$dataLoaders`). A tab with no page answers 302 to its classic
+  page, and an unknown tab to the section's default page. The bare `/ui/` is
+  Home (R13). `/database-manager` sends Control Panel > Database Manager to the
+  DwemerDistro dashboard.
 - **Legacy redirects** (`ui/public/legacy-redirects.php`): one table of old
-  URLs that now open a Slim page. The Slim side reads it as `$legacyRedirect`;
-  an old `ui/*.php` script calls `synth_legacy_redirect_send()` before any
-  bootstrap work. Each port adds its rows.
+  URLs that now open a Slim page or a classic page. The Slim side reads it as
+  `$legacyRedirect`; a classic `ui/*.php` script still in use calls
+  `synth_legacy_redirect_send()` before any bootstrap work. The scripts R13
+  retired are sent to the Slim app by `.htaccess`, which answers them from the
+  same table (404 when no rule matches). Each port adds its rows.
 - **Templates**: a page extends `layouts/page.twig` and sets `page.key`, which
   becomes `data-page` on the root next to `data-ui-base`, `data-api-base`
   (`/api/v1/edit`) and `data-api-root` (`/api/v1`).
@@ -70,24 +70,25 @@ Control Panel views on the same pattern: Request Logs, Response Queue, Cost
 Breakdown, Audio & Image Cache, Relationship Logs and World Knowledge Audit
 (`?section=control&tab=requests|responses|audit|cache|rellogs|worldknowledgeaudit`,
 styles in `ui/assets/control.css`, data from `/api/v1/control/*` and the edit
-API). Only their `control_panel.php?tab=` URLs redirect; the legacy scripts
-still answer, because they hold clean-up actions not ported yet.
+API). R13 retired the read-only classic scripts; `ui/request_logs.php` (Clear
+log) and `ui/relationship_logs.php` (clean-up of old evaluation requests) stay,
+linked from their page headers.
 
 P34 added Server Logs (`?section=control&tab=srvlogs`, `control-server-logs.twig`, `assets/server-logs.js`, data
 from `/api/v1/control/server-logs`), with the Diagnose assistant beside the timeline. It is the Control Panel's
-default tab; `control_panel.php?tab=srvlogs` answers 302 there and `ui/server_logs.php` stays until R13.
+default tab; `control_panel.php?tab=srvlogs` answers 302 there, as does the retired `ui/server_logs.php`.
 
 Settings > AI & Voice followed (P36): `/ui/configuration?tab=llm|ttscfg|sttcfg|pipvision` is one connector
 workbench (`connectors.twig`, `assets/connectors.js`) and `/ui/configuration?tab=keys` the API Keys page
 (`keys.twig`, `assets/keys.js`). Their Configuration hub tabs (`core/config_hub.php?tab=…`) answer 302 there; the
-old connector and key pages themselves stay reachable until the cutover (R13).
+classic connector and key pages stay for their provider and key tests, linked as Test connectors and Test keys.
 
 Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `assets/home.js`), the section page with
 no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
-footer) until R13. It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
+footer). It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
 default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
 `assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there, and
-`ui/core/player_management.php` keeps voice, stats and inventory until R13. Data: `GET /api/v1/home/summary`,
+`ui/core/player_management.php` keeps voice, stats and inventory. Data: `GET /api/v1/home/summary`,
 `GET /api/v1/player/summary`, `PATCH /api/v1/player/background` and the read-only edit API.
 
 The library pages followed (P38): `/ui/configuration?tab=npcbio|items|worldknowledge` (NPC Biographies, Descriptions,
@@ -96,7 +97,7 @@ loaded by that layout only): one list of stock and your rows with a Source colum
 a pager and an edit dialog. Biographies and Descriptions read and write the edit API entities directly (stock rows are
 the read-only `npc-biography-template` and `item-description`); World Knowledge reads `worldknowledge-article` and writes
 through `/api/v1/edit/worldknowledge-library`. Their Configuration hub tabs answer 302 there; CSV upload, export,
-delete-all and the catalog sync stay on the legacy pages until the cutover.
+delete-all and the catalog sync stay on the classic pages, linked from each page.
 
 World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`locations.twig`, `assets/locations.js`,
 `assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
@@ -118,7 +119,7 @@ until the Background Life work), History (the newest save snapshots, read only) 
 `GET /api/v1/edit/npc/{id}/settings` (`api/v1/editing/npc-settings.php`, read only, the edit API's read guard) says what
 Inherit means for each override and which playthrough the NPC's relationships belong to. The hub tab answers 302 there;
 `ui/core/npc_master.php` stays reachable, linked from the page, for bulk actions, import and export, pictures, history
-restore, AI generation and the diary and memory switches until R13. Context Selections are not ported: SYNTH has no
+restore, AI generation and the diary and memory switches. Context Selections are not ported: SYNTH has no
 per-NPC prompt section store yet.
 
 Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/settings.css`:
@@ -151,8 +152,8 @@ every `xtts_clone.php?tab=` URL answers 302 to its Studio tab (the classic page 
 spelling through the Audition route; `xtts_clone.php?tab=pronunciations` answers 302 there.
 
 Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
-`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import
-and export.
+`ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable, linked from their pages, for presets, connector
+tests, import and export.
 
 The Roleplay pages followed (P37), styled by `assets/roleplay.css` (and `assets/control.css` for the list pages), with
 the Event Log's two views (`components/roleplay-views.twig`) under the header:
@@ -178,10 +179,35 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   (`/api/v1/roleplay/pipvision`), filtered to the kept looks (locked), used or unused ones; a capture's flags and legacy
   description change, or it is deleted, through `/api/v1/edit/pipvision/{id}`.
 
-`events-memories.php` with no tab or `?tab=eventlog|adventure|responselog|memory|diaries|pipvision`, `adventurelog.php`,
-`ai-response.php` (both except their `?export=` downloads), `diary_book.php` and `pipvision_gallery.php`
-answer 302 there; a legacy redirect rule with `no_tab` matches only a request without `?tab=`. The other Roleplay tabs
-stay on `events-memories.php` until their port.
+`events-memories.php` (any tab), `adventurelog.php`, `ai-response.php` (both except their `?export=` downloads, linked
+as Export from the Adventure and AI Responses headers), `diary_book.php` and `pipvision_gallery.php` answer 302 there.
+Active Quests (`events-memories.php?tab=quests`) open the Player page's quest card.
+
+## Classic pages after the cutover (R13)
+
+R13 retired the iframe hubs (`ui/core/config_hub.php`, `ui/control_panel.php`, `ui/events-memories.php`), their
+`?embed=1` mode and every classic page a port fully replaced. Their URLs answer 302 from
+`ui/public/legacy-redirects.php`. These classic pages stay, because a feature on them is not ported yet. Each draws
+the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from its Slim page or its menu:
+
+| Classic page | Kept for | Linked from |
+| --- | --- | --- |
+| `home.php` | Fallout stats, audience control, word cloud | Home footer |
+| `global_settings.php` | presets, Test Global Connectors, filter pickers | Settings header |
+| `core/core_profiles.php` | import and export, rules, metadata JSON | Profiles header |
+| `prompts_manager.php` | CSV import and export | Prompts header |
+| `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
+| `core/player_management.php` | player voice, stats, inventory | Player header |
+| `core/llm_connectors.php`, `core/tts_connectors.php`, `stt_connectors.php`, `itt_connectors.php` | provider tests, model lists | Test connectors (connector header) |
+| `core/api_badge.php` | key tests | API Keys header |
+| `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
+| `core/narrator_management.php`, `function_editor.php`, `server_plugins.php`, `extensions.php` | no Slim page yet | their menu tabs |
+| `relationships.php`, `playthrough_manager.php` (+ `playthrough_stats.php`) | no Slim page yet | Control Panel tabs |
+| `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
+| `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
+| `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
+| `image_gallery.php` | image tools | Audio & Image Cache |
+| `quickstart.php`, `local_llm_quickstart.php`, `synth_setup.php` | first-run setup | Home, Settings menu |
 
 ## Page shell: `ui/assets/page-shell.css`
 
@@ -194,14 +220,13 @@ legacy pages).
   plus 10px top spacing below the bar. A page root adds no horizontal padding,
   side margin, centring or `max-width`, and no top padding. Inner pieces may
   still limit their own width.
-- **Hub iframes.** A page inside a hub iframe (`?embed=1`, `body.synth-embedded`)
-  draws no menu, and keeps only a 10px edge: the hub page is its frame.
+- **No menu.** A popup tool (`$HIDE_NAVBAR`) or a partial load (`body.synth-embedded`)
+  draws no menu and keeps only a 10px edge. The iframe hubs and `?embed=1` are gone (R13).
 - **One header bar.** Every page opens with one header: `components/ui.twig`
   `page_head(title, note, opts)` on Twig pages, `synth_page_head($title, $note,
   $actions)` on legacy pages. Both write `.page-header.chim-page-head.synth-page-head`
   with the title (`.chim-page-head-title.synth-page-head-title`), a one-line
-  purpose and optional actions at the right end. The hub pages (Configuration,
-  Control Panel) are frames: the page in the open tab's iframe brings the header.
+  purpose and optional actions at the right end.
 - The active menu and tab are marked by colour and an inset underline only, so
   marking one never moves the layout.
 
