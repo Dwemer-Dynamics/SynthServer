@@ -47,7 +47,7 @@ SynthUi.page('settings', ctx => {
         ],
         'context-knowledge': [
             ['Context', 'What NPCs are told about their surroundings on every turn.', ['GROUND_ITEMS_DESCRIPTIONS_ONLY',
-                'INVENTORY_ITEMS_DESCRIPTIONS_ONLY', 'HIDE_AMBIENT_COMBAT', 'POWER_AWARENESS_ENABLED', 'CONDITION_CONTEXT_ENABLED', 'PROMPT_TIMESTAMP']],
+                'INVENTORY_ITEMS_DESCRIPTIONS_ONLY', 'HIDE_AMBIENT_COMBAT', 'POWER_AWARENESS_ENABLED', 'CONDITION_CONTEXT_ENABLED', 'NPC_PERCEPTION_ENABLED', 'PROMPT_TIMESTAMP']],
             ['Context Selections', 'The sections of the system prompt. Unticked sections are left out for every NPC.', [CONTEXT]],
         ],
         'world': [
