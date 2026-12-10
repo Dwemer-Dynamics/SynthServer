@@ -33,7 +33,7 @@ $isEmbed = isset($_GET['embed']) && strval($_GET['embed']) === '1';
 \Synth\Bootstrap::set('db', \Synth\Bootstrap::db() ?? new sql());
 $ttsConnector = new TTSConnector();
 
-require_once($enginePath . "prompt.includes.php");
+\Synth\Managers\PromptManager\TurnPrompts::loadOnce();
 
 function h($value): string
 {

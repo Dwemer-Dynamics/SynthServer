@@ -19,7 +19,7 @@
         'load_narrator' => true,
     ]);
     if (!\Synth\Bootstrap::has('db')) { \Synth\Bootstrap::set('db', new sql()); }
-    require_once($enginePath . "prompts/command_prompt.php");
+    \Synth\Managers\PromptManager\TurnPrompts::commandPromptsOnce();
     require_once($enginePath . "lib/chat_helper_functions.php");
     require_once($enginePath . "lib/data_functions.php");
     require_once($enginePath . "managers/ContextManager/Native/rolemaster_bored.php");
