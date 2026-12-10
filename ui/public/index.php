@@ -179,6 +179,7 @@ $configurationPages = [
     // R13b: the last classic Settings and World pages.
     'serverplugins' => ['template' => 'server-plugins.twig', 'menu' => 'settings', 'tab' => 'serverplugins', 'no_store' => true],
     'extensions' => ['template' => 'extensions.twig', 'menu' => 'settings', 'tab' => 'extensions', 'no_store' => true],
+    'narrator' => ['template' => 'narrator.twig', 'menu' => 'world', 'tab' => 'narrator', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).

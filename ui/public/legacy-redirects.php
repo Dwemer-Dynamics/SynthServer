@@ -68,7 +68,7 @@ return [
         ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
         ['tab' => 'xtts', 'to' => '/tts-studio'],
-        ['tab' => 'narrator', 'to' => '/core/narrator_management.php'],
+        ['tab' => 'narrator', 'to' => '/configuration?tab=narrator'],
         ['tab' => 'actions', 'to' => '/function_editor.php'],
         ['tab' => 'serverplugins', 'to' => '/configuration?tab=serverplugins'],
         ['tab' => 'extensions', 'to' => '/configuration?tab=extensions'],
