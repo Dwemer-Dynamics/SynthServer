@@ -35,3 +35,14 @@ their arguments as before; later R07 packages type them.
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
 | Outcome bookkeeping and the response emit after the model call | `DialogueManager\TurnResponse` |
+
+### Still in the pipeline
+
+These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
+(`processor/misc.php`, `narrator_init.php`, `comm.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
+`postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
+or sit between such includes: the request setup, the fast commands and MAIN lock, the event-only and diary handling,
+rechat pre-management, the narrator welcome and quest comment, the prompt includes and cue injections, the request
+override, the people scope and event log row, the gift, wait, combat identification and reading shortcuts, the rechat
+action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
+call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.
