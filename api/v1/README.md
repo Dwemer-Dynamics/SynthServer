@@ -54,6 +54,22 @@ A known route with another method answers 405 with `Allow`; an unknown route ans
 route's type answers 422 `route_type_mismatch`. Errors use the legacy `synth.error.response.v1` envelope with
 generic text.
 
+## Game endpoints (`api/v1/GameEndpoints/`)
+
+The game plugin calls fixed root URLs, so those stay as permanent shims of a few lines (R06). Each shim loads the
+autoloader and calls one `Synth\Api\V1\GameEndpoints` class, which holds the endpoint's request checks, status codes,
+headers and bodies exactly as the root script had them; the domain work sits in a manager.
+
+| Root URL | Class | Manager |
+| --- | --- | --- |
+| `diary_status.php` | `DiaryStatus` | MemoryManager (`synth_diary_request_status()`) |
+| `tts_status.php` (and the cache-key form of `messages/<id>`) | `TtsStatus` | `TtsStudio\TtsStatusRead` |
+| `media.php/media/<sha256>` | `Media` | `MessageHandler\MediaObjects` |
+| `processor/npc_tts_play.php` | `NpcTtsPlay` | MessageHandler and TtsStudio (`synth_protocol_bind_trigger_context()`, `synth_tts_generate_for_response()`) |
+| `vsx.php` | `VoiceSample` | `TtsStudio\VoiceSampleImport` |
+
+Classes ported from a root script without `declare(strict_types=1)` keep coercive typing, so every call behaves as it did.
+
 Serving: the `.htaccess` rewrite sends `/api/v1/*` that is not a real script (for example
 `api/v1/voice/*.php`) to `api/index.php`; `router.php` does the same for the development server; without
 rewriting, `/api/index.php/v1/<route>` works.
