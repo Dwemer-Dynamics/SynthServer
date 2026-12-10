@@ -4,6 +4,7 @@
 // and player2health workers (workers/Legacy/LegacyTaskWorker.php), and "middleterm-legacy", the
 // legacy-store half of the middleterm task that the native middleterm worker still launches.
 // The task body is the one service/manager.php runs; only the fork is replaced by the process boundary.
+require_once __DIR__ . '/../lib/autoload.php';
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 const SYNTH_TASK_DISPATCH_TASKS = ['dynamicprofile', 'middleterm', 'middleterm-legacy', 'player2health'];
 if ($argc !== 2 || !in_array($argv[1], SYNTH_TASK_DISPATCH_TASKS, true)) {

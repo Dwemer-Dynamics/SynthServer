@@ -116,12 +116,23 @@ final class LocationStore
     }
 
     /**
+     * The sync verdict against the plugins of the latest init manifest (core_plugins), for a reader that has no init of its own,
+     * such as the Locations page.
+     *
+     * @return array{needs_sync: bool, reason: ?string}
+     */
+    public function syncStatusNow(): array
+    {
+        return $this->syncStatus(array_keys($this->loadedPlugins()));
+    }
+
+    /**
      * After a first-entry upsert: when the catalog still needs a sync, wake the connected game once (throttled across sessions)
      * so it exports without polling. Best effort; true when a hint was sent.
      */
     public function requestSyncIfNeeded(): bool
     {
-        $status = $this->syncStatus(array_keys($this->loadedPlugins()));
+        $status = $this->syncStatusNow();
         if (!$status['needs_sync'] || !LocationCatalogStateDao::current($this->db)->claimSyncRequest(self::SYNC_HINT_SECONDS)) return false;
 
         return NotifyPublisher::publish(self::HINT_TOPIC);

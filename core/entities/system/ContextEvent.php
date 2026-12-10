@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\ContextEventDao;
 use Synth\Core\Entities\Base\AbstractContextEvent;
 
 /** One row of core_context_event. */
@@ -17,5 +18,63 @@ final class ContextEvent extends AbstractContextEvent
     public static function fromMapped(AbstractContextEvent $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /** The newest game timestamp the event log holds (the game clock as the server last saw it), or null. */
+    public static function latestGamets(): ?int
+    {
+        return ContextEventDao::current()->maxGamets();
+    }
+
+    /**
+     * Home's playthrough figures: the event count, the newest event's local time, the newest dialogue lines and the
+     * latest reported world state (location, worldspace, interior, weather, game_time). Read-only.
+     *
+     * @return array{events: int, latest_localts: ?int, dialogue: list<array<string, mixed>>, world: array<string, mixed>}
+     */
+    public static function homeSummary(int $dialogueLimit): array
+    {
+        $dao = ContextEventDao::current();
+        $latest = $dao->dashboardRecent(null, 1)[0] ?? null;
+        $dialogue = array_map(static fn (array $row): array => [
+            'type' => (string) $row['type'],
+            'text' => (string) ($row['data'] ?? ''),
+            'people' => (string) ($row['people'] ?? ''),
+            'location' => (string) ($row['location'] ?? ''),
+            'localts' => $row['localts'] === null ? null : (int) $row['localts'],
+        ], $dao->dashboardRecent(['chat', 'inputtext', 'backgroundchat'], $dialogueLimit));
+        $party = $dao->dashboardLatestWorldContext()[0]['party'] ?? null;
+        $party = is_string($party) ? json_decode($party, true) : null;
+        $world = [];
+        if (is_array($party)) {
+            foreach (['location', 'worldspace', 'weather'] as $name) {
+                if (is_string($party[$name] ?? null) && trim($party[$name]) !== '') {
+                    $world[$name] = trim($party[$name]);
+                }
+            }
+            if (array_key_exists('is_interior', $party)) {
+                $world['interior'] = !empty($party['is_interior']);
+            }
+            if (is_array($party['game_time'] ?? null)) {
+                $world['game_time'] = array_filter(array_intersect_key($party['game_time'], array_flip(['year', 'month', 'day', 'hour'])), 'is_numeric');
+            }
+        }
+
+        return [
+            'events' => $dao->dashboardCount(),
+            'latest_localts' => isset($latest['localts']) ? (int) $latest['localts'] : null,
+            'dialogue' => $dialogue,
+            'world' => $world,
+        ];
+    }
+
+    /** The newest book, magazine, holotape and terminal reads (reading_event rows), newest first. @return list<array<string, mixed>> */
+    public static function readingEvents(int $limit): array
+    {
+        return array_map(static fn (array $row): array => [
+            'text' => (string) ($row['data'] ?? ''),
+            'location' => (string) ($row['location'] ?? ''),
+            'localts' => $row['localts'] === null ? null : (int) $row['localts'],
+        ], ContextEventDao::current()->dashboardRecent(['reading_event'], $limit));
     }
 }

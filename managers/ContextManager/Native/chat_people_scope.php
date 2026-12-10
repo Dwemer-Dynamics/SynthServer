@@ -408,7 +408,7 @@ function synthResolveEffectiveRechatMode($configuredMode, array $members)
     }
 
     $sessionKey = synthBuildRechatModeSessionKey($members);
-    $modeFile = sys_get_temp_dir() . "/synth_rechat_mode_" . $sessionKey . ".json";
+    $modeFile = \Synth\Lib\RuntimeTemp::path("synth_rechat_mode_" . $sessionKey . ".json");
 
     if (file_exists($modeFile)) {
         $data = json_decode(file_get_contents($modeFile), true);

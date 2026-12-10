@@ -114,7 +114,7 @@ are added only where a package needs a server endpoint (for the web UI or a new 
 | `quests/*` (5: active, ai-stop, progress, vanilla-decide, watch) | — | P22 |
 | `dialogue/` action-receipt, combat-bark, director, director-note, director-scene, director-scene-line, npc-greeting | request, spoken, cancel, observe | P06, P14, P18 |
 | `diary/*`, `context/history-delete`, `context/pickup-policy` | — | P10, P48, P15 |
-| `locations/place`, `locations/sync-status` | `locations/save` | P03 |
+| `locations/place`, `locations/sync-status` | `locations/save`; `locations/catalog` (the Locations page's reads, P41) | P03 |
 | `vision/` background, equipment, policy, status | `vision/describe` | P26 |
 | `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
 | `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
@@ -191,7 +191,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `service/start.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
 | Memory workers (chevo: IndividualMemory, MemoryContext, MemoryEmbedding, MemorySources, MiddleTerm), Relationships, ExtensionEvents | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's memory workers. | partial (P10) |
 | WaitDiary worker | — | not started (P10) |
-| BiographyAutofill, DynamicBiography workers | `workers/Profiles` (dynamic profile updates); no automatic first biography. | partial (P13) |
+| BiographyAutofill, DynamicBiography workers | `workers/BiographyAutofill` writes a first biography (`CharacterManager/BiographyGenerator`, off by default); `workers/Profiles` keeps the dynamic profile updates the game asks for with `profile_refresh`. No "Update now" or "Revert" yet. | partial (P13) |
 | BglEnroll, BglLetters, BglLife, BglTrack workers | — | not started (P28–P30) |
 | TTS, profile and Player2 workers | `workers/{Speech,Profiles,Player2}`. | SYNTH-specific |
 | `bin/notify-server.php` | Wake-up hints and the GameRpc channel, on by default (D1, P02); `--check` is its health check. | parity |
@@ -365,7 +365,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
 | Diaries (requested, player, wait, book) | Requested, player, narrator and book; no WaitDiary | partial | P10 |
-| Biographies and dynamic profile | 204 Fallout templates and profile workers; no automatic first biography | partial | P13 |
+| Biographies and dynamic profile | 204 Fallout templates, profile workers, automatic first biography, per-profile backup dialogue connectors on native `/talk`; NPC defaults are the default NPC profile. No dynamic profile "Update now" or "Revert": SYNTH revisions are save-bound and made only for a game `profile_refresh` | partial | P13 |
 | Relationships | No authored storage editor, build preview or evaluation hook | partial | P12 |
 | Oghma, Dynamic Oghma, rumors | `WorldKnowledgeManager` and quest-aware knowledge; no NPC articles or gameplay layer | partial | P25 |
 | LocationManager | `LocationCatalog` classes; no stored catalog, prompt use or editor | partial | P03, P41 |
@@ -409,12 +409,12 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | chevo page | Synthserver page | Status | Package |
 | --- | --- | --- | --- |
 | Profiles, Prompts Manager | `ui/core/core_profiles.php`, `ui/prompts_manager.php` | parity (port) | P35 |
-| NPC Biographies, Descriptions | `ui/npc_upload.php`, `ui/description_upload.php` | parity (port) | P38 |
+| NPC Biographies, Descriptions | `/ui/configuration?tab=npcbio\|items` (P38): stock and your rows in one list with a Source column, Edit copy of a stock row, Undo after a delete. CSV upload, export and delete-all stay on the legacy pages until R13 | ported | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
-| Home | `ui/home.php`: no health row, Test LLM, Browse saves or alerts | partial | P40 |
-| Player | `ui/core/player_management.php`: no active quests or books | partial | P40 |
+| Home | `?section=home` (P40): playthrough hero with Browse saves and Event Log, service status row, alerts, Test LLM (button only), Recent Dialogue, Active Quests, At a Glance. Fallout stats, the audience control and the word cloud stay on the classic `ui/home.php` until R13 | partial | P40 |
+| Player | `/configuration?tab=player` (P40): background and diary switches (saved through `PATCH /api/v1/player/background`), player diary, Active Quests, Books & Terminals. Player voice, stats and inventory stay on the classic `ui/core/player_management.php` until R13 | partial | P40 |
 | Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
 | AI Responses | `ui/ai-response.php`: no ratings, review or explain | partial | P37 |
 | Memories | `events-memories.php?tab=memory`: delete only | partial | P10, P37 |
@@ -422,8 +422,8 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Soulgaze gallery and Looks | `image_gallery.php`, `pipvision_gallery.php`: no Looks, portrait or describe | partial | P26, P37 |
 | NPC list and editor | `ui/core/npc_master.php`: no context selections, dynamic profile or thought overrides | partial | P39 |
 | Narrators | `ui/core/narrator_management.php`: no roster, retire or pairing | partial | P24 |
-| Oghma Infinium | WorldKnowledge pages: no source column, recovery or dynamic rules | partial | P38, P25 |
-| Action Catalog | `ui/function_editor.php`: a different model | partial | P42 (D3) |
+| Oghma Infinium | `/ui/configuration?tab=worldknowledge` (P38): Source column (Stock, Custom, Removed), Edit copy of a stock article, recoverable remove and recover. CSV, export and catalog sync stay on the legacy page; dynamic (quest-driven) rules need P25's backend | partial | P38, P25 |
+| Action Catalog | `/ui/configuration?tab=actioncatalog`: the registry's actions with Action Editor overrides, custom actions, an NPC check (state per scope, game-time cooldowns, newest receipts). Read-only: no policy or cooldown editing (owner decision: the Action Editor changes text and activation only), no per-turn offer capture | partial | P42 (D3) |
 | Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
@@ -433,7 +433,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Database | Distro Dashboard iframe | partial | P44 |
 | AI Quest Manager | — | missing | P23 |
 | Background Life | — | missing | P32 |
-| Locations | Home modal only | missing | P41 |
+| Locations | `/ui/configuration?tab=locations` (P41): search, map, region, type and per-playthrough discovered/cleared filters, sync state and a record dialog (markers, parent, places inside); read-only, because SYNTH stores no overrides or custom locations | partial | P41 |
 | Dynamic Oghma view | — | missing | P25 |
 | Animations | — | skipped (Skyrim only) | — |
 

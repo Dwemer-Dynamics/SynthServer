@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
+
 $enginePath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
 \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 

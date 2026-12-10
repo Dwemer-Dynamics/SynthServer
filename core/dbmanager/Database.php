@@ -82,6 +82,7 @@ use Synth\Core\DbManager\Dao\NarratorStateDao;
 use Synth\Core\DbManager\Dao\NarratorTranscriptCursorDao;
 use Synth\Core\DbManager\Dao\NarratorTranscriptEntryDao;
 use Synth\Core\DbManager\Dao\NpcActorDao;
+use Synth\Core\DbManager\Dao\NpcBiographyGenerationDao;
 use Synth\Core\DbManager\Dao\NpcBiographyTemplateActorDao;
 use Synth\Core\DbManager\Dao\NpcBiographyTemplateCustomDao;
 use Synth\Core\DbManager\Dao\NpcBiographyTemplateDao;
@@ -162,6 +163,7 @@ final class Database
         NpcBiographyTemplateDao::class,
         NpcBiographyTemplateActorDao::class,
         NpcBiographyTemplateCustomDao::class,
+        NpcBiographyGenerationDao::class,
         NpcProfileRuleDao::class,
         MessageQueueDao::class,
         HistoryEventDao::class,

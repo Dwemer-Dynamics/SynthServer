@@ -4,6 +4,7 @@ namespace Synth\Managers\CharacterManager;
 
 use Synth\Core\CharacterKey;
 use Synth\Core\CharacterRepository;
+use Synth\Core\Entities\System\Profile;
 use Synth\Core\PlacedCharacter;
 use Synth\Core\TurnRejected;
 use Synth\Core\TurnRequest;
@@ -13,7 +14,7 @@ require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/CharacterRepository.php';
 
 // Resolves the addressed target to a registered placed NPC: stable placed key, current runtime binding,
-// the profile that owns its model and voice, and its save-visible dynamic profile.
+// the profile that owns its model, backup models and voice, and its save-visible dynamic profile.
 final class CharacterManager
 {
     public function __construct(private CharacterRepository $characters) {}
@@ -47,6 +48,12 @@ final class CharacterManager
         // turn's copy; prompt head, biography, voice and connector stay base. A failed read is a backend failure.
         $saved = $this->characters->savedProfile($request->event, intval($row['identity_id']));
         if ($saved !== null) $npc = array_replace($npc, \synth_profile_fields($saved['fields']));
-        return new PlacedCharacter($key, $target, intval($row['identity_id']), $npc, $profile, $row);
+        // The profile's opted-in backup connectors; one removed since it was chosen is simply skipped.
+        $fallbacks = [];
+        foreach (Profile::dialogueFallbackConnectorIds($profile) as $connectorId) {
+            $connector = $this->characters->connector($connectorId);
+            if ($connector !== null) $fallbacks[] = $connector;
+        }
+        return new PlacedCharacter($key, $target, intval($row['identity_id']), $npc, $profile, $row, $fallbacks);
     }
 }
