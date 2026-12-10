@@ -1,0 +1,28 @@
+# DialogueManager
+
+## Native conversation turn
+
+`DialogueManager::converse()` runs one explicit conversation turn (`input_text` with `payload.intent = conversation`):
+admission, context, prompt, provider stream, utterance records, speech and completion. Once admitted there is no
+legacy fallback; failures are terminal. It is reached through `api/v2` (`Bootstrap`), never from the legacy pipeline.
+
+## Legacy dialogue turn (R07a)
+
+Every other v2 turn (`input_text` without conversation intent, `input_audio`, `trigger`, `profile_refresh`,
+`action_result`) is admitted by `ListenerManager\TurnAdmission` and still runs its dialogue in
+`main_synth_pipeline.php`. R07a moves that dialogue into managers one section at a time, without changing what the game
+receives.
+
+`TurnContext` is the turn's explicit state, built once after admission and passed to each moved section instead of the
+pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection and
+the inventory prompt text. `$gameRequest` and the inventory prompt text are references to the pipeline's own
+variables, so the legacy code that still runs at global scope and the moved classes always see the same values.
+
+The moved sections keep their legacy calls (settings through `Bootstrap::config()`, the legacy `sql` helper, the
+global helper functions) and the legacy log lines. They carry no `declare(strict_types=1)` so the moved calls coerce
+their arguments as before; later R07 packages type them.
+
+| Section | Class |
+| --- | --- |
+| Input preparation and the `**` player rewrite | `ListenerManager\TurnInput` |
+| Profile binding before the profile loads | `CharacterManager\TurnProfileBinding` |
