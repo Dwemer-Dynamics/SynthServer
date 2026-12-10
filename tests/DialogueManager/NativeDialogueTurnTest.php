@@ -7,6 +7,7 @@ require_once dirname(__DIR__, 2) . '/managers/ListenerManager/Native/request.php
 require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php';
 require_once dirname(__DIR__, 2) . '/api/v2/dispatch.php';
 require_once dirname(__DIR__, 2) . '/managers/Conversation/Rechat/synth_rechat_routes.php';
+require_once dirname(__DIR__, 2) . '/core/dbmanager/repositories/CharacterRepository.php';
 
 use Synth\Core\CharacterKey;
 use Synth\Core\CharacterRepository;

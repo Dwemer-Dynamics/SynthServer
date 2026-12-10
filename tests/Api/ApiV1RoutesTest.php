@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Synth\Tests\Api\V1;
+namespace Synth\Tests\Api;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +27,9 @@ final class ApiV1RoutesTest extends TestCase
         // The legacy entry points treat PHPUNIT_TEST as an in-process test run; the server must not inherit it.
         $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
         unset($env['PHPUNIT_TEST']);
+        // Like the other php -S tests: legacy main.php must not start the real background service, which outlives the test.
+        $env['SYNTH_BACKGROUND_START_SCRIPT'] = '/nonexistent-disposable-background-script';
+        $env['SYNTH_BACKGROUND_PORT'] = '61999';
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
         $this->server = proc_open(
             [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root, dirname(__DIR__).'/Fixtures/legacy_reference_router.php'],

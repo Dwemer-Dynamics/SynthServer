@@ -7,6 +7,7 @@ require_once dirname(__DIR__, 2) . '/managers/MessageHandler/Native/response.php
 require_once dirname(__DIR__, 2) . '/managers/Conversation/ConversationManager.php';
 require_once dirname(__DIR__, 2) . '/api/v2/dispatch.php';
 require_once dirname(__DIR__).'/Fixtures/DaoTestDoubles.php';
+require_once dirname(__DIR__, 2) . '/core/dbmanager/repositories/UtteranceRepository.php';
 
 use Synth\Core\UtteranceRepository;
 use Synth\Managers\ReceiptManager\ReceiptManager;

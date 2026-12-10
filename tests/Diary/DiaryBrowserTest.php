@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 require_once dirname(__DIR__).'/Fixtures/DatabaseTestCase.php';
 require_once dirname(__DIR__,2).'/managers/MemoryManager/Native/synth_diary_browser.php';
+require_once dirname(__DIR__,2).'/ui/tmpl/nav_bridge.php';
 
 final class DiaryBrowserTest extends DatabaseTestCase
 {
