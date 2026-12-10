@@ -7,6 +7,8 @@
  * Explain is the only provider call, and runs only when the player presses it: one completion through the Summaries
  * connector (the one Diagnose uses, ServerLogAssistant::connector()), with the recorded prompt and reply as untrusted
  * data. Nothing is delivered to the game and nothing is stored but the request log entry the connector writes.
+ *
+ * Delete all replies (R13d) empties the log and every rating with it, after the typed words DELETE_ALL_PHRASE.
  */
 declare(strict_types=1);
 
@@ -22,6 +24,7 @@ final class ReplyReview
     public const MAX_NOTE_CHARS = 2000;
     public const MAX_QUESTION_CHARS = 1000;
     public const PREVIEW_CHARS = 600;
+    public const DELETE_ALL_PHRASE = 'DELETE ALL REPLIES';
     // The prompt is cut from the front to this many characters: its end (the latest dialogue) shapes the reply most.
     private const PROMPT_CHARS = 24000;
     private const REPLY_CHARS = 6000;
@@ -76,6 +79,21 @@ final class ReplyReview
                 $before = (int) $row['rowid'];
             }
         } while (count($rows) === 200);
+    }
+
+    /**
+     * Deletes every recorded reply and its rating. Not undoable.
+     *
+     * @return array{deleted: int}
+     * @throws InvalidArgumentException When the typed words do not match.
+     */
+    public function deleteAll(mixed $confirm): array
+    {
+        if ($confirm !== self::DELETE_ALL_PHRASE) {
+            throw new InvalidArgumentException('Type ' . self::DELETE_ALL_PHRASE . ' to delete every reply.');
+        }
+
+        return ['deleted' => ReplyRating::deleteAllReplies()];
     }
 
     /** Removes a reply's rating; false when it had none. */

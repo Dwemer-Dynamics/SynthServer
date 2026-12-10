@@ -204,7 +204,8 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 - `?section=roleplay&tab=responselog` (`roleplay-responses.twig`, `assets/roleplay-responses.js`): recorded replies
   (`core_log`) from `/api/v1/roleplay/responses`. Review shows one reply with its prompt; a 1 to 5 star rating and a note
   are saved through `/api/v1/edit/reply-ratings/{rowid}` (`core_reply_rating`); Explain asks the Summaries connector about
-  the reply, only when pressed. Ratings shows the counts per score and the average per service.
+  the reply, only when pressed. Ratings shows the counts per score and the average per service. Delete all (R13d) takes the
+  typed words DELETE ALL REPLIES, checked again by the server with the session token, and removes every reply and rating.
 - `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
   read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
   `/api/v1/edit/memory-edits`. Delete all memory summaries (R13b) takes the typed words DELETE ALL MEMORY SUMMARIES,
