@@ -52,11 +52,12 @@ final class HistoricContextTestDbAdapter
 
 final class HistoricContextTest extends DatabaseTestCase
 {
-    private string $connString = "host=localhost dbname=testdb user=dwemer password=dwemer";
+    private string $connString = '';
 
     public function setUp(): void
     {
         parent::setUp();
+        $this->connString = synthTestConnectionString();
         require("conf.php");
         $GLOBALS["db"] = new HistoricContextTestDbAdapter($this->connString);
         $GLOBALS["PLAYER_NAME"] = "Prisoner";

@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 // Disposable cli-server fixture for WireFixtureReplayTest: the real root game endpoints over the test database only.
 // /itt.php is the visual capture endpoint, /media.php/<id> the media endpoint, and every other path is main.php.
-if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || getenv('SYNTH_DB_NAME')!=='testdb') {
+if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || preg_match('/^testdb(_[a-z0-9_]{1,24})?$/',strval(getenv('SYNTH_DB_NAME')))!==1) {
     http_response_code(503);exit;
 }
 $root=dirname(__DIR__,2);

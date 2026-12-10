@@ -84,7 +84,7 @@ final class SettingsRepositoryTest extends DatabaseTestCase
             $this->assertSame('alpha', $settings->value('SYNTH_TEST_ALPHA'));
             $this->assertNull($settings->value('SYNTH_TEST_NEW'));
 
-            $other = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+            $other = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
             pg_query($other, "UPDATE public.core_config_setting SET config_value = 'committed elsewhere' WHERE scope = 'general' AND config_key = 'SYNTH_TEST_ALPHA'");
             $this->assertSame('committed elsewhere', $settings->value('SYNTH_TEST_ALPHA'));
 

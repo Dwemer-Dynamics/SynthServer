@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 // Disposable cli-server fixture. It runs real main.php admission/ACK and production sql locking.
-if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || getenv('SYNTH_DB_NAME')!=='testdb') {
+if (PHP_SAPI!=='cli-server' || getenv('PHPUNIT_TEST') || preg_match('/^testdb(_[a-z0-9_]{1,24})?$/',strval(getenv('SYNTH_DB_NAME')))!==1) {
     http_response_code(503);exit;
 }
 $root=dirname(__DIR__,2);
