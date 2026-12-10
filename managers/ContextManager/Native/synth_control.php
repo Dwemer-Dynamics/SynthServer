@@ -78,7 +78,7 @@ function synth_control_audience_status($db, array $event): ?array
     require_once __DIR__.'/synth_audience_control.php';
     return $db->withManagementTransaction(static function($connection) use ($event) {
         synth_audience_lock_gate($connection, false);
-        synth_audience_query($connection, 'SELECT pg_advisory_xact_lock(hashtext($1))', [$event['session_id']]);
+        \Synth\Core\DbManager\Dao\AudienceControlDao::lockSession($connection, $event['session_id']);
         return synth_audience_read($connection, $event['session_id'], intval($event['generation']));
     });
 }

@@ -392,7 +392,7 @@ function handleWorldContextUpdate(array $data): void
     $payload['worldspace'] = $worldspace;
 
     $payloadJson = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    $db->insert('core_context_event', [
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent([
         'ts' => $ts,
         'gamets' => $gamets,
         'type' => 'world_context',
@@ -577,7 +577,7 @@ function handleNearbyActorsUpdate(array $data, NpcMaster $npcMaster): array
         'delivery_state' => 'received',
     ];
 
-    $db->insert('core_context_event', array_merge($baseRow, [
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(array_merge($baseRow, [
         'type' => 'nearby_actors',
         'data' => "nearby actors: {$peoplePipe}",
     ]));
@@ -817,7 +817,7 @@ function handleNearbyItemsUpdate(array $data): void
         'delivery_state' => 'received',
     ];
 
-    $db->insert('core_context_event', array_merge($baseRow, [
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(array_merge($baseRow, [
         'type' => 'nearby_items',
         'data' => 'nearby items: ' . $itemCount,
     ]));
@@ -897,7 +897,7 @@ function handlePointsOfInterestUpdate(array $data): void
         'delivery_state' => 'received',
     ];
 
-    $db->insert('core_context_event', array_merge($baseRow, [
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent(array_merge($baseRow, [
         'type' => 'points_of_interest',
         'data' => 'points of interest: ' . implode(', ', $poiNames),
     ]));
@@ -1036,7 +1036,7 @@ function handleTradeSummaryUpdate(array $data): void
     $peoplePipe = empty($people) ? '' : '|' . implode('|', $people) . '|';
     $payloadJson = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-    $db->insert('core_context_event', [
+    (new \Synth\Core\DbManager\Dao\EventWriterDao($db))->recordEvent([
         'ts' => $ts,
         'gamets' => $gamets,
         'type' => 'itemtransfer',

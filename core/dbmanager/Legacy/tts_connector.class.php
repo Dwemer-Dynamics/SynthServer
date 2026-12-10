@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
+require_once dirname(__DIR__, 3) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
 
 class TTSConnector
 {
@@ -331,7 +331,7 @@ class TTSConnector
         if ($fieldName !== 'api_key_id') {
             return [];
         }
-        return (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labels('lower_label');
+        return (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->labels('lower_label');
     }
 
     public function getDriverOptions(): array

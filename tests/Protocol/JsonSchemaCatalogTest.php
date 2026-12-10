@@ -2360,7 +2360,7 @@ PHP;
         require_once $root.'/managers/ListenerManager/Native/request.php';
         $event=json_decode(file_get_contents($root.'/protocol/v2/fixtures/valid/save-created.json'),true,flags:JSON_THROW_ON_ERROR);
         $this->assertSame($event,synth_protocol_validate_event($event));
-        $sessions=new \Synth\Managers\SessionManager\SessionManager(new \Synth\Managers\SaveState\SaveState(new \Synth\Core\SaveRepository(null)));
+        $sessions=new \Synth\Managers\SessionManager\SessionManager(new \Synth\Managers\SaveState\SaveState(new \Synth\Core\DbManager\Dao\SaveDao(null)));
         $this->assertSame(['playthrough_id'=>'playthrough-001','session_id'=>$event['session_id'],'generation'=>$event['generation']],$sessions->saveCreated($event));
         $files=glob($root.'/protocol/v2/fixtures/invalid/save-created-*.json');
         $this->assertCount(4,$files);

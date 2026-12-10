@@ -22,41 +22,15 @@ function pts_clone_function_is_current($definition): bool {
  * Report whether the installed clone function is current. Read-only: it never installs functions.
  */
 function pts_ensure_functions($conn): bool {
-    $checkResult = @pg_query($conn, "
-        SELECT pg_get_functiondef(p.oid) AS function_definition
-          FROM pg_proc p
-          JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname = 'synth_meta'
-           AND p.proname = 'clone_schema'
-         LIMIT 1
-    ");
-    $checkRow = $checkResult ? pg_fetch_assoc($checkResult) : false;
-    return $checkRow && pts_clone_function_is_current($checkRow['function_definition'] ?? null);
+    $definition = \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::cloneFunctionDefinition($conn);
+    return $definition !== false && pts_clone_function_is_current($definition);
 }
 
 /**
  * Verify the versioned playthrough metadata migration is available. Read-only: no DDL.
  */
 function pts_metadata_schema_ready($conn): bool {
-    $tableResult = @pg_query($conn, "
-        SELECT
-            to_regclass('public.core_playthrough_profile') AS profiles_relation,
-            to_regclass('public.core_config_setting') AS settings_relation
-    ");
-    $tableRow = $tableResult ? pg_fetch_assoc($tableResult) : false;
-    if (!$tableRow || empty($tableRow['profiles_relation']) || empty($tableRow['settings_relation'])) {
-        return false;
-    }
-
-    $functionResult = @pg_query($conn, "
-        SELECT COUNT(DISTINCT p.proname) AS total
-          FROM pg_proc p
-          JOIN pg_namespace n ON n.oid = p.pronamespace
-         WHERE n.nspname = 'synth_meta'
-           AND p.proname IN ('clone_schema', 'drop_schema_safe', 'get_schema_size')
-    ");
-    $functionRow = $functionResult ? pg_fetch_assoc($functionResult) : false;
-    return $functionRow && intval($functionRow['total'] ?? 0) === 3;
+    return \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::metadataSchemaReady($conn);
 }
 
 /**
@@ -92,17 +66,7 @@ function pts_sanitize_profile_name(string $name): string {
  * Check if a schema exists in the database.
  */
 function pts_schema_exists($conn, string $schemaName): bool {
-    $result = @pg_query_params(
-        $conn,
-        "SELECT 1 FROM information_schema.schemata WHERE schema_name = $1",
-        [$schemaName]
-    );
-    
-    if (!$result) {
-        return false;
-    }
-    
-    return pg_num_rows($result) > 0;
+    return \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::schemaExists($conn, $schemaName);
 }
 
 /**
@@ -129,23 +93,14 @@ function pts_get_schema_size($conn, string $schemaName): int {
     if (!pts_schema_exists($conn, $schemaName)) {
         return 0;
     }
-    
-    $result = @pg_query(
-        $conn,
-        "SELECT synth_meta.get_schema_size('" . pg_escape_string($conn, $schemaName) . "'::text) as size"
-    );
-    
-    if (!$result) {
-        Logger::warn("Failed to get schema size: " . pg_last_error($conn));
+
+    $size = \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::schemaSize($conn, $schemaName);
+    if ($size === null) {
+        Logger::warn("Failed to get schema size: " . \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::lastError($conn));
         return 0;
     }
-    
-    $row = pg_fetch_assoc($result);
-    if ($row && isset($row['size'])) {
-        return (int)$row['size'];
-    }
-    
-    return 0;
+
+    return $size;
 }
 
 /**
@@ -163,49 +118,14 @@ function pts_get_schema_metadata($conn, string $schemaName): array {
     if (!pts_schema_exists($conn, $schemaName)) {
         return [];
     }
-    
-    $metadata = [
+
+    return \Synth\Core\DbManager\Dao\PlaythroughSnapshotDao::schemaMetadata($conn, $schemaName, [
         'player_name' => 'Unknown',
         'game' => 'Fallout',
         'eventlog_count' => 0,
         'worldknowledge_count' => 0,
         'last_gamets' => 0
-    ];
-    
-    // Get eventlog count
-    $result = @pg_query_params(
-        $conn,
-        "SELECT COUNT(*) as c FROM {$schemaName}.eventlog",
-        []
-    );
-    if ($result && ($row = pg_fetch_assoc($result))) {
-        $metadata['eventlog_count'] = (int)$row['c'];
-    }
-    
-    // Check if worldknowledge table exists
-    $result = @pg_query_params(
-        $conn,
-        "SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = 'worldknowledge'",
-        [$schemaName]
-    );
-    if ($result && pg_num_rows($result) > 0) {
-        $result = @pg_query_params($conn, "SELECT COUNT(*) as c FROM {$schemaName}.worldknowledge", []);
-        if ($result && ($row = pg_fetch_assoc($result))) {
-            $metadata['worldknowledge_count'] = (int)$row['c'];
-        }
-    }
-    
-    // Get last gamets
-    $result = @pg_query_params(
-        $conn,
-        "SELECT MAX(gamets) as mx FROM {$schemaName}.eventlog",
-        []
-    );
-    if ($result && ($row = pg_fetch_assoc($result)) && !is_null($row['mx'])) {
-        $metadata['last_gamets'] = (int)$row['mx'];
-    }
-    
-    return $metadata;
+    ]);
 }
 
 ?>

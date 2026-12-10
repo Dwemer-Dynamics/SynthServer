@@ -121,7 +121,7 @@ function logEvent($dataArray,$forcePeople='')
             $insertData = array_merge($insertData, $extraColumns);
         }
 
-        $insertResult = $db->insert('core_context_event', $insertData);
+        $insertResult = \Synth\Core\DbManager\Dao\ContextEventRowsDao::current($db)->insert($insertData);
     }
 }
 

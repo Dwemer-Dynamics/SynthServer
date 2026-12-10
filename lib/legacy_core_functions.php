@@ -368,7 +368,7 @@ if (!function_exists('synthRelationshipTimelineStamp')) {
             // Native relationship/profile revisions use their owned history writers, not the legacy timestamp lane.
             if (synth_npc_native_request()) return false;
             if (isset(\Synth\Bootstrap::requestEvent()['json']['protocol_version'])) {
-                $profile=\Synth\Bootstrap::db()->fetchOne('SELECT actor_identity_id FROM core_npc WHERE id='.$npcId);
+                $profile=\Synth\Core\DbManager\Dao\NpcRowsDao::current(\Synth\Bootstrap::db())->actorIdentityRow($npcId);
                 if (!empty($profile['actor_identity_id'])) return false;
             }
 
@@ -378,19 +378,16 @@ if (!function_exists('synthRelationshipTimelineStamp')) {
             } elseif (function_exists('DataLastKnownGameTS')) {
                 $gamets = (float)DataLastKnownGameTS();
             } else {
-                $row = \Synth\Bootstrap::db()->fetchOne("SELECT MAX(gamets) AS gamets FROM core_context_event WHERE type = 'infosave'");
+                $row = \Synth\Core\DbManager\Dao\ContextEventRowsDao::current(\Synth\Bootstrap::db())->lastInfosaveRow();
                 $gamets = (float)($row['gamets'] ?? 0);
             }
 
-            if ($gamets > 0 && \Synth\Bootstrap::db()->execQuery(
-                "UPDATE core_npc SET gamets_last_updated = {$gamets} WHERE id = {$npcId}"
-            ) === false) {
+            $npcRows = \Synth\Core\DbManager\Dao\NpcRowsDao::current(\Synth\Bootstrap::db());
+            if ($gamets > 0 && !$npcRows->stampGamets($npcId, $gamets)) {
                 throw new RuntimeException('failed to stamp game timestamp');
             }
 
-            $current = \Synth\Bootstrap::db()->fetchOne(
-                "SELECT extended_data FROM core_npc WHERE id = {$npcId} LIMIT 1"
-            );
+            $current = $npcRows->extendedDataRow($npcId);
             if (!$current) {
                 throw new RuntimeException('NPC row not found after relationship write');
             }
@@ -399,21 +396,7 @@ if (!function_exists('synthRelationshipTimelineStamp')) {
                 throw new RuntimeException('live extended_data is not valid relationship JSON');
             }
 
-            $eligibleClause = $gamets > 0
-                ? "AND (gamets_last_updated <= {$gamets} OR gamets_last_updated IS NULL)"
-                : '';
-            $historyQuery = "SELECT extended_data
-                FROM core_npc_history
-                WHERE npc_id = {$npcId} {$eligibleClause}
-                ORDER BY gamets_last_updated DESC NULLS LAST,
-                    CASE
-                        WHEN extended_data ->> '_synth_history_source' LIKE 'relationship%' THEN 2
-                        WHEN extended_data ->> '_synth_history_source' = 'infosave' THEN 1
-                        ELSE 0
-                    END DESC,
-                    created DESC, history_id DESC
-                LIMIT 1";
-            $history = \Synth\Bootstrap::db()->fetchOne($historyQuery);
+            $history = $npcRows->latestHistoryRow($npcId, $gamets);
             $historyState = $history ? synthRelationshipTimelineState($history['extended_data'] ?? null) : null;
             if ($history && $historyState !== null && $currentState == $historyState) {
                 \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'REL', "Timeline snapshot skipped for npc_id {$npcId} (relationship state unchanged)");
@@ -430,7 +413,7 @@ if (!function_exists('synthRelationshipTimelineStamp')) {
             if (!$npcMaster->backupNpcById($npcId, $normalizedSource)) {
                 throw new RuntimeException('relationship history insert failed');
             }
-            $verified = \Synth\Bootstrap::db()->fetchOne($historyQuery);
+            $verified = $npcRows->latestHistoryRow($npcId, $gamets);
             $verifiedState = $verified ? synthRelationshipTimelineState($verified['extended_data'] ?? null) : null;
             if ($verifiedState === null || $currentState != $verifiedState) {
                 throw new RuntimeException('relationship history snapshot verification failed');

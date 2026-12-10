@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Registers `processor/profile_autofill_worker.php` as the on-demand "profile" worker.
+ * Registers `workers/Profiles/profile_autofill_worker.php` as the on-demand "profile" worker.
  *
  * Profile autofill is started by a request, not on a timer: `synthSpawnProfileAutofillWorker`
  * writes the job file and runs `php bin/worker.php profile --job=<file>` detached. The run
@@ -49,7 +49,7 @@ final class ProfileAutofillWorker extends LegacyDispatchWorker
 
     protected function script(): string
     {
-        return 'processor/profile_autofill_worker.php';
+        return 'workers/Profiles/profile_autofill_worker.php';
     }
 
     protected function arguments(): array

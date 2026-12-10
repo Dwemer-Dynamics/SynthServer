@@ -546,11 +546,6 @@ function buildHistoricContext($actor, $lastNelements = -10,$sqlfilter="") {
 
     $lastDialogFull = array();
     $b_actor = (strlen($actor) > 0);
-    if ($b_actor)
-        $actorEscaped=$db->escape($actor);
-    else
-        $actorEscaped='';
-    //$playerEscaped=$db->escape(\Synth\Bootstrap::config("PLAYER_NAME"));
 
     $visibleChatStateSql = synthBuildChatDeliveryStateSql('delivery_state');
 
@@ -563,51 +558,13 @@ function buildHistoricContext($actor, $lastNelements = -10,$sqlfilter="") {
     // preference as the native lane); the selected rows keep their chronological order.
     $conversationRank = $nativeHistory ? \Synth\Managers\Conversation\ConversationManager::rankSql($db, $nativeEvent) : null;
     if ($conversationRank !== null) $identityColumns .= ',ts,rowid';
-    $query=$historyPrefix.($conversationRank !== null ? 'SELECT * FROM (' : '')."select
-    case
-      when type='infoaction' and a.data like '#%MEMORY%' then 'MEMORY'
-      when type like 'info%' or type like 'funcret%' or type like 'location%' then 'CONTEXTI'
-      when type='backgroundchat' or a.data like '%background chat%' then 'BACKDIAG'
-      when type='quest' then 'QUEST'
-      when type='itemfound' then 'ITEM'
-      when type='rpg_lvl' then 'RPG_LVL'
-      when type='death' then 'RPG_DEATH'
-      when type='welcome' then 'RPG_SPAWN'
-      when type='waitstart' then 'CONTEXTI'
-      when type='waitstop' then 'CONTEXTI'
-      when type='info_timeforward' then 'TIMELAPSE'
-      when type like 'ext_%' then 'PLUGIN'
-      else ''
-    end as subtype,a.data  as data , gamets,localts,type,location {$identityColumns}
-    FROM  {$historySource} a WHERE
-    type<>'combatend'
-    and type<>'bored' and type<>'init' and type<>'info' and type<>'funcret' and type<>'book'
-    and type<>'updateprofile' and type<>'rechat' and type<>'setconf' and  type<>'status_msg'  and type<>'user_input'
-    and type<>'instruction'
-    and data not ilike '%sSubtitle%'
-    and data not ilike '%sSpeakerName%'
-    and type<>'request' and type<>'playerinfo' and type<>'im_alive' and type<>'region'
-    AND type<>'narrator_welcome'
-    and (type<>'chat' or {$visibleChatStateSql})
-    AND type<>'funccall' AND type<>'togglemodel'
-    {$removeBooks} {$sqlfilter} {$ext_sqlfilter1}
-    ".(($b_actor && !$nativeHistory) ? "
-    AND (
-     people like '%|$actorEscaped|%'
-     or people like '$actorEscaped'
-     or people like '%|$actorEscaped (busy)|%'
-     or people like '%|$actorEscaped (hostile)|%'
-     or people like '%|$actorEscaped (in combat)|%'
-     or people like '%|$actorEscaped (restrained)|%'
-     or type='info_timeforward'
-    )" : " ").
-    //((false)?" and gamets>".($currentGameTs-(60*60*60*60)):"").
-    " {$ext_sqlfilter2}
-    ORDER BY ".($conversationRank !== null ? "({$conversationRank}) DESC," : '')." gamets desc, ts desc, rowid desc LIMIT {$nRecordsLimit} OFFSET 0 "
-        .($conversationRank !== null ? ') ranked ORDER BY gamets desc, ts desc, rowid desc' : '');
-
     // Keep generic far-away actors out of historic context. Shared narrator rows are flattened on write.
-    $results = $db->fetchAll($query);
+    $results = (new \Synth\Core\DbManager\Dao\ContextHistoryDao($db))->dialogueRows($actor, [
+        'history_prefix' => $historyPrefix, 'conversation_rank' => $conversationRank, 'identity_columns' => $identityColumns,
+        'history_source' => $historySource, 'visible_chat_state_sql' => $visibleChatStateSql, 'remove_books' => $removeBooks,
+        'sql_filter' => $sqlfilter, 'ext_sql_filter1' => $ext_sqlfilter1, 'ext_sql_filter2' => $ext_sqlfilter2,
+        'actor_filter' => $b_actor && !$nativeHistory, 'limit' => $nRecordsLimit,
+    ], $query);
     $speechRoutes=[];
     if ($nativeHistory) {
         require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/synth_history_speech.php';
