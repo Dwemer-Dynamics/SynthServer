@@ -401,7 +401,8 @@ $isNarratorScopedRequest = $turnProfile->isNarratorScopedRequest;
 Logger::phaseStart("processor_comm", [
     "type" => $gameRequest[0] ?? "",
 ]);
-require(__DIR__.DIRECTORY_SEPARATOR."processor".DIRECTORY_SEPARATOR."comm.php");
+// The game events that need no model call, formerly processor/comm.php (managers/ListenerManager).
+$MUST_END = \Synth\Managers\ListenerManager\TurnEvents::handle($turnContext);
 Logger::phaseEnd("processor_comm", [
     "type" => $gameRequest[0] ?? "",
     "must_end" => !empty($MUST_END) ? 1 : 0,

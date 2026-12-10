@@ -43,9 +43,10 @@ unchanged from `main_synth_pipeline.php` (R07b).
 
 ## Turn events (formerly processor/comm.php)
 
-`TurnEvents` handles the game events of a legacy turn that need no model call; `MUST_END` (the request ends without a
-model call) is passed by reference. `handleEarly()` runs the request prologue, game load (`init`), `wipe`, the queued
-response poll (`request`) and the speech receipts (`_speech_abort`, `_speech`); `processor/comm.php` still runs the other
-events. Each event's code moved unchanged into its own method (R07b). The player-menu speech helpers that `comm.php`
+`TurnEvents::handle()` handles the game events of a legacy turn that need no model call (game load, wipe, the queued
+response poll, speech receipts, quest, setconf, saves, profile refreshes, waits, manual diaries, ...) and returns
+`MUST_END`: the request ends without a model call. A flagged Narrator welcome or quest comment turns the request into
+a `narrator_welcome` or `narrator_quest_comment` turn instead. Each event's code moved unchanged into its own method
+(R07b); `processor/comm.php` is deleted. The player-menu speech helpers that `comm.php`
 defined behind `function_exists()` guards were never used, because `TtsStudio/Native/player_tts_helpers.php` defines
 them first; they were dropped.

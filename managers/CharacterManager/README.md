@@ -45,7 +45,7 @@ into its globals. Moved unchanged from `main_synth_pipeline.php` (R07a).
 
 ## TurnRuntimePreparation
 
-`TurnRuntimePreparation::prepare()` settles the profile after `comm.php` and rechat pre-management: the default NPC
+`TurnRuntimePreparation::prepare()` settles the profile after `ListenerManager\TurnEvents` and rechat pre-management: the default NPC
 profile when input arrived without a connector, the funcret follow-up's actor, and the Narrator's profile, connector
 and welcome prompt for a welcome or quest comment. It then ends a turn that needs no model (`MUST_END`,
 `INJECTION_LOG`) and records the previous speaker of a `continue`. Moved unchanged from `main_synth_pipeline.php`
