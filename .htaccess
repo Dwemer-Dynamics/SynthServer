@@ -31,14 +31,17 @@ RewriteRule ^api/index\.php(?:/v1(?:/.*)?)?$ - [L]
 # Dashboard pages and endpoints. Include-only helpers are left out (ui/profile_loader.php, ui/nav.php), as are
 # ui/tests, ui/core/tests, ui/tools, ui/tmp, ui/data, ui/tmpl and ui/lib, except the exact scripts and files
 # the dashboard itself opens.
-RewriteRule ^ui/?$ - [L]
+# The bare /ui/ is the Slim/Twig dashboard's Home. The classic scripts the UI cutover (R13) retired go there too, so
+# their bookmarks answer 302 from ui/public/legacy-redirects.php; this list goes before the classic page rules.
+RewriteRule ^ui/?$ ui/public/index.php [L,QSA]
+RewriteRule ^ui/(?:index|control_panel|events-memories|system_health|server_logs|response_queue|audit|cache_browser|worldknowledge_audit|xtts_clone|diary_book|pipvision_gallery|immersion|native-diaries|native-memories|native-narratives|native-relationships|native_visual_context|core/config_hub)\.php$ ui/public/index.php [L,QSA]
 RewriteRule ^ui/(?!(?:profile_loader|nav)\.php$)[A-Za-z0-9_-]+\.php$ - [L]
 RewriteRule ^ui/core/[A-Za-z0-9_-]+\.php$ - [L]
 RewriteRule ^ui/cmd/(?!ai_profile_generation_|install-db\.php$)[A-Za-z0-9_-]+\.php$ - [L]
 RewriteRule ^ui/api/[A-Za-z0-9_-]+\.php$ - [L]
 RewriteRule ^ui/addons/pmstt/(?:index\.html|pmstt_speech\.php)$ - [L]
 RewriteRule ^ui/tools/(?:check_url|server_version)\.php$ - [L]
-RewriteRule ^ui/tests/(?:itt-test|stt-test|tts-test|vector-compact-chromadb|vector-delete-memory_summary)\.php$ - [L]
+RewriteRule ^ui/tests/(?:itt-test|stt-test|tts-test)\.php$ - [L]
 RewriteRule ^ui/core/tests/(?:apikey_test|llmtest)\.php$ - [L]
 
 # Dashboard static assets.
@@ -52,8 +55,8 @@ RewriteRule ^data/pictures/.+\.(?:jpe?g|png|webp|gif|mp4)$ - [L,NC]
 RewriteRule ^data/fonts/[^/]+\.(?:ttf|otf|woff2?)$ - [L,NC]
 
 # The Slim/Twig dashboard (ui/public/index.php): extension-less /ui pages such as /ui/about-style and its confined
-# /ui/assets route. The bare /ui/ and the dashboard .php URLs match a rule above and stay legacy; any other path
-# that reaches this rule is answered 404 by Slim unless it names a route.
+# /ui/assets route. The classic .php pages still in use match a rule above; any other path that reaches this rule is
+# answered 404 by Slim unless it names a route.
 RewriteRule ^ui/(?:assets/.+|[a-z][a-z0-9-]*(?:/[A-Za-z0-9_.-]+)*)$ ui/public/index.php [L,QSA]
 
 # Everything else.

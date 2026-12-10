@@ -1,69 +1,81 @@
 <?php
 
 /**
- * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page. ui/public/index.php reads it as
- * $legacyRedirect (old Slim-side URLs), and the old ui/*.php scripts read it through synth_legacy_redirect_send()
- * (ui/tmpl/nav_bridge.php), so a bookmark of a ported page answers 302 whichever server path it takes.
+ * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page or a classic page still in use.
+ * ui/public/index.php reads it as $legacyRedirect, and the classic ui/*.php scripts that still answer read it through
+ * synth_legacy_redirect_send() (ui/tmpl/nav_bridge.php), so a bookmark of a moved page answers 302 whichever server
+ * path it takes. The scripts the cutover (R13) retired are gone; .htaccess sends their URLs to ui/public/index.php,
+ * which answers them from this table.
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
- *   tab   optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
- *   no_tab  optional: true makes the rule apply only to requests with no ?tab= (a hub's default tab).
- *   to    the new URL, relative to the UI base path (/ui), with its own query.
- *   drop  query names not carried to the new URL (default: tab and embed). Every other argument travels along,
- *         unless the new URL already names it.
+ *   tab     optional: the rule applies only when ?tab= has this value; without it, to every request of that path.
+ *   no_tab  optional: true makes the rule apply only to requests with no ?tab=.
+ *   match   optional: query values that must all be present and equal (ui/index.php?table=).
+ *   to      the new URL, relative to the UI base path (/ui), with its own query.
+ *   drop    query names not carried to the new URL (default: tab and embed). Every other argument travels along,
+ *           unless the new URL already names it.
+ * The first matching rule wins, so a rule without tab or match goes last.
  *
- * Each page port (R12) adds its rows here; the cutover (R13) retires the legacy scripts these rows point away from.
  * Include-only: ui/public/ serves only index.php.
  */
 declare(strict_types=1);
+
+// The query arguments of the retired hubs' own views; none of them means anything on the new pages.
+$hubDrop = ['tab', 'embed', 'page', 'limit', 'offset', 'autorefresh', 'deleted', 'updated'];
+$tableDrop = array_merge($hubDrop, ['table', 'export']);
 
 return [
     // System Health (Control Panel > Diagnostics), the first page on the Slim/Twig pattern.
     'system_health.php' => [
         ['to' => '/?section=control&tab=health'],
     ],
+    // The retired Control Panel hub (R13). Ported tabs open their Slim page, the others their classic page.
     'control_panel.php' => [
         ['tab' => 'health', 'to' => '/?section=control&tab=health'],
-        // P33a, the read-only Control Panel views. Their own scripts (request_logs.php, …) still answer until R13,
-        // because they also hold clean-up actions this port leaves out.
         ['tab' => 'requests', 'to' => '/?section=control&tab=requests'],
         ['tab' => 'responses', 'to' => '/?section=control&tab=responses'],
         ['tab' => 'audit', 'to' => '/?section=control&tab=audit'],
         ['tab' => 'cache', 'to' => '/?section=control&tab=cache'],
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
-        // P34, Server Logs; server_logs.php still answers until R13.
         ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
+        ['tab' => 'relationships', 'to' => '/relationships.php'],
+        ['tab' => 'playthrough', 'to' => '/playthrough_manager.php'],
+        ['tab' => 'dbmgr', 'to' => '/database-manager'],
+        ['to' => '/?section=control&tab=srvlogs'],
     ],
-    // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
-    // the cutover (R13); only their Configuration hub tabs move.
+    // The Control Panel pages their Slim pages replaced (P33a, P34; R13 retired the scripts).
+    'server_logs.php' => [['to' => '/?section=control&tab=srvlogs']],
+    'response_queue.php' => [['to' => '/?section=control&tab=responses']],
+    'audit.php' => [['to' => '/?section=control&tab=audit']],
+    'cache_browser.php' => [['to' => '/?section=control&tab=cache']],
+    'worldknowledge_audit.php' => [['to' => '/?section=control&tab=worldknowledgeaudit']],
+    // The retired Configuration hub (R13). Ported tabs open their Slim page, the others their classic page.
     'core/config_hub.php' => [
         ['tab' => 'llm', 'to' => '/configuration?tab=llm'],
         ['tab' => 'ttscfg', 'to' => '/configuration?tab=ttscfg'],
         ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
         ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
         ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
-        // The library pages (P38); npc_upload.php, description_upload.php and worldknowledge_upload.php stay until R13.
         ['tab' => 'npcbio', 'to' => '/configuration?tab=npcbio'],
         ['tab' => 'worldknowledge', 'to' => '/configuration?tab=worldknowledge'],
         ['tab' => 'items', 'to' => '/configuration?tab=items'],
-        // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
-        // P41: Locations has no legacy page; its hub tab opens the Slim page.
         ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
-        // P39: the NPC list and editor. ui/core/npc_master.php itself stays reachable until R13 (bulk actions, import and
-        // export, pictures, history restore, diary and memory controls), linked from the new page.
+        ['tab' => 'actioncatalog', 'to' => '/configuration?tab=actioncatalog'],
         ['tab' => 'npc', 'to' => '/configuration?tab=npc'],
-        // P35: Settings, Profiles and the Prompts Manager. global_settings.php, core/core_profiles.php and
-        // prompts_manager.php stay reachable until R13 (presets, connector tests, import/export, default changes).
         ['tab' => 'globals', 'to' => '/configuration?tab=settings'],
         ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
-        // P43: TTS Studio.
         ['tab' => 'xtts', 'to' => '/tts-studio'],
+        ['tab' => 'narrator', 'to' => '/core/narrator_management.php'],
+        ['tab' => 'actions', 'to' => '/function_editor.php'],
+        ['tab' => 'serverplugins', 'to' => '/server_plugins.php'],
+        ['tab' => 'extensions', 'to' => '/extensions.php'],
+        ['to' => '/configuration?tab=npc'],
     ],
-    // P43, P43b: the classic studio is a redirect now; each tab opens its Studio tab, anything else the XTTS tab. The old
-    // action, message and language arguments are dropped.
+    // P43, P43b: the classic studio. Each tab opens its Studio tab, anything else the XTTS tab. The old action, message
+    // and language arguments are dropped.
     'xtts_clone.php' => [
         ['tab' => 'samples', 'to' => '/tts-studio?tab=samples'],
         ['tab' => 'pronunciations', 'to' => '/tts-studio/pronunciations'],
@@ -74,32 +86,56 @@ return [
         ['tab' => 'inworld', 'to' => '/tts-studio?tab=inworld', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
         ['to' => '/tts-studio?tab=xtts', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
     ],
-    // P37: the Roleplay pages. events-memories.php keeps its other tabs (and its POST actions) until R13; with no tab it
-    // opened the Event Log, so it still does.
+    // The retired Roleplay hub (R13). Active Quests are on the Player page; anything else opens the Event Log.
     'events-memories.php' => [
-        ['no_tab' => true, 'to' => '/?section=roleplay&tab=eventlog'],
-        ['tab' => 'eventlog', 'to' => '/?section=roleplay&tab=eventlog'],
-        ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure'],
-        ['tab' => 'responselog', 'to' => '/?section=roleplay&tab=responselog'],
-        ['tab' => 'memory', 'to' => '/?section=roleplay&tab=memory'],
-        ['tab' => 'diaries', 'to' => '/?section=roleplay&tab=diaries'],
-        ['tab' => 'pipvision', 'to' => '/?section=roleplay&tab=pipvision'],
+        ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure', 'drop' => $hubDrop],
+        ['tab' => 'responselog', 'to' => '/?section=roleplay&tab=responselog', 'drop' => $hubDrop],
+        ['tab' => 'memory', 'to' => '/?section=roleplay&tab=memory', 'drop' => $hubDrop],
+        ['tab' => 'diaries', 'to' => '/?section=roleplay&tab=diaries', 'drop' => $hubDrop],
+        ['tab' => 'pipvision', 'to' => '/?section=roleplay&tab=pipvision', 'drop' => $hubDrop],
+        ['tab' => 'quests', 'to' => '/configuration?tab=player#player-quests', 'drop' => $hubDrop],
+        ['to' => '/?section=roleplay&tab=eventlog', 'drop' => $hubDrop],
     ],
-    // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery. ui/diaries.php, the
-    // Diaries menu's archive and consent page, stays.
+    // The old native inspector and immersion bookmarks, which pointed at the Roleplay hub.
+    'native-diaries.php' => [['to' => '/?section=roleplay&tab=diaries', 'drop' => $hubDrop]],
+    'native-memories.php' => [['to' => '/?section=roleplay&tab=memory', 'drop' => $hubDrop]],
+    'native-narratives.php' => [['to' => '/?section=roleplay&tab=diaries', 'drop' => $hubDrop]],
+    'native-relationships.php' => [['to' => '/?section=control&tab=rellogs', 'drop' => $hubDrop]],
+    'native_visual_context.php' => [['to' => '/?section=roleplay&tab=pipvision', 'drop' => $hubDrop]],
+    'immersion.php' => [
+        ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure', 'drop' => $hubDrop],
+        ['tab' => 'gallery', 'to' => '/?section=roleplay&tab=pipvision', 'drop' => $hubDrop],
+        ['to' => '/?section=roleplay&tab=diaries', 'drop' => $hubDrop],
+    ],
+    // The retired raw table browser (ui/index.php?table=). Each table opens the page that shows it now.
+    'index.php' => [
+        ['match' => ['table' => 'eventlog'], 'to' => '/?section=roleplay&tab=eventlog', 'drop' => $tableDrop],
+        ['match' => ['table' => 'log'], 'to' => '/?section=roleplay&tab=responselog', 'drop' => $tableDrop],
+        ['match' => ['table' => 'responselog'], 'to' => '/?section=control&tab=responses', 'drop' => $tableDrop],
+        ['match' => ['table' => 'memory'], 'to' => '/?section=roleplay&tab=memory', 'drop' => $tableDrop],
+        ['match' => ['table' => 'memory_summary'], 'to' => '/?section=roleplay&tab=memory', 'drop' => $tableDrop],
+        ['match' => ['table' => 'diarylog'], 'to' => '/?section=roleplay&tab=diaries', 'drop' => $tableDrop],
+        ['match' => ['table' => 'quests'], 'to' => '/configuration?tab=player#player-quests', 'drop' => $tableDrop],
+        ['match' => ['table' => 'audit_request'], 'to' => '/?section=control&tab=requests', 'drop' => $tableDrop],
+        ['match' => ['table' => 'openai_token_count'], 'to' => '/?section=control&tab=audit', 'drop' => $tableDrop],
+        ['match' => ['table' => 'cache'], 'to' => '/?section=control&tab=cache', 'drop' => $tableDrop],
+        ['match' => ['export' => 'log'], 'to' => '/ai-response.php?export=log', 'drop' => $tableDrop],
+        ['match' => ['export' => 'diary'], 'to' => '/diarylog.php?export=all_csv', 'drop' => $tableDrop],
+        ['to' => '/?section=home', 'drop' => $tableDrop],
+    ],
+    // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery.
     'diary_book.php' => [
         ['to' => '/?section=roleplay&tab=diaries'],
     ],
     'pipvision_gallery.php' => [
         ['to' => '/?section=roleplay&tab=pipvision'],
     ],
-    // P37b: AI Responses. ai-response.php keeps its ?export= download and Clean log (POST) until R13; its own paging
-    // arguments do not travel.
+    // P37b: AI Responses. ai-response.php keeps its ?export= download; its own paging arguments do not travel.
     'ai-response.php' => [
         ['to' => '/?section=roleplay&tab=responselog', 'drop' => ['tab', 'embed', 'page', 'limit', 'offset']],
     ],
     // Its date and calendar arguments are not the journal's game days, so none travel. Its ?export= downloads stay on the
-    // old script (adventurelog.php skips the redirect for them) until R13.
+    // old script (adventurelog.php skips the redirect for them).
     'adventurelog.php' => [
         ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],

@@ -981,8 +981,9 @@ compact (compact calls the AI connector); profile create, clone, delete and defa
 connector create, clone and delete; NPC delete; and API key delete (transport only). Old links answer 400 and
 token failures answer 403, both before bootstrap. Array values for action keys answer 400. `bin/install-db.php` has no web route.
 
-`ui/index.php` GET only reads or redirects. The bare URL redirects to Home before session or configuration work;
-Home shows the setup page first when PHP's PostgreSQL extension is missing.
+The bare `/ui/` is the Slim Home page (R13); the retired `ui/index.php` table browser and the iframe hubs answer 302
+from `ui/public/legacy-redirects.php`. The classic Home (`ui/home.php`) shows the setup page first when PHP's PostgreSQL
+extension is missing.
 `conf/conf.php` is an optional override of the tracked sample and environment, so the index and Events/Memories
 no longer bounce to Quickstart without it. The direct-require standalone pages load the sample first. Home and
 profile-loader page views pass `rotate_logs => false` and `seed_narrator => false` on GET/HEAD, and
