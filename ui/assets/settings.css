@@ -88,3 +88,13 @@
     .pf-list { max-height: 40vh; }
     .st-rows { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Narration: the private narrator library (R13c). */
+.nr-private-form { display: grid; gap: var(--synth-space-3); margin-top: var(--synth-space-4); }
+.nr-private-form h3 { margin: 0; }
+.nr-private-form label { display: grid; gap: 4px; }
+.nr-private-form textarea { width: 100%; box-sizing: border-box; }
+.nr-private-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--synth-space-4); }
+.nr-private-buttons, .nr-private-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nr-private-history { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 760px) { .nr-private-grid { grid-template-columns: minmax(0, 1fr); } }
