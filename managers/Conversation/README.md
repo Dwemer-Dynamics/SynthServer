@@ -30,3 +30,11 @@ line interrupted without a cancel is. The client never retries a receipt, so the
 `rankSql` ranks only dialogue rows; other row types count as preferred so recent info, quest and memory rows are never
 displaced. The correlated `EXISTS` is evaluated per candidate row through two unique-index lookups (see the pull request
 for the measured plan).
+
+## Turn rechat preparation
+
+`TurnRechatPreparation::prepare()` runs rechat pre-management for a legacy dialogue turn. A protocol-owned round is
+consumed once; a legacy `rechat` or `narration` picks its responder, rolls and spends the round budget, waits for the
+MAIN lock on later rounds and may hand the round to the Narrator as a random narration. It returns the history type
+filter the turn's context uses. It takes the turn's `DialogueManager\TurnContext` and was moved unchanged from
+`main_synth_pipeline.php` (R07b).

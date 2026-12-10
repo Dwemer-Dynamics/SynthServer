@@ -210,7 +210,7 @@ Files under: workers
 
 ### W8-processor
 
-All uses in `processor/` except one literal placeholder (`processor/request.php`, the `'{$GLOBALS["SYNTH_NAME"]}'` replacement keys). The three `$GLOBALS['gameRequest'] = &$x` bindings use `Bootstrap::bind()`.
+All uses in `processor/` except one literal placeholder (formerly `processor/request.php`, now `PromptManager\TurnRequestBuilder`, the `'{$GLOBALS["SYNTH_NAME"]}'` replacement keys). The three `$GLOBALS['gameRequest'] = &$x` bindings use `Bootstrap::bind()`.
 
 Stacked on W7-workers (#179).
 

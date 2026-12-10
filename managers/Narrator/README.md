@@ -10,3 +10,9 @@ Private narrator domain (`Synth\Managers\Narrator\*`).
 
 The contract (`NarratorOutput`, `NarratorRejected`) stays in `core/contracts/narrator.php`; contracts do not move into a
 manager.
+
+## TurnNarratorInit
+
+`TurnNarratorInit::init()` readies the Narrator for a legacy turn, formerly `processor/narrator_init.php`. A Narrator
+without a profile gets the default Narrator profile (or profile 1); one without a voice gets `TheNarrator`. It returns
+the Narrator, or null when it could not be created. Moved unchanged (R07b).
