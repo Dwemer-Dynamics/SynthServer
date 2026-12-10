@@ -505,8 +505,8 @@ $turnCompactHistory = \Synth\Managers\ContextManager\TurnHistoryCompaction::appl
     $contextDataWorld, $memoryInjectionCtx);
 $contextDataFull = $turnCompactHistory->contextDataFull;
 $compactHistoryBlock = $turnCompactHistory->compactHistoryBlock;
-require_once __DIR__ . DIRECTORY_SEPARATOR . "managers" . DIRECTORY_SEPARATOR . "Relationships"
-    . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "context_pre.php";
+// The speaker's relationships into SYNTH_PERS and the #REL: instructions (managers/Relationships).
+\Synth\Managers\Relationships\TurnRelationshipContext::run($turnContext);
 
 // audit_log(__FILE__." [WORLDKNOWLEDGE]  ".__LINE__);
 
@@ -532,8 +532,7 @@ $contextData = \Synth\Managers\DialogueManager\TurnCallBuilder::build($turnConte
 // Relationship evaluation must see the complete turn. Run it only after the
 // stream and any retry have finished, but before the JSON response closes.
 synth_protocol_assert_request_active();
-require_once __DIR__ . DIRECTORY_SEPARATOR . "managers" . DIRECTORY_SEPARATOR . "Relationships"
-    . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "postrequest.php";
+\Synth\Managers\Relationships\TurnRelationshipEvaluation::run($turnContext, $currentNpcData);
 
 
 // Outcome bookkeeping after the model call (managers/DialogueManager).
