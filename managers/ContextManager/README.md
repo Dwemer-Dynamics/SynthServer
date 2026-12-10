@@ -20,6 +20,12 @@ Rules: rows match by exact form, origin plugin and playthrough, never a name; na
 and there are no tables. The general setting `CONDITION_CONTEXT_ENABLED` (default on) removes the line.
 See `protocol/v2/README.md` for the wire shape.
 
+## WorldEvent and WorldEventHistory
+
+`WorldEvent` validates the optional v2 `context.world_events` list (capability `context.world_events`, acknowledged by
+init status `world_events: true`) and writes each event's prompt sentence. `WorldEventHistory` stores one history row
+per event inside context admission. See `docs/WORLD-EVENTS.md`.
+
 ## NpcActionOutcomes
 
 Reads the responding NPC's recent action receipts (`core_action_receipt`, see `managers/ActionsManager/README.md`) for
