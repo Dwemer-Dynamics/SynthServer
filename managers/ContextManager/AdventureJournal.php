@@ -63,6 +63,13 @@ final class AdventureJournal
         return ['day' => $day, 'date' => $this->dateOf($day), 'events' => $events, 'truncated' => $truncated];
     }
 
+    /** A game time as its Fallout date and time (YYYY-MM-DD HH:MM), or null when the game sent none. */
+    public function dateTimeOf(int|string|null $gamets): ?string
+    {
+        return (float) $gamets > 0
+            ? $this->start->modify('+' . (int) floor((float) $gamets * self::SECONDS_PER_UNIT) . ' seconds')->format('Y-m-d H:i') : null;
+    }
+
     private function dateOf(int $day): string
     {
         return $this->start->modify('+' . $day . ' days')->format('Y-m-d');

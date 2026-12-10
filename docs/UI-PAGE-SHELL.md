@@ -167,9 +167,15 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 - `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
   read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
   `/api/v1/edit/memory-edits`.
+- `?section=roleplay&tab=diaries[&npc=Name]` (`roleplay-diaries.twig`, `assets/roleplay-diaries.js`): a shelf of every NPC
+  with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`). Read-only; it marks the
+  Diaries menu. `ui/diaries.php` (the archive, its filters and the automatic diary consent) stays, linked from the header.
+- `?section=roleplay&tab=pipvision` (`roleplay-pipvision.twig`, `assets/roleplay-pipvision.js`): the PipVision captures
+  (`/api/v1/roleplay/pipvision`), filtered to the kept looks (locked), used or unused ones; a capture's flags and legacy
+  description change, or it is deleted, through `/api/v1/edit/pipvision/{id}`.
 
-`events-memories.php` with no tab or `?tab=eventlog|adventure|responselog|memory`, `adventurelog.php` and `ai-response.php`
-(except their `?export=` downloads),
+`events-memories.php` with no tab or `?tab=eventlog|adventure|responselog|memory|diaries|pipvision`, `adventurelog.php`,
+`ai-response.php` (both except their `?export=` downloads), `diary_book.php` and `pipvision_gallery.php`
 answer 302 there; a legacy redirect rule with `no_tab` matches only a request without `?tab=`. The other Roleplay tabs
 stay on `events-memories.php` until their port.
 

@@ -64,9 +64,11 @@ $synthApiRoutes = [
     'player/background' => [['PATCH'], 'player/background.php'],
     // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
     'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
-    // The Roleplay pages' reads (P37): Event Log types and the Adventure journal.
+    // The Roleplay pages' reads (P37): Event Log types, the Adventure journal, diary books and the PipVision gallery.
     'roleplay/event-types' => [['GET', 'HEAD'], 'roleplay/reads.php'],
     'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
@@ -102,6 +104,12 @@ if ($route === 'edit/event-edits') {
 // methods and gates.
 if (preg_match('#^(?:roleplay/responses(?:/[^/]+(?:/explain)?)?|edit/reply-ratings/[^/]+)$#D', $route) === 1) {
     require __DIR__ . '/v1/roleplay/responses.php';
+    return;
+}
+
+// PipVision gallery changes from the Roleplay page (managers/VisualContext/PipVisionGallery) answer their own methods and gates.
+if (preg_match('#^edit/pipvision/[^/]+$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/pipvision.php';
     return;
 }
 

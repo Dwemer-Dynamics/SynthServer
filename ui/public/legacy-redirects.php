@@ -75,6 +75,16 @@ return [
         ['tab' => 'adventure', 'to' => '/?section=roleplay&tab=adventure'],
         ['tab' => 'responselog', 'to' => '/?section=roleplay&tab=responselog'],
         ['tab' => 'memory', 'to' => '/?section=roleplay&tab=memory'],
+        ['tab' => 'diaries', 'to' => '/?section=roleplay&tab=diaries'],
+        ['tab' => 'pipvision', 'to' => '/?section=roleplay&tab=pipvision'],
+    ],
+    // P37c: one NPC's diary book (?person= travels; the new page reads it) and the PipVision gallery. ui/diaries.php, the
+    // Diaries menu's archive and consent page, stays.
+    'diary_book.php' => [
+        ['to' => '/?section=roleplay&tab=diaries'],
+    ],
+    'pipvision_gallery.php' => [
+        ['to' => '/?section=roleplay&tab=pipvision'],
     ],
     // P37b: AI Responses. ai-response.php keeps its ?export= download and Clean log (POST) until R13; its own paging
     // arguments do not travel.
