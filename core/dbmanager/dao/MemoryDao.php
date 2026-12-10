@@ -165,6 +165,12 @@ class MemoryDao
         $this->connection()->executeStatement('UPDATE public.core_memory SET embedding = NULL WHERE rowid = ?', [$rowid]);
     }
 
+    /** Deletes every summary memory row and returns how many went. */
+    public function deleteAllSummaries(): int
+    {
+        return (int) $this->connection()->executeStatement("DELETE FROM public.core_memory WHERE source_type='summary'");
+    }
+
     /** Deletes one summary memory row. */
     public function deleteSummaryRow(int $rowid): void
     {

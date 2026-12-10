@@ -231,10 +231,10 @@ class ContextEventDao
         return ['last_gamets' => $last === false ? null : $last, 'ts' => $ts === false ? null : $ts];
     }
 
-    /** Deletes every event. */
-    public function deleteAll(): void
+    /** Deletes every event and returns how many went. */
+    public function deleteAll(): int
     {
-        $this->connection()->executeStatement('DELETE FROM public.core_context_event');
+        return (int) $this->connection()->executeStatement('DELETE FROM public.core_context_event');
     }
 
     /** Deletes the newest $count events (gamets, ts, localts, rowid) whose type is not in $excludedTypes. */

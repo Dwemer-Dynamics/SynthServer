@@ -14,6 +14,7 @@
     <button type="button" data-sync title="Wakes the memory workers; no AI tokens are spent here">Sync now</button>
     <span class="synth-muted" data-chain></span>
     <span class="control-inline control-push"><input type="text" data-digest-npc maxlength="128" placeholder="NPC name" aria-label="NPC whose digest to rebuild"><button type="button" data-digest title="Writes the NPC's middle-term digest again from their active memories">Rebuild digest</button></span>
+    <button type="button" class="danger" data-delete-summaries title="Deletes every summary memory; it cannot be undone">Delete all memory summaries</button>
 </div>
 <form class="control-filters" data-filters role="search" aria-label="Filter memories">
     <label>Status<select name="status"><option value="active">Remembered</option><option value="forgotten">Forgotten</option><option value="">All</option></select></label>

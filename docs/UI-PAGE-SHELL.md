@@ -161,7 +161,10 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 - `?section=roleplay&tab=eventlog` (`roleplay-events.twig`, `assets/roleplay-events.js`): `core_context_event` from the
   read-only edit API (`/api/v1/edit/context-event`, newest first) with the type list from `/api/v1/roleplay/event-types`.
   Delete chosen lines or the newest 5 to 100 through `/api/v1/edit/event-edits`; a bar offers Undo after each delete, and
-  Recently deleted lists the deletes of the last 30 days.
+  Recently deleted lists the deletes of the last 30 days. Delete all events (R13b) takes the typed words DELETE ALL EVENTS,
+  which the server checks again, and cannot be undone. Hidden types are saved on the server (the classic page's
+  `synth_eventlog_hidden_types` key) and left out of the list (`exclude[type][]`, an edit API list parameter) unless the
+  type filter names one.
 - `?section=roleplay&tab=adventure` (`roleplay-adventure.twig`, `assets/roleplay-adventure.js`): one chapter per game day
   from `/api/v1/roleplay/adventure`, picked from a calendar of the Fallout dates that hold story events.
 
@@ -171,7 +174,8 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
   the reply, only when pressed. Ratings shows the counts per score and the average per service.
 - `?section=roleplay&tab=memory` (`roleplay-memories.twig`, `assets/roleplay-memories.js`): `core_memory` from the
   read-only edit API with Edit, Forget, Restore, Undo, Change history, Sync now and Rebuild digest over P10's
-  `/api/v1/edit/memory-edits`.
+  `/api/v1/edit/memory-edits`. Delete all memory summaries (R13b) takes the typed words DELETE ALL MEMORY SUMMARIES,
+  checked again by the server, and cannot be undone.
 - `?section=roleplay&tab=diaries[&npc=Name]` (`roleplay-diaries.twig`, `assets/roleplay-diaries.js`): a shelf of every NPC
   with diary entries and one book per NPC, read entry by entry (`/api/v1/roleplay/diaries`). Read-only; it marks the
   Diaries menu. `ui/diaries.php` (the archive, its filters and the automatic diary consent) stays, linked from the header.
