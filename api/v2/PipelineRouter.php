@@ -2,6 +2,7 @@
 
 namespace Synth\Api\V2;
 
+use Synth\Managers\ActionsManager\SocialTaskEvents;
 use Synth\Managers\ContextManager\ControlEvent;
 use Synth\Managers\SessionManager\SessionEvents;
 
@@ -29,6 +30,7 @@ final class PipelineRouter
         $family = WireRouter::family($event);
         if ($family === 'session') { SessionEvents::acknowledge($db, $event); exit; }
         synth_protocol_assert_request_active();
+        if ($family === 'social_task') { SocialTaskEvents::handle($db, $event); exit; }
         // Speech receipts and explicit conversation intent (/talk) never reach this router: main.php dispatches
         // them natively. Unmarked typed text keeps the existing action-capable turn unchanged.
         if ($family === 'control') { ControlEvent::acknowledge($db, $event); exit; }

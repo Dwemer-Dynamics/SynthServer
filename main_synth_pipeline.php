@@ -280,29 +280,8 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     $wireEvent = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
         ? \Synth\Bootstrap::requestEvent()['json']
         : [];
-    // The v2 wire router claims the request and ends a session or control event in its manager (api/v2 PipelineRouter).
+    // The v2 wire router claims the request and ends a session, control or social task event in its manager (api/v2 PipelineRouter).
     \Synth\Api\V2\PipelineRouter::admit($db, $wireEvent, $gameRequest);
-    if (in_array($wireEvent['type'] ?? '',['social_task_request','social_task_progress'],true)) {
-        require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
-        try {
-            $task=$wireEvent['type']==='social_task_request'
-                ? synth_social_admit($db,$wireEvent) : synth_social_progress($db,$wireEvent);
-            if ($wireEvent['type']==='social_task_progress' && ($wireEvent['payload']['phase'] ?? '')==='arrived') {
-                require_once $path.'managers/ActionsManager/Native/synth_social_response.php';
-                synth_social_emit_arrival($db,$wireEvent,$task,rtrim($path,DIRECTORY_SEPARATOR));
-            } else {
-                \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', [$task]);
-                synth_protocol_emit_ack($wireEvent['type']==='social_task_request'
-                    ? 'social_task_accepted' : 'social_task_progress_accepted');
-            }
-        } catch (SYNTHProtocolCancelled $error) { throw $error; }
-        catch (DomainException $error) {
-            $code=preg_match('/^social_[a-z0-9_]{1,56}$/D',$error->getMessage())===1
-                ? $error->getMessage() : 'social_request_invalid';
-            synth_protocol_emit_terminal_error('social_task_rejected',$code);
-        }
-        exit;
-    }
     $transcript = null;
     if (($wireEvent['type'] ?? '') === 'input_audio') {
         require_once($path . 'drivers/stt/Native/synth_stt_pipeline.php');
