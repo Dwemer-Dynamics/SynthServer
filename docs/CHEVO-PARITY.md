@@ -119,14 +119,14 @@ are added only where a package needs a server endpoint (for the web UI or a new 
 | `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
 | `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
 | `config/*`, `player-summary`, `npc-info`, `player-voice/menu`, `gallery/file` | Served by `ui/*.php` pages | P35, P40, P37 |
-| `mcp` | — | P46 |
+| `mcp` | `mcp` (`api/v1/mcp.php`, answered before the extension hooks) | parity (P46) |
 | `skyrim/stats` | Fallout stats in the client protocol | Skipped (Skyrim only) |
 | — | `voice/preview`, `voice/samples` | SYNTH-specific |
 
 | chevo area | SYNTH today | Status |
 | --- | --- | --- |
 | Router, versioned routes and request boundary | `.htaccess` allowlist read by `router.php`. `Synth\Lib\{LocalAccess,SameOriginRequest,RequestBody}` sit behind `lib/management_request_guard.php`. Requests without a length get 411 and oversized bodies get 413. See [REQUEST-BOUNDARY.md](REQUEST-BOUNDARY.md). | parity |
-| `books/read`, `context/event`, `context/history`, `dialogue/{request,spoken,cancel,observe}`, `locations/save`, `messages`, `narrator/{checkpoint,transcribe}`, `npc/{add,view}`, `plugins/manifest`, `save/{created,loaded}`, `speech/transcribe`, `tts/{studio,voice-preview,voice-sample,voice-samples}`, `user/input`, `vision/describe`, `health`, `extensions` | Adapters in `api/v1/`. `context/history` and `npc/view` are SYNTH-shaped reads, through `SaveState/HistoryRead` and `CharacterManager/NpcViewRead`. `messages/<id>` serves both the durable queue (integer id) and the legacy cache key. | parity |
+| `books/read`, `context/event`, `context/history`, `dialogue/{request,spoken,cancel,observe}`, `locations/save`, `messages`, `narrator/{checkpoint,transcribe}`, `npc/{add,view}`, `plugins/manifest`, `save/{created,loaded}`, `speech/transcribe`, `tts/{studio,voice-preview,voice-sample,voice-samples,voice-sample-audio,pronunciations}`, `user/input`, `vision/describe`, `health`, `extensions` | Adapters in `api/v1/`. `context/history` and `npc/view` are SYNTH-shaped reads, through `SaveState/HistoryRead` and `CharacterManager/NpcViewRead`. `messages/<id>` serves both the durable queue (integer id) and the legacy cache key. | parity |
 | `ext/<id>/...` | `api/v1/ext.php` answers routes declared by enabled extensions (#182). | parity |
 | `config` (`index`, `player-tts`) | `ui/global_settings.php` over `ConfigManager`. | partial |
 | `editing` (generic edit API) | The `config` entity only. | partial (P09) |
@@ -170,7 +170,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | VisionManager | `VisualContext` and PipVision capture. | partial (P26) |
 | ReplyReview | Response viewer and replay CLI. | partial (P37) |
 | DatabaseBackups, PlaythroughCopies | Automatic backup in `ServerStatus/Native`; playthrough snapshots in `SaveState`. | partial (P44) |
-| McpAdapter | — | not started (P46) |
+| McpAdapter | `managers/McpAdapter`: loopback-only MCP endpoint over the edit API; 11 read (three server-log tools over `ServerLogTools`) and 4 write tools. No `journal_list` (no Background Life journal yet). | partial (P46) |
 | DialogueManager (`ResolvedGesture`) | Flat `DialogueManager.php`; no gestures. | partial (P49) |
 | Skyrim | Skyrim stats. | skipped |
 | OghmaManager | Skyrim knowledge. SYNTH has `WorldKnowledgeManager` (with `Fallout/` content packs). Dynamic Oghma is P25. | SYNTH-specific |
@@ -198,7 +198,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
 | `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
 | `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; the Diagnose assistant is on the Server Logs page (`managers/ServerLogs`, P34); no CLI diagnostics bundle. | partial (P34) |
-| `bin/mcp-access.php` | — | not started (P46) |
+| `bin/mcp-access.php` | Root-only `status|off|read-only|read-write` over `core_mcp_access_policy`. | parity |
 | `bin/bgl-map-import.php` | — | not started (P32) |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
 | LLM request log tools | `bin/llm-request-log.php`: `list`, `show`, `replay` (dry run unless `--send`) and `prune` with retention settings. | parity |
@@ -274,8 +274,8 @@ four uses are not in any row, the same gap as in the `2bbe8c8` split. Reclassify
 
 Statements still to convert (42 at `1a7878a`, unchanged since `2bbe8c8`), by file:
 
-- `core_context_event` writes through the legacy `$db->insert()`: `processor/comm.php` 8, `gamedata.php` 5, `main_synth_pipeline.php` 2, `lib/chat_helper_functions.php` 1, `processor/import_files.php` 1, `synth_protocol_state.php` 1.
-- `processor/comm.php` save-rewind cleanup (8): two reads (`core_context_event`, `core_memory`) with one `fetchArray` over the second, four deletes and one update across `core_context_event`, `core_speech`, `core_memory`, `core_memory_log` and `core_response_log`, with the cutoff interpolated into the SQL text.
+- `core_context_event` writes through the legacy `$db->insert()`: `managers/ListenerManager/TurnEvents.php` 8, `gamedata.php` 5, `main_synth_pipeline.php` 2, `lib/chat_helper_functions.php` 1, `processor/import_files.php` 1, `synth_protocol_state.php` 1.
+- `managers/ListenerManager/TurnEvents.php` save-rewind cleanup (8): two reads (`core_context_event`, `core_memory`) with one `fetchArray` over the second, four deletes and one update across `core_context_event`, `core_speech`, `core_memory`, `core_memory_log` and `core_response_log`, with the cutoff interpolated into the SQL text.
 - `lib/settings.php` (4): general-scope `core_config_setting` reads and upserts. Planned home: `ConfigManager`.
 - `managers/ActionsManager/Native/synth_social_tasks.php` (5), `workers/Profiles/Native/synth_profile_state.php` (2), `managers/ContextManager/Native/data_history.php` (1), `managers/ListenerManager/Native/synth_runtime.php` (1, the default-profile repair), `workers/Profiles/Native/dynamic_update_util.php` (1, a history CTE read), `managers/Conversation/Rechat/synth_autochat.php` (1, `insertNativeHistoryOnce`).
 - `ui/index.php` (1): reads `openai_token_count`, which no migration creates. Fix or remove the page branch.
@@ -384,7 +384,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Message queue | Speech messages only | partial | P45 |
 | Reply review, ratings, explain | Viewer and replay CLI | partial | P37 |
 | Log assistant, request-log explain | Diagnose on Server Logs (P34): bounded read-only tool loop through the Summaries connector, run only on Ask; no request-log explain | partial | P34 |
-| MCP adapter | — | missing | P46 |
+| MCP adapter | 15 tools over the edit API and the server log reader, loopback only, off by default; no journal tool | partial | P46 |
 | Distro assistant (chevo #729, draft) | — | skipped until Wave 5 (D5) | P47 |
 
 Thirteen open CHIM 4 pull requests also count toward parity (chevo #717, #719, #724, #725, #727–#732; CHIM_4 #55, #58;
@@ -408,25 +408,25 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 
 | chevo page | Synthserver page | Status | Package |
 | --- | --- | --- | --- |
-| Profiles, Prompts Manager | `ui/core/core_profiles.php`, `ui/prompts_manager.php` | parity (port) | P35 |
+| Profiles, Prompts Manager | `/ui/configuration?tab=profiles` (P35): profile list and editor (name, slot, prompt, switches, response, voice and backup connectors, setting overrides), New, Delete and Make NPC/Narrator default (P35b; the default NPC and Narrator profiles cannot be deleted). `/ui/configuration?tab=prompts` (P35): searchable list, read-only default, custom wording with Save and Clear. Import, export, profile rules, the RPG comment and dynamic-field controls and the advanced metadata JSON stay on the classic pages until R13 | partial | P35 |
 | NPC Biographies, Descriptions | `/ui/configuration?tab=npcbio\|items` (P38): stock and your rows in one list with a Source column, Edit copy of a stock row, Undo after a delete. CSV upload, export and delete-all stay on the legacy pages until R13 | ported | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |
 | API Keys | `/ui/configuration?tab=keys` (shared store and SYNTH-only keys, write-only) | parity | P36 |
 | Home | `?section=home` (P40): playthrough hero with Browse saves and Event Log, service status row, alerts, Test LLM (button only), Recent Dialogue, Active Quests, At a Glance. Fallout stats, the audience control and the word cloud stay on the classic `ui/home.php` until R13 | partial | P40 |
 | Player | `/configuration?tab=player` (P40): background and diary switches (saved through `PATCH /api/v1/player/background`), player diary, Active Quests, Books & Terminals. Player voice, stats and inventory stay on the classic `ui/core/player_management.php` until R13 | partial | P40 |
-| Event Log and Adventure journal | `events-memories.php`, `adventurelog.php`: no undo or journal view | partial | P37 |
-| AI Responses | `ui/ai-response.php`: no ratings, review or explain | partial | P37 |
-| Memories | `events-memories.php?tab=memory`: delete only | partial | P10, P37 |
-| Diaries | `diaries.php`, `diary_book.php`: no request consent flow | partial | P10, P37 |
-| Soulgaze gallery and Looks | `image_gallery.php`, `pipvision_gallery.php`: no Looks, portrait or describe | partial | P26, P37 |
+| Event Log and Adventure journal | `?section=roleplay&tab=eventlog\|adventure` (P37): type and text filters, delete chosen lines or the newest 5 to 100, Undo and Recently deleted (30 days, `core_event_removal`); the Adventure journal has one chapter per game day and a calendar of Fallout dates. No preview of dependent memories (nothing is cascaded), no playthrough scope (SYNTH's event log has none), no journal export (the old `adventurelog.php?export=` stays until R13) | partial | P37 |
+| AI Responses | `?section=roleplay&tab=responselog` (P37b): recorded replies with search and rated filter, Review (reply and prompt), 1 to 5 star ratings with a note, a summary by service, and Explain through the Summaries connector on click. No replay or side-by-side connector compare (SYNTH's `core_log` keeps no request to resend); CSV export and Clean log stay on `ai-response.php` until R13 | partial | P37 |
+| Memories | `?section=roleplay&tab=memory` (P37b): status and text filters, Edit, Forget and Restore (one or the selection), Undo and Change history, Sync now and Rebuild digest (legacy store). Native summaries and the native digest plan stay API-only (`edit/memory-edits`) | partial | P10, P37 |
+| Diaries | `?section=roleplay&tab=diaries` (P37c): one book per NPC, entry by entry, Fallout dates, print. The archive with its filters and the automatic diary consent stay on `diaries.php` (P10); no in-page diary request | partial | P10, P37 |
+| Soulgaze gallery and Looks | `?section=roleplay&tab=pipvision` (P37c): captures with kept-look (locked), use-in-prompts and text filters, description and flag edits, delete. SYNTH stores no per-NPC or per-place Looks, portraits or reimagined pictures, so those are not ported; `image_gallery.php` stays | partial | P26, P37 |
 | NPC list and editor | `ui/core/npc_master.php`: no context selections, dynamic profile or thought overrides | partial | P39 |
 | Narrators | `ui/core/narrator_management.php`: no roster, retire or pairing | partial | P24 |
 | Oghma Infinium | `/ui/configuration?tab=worldknowledge` (P38): Source column (Stock, Custom, Removed), Edit copy of a stock article, recoverable remove and recover. CSV, export and catalog sync stay on the legacy page; dynamic (quest-driven) rules need P25's backend | partial | P38, P25 |
 | Action Catalog | `/ui/configuration?tab=actioncatalog`: the registry's actions with Action Editor overrides, custom actions, an NPC check (state per scope, game-time cooldowns, newest receipts). Read-only: no policy or cooldown editing (owner decision: the Action Editor changes text and activation only), no per-turn offer capture | partial | P42 (D3) |
-| Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
+| Settings (five categories) | `/ui/configuration?tab=settings` (P35): Dialogue, Models, Memory, Context and World rules, switched in place, with Save All and an unsaved-changes guard. Presets, Test Global Connectors and the filter value pickers stay on `ui/global_settings.php` until R13 | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
-| TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
+| TTS Studio and pronunciations | `/ui/tts-studio?tab=` (`tts-studio.twig`, `assets/tts-studio.js`): Voice Library, Play sample, Audition, NPC preview, provider connectors, Fallback Voices (per connector), sample upload, provider voice cloning (send, re-send, delete, forget, speaker list, batch) and `/ui/tts-studio/pronunciations`; `ui/xtts_clone.php` only redirects. No Higgs TTS 3 driver | partial | P43, P43b |
 | Server Logs | `?section=control&tab=srvlogs` (P34): every text log under `log/` merged into one redacted timeline, level, search, time and request-ID filters, Load older, live updates, pins and Diagnose; SYNTH writes text logs, not chevo's JSON journal, so there is no per-component journal view or export bundle. `ui/server_logs.php` still answers until R13 | ported (P34) | P34 |
 | Request Logs | `?section=control&tab=requests` (P33a): purpose, status, text and request filters and a record dialog; no model-written explanation (a provider call, not read-only) | partial | P33 |
 | Playthrough management and timelines | `ui/playthrough_manager.php`: restore and delete paused | partial | P44 |

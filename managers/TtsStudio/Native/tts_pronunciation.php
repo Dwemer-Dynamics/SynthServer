@@ -154,7 +154,7 @@ final class SynthTtsPronunciationDictionary
 
         if ($id !== null && $id > 0) {
             return \Synth\Bootstrap::db()->execQuery(
-                "UPDATE synth." . self::TABLE . "
+                "UPDATE public." . self::TABLE . "
                  SET source_text = {$sourceValue}, spoken_text = {$spokenValue},
                      npc_names = {$namesValue}, races = {$racesValue}, oghma_tags = {$tagsValue},
                      enabled = {$enabledValue}, updated_at = CURRENT_TIMESTAMP
@@ -163,7 +163,7 @@ final class SynthTtsPronunciationDictionary
         }
 
         return \Synth\Bootstrap::db()->execQuery(
-            "INSERT INTO synth." . self::TABLE . "
+            "INSERT INTO public." . self::TABLE . "
                 (source_text, spoken_text, npc_names, races, oghma_tags, is_builtin, enabled, updated_at)
              VALUES ({$sourceValue}, {$spokenValue}, {$namesValue}, {$racesValue}, {$tagsValue},
                      FALSE, {$enabledValue}, CURRENT_TIMESTAMP)"

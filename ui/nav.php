@@ -27,8 +27,8 @@ $navigation = [
     // The Configuration hub's Settings group (ui/core/config_hub.php). SYNTH has no separate Global categories page,
     // so this list is that group; the hub list below uses it as its first group.
     'settings' => [
-        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/core/config_hub.php?tab=globals', 'page' => 'global_settings.php'],
-        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/core/config_hub.php?tab=profiles', 'page' => 'core/core_profiles.php'],
+        ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'page' => 'global_settings.php', 'route' => true],
+        ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'page' => 'core/core_profiles.php', 'route' => true],
         ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
@@ -42,7 +42,7 @@ $navigation['hub'] = [
     ['key' => 'ai-voice', 'label' => 'AI & Voice', 'items' => [
         ['key' => 'llm', 'icon' => '🧠', 'label' => 'LLM', 'href' => '/configuration?tab=llm', 'page' => 'core/llm_connectors.php', 'route' => true],
         ['key' => 'ttscfg', 'icon' => '🔊', 'label' => 'TTS', 'href' => '/configuration?tab=ttscfg', 'page' => 'core/tts_connectors.php', 'route' => true],
-        ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/core/config_hub.php?tab=xtts', 'page' => 'xtts_clone.php'],
+        ['key' => 'xtts', 'icon' => '📢', 'label' => 'TTS Studio', 'href' => '/tts-studio', 'page' => 'xtts_clone.php', 'route' => true],
         ['key' => 'sttcfg', 'icon' => '🎤', 'label' => 'STT', 'href' => '/configuration?tab=sttcfg', 'page' => 'stt_connectors.php', 'route' => true],
         ['key' => 'pipvision', 'icon' => '🖼️', 'label' => 'ITT/PipVision', 'href' => '/configuration?tab=pipvision', 'page' => 'itt_connectors.php', 'route' => true],
         ['key' => 'keys', 'icon' => '🔑', 'label' => 'API Keys', 'href' => '/configuration?tab=keys', 'page' => 'core/api_badge.php', 'route' => true],
@@ -54,9 +54,27 @@ $navigation['hub'] = [
         ['key' => 'locations', 'icon' => '📍', 'label' => 'Locations', 'href' => '/configuration?tab=locations', 'route' => true],
         ['key' => 'actions', 'icon' => '⚔️', 'label' => 'Action Editor', 'href' => '/core/config_hub.php?tab=actions', 'page' => 'function_editor.php'],
         ['key' => 'actioncatalog', 'icon' => '📋', 'label' => 'Action Catalog', 'href' => '/configuration?tab=actioncatalog', 'route' => true],
-        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/core/config_hub.php?tab=prompts', 'page' => 'prompts_manager.php'],
+        ['key' => 'prompts', 'icon' => '💬', 'label' => 'Prompts Manager', 'href' => '/configuration?tab=prompts', 'page' => 'prompts_manager.php', 'route' => true],
         ['key' => 'serverplugins', 'icon' => '🧩', 'label' => 'Server Plugins', 'href' => '/core/config_hub.php?tab=serverplugins', 'page' => 'server_plugins.php'],
         ['key' => 'extensions', 'icon' => '🔌', 'label' => 'Extensions', 'href' => '/core/config_hub.php?tab=extensions', 'page' => 'extensions.php'],
+    ]],
+];
+
+// TTS Studio's own tab row (/tts-studio?tab=, P43), in chevo's order: the server's voice samples, the cloning providers,
+// Higgs TTS 3 (no SYNTH driver yet), Fallback Voices and Pronunciations (/tts-studio/pronunciations). The provider tabs hold
+// their upload, sync and clean-up actions (P43b); the classic ui/xtts_clone.php only redirects here.
+$navigation['studio'] = [
+    ['key' => 'studio', 'label' => 'TTS Studio', 'items' => [
+        ['key' => 'samples', 'icon' => '🎙️', 'label' => 'Voice Samples', 'href' => '/tts-studio?tab=samples', 'route' => true],
+        ['key' => 'xtts', 'icon' => '🔊', 'label' => 'XTTS', 'href' => '/tts-studio?tab=xtts', 'driver' => 'xtts-fastapi', 'route' => true],
+        ['key' => 'chatterbox', 'icon' => '🔊', 'label' => 'Chatterbox', 'href' => '/tts-studio?tab=chatterbox', 'driver' => 'chatterbox', 'route' => true],
+        ['key' => 'pockettts', 'icon' => '🔊', 'label' => 'PocketTTS', 'href' => '/tts-studio?tab=pockettts', 'driver' => 'pockettts', 'route' => true],
+        ['key' => 'higgs', 'icon' => '🔊', 'label' => 'Higgs TTS 3', 'href' => '/tts-studio?tab=higgs', 'route' => true],
+        ['key' => 'omnivoice', 'icon' => '🔊', 'label' => 'OmniVoice', 'href' => '/tts-studio?tab=omnivoice', 'driver' => 'omnivoice', 'route' => true],
+        ['key' => 'cartesia', 'icon' => '☁️', 'label' => 'Cartesia', 'href' => '/tts-studio?tab=cartesia', 'driver' => 'cartesia', 'route' => true],
+        ['key' => 'inworld', 'icon' => '☁️', 'label' => 'Inworld', 'href' => '/tts-studio?tab=inworld', 'driver' => 'inworld', 'route' => true],
+        ['key' => 'fallbacks', 'icon' => '🧭', 'label' => 'Fallback Voices', 'href' => '/tts-studio?tab=fallbacks', 'route' => true],
+        ['key' => 'pronunciations', 'icon' => '🗣️', 'label' => 'Pronunciations', 'href' => '/tts-studio/pronunciations', 'route' => true],
     ]],
 ];
 
@@ -83,18 +101,18 @@ $navigation['control'] = [
 ];
 
 // The Roleplay tabs (ui/events-memories.php?tab=; ui/tmpl/events_memories_navigation.php draws them). AI Responses
-// is its own page (`external`: a plain link, not switched in place). The diaries tab marks the Diaries menu
-// (`menu`), as it always has.
+// is its own page (`external`: a plain link, not switched in place), as is every `route` tab (P37: the Slim Roleplay
+// pages, /?section=roleplay&tab=). The diaries tab marks the Diaries menu (`menu`), as it always has.
 $navigation['roleplay'] = [
     ['key' => 'activity-logs', 'label' => 'Activity & Logs', 'aria' => 'Activity and log pages', 'items' => [
-        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/events-memories.php?tab=eventlog', 'default' => true],
-        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/ai-response.php', 'page' => 'ai-response.php', 'external' => true],
-        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/events-memories.php?tab=adventure', 'page' => 'adventurelog.php'],
+        ['key' => 'eventlog', 'icon' => '📝', 'label' => 'Events', 'href' => '/?section=roleplay&tab=eventlog', 'default' => true, 'route' => true],
+        ['key' => 'responselog', 'icon' => '💬', 'label' => 'AI Responses', 'href' => '/?section=roleplay&tab=responselog', 'page' => 'ai-response.php', 'route' => true],
+        ['key' => 'adventure', 'icon' => '📆', 'label' => 'Adventure Log', 'href' => '/?section=roleplay&tab=adventure', 'page' => 'adventurelog.php', 'route' => true],
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
-        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/events-memories.php?tab=memory'],
-        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/events-memories.php?tab=diaries', 'menu' => 'diaries'],
-        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/events-memories.php?tab=pipvision', 'page' => 'pipvision_gallery.php'],
+        ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'menu' => 'diaries', 'route' => true],
+        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/?section=roleplay&tab=pipvision', 'page' => 'pipvision_gallery.php', 'route' => true],
     ]],
     ['key' => 'world-quests', 'label' => 'World & Quests', 'aria' => 'World and quest pages', 'items' => [
         ['key' => 'quests', 'icon' => '🎯', 'label' => 'Active Quests', 'href' => '/events-memories.php?tab=quests'],

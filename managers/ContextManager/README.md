@@ -60,3 +60,51 @@ again and claims the gap. The history takes the speaker from the recorded dialog
 `container_exchange`, `item_picked_up` or `furniture_used`, at most 60 seconds old, first claim only, with the Sole
 Survivor alive and out of combat. Its catalog fact is built from the stored event, never from client text. These four
 events are listed in the profile `RPG_COMMENTS` choices; a saved list does not contain them until it is edited.
+
+## Control event
+
+`ControlEvent::acknowledge()` answers the v2 `control` event (`control_state` with the mode and, for an Everyone
+session, the audience). The change itself commits inside the request claim (`synth_control_apply`). api/v2
+`PipelineRouter` calls it.
+
+## TurnHistoryLoader
+
+`TurnHistoryLoader::load()` loads the context of a legacy dialogue turn: the narrator stop, the speaker's history
+window (`CONTEXT_HISTORY`, the diary and focus-chat windows), the world context, the current task, the offered memory,
+the Whisper, Close, Shout and Everyone notes on the command prompt, and the disabled action enforcement. It takes the
+turn's `DialogueManager\TurnContext`, the history type filter and the pipeline's model request (from which an unused
+memory statement is removed) and returns a `TurnHistory`. Moved unchanged from `main_synth_pipeline.php` (R07a).
+
+## TurnPartyContext
+
+`TurnPartyContext::prepare()` caches the current party (`CACHE_PARTY`) for a legacy dialogue turn and sets `IS_NPC` when
+the speaker is outside it. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## TurnPeopleScope
+
+`TurnPeopleScope::apply()` caches a legacy turn's nearby people, location and party, then scopes the people to the
+request's audience: the authoritative snapshot, the rechat chain, the Whisper listener or the event's spatial scope.
+It then writes the request's `core_context_event` row; combat grunts are skipped, and Auto Chat's player row goes
+through its own owner. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## TurnHistoryCompaction
+
+`TurnHistoryCompaction::apply()` prepares a legacy turn's history for the prompt, in this order:
+- logs the offered memory for the speaker
+- hides Narrator-only lines from NPCs (legacy protocol)
+- adds short-term memory
+- compacts the history when the profile asks for it (`SYNTH_CONTEXT`)
+- joins the world context
+- appends the protocol-owned rechat chain
+
+It returns a `TurnCompactHistory`. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Event Log edits and the Adventure journal
+
+The Roleplay pages' Event Log (P37). `EventLogEdits` deletes chosen lines, or the newest 5 to 100, and moves them in the
+same statement into `core_event_removal` (one row per delete, the removed rows as a JSON array), so Undo can put them
+back with their own rowids; a rowid in use again is skipped and reported. Deletes are kept 30 days and each new delete
+purges older ones. Memories, diaries and relationship changes already made from a deleted line are not touched.
+`AdventureJournal` reads the story event types of the legacy Adventure Log by game day (`gamets / 10,000,000`) and dates
+each day in the Fallout calendar from the `fallout_start_date` setting. Routes: `edit/event-edits` and `roleplay/adventure`
+(`api/v1/README.md`).

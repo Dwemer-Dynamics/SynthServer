@@ -14,6 +14,7 @@
  *   /configuration?tab=<hub tab>               $configurationPages
  *   /?section=home|roleplay|control[&tab=…]   $sectionPages (reached through ui/index.php until the cutover)
  *   /tts-studio                                $studioPage
+ *   /tts-studio/pronunciations                 the pronunciation rules (P43)
  *   /entity/{entity}                           the read-only record browser, for any generic edit API entity
  *   /about-style                               the theme token probe
  * A tab with no page here yet opens its legacy page (302), and an unknown tab the section's legacy home, so an old
@@ -168,11 +169,26 @@ $configurationPages = [
     'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
     // P39: the NPC list and editor over the edit API. World > Characters, as in chevo.
     'npc' => ['template' => 'npcs.twig', 'menu' => 'world', 'tab' => 'npc', 'no_store' => true],
+    // P35: Settings (five categories over /api/v1/edit/config), Profiles (/api/v1/edit/profile) and the Prompts Manager
+    // (/api/v1/prompts). Settings is chevo's tab=settings; it marks the ui/nav.php `globals` tab.
+    'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],
+    'profiles' => ['template' => 'profiles.twig', 'menu' => 'world', 'tab' => 'profiles', 'no_store' => true, 'loader' => 'settingLabels'],
+    'prompts' => ['template' => 'prompts.twig', 'menu' => 'settings', 'tab' => 'prompts', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
     'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
-    'roleplay' => [],
+    // P37: the Roleplay pages. Event Log (with delete and undo) and its Adventure view; tabs not here open their legacy page.
+    'roleplay' => [
+        'eventlog' => ['template' => 'roleplay-events.twig', 'menu' => 'playthrough', 'tab' => 'eventlog', 'no_store' => true],
+        'adventure' => ['template' => 'roleplay-adventure.twig', 'menu' => 'playthrough', 'tab' => 'adventure', 'no_store' => true],
+        // P37b: AI Responses (ratings, review, Explain on click) and Memories (over P10's memory-edits).
+        'responselog' => ['template' => 'roleplay-responses.twig', 'menu' => 'playthrough', 'tab' => 'responselog', 'no_store' => true],
+        'memory' => ['template' => 'roleplay-memories.twig', 'menu' => 'playthrough', 'tab' => 'memory', 'no_store' => true],
+        // P37c: the diary books (marks the Diaries menu, as its tab always has) and the PipVision gallery.
+        'diaries' => ['template' => 'roleplay-diaries.twig', 'menu' => 'diaries', 'tab' => 'diaries', 'no_store' => true],
+        'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
+    ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
         // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).
@@ -186,8 +202,8 @@ $sectionPages = [
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
     ],
 ];
-// TTS Studio (/tts-studio): not ported yet, so it opens the legacy studio tab.
-$studioPage = null;
+// TTS Studio (/tts-studio?tab=, P43): one page for every tab of ui/nav.php's studio row; the studioTab loader picks it.
+$studioPage = ['template' => 'tts-studio.twig', 'menu' => 'settings', 'tab' => 'xtts', 'no_store' => true, 'loader' => 'studioTab'];
 
 // Where a tab with no page above lives today: the ui/nav.php list that holds the section's tabs and the section's
 // legacy home. A known tab opens its own href; anything else (an unknown or retired tab) the home.
@@ -216,12 +232,40 @@ $legacyLocation = static function (string $where, ?string $tab) use ($legacyHome
 // The data a page reads while it renders, by name. Each gets the request and returns the template variables it sets,
 // plus no_store when its result must not be cached. Keep loaders cheap: no backups, scans or external calls.
 $dataLoaders = [
+    // TTS Studio's open tab: ?tab= when it is a tab of ui/nav.php's studio row, else Voice Samples.
+    'studioTab' => static function (ServerRequestInterface $request) use ($navigation): array {
+        $tab = $request->getQueryParams()['tab'] ?? 'samples';
+        $tabs = [];
+        foreach ($navigation['studio'] as $group) {
+            foreach ($group['items'] as $item) {
+                $tabs[$item['key']] = $item;
+            }
+        }
+        $current = is_string($tab) && isset($tabs[$tab]) && !empty($tabs[$tab]['route']) ? $tabs[$tab] : $tabs['samples'];
+
+        return ['vars' => ['studio_tab' => $current['key'], 'studio_item' => $current]];
+    },
     // The running server's build (.version_number.txt), shown under System Health.
     'serverBuild' => static function (): array {
         $file = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.version_number.txt';
         $build = is_file($file) ? trim((string) file_get_contents($file, false, null, 0, 200)) : '';
 
         return ['vars' => ['server_build' => preg_match('/^[A-Za-z0-9._+ -]{1,64}$/', $build) === 1 ? $build : '']];
+    },
+    // The Settings and Profiles pages' labels: each declared setting's display name (lib/settings.php, the names the
+    // classic pages show) and the Context Selections choices with their defaults. Read from code and conf_schema.json
+    // only: no database. Values and overrides come from the edit API.
+    'settingLabels' => static function (): array {
+        require_once dirname(__DIR__, 2) . '/lib/settings.php';
+        $labels = [];
+        foreach (array_keys(synthFlattenConfSchema()) as $key) {
+            $labels[$key] = synthPrettySettingLabel((string) $key);
+        }
+
+        return ['vars' => ['setting_labels' => $labels, 'context_options' => [
+            'catalog' => synthGetPromptContextOptionCatalog(),
+            'defaults' => synthGetDefaultPromptContextOptions(),
+        ]]];
     },
 ];
 
@@ -285,6 +329,10 @@ $app->get('/tts-studio', static function (ServerRequestInterface $request, Respo
     }
 
     return $renderPage($request, $response, $studioPage);
+});
+// TTS Studio > Pronunciations (P43): the rule list and editor over /api/v1/tts/pronunciations.
+$app->get('/tts-studio/pronunciations', static function (ServerRequestInterface $request, ResponseInterface $response) use ($renderPage): ResponseInterface {
+    return $renderPage($request, $response, ['template' => 'pronunciations.twig', 'menu' => 'settings', 'tab' => 'xtts', 'no_store' => true]);
 });
 // The read-only record browser of one generic edit API entity (EntityCatalog). The name is checked against the
 // catalog here, so an unknown entity is a plain 404 and never reaches the page; the page reads /api/v1/edit itself.

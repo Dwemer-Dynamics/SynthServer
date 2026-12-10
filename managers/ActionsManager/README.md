@@ -80,3 +80,26 @@ Both functions are pure; `read()` and `forActor()` do the reads through the syst
 
 - `core_action_metadata` (chevo's shape) exists but nothing reads or writes it: action policy is code-owned.
 - There are no unfulfilled-intent rows: an action the model only promised in text gets no receipt.
+
+## Social task events
+
+`SocialTaskEvents::handle()` answers the v2 `social_task_request` and `social_task_progress` events (capability
+`social.tasks.v1`) over the task functions in `Native/synth_social_tasks.php`: a task acknowledgement, the arrival
+exchange, or `social_task_rejected` with a `social_*` code. api/v2 `PipelineRouter` calls it.
+
+## Turn action scope
+
+`TurnActionScope::enable()` decides whether a legacy dialogue turn may offer actions (`FUNCTIONS_ARE_ENABLED`) from its
+request type and strips the speaker prefix from instructions and suggestions. It takes the turn's
+`DialogueManager\TurnContext` and was moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn training action
+
+`TurnTrainingAction::offer()` adds a trainer NPC's `Train<Skill>` action, with its tier, when the Training action is
+enabled. Moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn action catalog filter
+
+`TurnActionCatalogFilter::apply()` runs after a legacy turn's history has loaded. A rechat or narration that allows
+actions keeps only the canonical rechat actions. It clears the action enforcement prompts and marks a
+Rolemaster-controlled NPC. Moved unchanged from `main_synth_pipeline.php` (R07b).

@@ -7,3 +7,28 @@ situation JSON, the heard history and the player's text. It reads no database an
 `lib/synth_prompt_manager.php` (a second, unused prompt builder with its own database reads) was removed; nothing
 called it. The `synth_*_prompt` settings that name it in their descriptions are owned by the schema/config work.
 
+`PromptTexts` is the Prompts Manager's door to `core_prompt` (P35): `list()` returns every prompt with its default and custom
+wording, and `setCustom()` stores or clears the custom wording of an existing prompt (blank text clears it; at most 65536
+characters). Defaults and descriptions are seeded by the server and never written here. `api/v1/prompts/texts.php` is its
+HTTP face; the reads go through the `Prompt` system class.
+
+## TurnPromptBuilder
+
+`TurnPromptBuilder::build()` builds the system prompt of a legacy dialogue turn: the dynamic biography and
+middle-term memory, world and PipVision context, the JSON response state, nearby actors, audience, equipment, combat,
+actor and world state, the action list, paralinguistic tags, prompt injections, the latest diary, World Knowledge and
+private thoughts, then the formatted system message with the compact history. It takes the turn's
+`DialogueManager\TurnContext` and the compact history block and returns a `TurnSystemPrompt` (the `$head` messages,
+the logged prompt sections and the captured actor and equipment observations the call building appends). Moved
+unchanged from `main_synth_pipeline.php` (R07a).
+
+## TurnRequestBuilder
+
+`TurnRequestBuilder::build()` builds a legacy turn's model request, formerly `processor/request.php`: the cue for the
+request type (funcret follow-up, memory, diary, Narrator welcome, quest comment, or the type's own cue and player
+request), the dialogue target note, then the combat bark limits and the safe stop. It returns the request text.
+`$PROMPTS`, the prompt table that `prompts/` still builds at global scope, is bound by reference. Moved unchanged
+(R07b); `processor/request.php` is deleted.
+
+`TurnPromptBuilder` also holds the prompt XML section helpers and the prompt context options filter that
+`processor/misc.php` defined as global functions (R07b); it was their only caller.

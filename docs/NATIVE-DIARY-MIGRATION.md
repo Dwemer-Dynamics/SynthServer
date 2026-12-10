@@ -17,7 +17,7 @@ is separately enabled. These are required behaviors, not interchangeable with su
 or dynamic personality updates.
 
 SYNTH now accepts capability-gated v2 diary_request through its native codec/client/ingress.
-Legacy processor/comm.php commands still call name-based diary helpers. The
+Legacy game-event commands (formerly processor/comm.php, now ListenerManager\TurnEvents) still call name-based diary helpers. The
 legacy latest-diary reader selects diarylog by people/name and descending game time,
 without actor/playthrough/save provenance. Native calls refuse that lookup and all three
 legacy generation entry points. The new native reader uses only owned immutable entries;
@@ -98,7 +98,7 @@ settings and connector ID/driver/source are returned; credentials and provider m
 The Player worker preserves legacy-driver selection separately from positive core connector IDs;
 it never maps a driver to an arbitrary record or fakes an ID. Auto enablement and saved cooldowns
 are separate server admission gates, not restrictions on manual requests. Player's master
-diary_enabled setting is distinct and remains required, matching the frozen processor/comm.php.
+diary_enabled setting is distinct and remains required, matching the legacy game-event commands.
 
 ### Installed-driver and KoboldCpp execution prerequisite
 

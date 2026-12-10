@@ -43,3 +43,9 @@ share the route: a positive integer is a queue id, 32 hex digits is a cache key.
 Request contexts and scopes (SYNTH scopes by session and generation), other message types than `speech`, and a 202
 acknowledgement for dialogue (dialogue is a streamed reply). Retention: `bin/message-maintenance.php --apply` deletes
 delivered, cancelled and expired rows older than `--days` (default 7); active work is never deleted.
+
+## Media objects
+
+`MediaObjects` stores and serves the media the game exchanges with the server (captured images, published speech) for
+`media.php` (`api/v1/GameEndpoints/Media.php`): `publish()` stores uploaded bytes under their content-hash id and registers
+them, `ready()` returns a stored object the registry marks ready. The endpoint validates the id, type, size and hash first.

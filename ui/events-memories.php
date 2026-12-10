@@ -1,5 +1,8 @@
 <?php
 error_reporting(E_ERROR);
+// A tab ported to the Slim/Twig dashboard opens there (ui/public/legacy-redirects.php), before any bootstrap work.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+synth_legacy_redirect_send();
 // Event and memory edits are confirmed same-origin POSTs with the dashboard form token. Former GET links are
 // refused, and a POST without the token is refused, both before configuration or database work.
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");

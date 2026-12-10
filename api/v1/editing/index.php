@@ -19,6 +19,11 @@ declare(strict_types=1);
  * - GET    /edit/{kind}-connector/_setup describes what an llm, tts, stt or itt connector needs (ConnectorReadiness).
  * - GET    /edit/{kind}-connector/{id}/readiness
  *                                        says whether one saved connector is configured, incomplete or disabled.
+ * - PUT    /edit/profile/{id}/default    makes the profile the default NPC or Narrator profile, from
+ *                                        {"role": "npc"|"narrator"} (ProfileDefaults); returns the profile.
+ *
+ * Deleting the default NPC or Narrator profile answers 409 default_profile. JSON columns return secret-named keys as ""
+ * and keep the stored secret when a write leaves the key out or sends "" (EntityEditor).
  *
  * Entity, column, order, filter, method and key are all checked against server-side allowlists (EntityCatalog and the
  * entity's mapping) before anything is read or written, and keys are converted to their column types. Every request
@@ -43,6 +48,7 @@ use Synth\Core\DbManager\Editor\ConnectorReadiness;
 use Synth\Core\DbManager\Editor\EditError;
 use Synth\Core\DbManager\Editor\EntityCatalog;
 use Synth\Core\DbManager\Editor\EntityEditor;
+use Synth\Core\DbManager\Editor\ProfileDefaults;
 use Synth\Managers\ConfigManager\ConfigManager;
 
 if (!function_exists('synthEditServeEntity')) {
@@ -149,6 +155,41 @@ function synthEditServeEntity(array $parts, string $method): void
             );
             $bound = $binding->bind((string) ConnectorReadiness::typeOf($entityName), (int) $key[0], $values['key']);
             synthApiSend(200, ['ok' => true, 'id' => (int) $key[0], 'key' => $bound]);
+            return;
+        }
+
+        // Default move (/edit/profile/{id}/default): the one writer of the server-set default flags (ProfileDefaults).
+        // It takes the same write gate as every other edit API write.
+        if ($entityName === 'profile' && count($key) === 2 && $key[1] === 'default') {
+            if (!$answerMethods(['PUT'])) {
+                return;
+            }
+            if (PHP_SAPI !== 'cli' && (
+                !\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
+                || synthManagementRequestRefusal($_SERVER, 'browser', true) !== null
+                || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api'
+            )) {
+                synthApiRefuse(403, 'Request not allowed', 'forbidden');
+                return;
+            }
+            if ($_GET !== []) {
+                throw EditError::invalid('A default move accepts no query parameters.', 'unknown_parameter');
+            }
+            if (preg_match('/^[1-9][0-9]{0,9}$/D', $key[0]) !== 1 || (int) $key[0] > 2147483647) {
+                throw EditError::invalid('A profile is named by its numeric id.', 'invalid_key');
+            }
+            $values = synthEditReadBody();
+            if ($values === null) {
+                return;
+            }
+            if (array_keys($values) !== ['role']) {
+                throw EditError::invalid('A default move is a JSON object holding only "role".', 'unknown_column');
+            }
+            synthRuntimeBootstrapIfNeeded(dirname(__DIR__, 3), ['run_db_updates' => false]);
+            \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+            $connection = \Synth\Core\DbManager\Database::getEntityManager()->getConnection();
+            (new ProfileDefaults($connection))->make((int) $key[0], $values['role']);
+            synthApiSend(200, ['ok' => true, 'item' => (new EntityEditor($connection))->read('profile', [$key[0]])]);
             return;
         }
 

@@ -44,6 +44,12 @@ $synthApiRoutes = [
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
     'tts/voice-samples' => [['POST'], 'tts/voice-samples.php'],
+    // TTS Studio's Play sample (P43): one stored sample as audio/wav.
+    'tts/voice-sample-audio' => [['POST'], 'tts/voice-sample-audio.php'],
+    // TTS Studio's pronunciation rules (P43): the list and a new rule; one rule's change or removal below.
+    'tts/pronunciations' => [['GET', 'HEAD', 'POST'], 'tts/pronunciations.php'],
+    // TTS Studio's sample upload (P43b): .wav files or a .zip of them into data/voices.
+    'tts/voice-samples/upload' => [['POST'], 'tts/cloning.php'],
     // The Control Panel's read-only views (P33a); one handler answers them all.
     'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
@@ -58,10 +64,30 @@ $synthApiRoutes = [
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
+    // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
+    'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
+    // The Roleplay pages' reads (P37): Event Log types, the Adventure journal, diary books and the PipVision gallery.
+    'roleplay/event-types' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/adventure' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/diaries' => [['GET', 'HEAD'], 'roleplay/reads.php'],
+    'roleplay/pipvision' => [['GET', 'HEAD'], 'roleplay/reads.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
+
+if (preg_match('#^tts/pronunciations/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH', 'DELETE'], 'tts/pronunciations.php'];
+}
+
+// TTS Studio's provider voice cloning (P43b): a provider's state (GET) and its actions (POST); the handler checks the rest.
+if (preg_match('#^tts/cloning/[a-z]+(?:/[a-z]+)?$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [str_contains(substr($route, strlen('tts/cloning/')), '/') ? ['POST'] : ['GET', 'HEAD'], 'tts/cloning.php'];
+}
+
+if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH'], 'prompts/texts.php'];
 }
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
@@ -72,6 +98,25 @@ if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
 // Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
 if ($route === 'edit/memory-edits') {
     require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
+// Event Log deletes and Undo from the Roleplay page (managers/ContextManager/EventLogEdits) answer their own methods and gates.
+if ($route === 'edit/event-edits') {
+    require __DIR__ . '/v1/editing/event-edits.php';
+    return;
+}
+
+// AI Responses on the Roleplay page (managers/DialogueManager/ReplyReview): replies, ratings and Explain answer their own
+// methods and gates.
+if (preg_match('#^(?:roleplay/responses(?:/[^/]+(?:/explain)?)?|edit/reply-ratings/[^/]+)$#D', $route) === 1) {
+    require __DIR__ . '/v1/roleplay/responses.php';
+    return;
+}
+
+// PipVision gallery changes from the Roleplay page (managers/VisualContext/PipVisionGallery) answer their own methods and gates.
+if (preg_match('#^edit/pipvision/[^/]+$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/pipvision.php';
     return;
 }
 
