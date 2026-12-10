@@ -1339,7 +1339,7 @@ async function saveQuickstartAndDB(){
       saveButton.disabled = true;
       saveButton.textContent = "Saving...";
     }
-    const finishUrl = WEB_ROOT + "/ui/home.php";
+    const finishUrl = WEB_ROOT + "/ui/";
     const postQuickstart = async (formData, stepName) => {
       const response = await fetch("quickstart.php", { method: "POST", body: formData, cache: "no-store", credentials: "same-origin" });
       let result = null;

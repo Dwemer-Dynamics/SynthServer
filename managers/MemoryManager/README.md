@@ -26,7 +26,7 @@ chevo's `memory-individual` worker is not ported yet: it needs an owner column o
 Forgetting is soft. A forgotten row keeps its place: a forgotten native summary stays in its batch chain, so the batches
 after it remain valid, but recall and new middle-term digests leave it out. Legacy recall (`MemoryDao`) skips forgotten
 rows too. The admin surface is `POST /api/v1/edit/memory-edits` (loopback, same-origin and an `X-Synth-Request` header)
-and the Memories page (`ui/events-memories.php`), where Forget and Restore replace Delete.
+and the Memories page (`/ui/?section=roleplay&tab=memory`), where Forget and Restore replace Delete.
 
 ## TurnPostRequest
 

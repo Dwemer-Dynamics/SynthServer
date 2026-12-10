@@ -168,7 +168,7 @@ SynthUi.page('home', ctx => {
         $('[data-home-activity]').textContent = last ? 'Last event ' + ago(last) : '';
         if (!last) {
             tile('game', 'warn', 'No events yet', 'Load a save in Fallout 4');
-            alert('game', 'warn', 'No game events recorded yet.', 'Start Fallout 4 with SYNTH installed and load a save.', '/events-memories.php?tab=eventlog', 'Event Log');
+            alert('game', 'warn', 'No game events recorded yet.', 'Start Fallout 4 with SYNTH installed and load a save.', '/?section=roleplay&tab=eventlog', 'Event Log');
         } else {
             const recent = Date.now() / 1000 - last < 900;
             tile('game', recent ? 'ok' : 'off', recent ? 'Connected' : 'Idle', 'Last event ' + ago(last));

@@ -1345,7 +1345,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     <p style="color:rgb(182, 193, 33);"><b>Factory catalog not installed.</b> Use Sync Factory Catalog below.</p>
                 <?php endif; ?>
                 <p>Verify uploads: <br><b>Server Actions &rarr; Database Manager &rarr; synth &rarr; synth &rarr; worldknowledge</b></p>
-                <p>View retrieval decisions: <br><a href="<?php echo $webRoot; ?>/ui/worldknowledge_audit.php">World Knowledge Audit</a></p>
+                <p>View retrieval decisions: <br><a href="<?php echo $webRoot; ?>/ui/?section=control&amp;tab=worldknowledgeaudit">World Knowledge Audit</a></p>
 
                 <div class="button-group" style="margin-top: 20px;">
                     <form action="" method="post" style="display: inline;">

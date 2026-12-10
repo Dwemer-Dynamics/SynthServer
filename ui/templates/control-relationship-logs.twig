@@ -1,12 +1,13 @@
 {#
   Control Panel > Diagnostics > Relationship Logs (/ui/?section=control&tab=rellogs): how NPC relationships changed,
   newest first, with the state each change replaced and the evaluator's reason. ui/assets/relationship-logs.js fills it
-  from /api/v1/control/relationship-logs (core_relationship_revision). Read-only; the legacy page keeps its clean-up
-  of old evaluation requests until R13.
+  from /api/v1/control/relationship-logs (core_relationship_revision). Read-only; the classic page (ui/relationship_logs.php, linked in the
+  header) keeps the clean-up of old evaluation requests.
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'relationship-logs', class: 'control-view relationship-logs-page', title: 'Relationship Logs', note: 'How NPC relationships changed, step by step, and why.'} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/control.css">{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/relationship_logs.php">Clean up requests</a>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
 {% block page_body %}
 <div class="synth-card-grid control-stats" data-stats hidden></div>
 <form class="control-filters" data-filters aria-label="Filter relationship changes">
