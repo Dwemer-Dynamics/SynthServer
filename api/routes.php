@@ -151,6 +151,12 @@ if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/wo
     return;
 }
 
+// The Database page (managers/DatabaseBackups): backups, restore, maintenance and reset answer their own methods and gates.
+if ($route === 'edit/database' || str_starts_with($route, 'edit/database/')) {
+    require __DIR__ . '/v1/editing/database.php';
+    return;
+}
+
 // The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
 if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
     require __DIR__ . '/v1/editing/action-catalog.php';
