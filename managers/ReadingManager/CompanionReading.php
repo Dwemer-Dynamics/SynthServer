@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Companion reading aloud: the addressed NPC reads a stored book, magazine, holotape or terminal entry to the player, one
- * passage per turn, through the ordinary NPC speech path (history, subtitles and voice), with no model call.
+ * Companion reading aloud: the addressed NPC reads a stored terminal entry, paper note or mod book to the player, one
+ * passage per turn, through the ordinary NPC speech path (history, subtitles and voice), with no model call. Magazines
+ * (next to no text) and holotapes (they already speak) are never read aloud.
  *
  * Only a text that NPC saw the player read can be read (the reading_event rows it may recall, see ReadingHistory). The
  * player's line decides: "read me <title>" (or "read it to me" for the newest) starts a reading, "keep reading" or "go on"
@@ -11,9 +12,9 @@
  */
 declare(strict_types=1);
 
-namespace Synth\Managers\BookManager;
+namespace Synth\Managers\ReadingManager;
 
-use Synth\Core\Entities\System\Book;
+use Synth\Core\Entities\System\Readable;
 
 final class CompanionReading
 {
@@ -57,7 +58,7 @@ final class CompanionReading
         $session = (string) $event['session_id'];
         $generation = (int) $event['generation'];
         $reader = trim($npcName);
-        $current = Book::reading($playthrough, $db);
+        $current = Readable::reading($playthrough, $db);
         // A reading belongs to the reader and the load that started it; anything else is no reading.
         if ($current !== null && ($current['session_id'] !== $session || $current['generation'] !== $generation
             || strcasecmp($current['reader'], $reader) !== 0)) {
@@ -65,7 +66,7 @@ final class CompanionReading
         }
         if ($intent['op'] === 'stop') {
             if ($current !== null) {
-                Book::clearReading($playthrough, $db);
+                Readable::clearReading($playthrough, $db);
             }
             return null;
         }
@@ -73,30 +74,30 @@ final class CompanionReading
             if ($current === null) {
                 return null;
             }
-            $book = Book::find($current['book_id'], $db);
-            $lines = $book === null ? [] : self::lines($book->content());
+            $readable = Readable::find($current['readable_id'], $db);
+            $lines = $readable === null ? [] : self::lines($readable->content());
             // A text changed by a mod update since the reading started is read again from the start.
-            $from = $book !== null && hash('sha256', $book->content()) === $current['content_sha256'] ? $current['next_offset'] : 0;
+            $from = $readable !== null && hash('sha256', $readable->content()) === $current['content_sha256'] ? $current['next_offset'] : 0;
             $intro = [];
         } else {
-            $book = self::choose(Book::readBy($playthrough, $reader, self::CANDIDATES, $db), $intent);
-            $book = $book === null ? null : Book::find($book['id'], $db);
-            $lines = $book === null ? [] : self::lines($book->content());
+            $readable = self::choose(Readable::readBy($playthrough, $reader, self::CANDIDATES, $db), $intent);
+            $readable = $readable === null ? null : Readable::find($readable['id'], $db);
+            $lines = $readable === null ? [] : self::lines($readable->content());
             $from = 0;
-            $intro = $book === null ? [] : [self::titleLine($book->title())];
+            $intro = $readable === null ? [] : [self::titleLine($readable->title())];
         }
-        if ($book === null || $from >= count($lines)) {
+        if ($readable === null || $from >= count($lines)) {
             return null;
         }
         $passage = self::passage($lines, $from);
         $next = $from + count($passage);
-        $bookId = $book->id();
-        $sha = hash('sha256', $book->content());
-        $commit = static function () use ($db, $playthrough, $session, $generation, $reader, $bookId, $sha, $next, $lines): void {
+        $readableId = $readable->id();
+        $sha = hash('sha256', $readable->content());
+        $commit = static function () use ($db, $playthrough, $session, $generation, $reader, $readableId, $sha, $next, $lines): void {
             if ($next >= count($lines)) {
-                Book::clearReading($playthrough, $db);
+                Readable::clearReading($playthrough, $db);
             } else {
-                Book::saveReading($playthrough, $session, $generation, $reader, $bookId, $sha, $next, $db);
+                Readable::saveReading($playthrough, $session, $generation, $reader, $readableId, $sha, $next, $db);
             }
         };
 
@@ -129,18 +130,20 @@ final class CompanionReading
             || preg_match("/^(?:please )?(?:(?:can|could|would|will) you (?:please )?)?read\\b|\\bread\\b.*\\b(?:aloud|out loud|to (?:me|us)|for (?:me|us))\\b/u", $text) !== 1) {
             return null;
         }
-        preg_match('/\b(book|magazine|holotape|tape|terminal|entry|log)\b/u', $text, $kind);
+        // A magazine is never a read-aloud candidate, so naming one reads nothing and the model comments instead. Holotapes
+        // are not parsed at all: they already speak.
+        preg_match('/\b(book|note|letter|magazine|terminal|entry|log)\b/u', $text, $kind);
         $kindName = match ($kind[1] ?? null) {
-            'book' => 'book', 'magazine' => 'magazine', 'holotape', 'tape' => 'holotape', 'terminal', 'entry', 'log' => 'terminal',
+            'book' => 'book', 'note', 'letter' => 'note', 'magazine' => 'magazine', 'terminal', 'entry', 'log' => 'terminal',
             default => null,
         };
 
         return ['op' => 'start', 'text' => $text, 'kind' => $kindName,
-            'pronoun' => preg_match("/\\b(?:it|this|that|what i (?:just )?read)\\b|\\bthe (?:book|magazine|holotape|tape|terminal|entry|log)\\b/u", $text) === 1];
+            'pronoun' => preg_match("/\\b(?:it|this|that|what i (?:just )?read)\\b|\\bthe (?:book|note|letter|magazine|terminal|entry|log)\\b/u", $text) === 1];
     }
 
     /**
-     * The book a start request names: the longest stored title the line contains, else (for "read it", "the holotape") the
+     * The readable a start request names: the longest stored title the line contains, else (for "read it", "the note") the
      * newest read, of the named kind when there is one. Null when the line names a title the NPC never saw.
      *
      * @param list<array{id: int, kind: string, title: string}> $candidates Newest first.

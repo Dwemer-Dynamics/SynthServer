@@ -24,7 +24,7 @@ use Synth\Core\DbManager\Dao\ActorActivationDao;
 use Synth\Core\DbManager\Dao\ActorEventBatchDao;
 use Synth\Core\DbManager\Dao\ActorIdentityDao;
 use Synth\Core\DbManager\Dao\AuditRequestDao;
-use Synth\Core\DbManager\Dao\BookDao;
+use Synth\Core\DbManager\Dao\ReadableDao;
 use Synth\Core\DbManager\Dao\CatalogVersionDao;
 use Synth\Core\DbManager\Dao\CharacterGenerationDao;
 use Synth\Core\DbManager\Dao\CharacterGenerationFieldDao;
@@ -164,7 +164,7 @@ final class Database
         NpcBiographyTemplateActorDao::class,
         NpcBiographyTemplateCustomDao::class,
         NpcBiographyGenerationDao::class,
-        BookDao::class,
+        ReadableDao::class,
         NpcProfileRuleDao::class,
         MessageQueueDao::class,
         HistoryEventDao::class,

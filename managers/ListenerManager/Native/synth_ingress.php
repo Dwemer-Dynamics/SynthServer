@@ -811,8 +811,8 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
         if (array_key_exists('reading_event',$payload)) {
-            require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingEvent.php';
-            try {$payload['reading_event']=\Synth\Managers\BookManager\ReadingEvent::validate($payload['reading_event']);}
+            require_once dirname(__DIR__, 3).'/lib'.'/../managers/ReadingManager/ReadingEvent.php';
+            try {$payload['reading_event']=\Synth\Managers\ReadingManager\ReadingEvent::validate($payload['reading_event']);}
             catch (DomainException $error) {synth_protocol_fail($error->getMessage(),422);}
         }
         if (array_key_exists('world_events',$payload)) {

@@ -132,13 +132,13 @@ final class ApiV1RoutesTest extends TestCase
         self::assertSame('route_type_mismatch', json_decode($body, true)['code'] ?? null);
     }
 
-    public function testBooksReadNeedsAReadingEvent(): void
+    public function testReadablesReadNeedsAReadingEvent(): void
     {
-        [$status, $body] = $this->call('POST', '/api/v1/books/read', json_encode(['type' => 'context', 'payload' => ['world' => []]]));
+        [$status, $body] = $this->call('POST', '/api/v1/readables/read', json_encode(['type' => 'context', 'payload' => ['world' => []]]));
         self::assertSame(422, $status);
         self::assertSame('route_type_mismatch', json_decode($body, true)['code'] ?? null);
         $event = json_encode(['type' => 'context', 'payload' => ['reading_event' => []]]);
-        self::assertSame($this->call('POST', '/main.php', $event), $this->call('POST', '/api/v1/books/read', $event));
+        self::assertSame($this->call('POST', '/main.php', $event), $this->call('POST', '/api/v1/readables/read', $event));
     }
 
     /** @return array<string, array{0: string, 1: string}> */

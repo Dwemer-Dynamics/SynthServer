@@ -21,7 +21,7 @@ unchanged and the client does not call these routes yet.
 | `narrator/checkpoint` | POST | `main.php` | `narrator_command`, `narrator_receipt` |
 | `narrator/transcribe` | POST | `stt.php` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
 | `locations/save` | POST | `main.php` | `location_catalog` |
-| `books/read` | POST | `main.php` | `context` with `payload.reading_event` |
+| `readables/read` | POST | `main.php` | `context` with `payload.reading_event` |
 | `npc/add` | POST | `gamedata.php` | `actor_profile` |
 | `npc/view` | POST | `CharacterManager\NpcViewRead` (read-only, over the NPC DAOs) | `npc.view.read`; body limit 1 KiB |
 | `plugins/manifest` | POST | `gamedata.php` | `loaded_plugins` |

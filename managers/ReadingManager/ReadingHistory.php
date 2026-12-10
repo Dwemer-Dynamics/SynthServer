@@ -1,14 +1,14 @@
 <?php
 
 /**
- * Records one reading in the existing observation timeline, once, and keeps its text once in core_book.
+ * Records one reading in the existing observation timeline, once, and keeps its text once in core_readable.
  *
  * Runs inside context admission's session lock and transaction. The history lookup below is the only
  * SQL; it moves into a system entity class when the persistence redesign lands a home for it.
  */
 declare(strict_types=1);
 
-namespace Synth\Managers\BookManager;
+namespace Synth\Managers\ReadingManager;
 
 use DomainException;
 use RuntimeException;
@@ -53,9 +53,9 @@ final class ReadingHistory
         $metadata = ['schema' => 'synth.reading.event.v1', 'event_id' => $reading['event_id'], 'player' => $player,
             'input_event' => $input, 'capture_age_ms' => $reading['age_ms'],
             'snapshot_sequence' => $payload['snapshot_sequence']];
-        $bookId = self::storeBook($db, $reading);
-        if ($bookId !== null) {
-            $metadata['book_id'] = $bookId;
+        $readableId = self::storeReadable($db, $reading);
+        if ($readableId !== null) {
+            $metadata['readable_id'] = $readableId;
         }
         $gamets = (int) ($payload['world']['game_time_ticks'] ?? 0);
         \synth_protocol_persist_observation_history($db, $event, 'reading_event', ReadingEvent::describe($reading, $name),
@@ -63,20 +63,21 @@ final class ReadingHistory
             $gamets > 0 ? $gamets : (int) $payload['snapshot_sequence']);
     }
 
-    // Keeps the text once in core_book, keyed by plugin and plugin-local form id, and returns its id. A title-only reading or
-    // a form created at runtime (0xFF, no stable id) has nothing to keep, so it stays a history row only.
-    private static function storeBook($db, array $reading): ?int
+    // Keeps the text once in core_readable, keyed by plugin and plugin-local form id, and returns its id. A title-only reading,
+    // a holotape (it already speaks, so it is only mentioned in history) or a form created at runtime (0xFF, no stable id)
+    // has nothing to keep, so it stays a history row only.
+    private static function storeReadable($db, array $reading): ?int
     {
         $hex = strtolower(substr($reading['source']['form_id'], 2));
-        if (!array_key_exists('text', $reading) || str_starts_with($hex, 'ff')) {
+        if (!array_key_exists('text', $reading) || $reading['kind'] === 'holotape' || str_starts_with($hex, 'ff')) {
             return null;
         }
         $local = str_starts_with($hex, 'fe') ? '000'.substr($hex, 5, 3) : substr($hex, 2, 6);
         try {
-            return \Synth\Core\Entities\System\Book::saveGameBook(strtolower($reading['source']['origin_plugin']), $local,
+            return \Synth\Core\Entities\System\Readable::saveGameReadable(strtolower($reading['source']['origin_plugin']), $local,
                 $reading['kind'], $reading['title'], $reading['text'], ['text_truncated' => $reading['text_truncated']], $db);
         } catch (\Throwable $failure) {
-            throw new RuntimeException('reading_event_book_write_failed', 0, $failure);
+            throw new RuntimeException('reading_event_readable_write_failed', 0, $failure);
         }
     }
 

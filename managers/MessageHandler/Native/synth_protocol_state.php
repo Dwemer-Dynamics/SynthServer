@@ -660,8 +660,8 @@ function synth_protocol_persist_context($db, array $event, string $sessionId): v
         synthPersistActorEvents($db, $event);
         require_once dirname(__DIR__, 3).'/managers/ContextManager/Native/observed_dialogue.php';
         synthPersistObservedDialogue($db, $event);
-        require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingHistory.php';
-        \Synth\Managers\BookManager\ReadingHistory::persist($db, $event);
+        require_once dirname(__DIR__, 3).'/lib'.'/../managers/ReadingManager/ReadingHistory.php';
+        \Synth\Managers\ReadingManager\ReadingHistory::persist($db, $event);
         require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEventHistory.php';
         \Synth\Managers\ContextManager\WorldEventHistory::persist($db, $event);
         // Finish the new checkpoint inside admission's transaction/lock. These facts belong to

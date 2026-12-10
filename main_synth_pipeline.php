@@ -2405,13 +2405,13 @@ if ($combatIdentification!==null) {
     terminate();
 }
 
-// Companion reading aloud (managers/BookManager): a "read me <title>", "keep reading" or "stop reading" line to the addressed
+// Companion reading aloud (managers/ReadingManager): a "read me <title>", "keep reading" or "stop reading" line to the addressed
 // NPC. A passage is that NPC's ordinary speech (history, subtitles, voice) with no model call; it counts as read once emitted.
 // "Stop reading" ends the reading and the turn goes on as usual, like every other line.
 $companionReading=null;
 if (!$synthAutoChat && !empty(\Synth\Bootstrap::claimedRequest())) {
     $readingEvent=\Synth\Bootstrap::requestEvent()['json'] ?? [];
-    $companionReading=\Synth\Managers\BookManager\CompanionReading::reply($db,$readingEvent,
+    $companionReading=\Synth\Managers\ReadingManager\CompanionReading::reply($db,$readingEvent,
         static fn()=>synth_protocol_current_context($db,$readingEvent),$transcript ?? null,strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
 }
 if ($companionReading!==null) {

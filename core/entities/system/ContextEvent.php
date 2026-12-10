@@ -68,7 +68,7 @@ final class ContextEvent extends AbstractContextEvent
         ];
     }
 
-    /** The newest book, magazine, holotape and terminal reads (reading_event rows), newest first. @return list<array<string, mixed>> */
+    /** The newest note, terminal, magazine and holotape reads (reading_event rows), newest first. @return list<array<string, mixed>> */
     public static function readingEvents(int $limit): array
     {
         return array_map(static fn (array $row): array => [
