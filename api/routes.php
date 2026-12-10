@@ -42,6 +42,8 @@ $synthApiRoutes = [
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
     // The Narrator page's settings (R13b): read, and save under the edit API write gate.
     'narrator/settings' => [['GET', 'HEAD', 'PATCH'], 'narrator/settings.php'],
+    // The Narrator page's private narrator library (R13c): the list and a save; one narrator's retirement below.
+    'narrator/private' => [['GET', 'HEAD', 'POST'], 'narrator/private.php'],
     'tts/studio' => [['POST'], 'tts/studio.php'],
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
@@ -86,6 +88,10 @@ if (preg_match('#^tts/pronunciations/[^/]+$#D', $route) === 1) {
 // TTS Studio's provider voice cloning (P43b): a provider's state (GET) and its actions (POST); the handler checks the rest.
 if (preg_match('#^tts/cloning/[a-z]+(?:/[a-z]+)?$#D', $route) === 1) {
     $synthApiRoutes[$route] = [str_contains(substr($route, strlen('tts/cloning/')), '/') ? ['POST'] : ['GET', 'HEAD'], 'tts/cloning.php'];
+}
+
+if (preg_match('#^narrator/private/[^/]+/retire$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['POST'], 'narrator/private.php'];
 }
 
 if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
