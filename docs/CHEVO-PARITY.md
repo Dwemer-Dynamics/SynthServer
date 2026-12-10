@@ -423,7 +423,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | NPC list and editor | `ui/core/npc_master.php`: no context selections, dynamic profile or thought overrides | partial | P39 |
 | Narrators | `ui/core/narrator_management.php`: no roster, retire or pairing | partial | P24 |
 | Oghma Infinium | `/ui/configuration?tab=worldknowledge` (P38): Source column (Stock, Custom, Removed), Edit copy of a stock article, recoverable remove and recover. CSV, export and catalog sync stay on the legacy page; dynamic (quest-driven) rules need P25's backend | partial | P38, P25 |
-| Action Catalog | `ui/function_editor.php`: a different model | partial | P42 (D3) |
+| Action Catalog | `/ui/configuration?tab=actioncatalog`: the registry's actions with Action Editor overrides, custom actions, an NPC check (state per scope, game-time cooldowns, newest receipts). Read-only: no policy or cooldown editing (owner decision: the Action Editor changes text and activation only), no per-turn offer capture | partial | P42 (D3) |
 | Settings (five categories) | `/ui/configuration?tab=settings` (P35): Dialogue, Models, Memory, Context and World rules, switched in place, with Save All and an unsaved-changes guard. Presets, Test Global Connectors and the filter value pickers stay on `ui/global_settings.php` until R13 | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |

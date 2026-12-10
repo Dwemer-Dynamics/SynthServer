@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\ActionCustomDao;
 use Synth\Core\Entities\Base\AbstractActionCustom;
 
 /** One row of core_action_custom. */
@@ -17,5 +18,15 @@ final class ActionCustom extends AbstractActionCustom
     public static function fromMapped(AbstractActionCustom $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /**
+     * Every Action Editor row (catalog columns, JSON as text), ordered by code name.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function catalogRows(): array
+    {
+        return ActionCustomDao::current()->catalogRows();
     }
 }

@@ -164,6 +164,8 @@ $configurationPages = [
     'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
     // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
     'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
+    // P42: the read-only Action Catalog over the action registry (managers/ActionsManager/ActionCatalog).
+    'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
     // P35: Settings (five categories over /api/v1/edit/config), Profiles (/api/v1/edit/profile) and the Prompts Manager
     // (/api/v1/prompts). Settings is chevo's tab=settings; it marks the ui/nav.php `globals` tab.
     'settings' => ['template' => 'settings.twig', 'menu' => 'settings', 'tab' => 'globals', 'no_store' => true, 'loader' => 'settingLabels'],

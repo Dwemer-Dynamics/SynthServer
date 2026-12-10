@@ -98,6 +98,10 @@ World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`l
 `assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
 Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
 
+World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
+`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
+Editor, which stays the place that changes an action's text and activation, so nothing redirects.
+
 Settings, Profiles and the Prompts Manager followed (P35), styled by `assets/settings.css`:
 
 - `/ui/configuration?tab=settings&settings_tab=prompt-rechat|global-connectors|ai-memory|context-knowledge|world` (`settings.twig`,
