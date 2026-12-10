@@ -8,7 +8,7 @@ declare(strict_types=1);
  * api/index.php requires this script before the extension hooks run, so no extension filter sees the request or its
  * answer. Access follows the local administrator's policy (bin/mcp-access.php). One JSON-RPC message per request, one
  * JSON answer; GET and DELETE are 405 because there is no event stream and no session. Tool calls are turned into edit
- * API routes by McpTools; nothing here reads or writes data itself.
+ * API routes and read-only server log reads by McpTools; nothing here reads or writes data itself.
  *
  *   200  a JSON-RPC answer (tool refusals included, as results marked isError)
  *   202  a notification or a response was accepted; no body
@@ -32,6 +32,8 @@ use Synth\Managers\McpAdapter\McpAccess;
 use Synth\Managers\McpAdapter\McpPolicy;
 use Synth\Managers\McpAdapter\McpServer;
 use Synth\Managers\McpAdapter\McpTools;
+use Synth\Managers\ServerLogs\ServerLogReader;
+use Synth\Managers\ServerLogs\ServerLogTools;
 
 (static function (): void {
     // Read the policy before anything else about the request. An unreadable policy (no database, migration not run)
@@ -67,7 +69,11 @@ use Synth\Managers\McpAdapter\McpTools;
             return;
         }
         $remote = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? substr($_SERVER['REMOTE_ADDR'], 0, 64) : null;
-        $tools = new McpTools(EditRoutes::createDefault($remote)->request(...), $policy === McpPolicy::ReadWrite);
+        $tools = new McpTools(
+            EditRoutes::createDefault($remote)->request(...),
+            $policy === McpPolicy::ReadWrite,
+            (new ServerLogTools(ServerLogReader::forInstallation()))->call(...)
+        );
         $versionHeader = $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] ?? null;
         $answer = (new McpServer($tools))->handle($body, is_string($versionHeader) ? $versionHeader : null);
         if ($answer['body'] === null) {

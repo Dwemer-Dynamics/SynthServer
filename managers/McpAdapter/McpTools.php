@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The tools a local agent may call, and the edit API route each one becomes.
+ * The tools a local agent may call, and the edit API route (or read-only ServerLogTools tool) each one becomes.
  *
  * Every tool is declared once in TOOLS: its description, whether it writes and the JSON Schema of its arguments. The
  * same schema is shown to the agent and used to check a call before any route runs. A tool never touches data itself:
@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace Synth\Managers\McpAdapter;
 
 use Closure;
+use InvalidArgumentException;
 
 final class McpTools
 {
@@ -44,6 +45,8 @@ final class McpTools
     private const TAGS = ['type' => 'string', 'maxLength' => self::MAX_TAGS];
     private const CLEARABLE_TEXT = ['type' => ['string', 'null'], 'maxLength' => self::MAX_TEXT];
     private const CLEARABLE_TAGS = ['type' => ['string', 'null'], 'maxLength' => self::MAX_TAGS];
+    // MCP tool name => ServerLogTools tool name. The request-log tools of ServerLogTools are not offered, as in chevo.
+    private const LOG_TOOLS = ['server_log_overview' => 'overview', 'server_log_read' => 'read_log', 'server_log_trace' => 'trace_request'];
 
     /**
      * Every tool. "one_of" names arguments of which a call must give at least one; it is not part of the schema.
@@ -96,6 +99,28 @@ final class McpTools
             'description' => 'Reads one world knowledge article added on this server. Route: GET /edit/worldknowledge-article/{entry_id}.',
             'properties' => ['entry_id' => self::RECORD_ID],
             'required' => ['entry_id'],
+        ],
+        'server_log_overview' => [
+            'description' => 'Read-only diagnostics: error and warning counts of the last hour in the main server logs, with the newest '
+                . 'errors. Credentials are redacted.',
+            'properties' => [],
+        ],
+        'server_log_read' => [
+            'description' => 'Read-only diagnostics: reads one server log newest first (the sources of the Server Logs page). '
+                . 'Credentials are redacted.',
+            'properties' => [
+                'source' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 32, 'description' => 'Log ID, such as "synth".'],
+                'levels' => ['type' => 'string', 'maxLength' => 32, 'description' => 'Comma list of error, warn, info, debug.'],
+                'query' => ['type' => 'string', 'maxLength' => 80, 'description' => 'Search text.'],
+                'minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10080, 'description' => 'Only entries from the last N minutes.'],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 60, 'description' => 'Rows, 30 by default.'],
+            ],
+            'required' => ['source'],
+        ],
+        'server_log_trace' => [
+            'description' => 'Read-only diagnostics: every server log entry of one request id across the main logs.',
+            'properties' => ['id' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 80]],
+            'required' => ['id'],
         ],
         'memory_update' => [
             'write' => true,
@@ -153,9 +178,14 @@ final class McpTools
     /**
      * @param Closure(string, string, array<string, mixed>, ?array<string, mixed>): array{status: int, body: array<string, mixed>} $routes
      *        Runs a route; EditRoutes::request() in the server.
+     * @param (Closure(string, array<string, mixed>): array{summary: string, text: string})|null $logTools
+     *        Runs a ServerLogTools tool; null when the server logs cannot be read.
      */
-    public function __construct(private readonly Closure $routes, private readonly bool $allowWrites)
-    {
+    public function __construct(
+        private readonly Closure $routes,
+        private readonly bool $allowWrites,
+        private readonly ?Closure $logTools = null
+    ) {
     }
 
     /**
@@ -208,7 +238,10 @@ final class McpTools
             throw new ToolRefusal('read_only: the local administrator has not allowed MCP edits.');
         }
         $this->checkArguments($tool, $arguments);
-        $page = ['limit' => (string) ($arguments['limit'] ?? self::DEFAULT_LIMIT)];
+        if (isset(self::LOG_TOOLS[$name])) {
+            return $this->serverLogs(self::LOG_TOOLS[$name], $arguments);
+        }
+        $page =['limit' => (string) ($arguments['limit'] ?? self::DEFAULT_LIMIT)];
         if (isset($arguments['offset'])) {
             $page['offset'] = (string) $arguments['offset'];
         }
@@ -266,6 +299,26 @@ final class McpTools
                     $this->only($arguments, self::KNOWLEDGE_WRITABLE));
                 return ['item' => $this->only($answer['item'] ?? [], self::KNOWLEDGE_COLUMNS)];
         }
+    }
+
+    /**
+     * Runs a read-only server log tool; a refused argument refuses the call. The page link is left out.
+     *
+     * @param array<string, mixed> $arguments
+     * @return array{summary: string, text: string}
+     */
+    private function serverLogs(string $tool, array $arguments): array
+    {
+        if ($this->logTools === null) {
+            throw new ToolRefusal('unavailable: the server logs cannot be read.', 503);
+        }
+        try {
+            $result = ($this->logTools)($tool, $arguments);
+        } catch (InvalidArgumentException $exception) {
+            throw new ToolRefusal('invalid_argument: ' . $exception->getMessage());
+        }
+
+        return ['summary' => $result['summary'], 'text' => $result['text']];
     }
 
     /**

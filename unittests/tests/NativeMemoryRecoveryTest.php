@@ -67,7 +67,7 @@ final class NativeMemoryRecoveryTest extends DatabaseTestCase
         parent::setUp();
         foreach (['db','SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED','SYNTH_MEMORY_JOB_LEASE','FEATURES'] as $key)
             $this->savedGlobals[$key]=[array_key_exists($key,$GLOBALS),$GLOBALS[$key] ?? null];
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($this->connection);
         $this->query('SET search_path TO synth,synth_meta,public');
         $this->database=new NativeMemoryRecoveryFixtureDatabase($this->connection);
@@ -752,7 +752,7 @@ final class NativeMemoryRecoveryTest extends DatabaseTestCase
         try {
             $autoload=dirname((new ReflectionClass(Composer\Autoload\ClassLoader::class))->getFileName(),2).'/autoload.php';
             $script='require '.var_export($autoload,true).';require '.var_export(__FILE__,true).';'
-                .'$connection=pg_connect("host=localhost dbname=testdb user=dwemer password=dwemer",PGSQL_CONNECT_FORCE_NEW);'
+                .'$connection=pg_connect('.var_export(synthTestConnectionString(),true).',PGSQL_CONNECT_FORCE_NEW);'
                 .'pg_query($connection,"SET search_path TO synth,synth_meta,public");'
                 .'$GLOBALS["db"]=new NativeMemoryRecoveryFixtureDatabase($connection);'
                 .'$GLOBALS["SYNTH_PROTOCOL_REQUEST_CLAIMED"]=true;'

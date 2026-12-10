@@ -59,6 +59,20 @@ final class LlmRequestLog extends AbstractLlmRequestLog
         return LlmRequestLogDao::current()->purposes();
     }
 
+    /** One logged request by id, or null (the Server Logs Diagnose assistant). */
+    public static function findById(int $id): ?self
+    {
+        $mapped = LlmRequestLogDao::current()->find($id);
+
+        return $mapped === null ? null : self::fromMapped($mapped);
+    }
+
+    /** @return list<self> the newest logged requests, newest first */
+    public static function recent(int $limit): array
+    {
+        return array_map(self::fromMapped(...), LlmRequestLogDao::current()->recent($limit));
+    }
+
     /** True when the stored driver input is whole, so a replay sends what was originally sent. */
     public function isReplayable(): bool
     {

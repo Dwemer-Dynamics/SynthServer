@@ -1,4 +1,4 @@
-# Structure of Version20261209140000 (MCP access policy; mcp channel of the memory edit audit). Rendered by the server under search_path synth, synth_meta, public; checked by tools/schema-check.php.
+# Structure of Version20261209200000 (MCP access policy; mcp channel of the memory edit audit). Rendered by the server under search_path synth, synth_meta, public; checked by tools/schema-check.php.
 column|public|core_mcp_access_policy|access_mode|text|text|NO||
 column|public|core_mcp_access_policy|policy_id|smallint|int2|NO||
 column|public|core_mcp_access_policy|updated_at|timestamp with time zone|timestamptz|NO|now()|

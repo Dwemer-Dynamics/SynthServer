@@ -14,7 +14,7 @@ final class ReadingEventContextTest extends DatabaseTestCase
 
     public function setUp(): void {
         parent::setUp();
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($this->connection);
         $this->template=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/context-wait-released.json'),true,32,JSON_THROW_ON_ERROR);
         $this->template['capabilities']=array_values(array_unique([...$this->template['capabilities'],'social.tasks.v1','context.saved_anchor','context.reading_events']));
@@ -28,7 +28,7 @@ final class ReadingEventContextTest extends DatabaseTestCase
         $listener=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
         $this->assertIsResource($listener);$this->address=stream_socket_get_name($listener,false);fclose($listener);
         $this->log=tempnam(sys_get_temp_dir(),'synth-context-http-');
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $environment['SYNTH_BACKGROUND_PORT']='61999';
         $pipes=[];
@@ -146,6 +146,25 @@ final class ReadingEventContextTest extends DatabaseTestCase
         $body=$this->http($conflict);
         $this->assertStringNotContainsString('context_accepted',$body);
         $this->assertSame(1,$this->rows('reading_event'));
+        // The text is kept once in core_book under plugin and local id, the history row names it, and only the target may read it aloud.
+        $books=pg_fetch_all(pg_query($this->connection,"SELECT id,source_key,kind,content FROM public.core_book"));
+        $this->assertCount(1,$books);
+        $this->assertSame(['fallout4.esm:01f2a3','book','The barbarian raised his axe.'],[$books[0]['source_key'],$books[0]['kind'],$books[0]['content']]);
+        $party=pg_fetch_assoc(pg_query($this->connection,"SELECT (event_payload->>'party')::jsonb->>'book_id' AS id FROM public.core_history_event WHERE event_payload->>'type'='reading_event'"));
+        $this->assertSame($books[0]['id'],$party['id']);
+        $db=$GLOBALS['db'] ?? new sql();
+        $ask=static fn(string $text): array => ['protocol_version'=>2,'type'=>'input_text','session_id'=>'context-http','generation'=>1,
+            'payload'=>['text'=>$text,'control'=>['mode'=>'STANDARD']]];
+        $scene=static fn(): array => ['payload'=>$context['payload']];
+        $playthrough=$context['payload']['playthrough_id'];
+        $this->assertNull(\Synth\Managers\BookManager\CompanionReading::reply($db,$ask('Read me Grognak the Barbarian #5'),$scene,null,'Jun'));
+        $this->assertNull(\Synth\Managers\BookManager\CompanionReading::reply($db,$ask('Read me War and Peace'),$scene,null,$target));
+        $read=\Synth\Managers\BookManager\CompanionReading::reply($db,$ask('Can you read me Grognak the Barbarian #5?'),$scene,null,$target);
+        $this->assertSame(['Grognak the Barbarian #5.','The barbarian raised his axe.'],$read['lines']);
+        \Synth\Core\Entities\System\Book::saveReading($playthrough,'context-http',1,$target,(int)$books[0]['id'],'stale',0,$db);
+        ($read['commit'])();
+        $this->assertNull(\Synth\Core\Entities\System\Book::reading($playthrough,$db),'The last passage ends the reading');
+        $this->assertNull(\Synth\Managers\BookManager\CompanionReading::reply($db,$ask('keep reading'),$scene,null,$target));
     }
     public function testNoteKindAndTargetlessReadingsStoreNothing(): void {
         $this->init();

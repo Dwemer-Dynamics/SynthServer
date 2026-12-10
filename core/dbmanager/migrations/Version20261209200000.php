@@ -14,7 +14,7 @@ use Doctrine\Migrations\AbstractMigration;
 // - core_memory_edit_audit.channel also accepts 'mcp', so a memory an agent changed is recorded as such. The check is
 //   dropped and added again, which is idempotent and leaves every existing row valid.
 // Uses addSql() only, like every migration here.
-final class Version20261209140000 extends AbstractMigration
+final class Version20261209200000 extends AbstractMigration
 {
     public function getDescription(): string
     {

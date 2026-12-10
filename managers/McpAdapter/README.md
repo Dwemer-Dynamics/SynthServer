@@ -37,6 +37,12 @@ wrong types and over-long text are refused before any route runs. There are no d
 | `npc_biography_read` | `GET edit/npc/{npc_id}` | `id`, `npc_name`, `npc_static_bio`, `personality`, `appearance`, `occupation` |
 | `knowledge_list` | `GET edit/worldknowledge-article?filter[source_kind]=custom` | `entry_id`, `topic`, `aliases`, `category`, `tags`, `is_active` |
 | `knowledge_read` | `GET edit/worldknowledge-article/{entry_id}`; 404 unless `source_kind` is `custom` | the article text and classes |
+| `server_log_overview` | `ServerLogTools` `overview` (managers/ServerLogs) | `{summary, text}`: last-hour error and warning counts, newest errors |
+| `server_log_read` | `ServerLogTools` `read_log`: `source`, `levels`, `query`, `minutes` (1-10080), `limit` (1-60) | `{summary, text}`, compact log lines |
+| `server_log_trace` | `ServerLogTools` `trace_request`: `id` | `{summary, text}`, one request's entries |
+
+The server log tools read through the Server Logs page's bounded reader, so credentials are already redacted. The
+LLM request-log tools of `ServerLogTools` are not offered, as in chevo.
 
 Write tools, in `read-write` mode only:
 
@@ -63,8 +69,8 @@ names them, and arguments cannot name an entity or a path. NPC answers keep only
 
 ## Not ported from chevo
 
-- `journal_list` (Background Life journal) and the three `server_log_*` tools: SYNTH has no Background Life
-  journal or `ServerLogTools` yet. Add them here when those owners exist.
+- `journal_list` (Background Life journal): SYNTH has no Background Life journal yet. Add it here when that owner
+  exists.
 - `event_read` needs no playthrough check, for the reason above.
 
 ## Protocol
@@ -83,7 +89,7 @@ responses are accepted with `202`; `GET` and `DELETE` answer `405`; a batch is r
 | `McpPolicy.php` | The access mode, read and saved through `core/entities/system/McpAccessPolicy`. |
 | `McpAccess.php` | Whether a request may reach the endpoint. |
 | `McpServer.php` | The JSON-RPC messages. |
-| `McpTools.php` | The tool list, the argument checks and the route each tool becomes. To add a tool, add it to `TOOLS` and to `call()`. |
+| `McpTools.php` | The tool list, the argument checks and the route (or `ServerLogTools` tool) each tool becomes. To add a tool, add it to `TOOLS` and to `call()`. |
 | `EditRoutes.php` | Runs a route in this process with the calls the edit routes make (`EntityEditor`, `MemoryEditor`); four entities, never a delete. |
 | `ToolRefusal.php` | A refused tool call. |
 

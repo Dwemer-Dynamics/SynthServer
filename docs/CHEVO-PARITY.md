@@ -139,7 +139,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | chevo manager | SYNTH today | Status |
 | --- | --- | --- |
 | ActionsManager | Folder with `TwoStepActions`, `TradeOffer`, `CompanionOrders` and `Native/` action code (combat, gifts, social, wait, script proxy). `synth_social_tasks.php` still holds the largest block of raw SQL. | partial (procedural) |
-| BookManager | `ReadingEvent`, `ReadingHistory`. | partial (no book entity) |
+| BookManager | `ReadingEvent`, `ReadingHistory`, `CompanionReading`; `core_book` (`Book`, `BookDao`). | partial (no reading comments or receipt-driven continuation) |
 | CharacterManager | `CharacterManager`, `NpcViewRead`, and `Native/` identity, biography and voice code. | parity (class); Native procedural |
 | ConfigManager | `ConfigManager` over `ConfigSettingDao` (five scopes, `setEditable()`, `explain()`) and `ConfigFile`. | parity |
 | ContextManager | `ContextManager`, `ConditionProjector`, `ActorConditionValidator`, and `Native/` context builders (history, nearby, location, world state, reactions). SQL moved to DAOs in #211; `data_history.php` keeps one history query. | partial (procedural) |
@@ -170,7 +170,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | VisionManager | `VisualContext` and PipVision capture. | partial (P26) |
 | ReplyReview | Response viewer and replay CLI. | partial (P37) |
 | DatabaseBackups, PlaythroughCopies | Automatic backup in `ServerStatus/Native`; playthrough snapshots in `SaveState`. | partial (P44) |
-| McpAdapter | `managers/McpAdapter`: loopback-only MCP endpoint over the edit API; 8 read and 4 write tools. No journal or server-log tools (no owner yet). | partial (P46) |
+| McpAdapter | `managers/McpAdapter`: loopback-only MCP endpoint over the edit API; 11 read (three server-log tools over `ServerLogTools`) and 4 write tools. No `journal_list` (no Background Life journal yet). | partial (P46) |
 | DialogueManager (`ResolvedGesture`) | Flat `DialogueManager.php`; no gestures. | partial (P49) |
 | Skyrim | Skyrim stats. | skipped |
 | OghmaManager | Skyrim knowledge. SYNTH has `WorldKnowledgeManager` (with `Fallout/` content packs). Dynamic Oghma is P25. | SYNTH-specific |
@@ -197,7 +197,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `bin/notify-server.php` | Wake-up hints and the GameRpc channel, on by default (D1, P02); `--check` is its health check. | parity |
 | `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
 | `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
-| `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; no diagnose assistant. | partial (P34) |
+| `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; the Diagnose assistant is on the Server Logs page (`managers/ServerLogs`, P34); no CLI diagnostics bundle. | partial (P34) |
 | `bin/mcp-access.php` | Root-only `status|off|read-only|read-write` over `core_mcp_access_policy`. | parity |
 | `bin/bgl-map-import.php` | — | not started (P32) |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
@@ -360,7 +360,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Action set | Caps, items, follow, wait, seat, move, equip, consume, barter, attack | partial | P15, P16 |
 | Decision service | One-off two-step call and Jev | partial | P05 |
 | Chat modes: Hypnosis, Smart Wait; Director scenes | Mode names and legacy Director only | partial | P18 |
-| Event comments, combat barks, bored lines, kill detail | `rpg_comment.php` (level-up), combat end, auto greeting | partial | P14 |
+| Event comments, combat barks, bored lines, kill detail | `EventCommentCatalog` and `EventCommentSpeaker` admission for v2 level-up and post-combat comments; client-chosen speaker; combat barks and bored lines from the client; no kill detail or new events yet | partial | P14 |
 | Gestures | — | missing | P49 |
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
@@ -369,7 +369,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Relationships | No authored storage editor, build preview or evaluation hook | partial | P12 |
 | Oghma, Dynamic Oghma, rumors | `WorldKnowledgeManager` and quest-aware knowledge; no NPC articles or gameplay layer | partial | P25 |
 | LocationManager | `LocationCatalog` classes; no stored catalog, prompt use or editor | partial | P03, P41 |
-| Books | Reading events (books, holotapes, terminals); no book entity or companion reading | partial | P27 |
+| Books | Reading events (books, holotapes, terminals), `core_book` and companion reading aloud by passage; no reading comments, receipt-driven continuation or inventory check | partial | P27 |
 | Quest engine | Quest access, knowledge and reactions; no watch, decide or AI progression | partial | P22 |
 | Quest authoring | — | missing | P23 |
 | Background Life (roster, tracking, inner life, letters, drive, economy, map) | — | missing | P28–P32 |
@@ -383,8 +383,8 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Database backups, restore, reset | Automatic backup only | partial | P44 |
 | Message queue | Speech messages only | partial | P45 |
 | Reply review, ratings, explain | Viewer and replay CLI | partial | P37 |
-| Log assistant, request-log explain | Log and request pages, no assistant | partial | P34 |
-| MCP adapter | 12 tools over the edit API, loopback only, off by default; no journal or server-log tools | partial | P46 |
+| Log assistant, request-log explain | Diagnose on Server Logs (P34): bounded read-only tool loop through the Summaries connector, run only on Ask; no request-log explain | partial | P34 |
+| MCP adapter | 15 tools over the edit API and the server log reader, loopback only, off by default; no journal tool | partial | P46 |
 | Distro assistant (chevo #729, draft) | — | skipped until Wave 5 (D5) | P47 |
 
 Thirteen open CHIM 4 pull requests also count toward parity (chevo #717, #719, #724, #725, #727–#732; CHIM_4 #55, #58;
@@ -427,7 +427,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Settings (five categories) | `ui/global_settings.php` (four tabs) | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
-| Server Logs | `ui/server_logs.php`: single-log tail | partial | P34 |
+| Server Logs | `?section=control&tab=srvlogs` (P34): every text log under `log/` merged into one redacted timeline, level, search, time and request-ID filters, Load older, live updates, pins and Diagnose; SYNTH writes text logs, not chevo's JSON journal, so there is no per-component journal view or export bundle. `ui/server_logs.php` still answers until R13 | ported (P34) | P34 |
 | Request Logs | `?section=control&tab=requests` (P33a): purpose, status, text and request filters and a record dialog; no model-written explanation (a provider call, not read-only) | partial | P33 |
 | Playthrough management and timelines | `ui/playthrough_manager.php`: restore and delete paused | partial | P44 |
 | Database | Distro Dashboard iframe | partial | P44 |

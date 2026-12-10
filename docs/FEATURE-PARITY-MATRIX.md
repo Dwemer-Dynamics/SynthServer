@@ -53,7 +53,7 @@ Cross-cutting view. S = Synthserver, C = SYNTH client, UI = Synthserver web UI.
 | In-game chat and menus | — | flat ImGui chatbox and Control menu; nothing in VR | — | P48 |
 | Speech polish, gestures | missing gestures | default mic only; jaw from envelope | — | P49 |
 | Mod API | — | native ABI and Papyrus; no event injection | — | P51 |
-| MCP adapter, distro assistant | missing | — | MCP adapter partial (no journal or server-log tools); no distro assistant | P46, P47 (D5) |
+| MCP adapter, distro assistant | missing | — | MCP adapter partial (no journal tool); no distro assistant | P46, P47 (D5) |
 
 SYNTH-only features must survive every port; the list is in [CHEVO-PARITY.md](CHEVO-PARITY.md#feature-parity).
 

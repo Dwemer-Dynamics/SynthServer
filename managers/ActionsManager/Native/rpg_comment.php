@@ -31,8 +31,17 @@ function synthRpgCommentCompanion(array $event): bool
 
 // PostgreSQL arbitrates concurrent claims; a failed query never permits a provider request.
 // The claim runs on the caller's own session, so it joins (and never ends) any transaction that session holds.
-function synthClaimRpgCommentCooldown($db, array $event): bool
+function synthClaimRpgCommentCooldown($db, array $event, ?string $rpgType = null): bool
 {
+    // A v2 player reaction or post-combat remark is admitted by EventCommentSpeaker instead of the shared RPG window.
+    if ($rpgType !== null && ($event['protocol_version'] ?? null) === 2 && ($event['type'] ?? '') === 'trigger'
+        && in_array($event['payload']['kind'] ?? '', ['player_reaction', 'companion_combat_comment'], true)) {
+        require_once dirname(__DIR__, 3).'/managers/MessageHandler/Native/synth_protocol_state.php';
+        $reason = \Synth\Managers\ContextManager\EventCommentSpeaker::admit($db, $event, synth_protocol_current_context($db, $event) ?? [],
+            $rpgType, \Synth\Bootstrap::config('RPG_COMMENTS'), 'SYNTH_EVENT_COMMENT_GAP:'.substr(synthRpgCommentCooldownKey($db, $event), -64));
+        if ($reason !== \Synth\Managers\ContextManager\EventCommentSpeaker::CHOSEN) Logger::info("Event comment {$rpgType} skipped ({$reason})");
+        return $reason === \Synth\Managers\ContextManager\EventCommentSpeaker::CHOSEN;
+    }
     $key = synthRpgCommentCooldownKey($db, $event);
     $window = synthRpgCommentCompanion($event) ? 30 : 60;
     try {

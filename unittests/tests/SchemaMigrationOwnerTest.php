@@ -33,8 +33,10 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     private const ELEVENTH = 'Synth\\Migrations\\Version20261208180000';
     // Automatic first biographies (core_npc_biography_generation).
     private const TWELFTH = 'Synth\\Migrations\\Version20261209100000';
+    // Books and companion reading aloud (P27).
+    private const THIRTEENTH = 'Synth\\Migrations\\Version20261209190000';
     // The MCP adapter's access policy and the memory edit audit's mcp channel (managers/McpAdapter).
-    private const THIRTEENTH = 'Synth\\Migrations\\Version20261209140000';
+    private const FOURTEENTH = 'Synth\\Migrations\\Version20261209200000';
     private const LATER = 'Synth\\Migrations\\Version29990101000001';
     private const LOCK = "SELECT pg_advisory_lock(hashtextextended('synth-schema-migrations', 0))";
 
@@ -52,12 +54,12 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         // narrator settings, seeding their missing keys), before setUp() adjusts test rows. setUp() replaces this copy.
         $process = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/tools/bootstrap-database.php'],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
-            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']));
+            synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => synthTestDatabaseName()]));
         self::assertIsResource($process);
         $output = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         self::assertSame(0, proc_close($process), "The legacy fixture bootstrap failed: {$output}");
-        $pg = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $pg = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         self::$legacyInstall = self::installFingerprint($pg);
         // The per-test fixture is this install without its ledger record: a pre-ledger database whose frozen versions are
         // current, which the owner recognizes and records instead of installing again.
@@ -77,7 +79,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
     private function pg(): \PgSql\Connection
     {
-        return $this->pg ??= pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        return $this->pg ??= pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
     }
 
     private function rows(string $sql, array $params = []): array
@@ -172,7 +174,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $out = tempnam(sys_get_temp_dir(), 'synth-boot-out');
         $err = tempnam(sys_get_temp_dir(), 'synth-boot-err');
-        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => 'testdb']);
+        $env = synthTestDatabaseEnvironment(['SYNTH_DB_NAME' => synthTestDatabaseName()]);
         $process = proc_open($command,
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']], $pipes, null, $env);
         self::assertIsResource($process);
@@ -205,8 +207,8 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $result = $this->bootstrap();
         self::assertSame(0, $result['exit'], $result['output']);
-        self::assertStringContainsString('schema migrations recorded: 14 (latest '.self::THIRTEENTH.')', $result['output']);
-        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH], array_keys($this->recorded()));
+        self::assertStringContainsString('schema migrations recorded: 15 (latest '.self::FOURTEENTH.')', $result['output']);
+        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH], array_keys($this->recorded()));
     }
 
     // Structure of both application schemas apart from the Doctrine version table: relations, columns with types,
@@ -328,7 +330,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $this->assertBootstrapSucceeds();
         // Baseline checks apply only while the baseline is the latest record (later migrations own the schema).
-        $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH]);
+        $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)', [self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH]);
         $recorded = $this->recorded();
         $this->rows('DROP INDEX public.memory_summaries_batch');
         $this->rows("UPDATE public.core_catalog_version SET version = 20260719001 WHERE catalog_key = 'core_action'");
@@ -350,7 +352,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer']);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer']);
         try {
             self::assertSame([], $owner->revertTo('first'));
         } finally {
@@ -395,7 +397,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         $result = $this->finish($this->startLaterMigration(false));
         self::assertSame(0, $result['exit'], $result['output']);
         self::assertStringContainsString("gate unmet before: yes\ngate unmet after: no", $result['output']);
-        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::LATER], array_keys($this->recorded()));
+        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH, self::LATER], array_keys($this->recorded()));
         self::assertSame($baseline[self::BASELINE], $this->recorded()[self::BASELINE]);
         self::assertSame($data, $this->dataChecksum(), 'A later migration must not change legacy rows it does not own.');
     }
@@ -403,7 +405,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     public function testConcurrentBootstrapsSerializeOnTheMigrationLock(): void
     {
         // A held lock: the bootstrap waits without recording anything, and a bounded waiter gives up explicitly.
-        $holder = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $holder = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         self::assertNotFalse(pg_query($holder, self::LOCK));
         $waiting = $this->startBootstrap();
         sleep(3);
@@ -412,7 +414,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
 
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $bounded = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer'], 1);
         try {
             $bounded->revertTo('first');
             self::fail('A bounded waiter must not run while the lock is held.');
@@ -425,7 +427,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         pg_close($holder);
         $result = $this->finish($waiting);
         self::assertSame(0, $result['exit'], $result['output']);
-        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH], array_keys($this->recorded()));
+        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH], array_keys($this->recorded()));
 
         // Two fresh-install bootstraps at once: one runs the legacy chain and records the baseline, the other waits
         // and then finds nothing to do. Unserialized, the chain's check-then-insert version writes would race.
@@ -435,7 +437,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         foreach ([$this->finish($first), $this->finish($second)] as $result) {
             self::assertSame(0, $result['exit'], $result['output']);
         }
-        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH], array_keys($this->recorded()));
+        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH], array_keys($this->recorded()));
         self::assertSame([], $this->rows('SELECT catalog_key FROM public.core_catalog_version GROUP BY catalog_key HAVING count(*) > 1'));
     }
 
@@ -578,10 +580,10 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         $second = $this->startBootstrap();
         foreach ([$this->finish($first), $this->finish($second)] as $result) {
             self::assertSame(0, $result['exit'], $result['output']);
-            self::assertStringContainsString('schema migrations recorded: 14 (latest '.self::THIRTEENTH.')', $result['output']);
+            self::assertStringContainsString('schema migrations recorded: 15 (latest '.self::FOURTEENTH.')', $result['output']);
         }
         $recorded = $this->recorded();
-        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH], array_keys($recorded));
+        self::assertSame([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH], array_keys($recorded));
         self::assertSame($legacySchema, $this->schemaFingerprint(), 'A fresh install must match the legacy fresh install.');
         self::assertSame(self::$legacyInstall, self::installFingerprint($this->pg()));
         self::assertCount(1, self::installWriters($this->pg(), true), 'Schema, seeds and version record must commit together.');
@@ -664,7 +666,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         $this->recreateEmptyDatabase();
         $run = $this->startBootstrap();
-        $writing = "SELECT count(*) FROM pg_stat_activity WHERE datname = 'testdb'
+        $writing = "SELECT count(*) FROM pg_stat_activity WHERE datname = '" . synthTestDatabaseName() . "'
             AND application_name = 'synth-schema-migrations' AND backend_xid IS NOT NULL";
         $deadline = microtime(true) + 120;
         while ($this->value($writing) === '0') {
@@ -675,7 +677,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         proc_terminate($run[0], 9);
         $this->finish($run);
         $deadline = microtime(true) + 120;
-        while ($this->value("SELECT count(*) FROM pg_stat_activity WHERE datname = 'testdb'
+        while ($this->value("SELECT count(*) FROM pg_stat_activity WHERE datname = '" . synthTestDatabaseName() . "'
                 AND application_name = 'synth-schema-migrations'") !== '0') {
             self::assertLessThan($deadline, microtime(true), 'The orphaned migration backend did not end.');
             usleep(100000);
@@ -695,7 +697,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
         require_once dirname(__DIR__, 2).'/vendor/autoload.php';
         require_once dirname(__DIR__, 2).'/core/dbmanager/migrations/Version20261117000000.php';
         $connect = static fn (): \Doctrine\DBAL\Connection => \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pgsql',
-            'host' => 'localhost', 'port' => (int) synthTestDatabaseSettings()['port'], 'dbname' => 'testdb', 'user' => 'dwemer', 'password' => 'dwemer']);
+            'host' => 'localhost', 'port' => (int) synthTestDatabaseSettings()['port'], 'dbname' => synthTestDatabaseName(), 'user' => 'dwemer', 'password' => 'dwemer']);
         $connection = $connect();
         try {
             self::assertFalse(\Synth\Migrations\Version20261117000000::isEmptyDatabase($connection), 'A legacy install is not empty.');
@@ -771,7 +773,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
             VALUES ('kept', 0, 'existing', true, 'synth_profile_kept', 'schema', 7)");
         $before = $this->snapshotState();
 
-        $readOnly = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $readOnly = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         try {
             self::assertNotFalse(pg_query($readOnly, 'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY'));
             self::assertTrue(pts_metadata_schema_ready($readOnly), pg_last_error($readOnly));
@@ -801,7 +803,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     {
         require_once dirname(__DIR__, 2).'/core/dbmanager/SchemaMigrations.php';
         $owner = \Synth\Core\Doctrine\SchemaMigrations::connect(['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'],
-            'dbname' => 'testdb', 'username' => 'dwemer', 'password' => 'dwemer'], 1, $later ? [self::LATER] : []);
+            'dbname' => synthTestDatabaseName(), 'username' => 'dwemer', 'password' => 'dwemer'], 1, $later ? [self::LATER] : []);
         if ($later && !class_exists(self::LATER, false)) {
             eval('namespace Synth\Migrations; final class Version29990101000001 extends \Doctrine\Migrations\AbstractMigration
                 { public function up(\Doctrine\DBAL\Schema\Schema $schema): void {} }');
@@ -812,7 +814,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     // Whether the owner's lock is free, seen from another session (taken and dropped again when it is).
     private function migrationLockIsFree(): bool
     {
-        $probe = pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
+        $probe = pg_connect(synthTestConnectionString(), PGSQL_CONNECT_FORCE_NEW);
         try {
             $free = pg_fetch_result(pg_query($probe, "SELECT pg_try_advisory_lock(hashtextextended('synth-schema-migrations', 0))"), 0, 0) === 't';
             if ($free) pg_query($probe, "SELECT pg_advisory_unlock(hashtextextended('synth-schema-migrations', 0))");
@@ -879,7 +881,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
                 self::assertTrue($c->isTransactionActive(), 'Capture work must run in the owner transaction.');
                 return $metadata;
             });
-            self::assertSame($metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH]), $captured);
+            self::assertSame($metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH]), $captured);
             $target = ['id' => 7, 'metadata' => $captured];
             self::assertSame($target, $owner->restoreSnapshot(function (\Doctrine\DBAL\Connection $c) use ($target): array {
                 self::assertFalse($this->migrationLockIsFree(), 'The target must be read under the lock.');
@@ -891,7 +893,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
             // A two-version ledger: only its exact canonical metadata restores. [LATER] alone shares its newest member.
             $this->rows('INSERT INTO synth_meta.doctrine_migration_versions (version) VALUES ($1)', [self::LATER]);
             $both = $owner->captureSnapshot('synth', static fn (array $metadata): array => $metadata);
-            self::assertSame($metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::LATER]), $both);
+            self::assertSame($metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH, self::LATER]), $both);
             // Key order of the metadata object is irrelevant: reordered keys and a JSONB round trip both restore.
             $jsonb = json_decode($this->value('SELECT $1::jsonb::text', [json_encode($both)]), true, 512, JSON_THROW_ON_ERROR);
             foreach (['reordered keys' => array_reverse($both, true), 'jsonb round trip' => $jsonb] as $stored) {
@@ -906,9 +908,9 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
                 'null metadata' => ['metadata' => null],
                 'same newest version' => ['metadata' => $metadata([self::LATER])],
                 'older set' => ['metadata' => $captured],
-                'superset' => ['metadata' => $metadata([self::BASELINE, 'Synth\\Migrations\\Version20200101000000', self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::LATER])],
+                'superset' => ['metadata' => $metadata([self::BASELINE, 'Synth\\Migrations\\Version20200101000000', self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH, self::LATER])],
                 'unsorted' => ['metadata' => $metadata([self::LATER, self::NINTH, self::EIGHTH, self::SEVENTH, self::SIXTH, self::FIFTH, self::FOURTH, self::THIRD, self::SECOND, self::SHIPPED, self::BASELINE])],
-                'repeated' => ['metadata' => $metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::LATER, self::LATER])],
+                'repeated' => ['metadata' => $metadata([self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH, self::LATER, self::LATER])],
                 'other format' => ['metadata' => array_merge($both, ['format' => 'synth-schema-snapshot.v2'])],
                 'other schema' => ['metadata' => array_merge($both, ['schema' => 'public'])],
                 'extra key' => ['metadata' => array_merge($both, ['note' => 'x'])],
@@ -948,7 +950,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
             $this->rows("INSERT INTO synth_meta.doctrine_migration_versions (version) VALUES ('Synth\\Migrations\\Version29990101000000')");
             $this->assertSnapshotRefused($capture(), 'does not contain: Synth\\Migrations\\Version29990101000000');
             $this->assertSnapshotRefused($restore($unread), 'does not contain: Synth\\Migrations\\Version29990101000000');
-            $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version NOT IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)', [self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH]);
+            $this->rows('DELETE FROM synth_meta.doctrine_migration_versions WHERE version NOT IN ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)', [self::BASELINE, self::SHIPPED, self::SECOND, self::THIRD, self::FOURTH, self::FIFTH, self::SIXTH, self::SEVENTH, self::EIGHTH, self::NINTH, self::TENTH, self::ELEVENTH, self::TWELFTH, self::THIRTEENTH, self::FOURTEENTH]);
         } finally {
             $owner->close();
         }

@@ -47,7 +47,7 @@ curl -s http://127.0.0.1:8087/Synthserver/api/v1/mcp -H 'Content-Type: applicati
 
 | Mode | Tools |
 | --- | --- |
-| `read-only` | `memory_list`, `memory_read`, `event_list`, `event_read`, `npc_list`, `npc_biography_read`, `knowledge_list`, `knowledge_read` |
+| `read-only` | `memory_list`, `memory_read`, `event_list`, `event_read`, `npc_list`, `npc_biography_read`, `knowledge_list`, `knowledge_read`, and the diagnostics `server_log_overview`, `server_log_read`, `server_log_trace` (redacted, as on the Server Logs page) |
 | `read-write` | the above, plus `memory_update`, `npc_biography_update`, `knowledge_create`, `knowledge_update` |
 
 There are no delete tools. Write tools say `WRITES.` at the start of their description, and are neither listed nor
@@ -59,11 +59,12 @@ callable in `read-only` mode.
   machine in the Host header. The LAN or WSL network address is refused, and a web-server login does not change
   that. Do not put a proxy in front of this route that strips forwarding headers: it would make remote callers look
   local.
-- **Same rules as the edit API.** Every tool becomes an edit API call (`/api/v1/edit`), with its column checks.
+- **Same rules as the edit API.** Every data tool becomes an edit API call (`/api/v1/edit`), with its column checks.
   Memory changes go through the Memories page's editor: revision-checked, recorded in the memory edit audit with the
   channel `mcp`, and undoable there. Every write is also logged (`McpAdapter write ...`) without its content.
 - **No secrets.** Only four kinds of record are reachable: memories, recorded events, NPCs (biography columns only)
-  and world knowledge you added. API keys, connectors, settings, profiles and the LLM request log cannot be named by
+  and world knowledge you added. The server log tools read through the Server Logs page's reader, which redacts
+  credentials. API keys, connectors, settings, profiles and the LLM request log cannot be named by
   any tool or argument.
 - **No browser access.** A request from a web page of another site is refused, and the body must be JSON.
 - **No extensions.** Server extensions never see the agent's calls or the data returned.
@@ -74,4 +75,5 @@ callable in `read-only` mode.
 
 - No token and no MCP authorization flow: anything that runs on this machine as any user can call the endpoint while
   it is on. Switch it off when you do not use it.
-- Checked with a scripted MCP client and PHPUnit on a disposable database only; not yet with a real agent client.
+- The data tools were checked with a scripted MCP client and PHPUnit on a disposable database only; the server log
+  tools were not run. No real agent client has been connected yet.

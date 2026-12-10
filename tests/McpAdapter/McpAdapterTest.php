@@ -64,7 +64,8 @@ final class McpAdapterTest extends TestCase
     public function testReadOnlyHidesAndRefusesEveryWriteTool(): void
     {
         $listed = static fn (McpServer $server): array => array_column($server->handle('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')['body']['result']['tools'], 'name');
-        $reads = ['memory_list', 'memory_read', 'event_list', 'event_read', 'npc_list', 'npc_biography_read', 'knowledge_list', 'knowledge_read'];
+        $reads = ['memory_list', 'memory_read', 'event_list', 'event_read', 'npc_list', 'npc_biography_read', 'knowledge_list', 'knowledge_read',
+            'server_log_overview', 'server_log_read', 'server_log_trace'];
         $writes = ['memory_update', 'npc_biography_update', 'knowledge_create', 'knowledge_update'];
         $this->assertSame($reads, $listed($this->server(false)));
         $this->assertSame([...$reads, ...$writes], $listed($this->server(true)));
