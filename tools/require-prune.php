@@ -21,7 +21,7 @@ foreach ($paths as $p) {
     $files = is_file($p) ? [$p] : array_map('strval', iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($p, FilesystemIterator::SKIP_DOTS)), false));
     foreach ($files as $f) {
         $norm = str_replace('\\', '/', $f);
-        if (substr($f, -4) !== '.php' || preg_match('#/(vendor|tests|unittests)/#', $norm) || str_contains($norm, 'tools/require-prune.php')) continue;
+        if (substr($f, -4) !== '.php' || preg_match('#/(vendor|tests)/#', $norm) || str_contains($norm, 'tools/require-prune.php')) continue;
         $code = file_get_contents($f);
         if (!str_contains($code, 'require_once')) continue;
         $t = PhpToken::tokenize($code); $n = count($t);

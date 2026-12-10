@@ -37,7 +37,7 @@ layering rules are in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md); contributi
 | Comment quota | Every method needs a comment | Required for **new** code in target directories. Untouched legacy code is not re-commented, and [CONTRIBUTING.md](../CONTRIBUTING.md#code-and-comments) still applies to legacy edits. |
 | Wording | Avoid the words "contracts", "consumers", "producers" | `core/contracts/` is a directory name here; keep it, but prefer plain words in comments. |
 | Database | Only `core/dbmanager` | Same for new code. Legacy `$db->` calls stay until their domain moves. |
-| Tests | `tests/` | New tests go in `tests/<Area>/`. `unittests/` stays for existing suites until R04 merges it into `tests/`. |
+| Tests | `tests/` | Every test goes in `tests/<Area>/`; shared helpers in `tests/Fixtures/`. |
 | Formatter | none | none. Match the file you edit. |
 
 ## Golden rule

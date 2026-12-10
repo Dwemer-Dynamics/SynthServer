@@ -77,5 +77,6 @@ Database-free: `JsonSchemaCatalogTest` (vocabulary, Everyone exclusion), `Native
 `ResponseRuntimeRegressionTest` (stage gates, failure codes, frozen history text, pair-only context,
 shortcut exclusion, rechat root, pipeline order). Disposable PostgreSQL:
 `NativeRelationshipDispatchTest` (history reuse and refusal). Paired with the compiled client:
-`testCompiledClientAutoChat` ([unittests/loopback/README.md](../unittests/loopback/README.md)).
+`testCompiledClientAutoChat` (the loopback check). R04 deleted all of these except
+`JsonSchemaCatalogTest`.
 Run them on the exact commits under review; none is gameplay evidence.

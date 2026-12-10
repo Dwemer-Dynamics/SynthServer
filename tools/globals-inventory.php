@@ -1,7 +1,7 @@
 <?php
 // usage: php inv.php dir|file...  ; classify remaining global uses by name and kind
 $names = []; $total = 0;
-$skip = static fn($p) => preg_match('#/(tests|unittests|vendor)/#', str_replace('\\', '/', $p));
+$skip = static fn($p) => preg_match('#/(tests|vendor)/#', str_replace('\\', '/', $p));
 foreach (array_slice($argv, 1) as $d) {
     $files = [];
     if (is_file($d)) { $files[] = $d; }
