@@ -36,7 +36,7 @@ if (!function_exists('synthSpawnProfileAutofillWorker')) {
     function synthSpawnProfileAutofillWorker(array $job): bool
     {
         $root = dirname(__DIR__, 3);
-        $worker = $root . DIRECTORY_SEPARATOR . 'processor' . DIRECTORY_SEPARATOR . 'profile_autofill_worker.php';
+        $worker = $root . DIRECTORY_SEPARATOR . 'workers' . DIRECTORY_SEPARATOR . 'Profiles' . DIRECTORY_SEPARATOR . 'profile_autofill_worker.php';
         if (!is_file($worker)) {
             Logger::warn('[PROFILE_AUTOFILL] Worker missing' . Logger::formatContext([
                 'worker' => $worker,

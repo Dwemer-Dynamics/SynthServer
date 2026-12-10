@@ -86,7 +86,7 @@ chevo has these and SYNTH has no equivalent. Feature-level gaps are in [Feature 
 | chevo area | What SYNTH has today | Package |
 | --- | --- | --- |
 | Generic EntityEditor (create, read, update and delete over DB entities via `/api/v1/editing`) | `api/v1/editing` covers the `config` entity only: list, read and PATCH, with no create or delete. chevo now has 26 `editing/*` routes. | P09 |
-| Dialogue websocket listener (`bin/dialogue-websocket-listener.php`) | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `service/start.sh` and the WSL deploy start and health-check it. Dialogue stays HTTP (D1). | P02 |
+| Dialogue websocket listener (`bin/dialogue-websocket-listener.php`) | `bin/notify-server.php` sends wake-up hints and carries the GameRpc channel. `bin/synth-services.sh` and the WSL deploy start and health-check it. Dialogue stays HTTP (D1). | P02 |
 | `managers/RumorManager` | chevo has an interface and class; rumors are part of Dynamic Oghma (chevo #719). No SYNTH code. | P25 |
 
 ## Core and persistence
@@ -188,7 +188,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 
 | chevo item | SYNTH today | Status |
 | --- | --- | --- |
-| `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `service/start.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
+| `WorkerInterface`, `WorkerRegistry`, `WorkerLimits`, `WorkerReport`, Supervisor, `bin/worker.php`, `bin/worker-supervisor.php` | `workers/Supervisor`. `bin/synth-services.sh` starts the supervisor with a `speech` lane and a `general` lane. The legacy manager runs only with `SYNTH_LEGACY_MANAGER=1`. Enabled extensions' declared workers join the `general` lane. | parity |
 | Memory workers (chevo: IndividualMemory, MemoryContext, MemoryEmbedding, MemorySources, MiddleTerm), Relationships, ExtensionEvents | `workers/{Memory,Relationships,ExtensionEvents}`. The logic was moved, not split into chevo's memory workers. | partial (P10) |
 | WaitDiary worker | — | not started (P10) |
 | BiographyAutofill, DynamicBiography workers | `workers/BiographyAutofill` writes a first biography (`CharacterManager/BiographyGenerator`, off by default); `workers/Profiles` keeps the dynamic profile updates the game asks for with `profile_refresh`. No "Update now" or "Revert" yet. | partial (P13) |

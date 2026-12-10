@@ -36,49 +36,6 @@ function synth_seed_prompt_manager_defaults(object $db): void
     }
 }
 
-function synth_ensure_synthnpcs_view(object $db): void
-{
-    static $done = false;
-    if ($done || !method_exists($db, 'execQuery')) {
-        return;
-    }
-    $done = true;
-
-    $db->execQuery("
-        CREATE OR REPLACE VIEW synth.synthnpcs AS
-        SELECT
-            id,
-            npc_name,
-            npc_favorite,
-            lock_profile,
-            prompt_head,
-            npc_static_bio,
-            worldknowledge_tags,
-            emote_moods,
-            refid,
-            base,
-            gender,
-            race,
-            voiceid,
-            core,
-            profile_id,
-            dynamic_profile,
-            personality,
-            speechstyle,
-            occupation,
-            appearance,
-            skills,
-            goals,
-            metadata,
-            extended_data,
-            gamets_last_updated,
-            tags,
-            md5
-        FROM public.core_npc
-        WHERE npc_name <> 'The Narrator'
-    ");
-}
-
 function synth_ensure_profile_defaults(object $db): void
 {
     static $done = false;
@@ -93,15 +50,6 @@ function synth_ensure_profile_defaults(object $db): void
     }
 
     \Synth\Core\DbManager\Dao\NpcDao::current($db)->assignProfileWhereMissing($defaultNpcId);
-}
-
-function synth_db_escape(object $db, string $value): string
-{
-    if (method_exists($db, 'escape')) {
-        return $db->escape($value);
-    }
-
-    return str_replace("'", "''", $value);
 }
 
 function synth_parse_payload_fields(string $payload): array
@@ -414,15 +362,6 @@ function synth_fetch_bio_template(
     $row = \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::current($db)->unmappedByCodenamePrefix($codename);
 
     return (is_array($row) && !empty($row['npc_name'])) ? $row : null;
-}
-
-function synth_sql_nullable_string(object $db, string $value): string
-{
-    $value = trim($value);
-    if ($value === '') {
-        return "NULL";
-    }
-    return "'" . synth_db_escape($db, $value) . "'";
 }
 
 function synth_is_temporary_silent_voice(string $voiceId, string $voiceName = ''): bool

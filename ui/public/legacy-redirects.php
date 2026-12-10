@@ -41,7 +41,7 @@ return [
         ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
         ['tab' => 'relationships', 'to' => '/relationships.php'],
         ['tab' => 'playthrough', 'to' => '/playthrough_manager.php'],
-        ['tab' => 'dbmgr', 'to' => '/database-manager'],
+        ['tab' => 'dbmgr', 'to' => '/?section=control&tab=database'],
         ['to' => '/?section=control&tab=srvlogs'],
     ],
     // The Control Panel pages their Slim pages replaced (P33a, P34; R13 retired the scripts).

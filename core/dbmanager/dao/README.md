@@ -9,5 +9,5 @@ append-only checkpoint writes stay parameterized DBAL inside the DAO. See
 
 `ConfigSettingDao` (reads by scope and key, `using()` for a caller that owns its session, `shared()` after `Database::boot()`),
 `core/entities/base/AbstractConfigSetting.php` (read-only mapping) and `core/entities/system/ConfigSetting.php` (the untracked
-copy callers hold) show the shape every later entity follows. `core/dbmanager/repositories/SettingsRepository.php` is a thin
+copy callers hold) show the shape every later entity follows. `core/dbmanager/dao/GeneralSettingsDao.php` is a thin
 session binder over the DAO and goes away when its callers use `Database::boot()`.

@@ -78,7 +78,7 @@ $navigation['studio'] = [
 ];
 
 // The Control Panel tabs (/?section=control&tab=), in their groups and order. `page` is a classic page the tab still
-// links to. Database Manager is the DwemerDistro dashboard's page; /database-manager (ui/public/index.php) sends it there.
+// links to. Database (P44) replaced the DwemerDistro Database Manager link; /database-manager now opens it.
 $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
         ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/?section=control&tab=srvlogs', 'default' => true, 'route' => true],
@@ -95,7 +95,7 @@ $navigation['control'] = [
     ['key' => 'data-tools', 'label' => 'Data & Tools', 'aria' => 'Data and tools pages', 'items' => [
         ['key' => 'cache', 'icon' => '🎼', 'label' => 'Audio & Image Cache', 'href' => '/?section=control&tab=cache', 'route' => true],
         ['key' => 'playthrough', 'icon' => '🎮', 'label' => 'Playthrough Manager', 'href' => '/playthrough_manager.php', 'page' => 'playthrough_manager.php'],
-        ['key' => 'dbmgr', 'icon' => '🗄️', 'label' => 'Database Manager', 'href' => '/database-manager'],
+        ['key' => 'database', 'icon' => '💾', 'label' => 'Database', 'href' => '/?section=control&tab=database', 'route' => true],
     ]],
 ];
 

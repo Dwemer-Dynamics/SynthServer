@@ -3,11 +3,11 @@
 namespace Synth\Managers\WorldKnowledgeManager;
 
 use Synth\Core\PlacedCharacter;
-use Synth\Core\SettingsRepository;
+use Synth\Core\DbManager\Dao\GeneralSettingsDao;
 use Synth\Core\TurnRequest;
 
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/SettingsRepository.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/dao/GeneralSettingsDao.php';
 require_once dirname(__DIR__, 2).'/lib/settings.php';
 require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_runtime.php';
 require_once dirname(__DIR__, 2).'/managers/WorldKnowledgeManager/Native/worldknowledge_forced_context.php';
@@ -30,7 +30,7 @@ final class WorldKnowledgeManager
         'WORLDKNOWLEDGE', 'SYNTH_NAME'];
     public const ARTICLE_BYTES = 4000;
 
-    public function __construct(private $db, private array $config, private SettingsRepository $settings) {}
+    public function __construct(private $db, private array $config, private GeneralSettingsDao $settings) {}
 
     // The bounded <oghma> block for this turn, or '' when disabled, unavailable or no article applies. Unmatched
     // input selects no topic article but may still return the proactive vocabulary article. $history is this

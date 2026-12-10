@@ -157,15 +157,15 @@ final class RuntimeActorService
      */
     private function transaction(callable $work): array
     {
-        $this->db->execQuery('BEGIN');
+        (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->begin();
         try {
             $result = $work();
             if (($result['status'] ?? null) === 'rejected') {
-                $this->db->execQuery('ROLLBACK');
+                (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->rollback();
 
                 return $result;
             }
-            $commit = $this->db->execQuery('COMMIT');
+            $commit = (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->commit();
             if ($commit === false || ($commit !== true && pg_result_status($commit, PGSQL_STATUS_STRING) !== 'COMMIT')) {
                 throw new \RuntimeException('Unable to confirm the runtime actor commit.');
             }
@@ -173,7 +173,7 @@ final class RuntimeActorService
             return $result;
         } catch (\Throwable $error) {
             try {
-                $this->db->execQuery('ROLLBACK');
+                (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->rollback();
             } catch (\Throwable) {
             }
             throw $error;

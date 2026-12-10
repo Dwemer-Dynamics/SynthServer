@@ -294,17 +294,17 @@ final class LocationStore
 
     private function begin(): void
     {
-        if (!$this->db->isTransactionIdle() || $this->db->execQuery('BEGIN') === false)
+        if (!$this->db->isTransactionIdle() || (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->begin() === false)
             throw new \RuntimeException('location_catalog_transaction_unavailable');
     }
 
     private function commit(): void
     {
-        if ($this->db->execQuery('COMMIT') === false) throw new \RuntimeException('location_catalog_commit_failed');
+        if ((new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->commit() === false) throw new \RuntimeException('location_catalog_commit_failed');
     }
 
     private function rollback(): void
     {
-        $this->db->execQuery('ROLLBACK');
+        (new \Synth\Core\DbManager\Dao\SessionTransactionDao($this->db))->rollback();
     }
 }

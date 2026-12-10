@@ -61,30 +61,9 @@ function _relQueueEvaluation($evalData) {
     // Use a simple key-value approach in a cache table or create our own
     // For simplicity, use the existing infrastructure
     try {
-        $escapedJson = \Synth\Bootstrap::db()->escape($jsonData);
-        $escapedNpcId = intval($npcId);
-        $hasPlayerActionSql = $hasPlayerAction ? 'true' : 'false';
-
-        // SMART UPSERT: Player action evaluations have priority over NPC-initiated ones
-        // - If new request has player action: ALWAYS replace (player is interacting)
-        // - If existing request has player action: DON'T replace (preserve player interaction)
-        // - If neither has player action: Replace with new data (latest NPC-initiated)
-        // This prevents NPC chatter from overwriting pending Player relationship evaluations
-        \Synth\Bootstrap::db()->query(
-            "INSERT INTO core_relationship_eval_queue (npc_id, eval_data, created_at)
-             VALUES ({$escapedNpcId}, '{$escapedJson}', NOW())
-             ON CONFLICT (npc_id) DO UPDATE SET
-                eval_data = CASE
-                    WHEN {$hasPlayerActionSql} THEN '{$escapedJson}'
-                    WHEN (core_relationship_eval_queue.eval_data->>'has_player_action')::boolean IS NOT TRUE THEN '{$escapedJson}'
-                    ELSE core_relationship_eval_queue.eval_data
-                END,
-                created_at = CASE
-                    WHEN {$hasPlayerActionSql} THEN NOW()
-                    WHEN (core_relationship_eval_queue.eval_data->>'has_player_action')::boolean IS NOT TRUE THEN NOW()
-                    ELSE core_relationship_eval_queue.created_at
-                END"
-        );
+        // SMART UPSERT: Player action evaluations have priority over NPC-initiated ones, so NPC chatter never
+        // overwrites a pending Player relationship evaluation.
+        (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->queueEvaluation(intval($npcId), $jsonData, (bool) $hasPlayerAction);
 
         Logger::info("[REL-ASYNC] Queued evaluation for {$npcName} (NPC {$npcId})" .
                   ($listenerNpcId ? " + NPC-to-NPC with {$listenerName}" : ""));
@@ -112,12 +91,7 @@ function _relProcessQueue($limit = 5) {
 
     try {
         // Get pending evaluations (oldest first, prioritize items with fewer retries)
-        $rows = \Synth\Bootstrap::db()->fetchAll(
-            "SELECT id, npc_id, eval_data, COALESCE(retry_count, 0) as retry_count
-             FROM core_relationship_eval_queue
-             ORDER BY COALESCE(retry_count, 0) ASC, created_at ASC
-             LIMIT {$limit}"
-        );
+        $rows = (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->pendingEvaluations($limit);
 
         if (empty($rows)) {
             return $results;
@@ -238,26 +212,17 @@ function _relProcessQueue($limit = 5) {
 
         // Delete successfully processed entries
         if (!empty($successIds)) {
-            $idList = implode(',', array_map('intval', $successIds));
-            \Synth\Bootstrap::db()->query("DELETE FROM core_relationship_eval_queue WHERE id IN ({$idList})");
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->deleteEvaluations($successIds);
         }
 
         // Delete abandoned entries (exceeded max retries)
         if (!empty($abandonIds)) {
-            $idList = implode(',', array_map('intval', $abandonIds));
-            \Synth\Bootstrap::db()->query("DELETE FROM core_relationship_eval_queue WHERE id IN ({$idList})");
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->deleteEvaluations($abandonIds);
         }
 
         // Increment retry count for failed entries (will try again later)
         foreach ($retryIds as $retry) {
-            $id = intval($retry['id']);
-            $escapedError = \Synth\Bootstrap::db()->escape($retry['error']);
-            \Synth\Bootstrap::db()->query(
-                "UPDATE core_relationship_eval_queue
-                 SET retry_count = COALESCE(retry_count, 0) + 1,
-                     last_error = '{$escapedError}'
-                 WHERE id = {$id}"
-            );
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->retryEvaluation(intval($retry['id']), $retry['error']);
         }
 
     } catch (Exception $e) {
@@ -274,9 +239,7 @@ define('REL_QUEUE_MAX_RETRIES', 3);
  */
 function _relGetQueueStatus() {
     try {
-        $count = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT COUNT(*) as cnt FROM core_relationship_eval_queue"
-        );
+        $count = (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->evaluationCount();
         return ['pending' => intval($count['cnt'] ?? 0)];
     } catch (Exception $e) {
         return ['pending' => 0, 'error' => $e->getMessage()];
@@ -305,15 +268,8 @@ function _relQueueNpcInit($npcId, $npcName) {
     $jsonData = json_encode($queueData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     try {
-        $escapedJson = \Synth\Bootstrap::db()->escape($jsonData);
-        $escapedNpcId = intval($npcId);
-
-        // Use relationship_init_queue for init requests (separate from eval queue)
-        \Synth\Bootstrap::db()->query(
-            "INSERT INTO core_relationship_init_queue (npc_id, init_data, created_at)
-             VALUES ({$escapedNpcId}, '{$escapedJson}', NOW())
-             ON CONFLICT (npc_id) DO NOTHING"  // Don't replace - first request wins
-        );
+        // relationship_init_queue holds init requests (separate from the eval queue); the first request wins.
+        (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->queueInitialization(intval($npcId), $jsonData);
 
         return true;
 
@@ -337,12 +293,7 @@ function _relProcessInitQueue($limit = 5) {
     $results = ['processed' => 0, 'retried' => 0, 'abandoned' => 0];
 
     try {
-        $rows = \Synth\Bootstrap::db()->fetchAll(
-            "SELECT id, npc_id, init_data, COALESCE(retry_count, 0) as retry_count
-             FROM core_relationship_init_queue
-             ORDER BY COALESCE(retry_count, 0) ASC, created_at ASC
-             LIMIT {$limit}"
-        );
+        $rows = (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->pendingInitializations($limit);
 
         if (empty($rows)) {
             return $results;
@@ -393,24 +344,15 @@ function _relProcessInitQueue($limit = 5) {
         }
 
         if (!empty($successIds)) {
-            $idList = implode(',', array_map('intval', $successIds));
-            \Synth\Bootstrap::db()->query("DELETE FROM core_relationship_init_queue WHERE id IN ({$idList})");
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->deleteInitializations($successIds);
         }
 
         if (!empty($abandonIds)) {
-            $idList = implode(',', array_map('intval', $abandonIds));
-            \Synth\Bootstrap::db()->query("DELETE FROM core_relationship_init_queue WHERE id IN ({$idList})");
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->deleteInitializations($abandonIds);
         }
 
         foreach ($retryIds as $retry) {
-            $id = intval($retry['id']);
-            $escapedError = \Synth\Bootstrap::db()->escape($retry['error']);
-            \Synth\Bootstrap::db()->query(
-                "UPDATE core_relationship_init_queue
-                 SET retry_count = COALESCE(retry_count, 0) + 1,
-                     last_error = '{$escapedError}'
-                 WHERE id = {$id}"
-            );
+            (new \Synth\Core\DbManager\Dao\RelationshipQueueDao(\Synth\Bootstrap::db()))->retryInitialization(intval($retry['id']), $retry['error']);
         }
 
     } catch (Exception $e) {

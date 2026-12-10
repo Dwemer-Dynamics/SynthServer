@@ -91,8 +91,7 @@ function synthLocalLlmManagedConnector(): ?array
 {
     // No database connection (the page rendered without one) means no managed connector, not a warning.
     if (!\Synth\Bootstrap::has('db')) return null;
-    $row = \Synth\Bootstrap::db()->fetchOne("SELECT * FROM core_llm_connector WHERE metadata @> " .
-        "'{\"quickstart_managed\":true}'::jsonb ORDER BY id LIMIT 1");
+    $row = (new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->managedLocalConnector();
     return is_array($row) && intval($row['id'] ?? 0) > 0 ? $row : null;
 }
 
@@ -105,7 +104,7 @@ function synthLocalLlmCurrentSetup(): array
     ];
     foreach (['Network/HOST_IP' => 'host_ip', 'Network/WSL_IP' => 'wsl_ip'] as $id => $field) {
         if (!\Synth\Bootstrap::has('db')) break;
-        $row = \Synth\Bootstrap::db()->fetchOne("SELECT config_value AS value FROM public.core_config_setting WHERE scope = 'conf' AND config_key=" . \Synth\Bootstrap::db()->escapeLiteral($id));
+        $row = (new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->confValue($id);
         $setup[$field] = trim(strval($row['value'] ?? ''));
     }
     if ($setup['host_ip'] !== '') {
@@ -153,7 +152,8 @@ function synthLocalLlmApplySetup(array $raw): array
 {
     $setup = synthLocalLlmNormalizeSetup($raw);
     $db = \Synth\Bootstrap::db();
-    if (!$db->query('BEGIN')) {
+    $session = new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+    if (!$session->queryBegin()) {
         throw new RuntimeException('Could not begin local model setup.');
     }
     try {
@@ -230,13 +230,13 @@ function synthLocalLlmApplySetup(array $raw): array
                 }
             }
         }
-        if (!$db->query('COMMIT')) {
+        if (!$session->queryCommit()) {
             throw new RuntimeException('Could not commit local model setup.');
         }
         return ['ok' => true, 'message' => 'Local model setup saved. Custom profile assignments and speech settings are unchanged.',
             'connector_id' => $id, 'url' => $setup['url'], 'has_api_key' => $badgeId !== null];
     } catch (Throwable $e) {
-        $db->query('ROLLBACK');
+        $session->queryRollback();
         throw $e;
     }
 }

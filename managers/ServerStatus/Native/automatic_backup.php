@@ -297,7 +297,7 @@ class AutomaticBackup {
             if (\Synth\Bootstrap::has('db') && is_object(\Synth\Bootstrap::db())) {
                 // Test if the connection is actually working
                 try {
-                    \Synth\Bootstrap::db()->fetchAll("SELECT 1");
+                    (new \Synth\Core\DbManager\Dao\ServerStatusDao(\Synth\Bootstrap::db()))->probe();
                     return \Synth\Bootstrap::db();
                 } catch (Exception $e) {
                     Logger::warn("Global database connection exists but not working: " . $e->getMessage());
@@ -313,7 +313,7 @@ class AutomaticBackup {
             
             // Test the new connection
             try {
-                $db->fetchAll("SELECT 1");
+                (new \Synth\Core\DbManager\Dao\ServerStatusDao($db))->probe();
                 return $db;
             } catch (Exception $e) {
                 Logger::warn("New database connection failed: " . $e->getMessage());

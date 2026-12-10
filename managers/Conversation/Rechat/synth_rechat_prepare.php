@@ -60,7 +60,7 @@ function synth_rechat_prepare_continuation($db, array $event): array
                 throw $error;
             }
         }
-        if (!@pg_query($connection,'SAVEPOINT synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_savepoint_failed');
+        if (!\Synth\Core\DbManager\Dao\SavepointDao::open($connection,'synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_savepoint_failed');
         try {
             $proof=synth_rechat_completed_parent($db,$event);
             if ($proof===null) throw new LogicException('rechat_prepare_parent_unavailable');
@@ -117,11 +117,11 @@ function synth_rechat_prepare_continuation($db, array $event): array
             $receipt=\Synth\Core\DbManager\Dao\RechatSelectionDao::current()->markPrepared($event['session_id'],$event['request_id']);
             if (!$receipt) throw new RuntimeException('rechat_prepare_receipt_failed');
             $selection['prepared_at']=$receipt['prepared_at'];
-            if (!@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_release_failed');
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_release_failed');
             return ['reservation'=>$reservation,'selection'=>$selection];
         } catch (Throwable $error) {
-            if (!@pg_query($connection,'ROLLBACK TO SAVEPOINT synth_rechat_prepare')
-                || !@pg_query($connection,'RELEASE SAVEPOINT synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_rollback_failed',0,$error);
+            if (!\Synth\Core\DbManager\Dao\SavepointDao::rollbackTo($connection,'synth_rechat_prepare')
+                || !\Synth\Core\DbManager\Dao\SavepointDao::release($connection,'synth_rechat_prepare')) throw new RuntimeException('rechat_prepare_rollback_failed',0,$error);
             throw $error;
         }
     },2000);

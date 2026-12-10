@@ -3,7 +3,7 @@
 namespace Synth\Managers\CharacterManager;
 
 use Synth\Core\CharacterKey;
-use Synth\Core\CharacterRepository;
+use Synth\Core\DbManager\Dao\CharacterDao;
 use Synth\Core\Entities\System\Profile;
 use Synth\Core\PlacedCharacter;
 use Synth\Core\TurnRejected;
@@ -11,13 +11,13 @@ use Synth\Core\TurnRequest;
 
 require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/CharacterRepository.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/dao/CharacterDao.php';
 
 // Resolves the addressed target to a registered placed NPC: stable placed key, current runtime binding,
 // the profile that owns its model, backup models and voice, and its save-visible dynamic profile.
 final class CharacterManager
 {
-    public function __construct(private CharacterRepository $characters) {}
+    public function __construct(private CharacterDao $characters) {}
 
     public function resolve(TurnRequest $request): PlacedCharacter
     {

@@ -32,7 +32,7 @@ acceptance has not been performed.** See [docs/HANDOFF.md](docs/HANDOFF.md) and
 - `main.php` is the strict JSON/NDJSON endpoint for both plugins. It accepts protocol versions
   1 and 2 (`protocol/`, mirrored in the client).
 - `main_synth_pipeline.php` runs dialogue, rechat, actions, memories, STT and TTS. The
-  background processor in `service/` runs the memory, relationship and speech workers.
+  background processor (`bin/synth-services.sh`) runs the memory, relationship and speech workers in `workers/`.
 - Vision connector support is currently disabled.
 
 ## Topology

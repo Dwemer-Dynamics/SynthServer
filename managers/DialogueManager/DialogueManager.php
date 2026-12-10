@@ -6,7 +6,7 @@ use Synth\Core\AdmittedTurn;
 use Synth\Core\LlmDriver;
 use Synth\Core\TurnOutput;
 use Synth\Core\TurnRejected;
-use Synth\Core\UtteranceRepository;
+use Synth\Core\DbManager\Dao\UtteranceDao;
 use Synth\Managers\CharacterManager\CharacterManager;
 use Synth\Managers\ContextManager\ContextManager;
 use Synth\Managers\ExtensionManager\ExtensionManager;
@@ -18,7 +18,7 @@ use Synth\Managers\WorldKnowledgeManager\WorldKnowledgeManager;
 
 require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
 require_once dirname(__DIR__, 2).'/core/entities/dialogue.php';
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/UtteranceRepository.php';
+require_once dirname(__DIR__, 2).'/core/dbmanager/dao/UtteranceDao.php';
 require_once dirname(__DIR__, 2).'/lib/legacy_logger.php';
 require_once dirname(__DIR__).'/ExtensionManager/ExtensionManager.php';
 
@@ -36,7 +36,7 @@ final class DialogueManager
 
     public function __construct(private SessionManager $sessions, private CharacterManager $characters,
         private ContextManager $context, private PromptManager $prompts, private LlmDriver $llm,
-        private SpeechManager $speech, private UtteranceRepository $utterances, private TurnOutput $output,
+        private SpeechManager $speech, private UtteranceDao $utterances, private TurnOutput $output,
         private ?WorldKnowledgeManager $knowledge = null) {}
 
     public function converse(array $event): void

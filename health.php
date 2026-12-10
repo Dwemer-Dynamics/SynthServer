@@ -155,9 +155,9 @@ try {
     $response['schema_migrations'] = strval(synthRuntimeSchemaMigrationStatus($root)['state'] ?? 'unavailable');
 
     require_once $root . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
-    require_once $root . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'dbmanager' . DIRECTORY_SEPARATOR . 'repositories' . DIRECTORY_SEPARATOR . 'ApiBadgeRepository.php';
-    $response['api_key_store'] = \Synth\Core\ApiBadgeRepository::unavailableReason() ?? 'ok';
-    if ($response['api_key_store'] !== 'ok') $response['api_key_store_message'] = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+    require_once $root . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'dbmanager' . DIRECTORY_SEPARATOR . 'dao' . DIRECTORY_SEPARATOR . 'ApiKeyRowsDao.php';
+    $response['api_key_store'] = \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableReason() ?? 'ok';
+    if ($response['api_key_store'] !== 'ok') $response['api_key_store_message'] = \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableMessage();
 
     $response['schema'] = $runtimeGateMet && $response['schema_migrations'] === 'current';
     if ($response['schema']) {

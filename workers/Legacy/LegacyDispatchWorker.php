@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Runs a legacy `service/*_dispatch.php` script as a registered worker.
+ * Runs a legacy `*_dispatch.php` script as a registered worker.
  *
  * Each dispatch script already finds, reserves and runs one unit of work, and
  * must run in a fresh CLI process (it opens its own database connection). This
@@ -33,7 +33,7 @@ abstract class LegacyDispatchWorker implements WorkerInterface
     }
 
     /**
-     * Returns the dispatch script path relative to the server root, such as "service/memory_dispatch.php".
+     * Returns the dispatch script path relative to the server root, such as "workers/Relationships/relationship_dispatch.php".
      */
     abstract protected function script(): string;
 

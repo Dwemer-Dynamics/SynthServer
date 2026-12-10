@@ -11,18 +11,19 @@ function synth_memory_dispatch($db, ?callable $generate = null): ?int
     if (!$db->isTransactionIdle()) throw new LogicException('Memory dispatch requires an idle database connection');
     $minimumEvents = max(1,min(150,intval($settings['AUTO_CREATE_SUMMARY_MIN_EVENTS'] ?? 5)));
     $intervalTicks = max(1,min(1000000,intval($settings['AUTO_CREATE_SUMMARY_INTERVAL'] ?? 10))) * 100000;
-    if ($db->execQuery('BEGIN ISOLATION LEVEL READ COMMITTED') === false) throw new RuntimeException('Unable to begin memory dispatch');
+    $session = new \Synth\Core\DbManager\Dao\SessionControlDao($db);
+    if (!$session->beginReadCommitted()) throw new RuntimeException('Unable to begin memory dispatch');
     try {
-        if ($db->execQuery("SET LOCAL statement_timeout='2s'") === false) throw new RuntimeException('Unable to bound memory dispatch');
+        if (!$session->limitStatementTime()) throw new RuntimeException('Unable to bound memory dispatch');
         // The reservation runs on the same shared session, inside the transaction begun above.
         try {
             $origin = \Synth\Core\DbManager\Dao\RuntimeSessionDao::current($db)->reserveMemoryDispatch();
         } catch (\Doctrine\DBAL\Exception $error) {
             throw new RuntimeException('Unable to select memory dispatch',0,$error);
         }
-        if ($db->execQuery('COMMIT') === false) throw new RuntimeException('Unable to reserve memory dispatch');
+        if (!$session->commit()) throw new RuntimeException('Unable to reserve memory dispatch');
     } finally {
-        if (!$db->isTransactionIdle()) $db->execQuery('ROLLBACK');
+        $session->rollbackOpen();
     }
     if (!$origin) return null;
     $jobId = synth_memory_with_origin($db,$origin,static function(array $event) use ($db,$minimumEvents,$intervalTicks) {

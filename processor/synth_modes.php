@@ -48,9 +48,9 @@ if (!isset($db)) $db = new sql();
 
 function synthRunServiceManager(array $args, ?array &$output = null, ?int &$returnCode = null): void
 {
-    $managerPath = realpath(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "service" . DIRECTORY_SEPARATOR . "manager.php");
+    $managerPath = realpath(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "workers" . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "manager.php");
     if ($managerPath === false) {
-        $managerPath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "service" . DIRECTORY_SEPARATOR . "manager.php";
+        $managerPath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "workers" . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "manager.php";
     }
 
     $cmd = escapeshellarg(PHP_BINARY) . " " . escapeshellarg($managerPath);

@@ -17,7 +17,7 @@
  *   /tts-studio/pronunciations                 the pronunciation rules (P43)
  *   /entity/{entity}                           the read-only record browser, for any generic edit API entity
  *   /about-style                               the theme token probe
- *   /database-manager                          302 to the DwemerDistro dashboard's database manager
+ *   /database-manager                          302 to the Database page (/?section=control&tab=database)
  *   /<retired script>.php                      302 by legacy-redirects.php, else 404
  * A tab with no page here opens its classic page (302), and an unknown tab the section's default page, so an old or
  * mistyped link never ends on an error.
@@ -202,6 +202,8 @@ $sectionPages = [
         'worldknowledgeaudit' => ['template' => 'control-worldknowledge-audit.twig', 'menu' => 'control', 'tab' => 'worldknowledgeaudit', 'no_store' => true],
         // P34: Server Logs and Diagnose, from /api/v1/control/server-logs.
         'srvlogs' => ['template' => 'control-server-logs.twig', 'menu' => 'control', 'tab' => 'srvlogs', 'no_store' => true],
+        // P44: the Database page (backups, restore, maintenance, reset) over /api/v1/edit/database.
+        'database' => ['template' => 'control-database.twig', 'menu' => 'control', 'tab' => 'database', 'no_store' => true],
     ],
 ];
 // TTS Studio (/tts-studio?tab=, P43): one page for every tab of ui/nav.php's studio row; the studioTab loader picks it.
@@ -370,15 +372,9 @@ $app->get('/entity/{entity:[a-z][a-z0-9-]*}', static function (
     ]);
 });
 
-// Control Panel > Database Manager: the DwemerDistro dashboard's page for this server (it lives outside this application).
-// The dashboard sits beside the Synthserver alias, or at /Dwemer-Dashboard when the server runs at another path.
-$app->get('/database-manager', static function (ServerRequestInterface $request, ResponseInterface $response) use ($redirect, $synthAppBasePath): ResponseInterface {
-    $dashboard = preg_replace('#/Synthserver$#', '/Dwemer-Dashboard', $synthAppBasePath);
-    if (!is_string($dashboard) || $dashboard === '' || $dashboard === $synthAppBasePath) {
-        $dashboard = '/Dwemer-Dashboard';
-    }
-
-    return $redirect($response, $dashboard . '/database_manager.php?server=Synthserver');
+// The old Control Panel > Database Manager link (the DwemerDistro dashboard's page) now opens the Database page (P44).
+$app->get('/database-manager', static function (ServerRequestInterface $request, ResponseInterface $response) use ($redirect, $synthUiBasePath): ResponseInterface {
+    return $redirect($response, $synthUiBasePath . '/?section=control&tab=database');
 });
 
 // The retired classic scripts (R13), which .htaccess sends here: a bookmark answers 302 by legacy-redirects.php, any

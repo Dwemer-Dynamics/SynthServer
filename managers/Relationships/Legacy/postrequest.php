@@ -59,10 +59,7 @@ Logger::debug("[REL-ENTRY] postrequest.php loaded for SYNTH_NAME='{$_relEntryNpc
  */
 if (!function_exists('_relGetConversationListener')) {
     function _relGetConversationListener($speakerName) {
-        $escapedSpeaker = \Synth\Bootstrap::db()->escape($speakerName);
-        $row = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT listener FROM core_speech WHERE speaker = '{$escapedSpeaker}' ORDER BY localts DESC LIMIT 1"
-        );
+        $row = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->lastSpeechOf($speakerName);
         return $row ? $row['listener'] : null;
     }
 }
@@ -97,10 +94,7 @@ if (!function_exists('_relIsValidNpcTarget')) {
  */
 if (!function_exists('_relGetNpcIdByName')) {
     function _relGetNpcIdByName($npcName) {
-        $escapedName = \Synth\Bootstrap::db()->escape($npcName);
-        $npcRow = \Synth\Bootstrap::db()->fetchOne(
-            "SELECT id FROM core_npc WHERE npc_name = '" . $escapedName . "' LIMIT 1"
-        );
+        $npcRow = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->npcIdByName($npcName);
         return $npcRow ? intval($npcRow['id']) : null;
     }
 }
@@ -194,10 +188,7 @@ if (!empty(\Synth\Bootstrap::config('SYNTH_CORE_CURRENT_NPC_DATA')["id"])) {
     $npcId = intval(\Synth\Bootstrap::config("SYNTH_ID"));
 } else {
     // Look up by name
-    $escapedName = \Synth\Bootstrap::db()->escape($npcName);
-    $npcRow = \Synth\Bootstrap::db()->fetchOne(
-        "SELECT id FROM core_npc WHERE npc_name = '" . $escapedName . "' LIMIT 1"
-    );
+    $npcRow = (new \Synth\Core\DbManager\Dao\RelationshipLegacyDao(\Synth\Bootstrap::db()))->npcIdByName($npcName);
     if ($npcRow) {
         $npcId = intval($npcRow['id']);
     }

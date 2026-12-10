@@ -7,7 +7,7 @@
  * core_worker_job lease, fencing token and save-visibility checks. After the
  * units, the legacy half of the former "middleterm" manager task (legacy
  * narratives and compaction of core_memory) runs once in a fresh process,
- * `service/task_dispatch.php middleterm-legacy`, as before.
+ * `workers/Legacy/task_dispatch.php middleterm-legacy`, as before.
  */
 declare(strict_types=1);
 
@@ -74,7 +74,7 @@ final class MiddleTermWorker extends RuntimeWorker
     public function run(WorkerLimits $limits): WorkerReport
     {
         $report = parent::run($limits);
-        [$exitCode, $output] = ($this->launcher)(dirname(__DIR__, 2) . '/service/task_dispatch.php', ['middleterm-legacy']);
+        [$exitCode, $output] = ($this->launcher)(dirname(__DIR__, 2) . '/workers/Legacy/task_dispatch.php', ['middleterm-legacy']);
         if ($exitCode !== 0) {
             $report->addFailure('middleterm-legacy', "exit code {$exitCode}");
         }
