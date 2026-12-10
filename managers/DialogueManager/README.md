@@ -26,3 +26,4 @@ their arguments as before; later R07 packages type them.
 | --- | --- |
 | Input preparation and the `**` player rewrite | `ListenerManager\TurnInput` |
 | Profile binding before the profile loads | `CharacterManager\TurnProfileBinding` |
+| Profile loading, model-slot refusal, active profile | `CharacterManager\TurnProfileLoader` (returns `TurnProfile`) |
