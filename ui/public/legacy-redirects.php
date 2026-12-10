@@ -31,6 +31,8 @@ return [
         ['tab' => 'cache', 'to' => '/?section=control&tab=cache'],
         ['tab' => 'rellogs', 'to' => '/?section=control&tab=rellogs'],
         ['tab' => 'worldknowledgeaudit', 'to' => '/?section=control&tab=worldknowledgeaudit'],
+        // P34, Server Logs; server_logs.php still answers until R13.
+        ['tab' => 'srvlogs', 'to' => '/?section=control&tab=srvlogs'],
     ],
     // The LLM, TTS, STT and ITT connector workbench and API Keys (P36). The old pages themselves stay reachable until
     // the cutover (R13); only their Configuration hub tabs move.
@@ -40,7 +42,13 @@ return [
         ['tab' => 'sttcfg', 'to' => '/configuration?tab=sttcfg'],
         ['tab' => 'pipvision', 'to' => '/configuration?tab=pipvision'],
         ['tab' => 'keys', 'to' => '/configuration?tab=keys'],
+        // The library pages (P38); npc_upload.php, description_upload.php and worldknowledge_upload.php stay until R13.
+        ['tab' => 'npcbio', 'to' => '/configuration?tab=npcbio'],
+        ['tab' => 'worldknowledge', 'to' => '/configuration?tab=worldknowledge'],
+        ['tab' => 'items', 'to' => '/configuration?tab=items'],
         // P40: the Player page. ui/core/player_management.php itself stays reachable until R13 (voice, stats, inventory).
         ['tab' => 'player', 'to' => '/configuration?tab=player'],
+        // P41: Locations has no legacy page; its hub tab opens the Slim page.
+        ['tab' => 'locations', 'to' => '/configuration?tab=locations'],
     ],
 ];

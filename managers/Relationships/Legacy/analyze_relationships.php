@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../../lib/autoload.php';
+
 header('Content-Type: application/json');
 
 $enginePath = dirname(__DIR__, 3).'/';

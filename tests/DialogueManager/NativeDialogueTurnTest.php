@@ -212,6 +212,10 @@ final class NativeDialogueTurnTest extends TestCase
             {
                 return ['id'=>$id,'tts_connector_id'=>5]+($this->metadata===null ? [] : ['metadata'=>$this->metadata]);
             }
+            public function connector(int $id): ?array
+            {
+                return ['id'=>$id,'driver'=>'openaijson','url'=>'http://127.0.0.1:9/v1','model'=>'backup'.$id];
+            }
             // Saved fields keyed by identity id; a Throwable is a failed read.
             public function savedProfile(array $event, int $identityId): ?array
             {
@@ -243,11 +247,20 @@ final class NativeDialogueTurnTest extends TestCase
             public function fail(string $code, string $detail): void { $this->events[]=['fail',$code,$detail]; }
             public function reject(string $reason): void { $this->events[]=['reject',$reason]; }
         };
+        // A list of chunks answers every connector; chunks keyed by connector model answer only that one. A Throwable chunk is a
+        // provider failure at that point of the stream.
         $llm=new class($chunks) implements LlmDriver {
-            public array $messages=[];
+            public array $messages=[]; public array $models=[];
             public function __construct(private array $chunks) {}
             public function supports(array $connector): bool { return ($connector['driver'] ?? '')==='openaijson'; }
-            public function stream(array $connector, array $messages, callable $onText): void { $this->messages=$messages; foreach ($this->chunks as $chunk) $onText($chunk); }
+            public function stream(array $connector, array $messages, callable $onText): void
+            {
+                $this->messages=$messages; $this->models[]=$connector['model'];
+                foreach (array_is_list($this->chunks) ? $this->chunks : $this->chunks[$connector['model']] as $chunk) {
+                    if ($chunk instanceof Throwable) throw $chunk;
+                    $onText($chunk);
+                }
+            }
         };
         $tts=new class($speech) implements SpeechDriver {
             public function __construct(private bool|string $speech) {}
@@ -353,6 +366,31 @@ final class NativeDialogueTurnTest extends TestCase
         [$manager,$output]=$this->dialogue($this->talkContext(),$row,[],['  ']);
         $manager->converse($event);
         $this->assertSame([['fail','provider_empty','provider_empty']],$output->events);
+    }
+
+    // A profile that opted in to backup connectors moves to the next one, each once, only while nothing was sent: after a
+    // provider failure or an empty reply. Once a line left, or the reply broke its limits, the failure stands.
+    public function testProfileBackupConnectorsAnswerOnlyBeforeAnyLineWasSent(): void
+    {
+        $event=$this->fixture('valid/input-text-native-turn.json');
+        $row=['identity_id'=>9,'npc_id'=>3,'profile_id'=>4,'driver'=>'openaijson','url'=>'http://127.0.0.1:9/v1','model'=>'m'];
+        $id=$event['request_id'];
+        $line=static fn(int $n, string $text): array => [$id.':dialogue:'.$n,$text,'cache-'.$id.':dialogue:'.$n];
+        $down=new RuntimeException('provider_failed');
+        $backups='{"LLM_FALLBACK_ENABLED":"1","LLM_FALLBACK_2_ID":7,"LLM_FALLBACK_3_ID":"8"}';
+        foreach ([
+            'failure' => [$backups,['m'=>[$down],'backup7'=>['Still here.']],[$line(1,'Still here.'),['complete']],['m','backup7']],
+            'empty' => [$backups,['m'=>['  '],'backup7'=>[$down],'backup8'=>['Third time.']],[$line(1,'Third time.'),['complete']],['m','backup7','backup8']],
+            'after a line' => [$backups,['m'=>['Sent. ',$down],'backup7'=>['Never.']],[$line(1,'Sent.'),['fail','provider_failed','provider_failed']],['m']],
+            'over limit' => [$backups,['m'=>[str_repeat('Hi. ',4097)],'backup7'=>['Never.']],[['fail','provider_failed','provider_output_oversized']],['m']],
+            'all failed' => [$backups,['m'=>[$down],'backup7'=>[$down],'backup8'=>[$down]],[['fail','provider_failed','provider_failed']],['m','backup7','backup8']],
+            'switched off' => ['{"LLM_FALLBACK_2_ID":7}',['m'=>[$down],'backup7'=>['Never.']],[['fail','provider_failed','provider_failed']],['m']],
+        ] as $case=>[$metadata,$scripts,$events,$models]) {
+            [$manager,$output,,$llm]=$this->dialogue($this->talkContext(),$row,[],$scripts,metadata:$metadata);
+            $manager->converse($event);
+            $this->assertSame($events,$output->events,$case);
+            $this->assertSame($models,$llm->models,$case);
+        }
     }
 
     // Voice is optional: no portable TTS connector, or a TTS queue failure, still delivers every line as text

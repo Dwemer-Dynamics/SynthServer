@@ -65,6 +65,18 @@ a flat v2 game that negotiated `action.player_confirm` (and `dialogue.turn_owner
 run. DirectorCommand runs on the server, and only after that first confirming receipt. On v1, on VR and without the
 capability the actions are never sent. Contract: `protocol/v2/README.md`, "Player-confirmed actions and action receipts".
 
+### Action Catalog
+
+`ActionCatalog` feeds the read-only Action Catalog page (`/ui/configuration?tab=actioncatalog`, routes
+`GET /api/v1/edit/action-catalog` and `.../actor?name=&scope=`). `build()` lists every declaration with its Action Editor
+row merged over it (`ActionRegistry::rows`, the same "copied text is not an edit" rule as the runtime) and names the
+fields the row changed; custom (non-built-in) editor rows are listed apart. `actorView()` gives one NPC's state per
+action in a scope: `off`, `not_offered`, `cooldown` (game seconds left), `confirm` (needs the player's Yes) or `offered`.
+It is rebuilt from stored records only: the clock is the newest `core_context_event` game time, and an action's last
+issue is the newer of its v1 `core_action_issued` row and its newest receipt that is not a server refusal. A live turn
+still decides through `ActionResolver` and `ActionEligibility` with the request's own clock, history and capabilities.
+Both functions are pure; `read()` and `forActor()` do the reads through the system entities.
+
 ### Not here yet
 
 - `core_action_metadata` (chevo's shape) exists but nothing reads or writes it: action policy is code-owned.

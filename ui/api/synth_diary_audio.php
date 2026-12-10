@@ -119,7 +119,7 @@ if (function_exists('requireFilesRecursively')) {
     $soundCachePath = $enginePath . 'soundcache' . DIRECTORY_SEPARATOR . $expectedFile;
     $wasCached = is_file($soundCachePath) && filesize($soundCachePath) > 0;
 
-    $lockPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'synth-diary-audio-' . md5($cacheSeed) . '.lock';
+    $lockPath = \Synth\Lib\RuntimeTemp::path('synth-diary-audio-' . md5($cacheSeed) . '.lock');
     $lockHandle = fopen($lockPath, 'c');
     if ($lockHandle === false || !flock($lockHandle, LOCK_EX)) {
         throw new RuntimeException('The diary audio generator is currently unavailable.');
