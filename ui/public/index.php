@@ -178,7 +178,17 @@ $configurationPages = [
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).
     'home' => ['' => ['template' => 'home.twig', 'menu' => 'home', 'no_store' => true]],
-    'roleplay' => [],
+    // P37: the Roleplay pages. Event Log (with delete and undo) and its Adventure view; tabs not here open their legacy page.
+    'roleplay' => [
+        'eventlog' => ['template' => 'roleplay-events.twig', 'menu' => 'playthrough', 'tab' => 'eventlog', 'no_store' => true],
+        'adventure' => ['template' => 'roleplay-adventure.twig', 'menu' => 'playthrough', 'tab' => 'adventure', 'no_store' => true],
+        // P37b: AI Responses (ratings, review, Explain on click) and Memories (over P10's memory-edits).
+        'responselog' => ['template' => 'roleplay-responses.twig', 'menu' => 'playthrough', 'tab' => 'responselog', 'no_store' => true],
+        'memory' => ['template' => 'roleplay-memories.twig', 'menu' => 'playthrough', 'tab' => 'memory', 'no_store' => true],
+        // P37c: the diary books (marks the Diaries menu, as its tab always has) and the PipVision gallery.
+        'diaries' => ['template' => 'roleplay-diaries.twig', 'menu' => 'diaries', 'tab' => 'diaries', 'no_store' => true],
+        'pipvision' => ['template' => 'roleplay-pipvision.twig', 'menu' => 'playthrough', 'tab' => 'pipvision', 'no_store' => true],
+    ],
     'control' => [
         'health' => ['template' => 'control-health.twig', 'menu' => 'control', 'tab' => 'health', 'no_store' => true, 'loader' => 'serverBuild'],
         // P33a: the read-only views. Each page reads its rows from /api/v1 (control/* routes, or the edit API).

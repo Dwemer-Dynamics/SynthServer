@@ -11,7 +11,8 @@
  * by api/v1/editing/index.php) and `api-badge` (API keys through ApiBadgeDao, the shared dwemer key store and the
  * SYNTH-only core_api_badge table; see ApiBadgeEditor).
  *
- * Not in SYNTH yet (no table): book, save-point, server and reply-rating.
+ * Not in SYNTH yet (no table): book, save-point and server. Reply ratings (core_reply_rating) have their own guarded
+ * route, edit/reply-ratings (managers/DialogueManager/ReplyReview).
  *
  * Left out on purpose (internal records, never registered): protocol events, runtime sessions, contexts and
  * activations, request executions and dialogue routes, narrator state and transcripts, rechat chains, social task
