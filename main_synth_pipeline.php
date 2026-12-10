@@ -284,6 +284,9 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     // an admitted turn returns here, with its transcript, inventory prompt text and Auto Chat selection.
     [$transcript, $inventoryPromptText, $synthAutoChat] = \Synth\Api\V2\PipelineRouter::admit($db, $wireEvent, $gameRequest);
 }
+// The admitted turn's explicit state for the turn classes moved into managers/ (R07a).
+$turnContext = new \Synth\Managers\DialogueManager\TurnContext($db, $gameRequest, $wireEvent ?? [], $transcript ?? null,
+    $synthAutoChat, $inventoryPromptText);
 
 if (isset($gameRequest[3]) && is_string($gameRequest[3]) && in_array($gameRequest[0], [
     'infoplayer',
@@ -309,98 +312,8 @@ if ($gameRequest[0] === "captured_dialogue") {
 
 require_once($path . "processor" .DIRECTORY_SEPARATOR."synth_modes.php");
 
-// Capture settings before any target profile overrides; rechat inherits the original owned mode, not today's global mode.
-if (!empty(\Synth\Bootstrap::claimedRequest())) {
-    require_once $path.'managers/ContextManager/Native/synth_dialogue_policy.php';
-    try {
-        synth_dialogue_capture_origin_policy($db,\Synth\Bootstrap::requestEvent()['json'],$GLOBALS,
-            strval(\Synth\Bootstrap::config('SYNTH_EXECUTION_MODE') ?? 'STANDARD'),
-            $transcript ?? null);
-    } catch (SYNTHProtocolCancelled $error) { throw $error; }
-    catch (Throwable $error) {
-        synth_protocol_emit_terminal_error('dialogue_policy_unavailable','The original dialogue policy could not be captured.');
-        exit;
-    }
-}
-
-// Auto Chat: the raw intent is frozen above; one rewrite call replaces only the derived structured text before any
-// echo, shortcut, history row or NPC prompt reads it. A failed or uncertain rewrite ends the turn here with no NPC
-// provider call, no echo and no history; it is not retried (the request claim replays the stored failure).
-if ($synthAutoChat) {
-    try {
-        synth_autochat_prepare($db, \Synth\Bootstrap::requestEvent()['json'], $gameRequest, $transcript ?? null);
-        $inventoryPromptText = synth_autochat_line()['text'];
-    } catch (SYNTHProtocolCancelled $error) { throw $error; }
-    catch (Throwable $error) {
-        synth_protocol_emit_terminal_error('provider_failed', synth_autochat_failure($error));
-        exit;
-    }
-}
-
-if (function_exists("synth_adapt_json_input_payload_for_pipeline")) {
-    $normalizedInputPayload = synth_adapt_json_input_payload_for_pipeline($gameRequest);
-    if (!empty($normalizedInputPayload["changed"])) {
-        Logger::info("[main] Adapted structured JSON input payload for dialogue pipeline" . Logger::formatContext([
-            "player" => $normalizedInputPayload["player"] ?? "",
-            "target" => $normalizedInputPayload["target"] ?? "",
-            "chars" => strlen((string)($normalizedInputPayload["text"] ?? "")),
-            "skip_player_tts" => !empty($normalizedInputPayload["skip_player_tts"]) ? "true" : "false",
-        ]));
-    }
-}
-// History, the NPC prompt and the published player line must all carry the exact accepted line; the adapter's exact
-// derived text for the bound player and target is frozen here for the history row.
-if ($synthAutoChat) synth_autochat_freeze_input($normalizedInputPayload ?? [], $gameRequest);
-
-// Echo admitted native input before semaphore waits, memory lookup and NPC prompt construction.
-// This uses the same generation/turn ownership checks as later streamed speech, with no TTS work.
-synth_emit_native_player_transcript($gameRequest);
-
-if (function_exists("synth_adapt_json_vision_payload_for_pipeline")) {
-    $normalizedVisionPayload = synth_adapt_json_vision_payload_for_pipeline($gameRequest);
-    if (!empty($normalizedVisionPayload["changed"])) {
-        Logger::info("[main] Adapted structured PipVision payload for vision pipeline" . Logger::formatContext([
-            "target" => $normalizedVisionPayload["target"] ?? "",
-            "chars" => strlen((string)($normalizedVisionPayload["description"] ?? "")),
-        ]));
-    }
-}
-
-// In directed SYNTH modes, normalize incoming dialogue tags so logs/prompts stay aligned
-// with the active speaking style.
-$synthExecutionMode = strtoupper((string)(\Synth\Bootstrap::config("SYNTH_EXECUTION_MODE") ?? ""));
-if (isset($gameRequest[3]) && is_string($gameRequest[3]) &&
-    in_array($gameRequest[0], ["inputtext", "inputtext_s", "narrator_inputtext", "chat", "prechat", "rechat", "continue"], true)) {
-    if ($synthExecutionMode === "WHISPER") {
-        $gameRequest[3] = convertTalkingTagsToWhispering($gameRequest[3]);
-    } elseif ($synthExecutionMode === "CLOSE") {
-        $gameRequest[3] = convertTalkingTagsToPrivate($gameRequest[3]);
-    } elseif ($synthExecutionMode === "SHOUT") {
-        $gameRequest[3] = convertTalkingTagsToShouting($gameRequest[3]);
-    }
-}
-
-if (in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext","cheatmode","instruction","init"])) {
-    // This is just a mark that user has made an input request. We will check later when waiting for LLm response
-    // if user has made input after initial request, so we can abort it.
-    // $db = new sql();
-    $db->insert(
-        'core_context_event',
-        array(
-            'ts' => $gameRequest[1],
-            'gamets' => $gameRequest[2],
-            'type' => "user_input",
-            'data' => $gameRequest[0],
-            'sess' => 'pending',
-            'localts' => time(),
-            'people'=> '',
-            'location'=>'',
-            'party'=>''
-        )
-    );
-    // unset($db);
-}
-
+// The player's input: dialogue policy, Auto Chat, input adapters, echo, mode tags, user_input mark (managers/ListenerManager).
+\Synth\Managers\ListenerManager\TurnInput::prepare($turnContext);
 
 $fast_commands = ["updateprofile","updateprofile_narrator","diary","diary_narrator","diary_player","setconf","request","_speech","captured_dialogue",
     "infoaction","status_msg","delete_event","itemfound","chat","goodnight","waitstart","waitstop",
@@ -430,38 +343,8 @@ if (($gameRequest[0]=="playerinfo")||(($gameRequest[0]=="newgame"))) {
 require(__DIR__."/processor/misc.php");
 
 
-// Player rewrite
-
-// Will change  $gameRequest[3] with the rewritten LLM request.
-
-$player_rewrite_speech = "";
-if (!$synthAutoChat && in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"]) && \Synth\Bootstrap::has('PLAYER_RESPEECH') && \Synth\Bootstrap::config("PLAYER_RESPEECH")) {
-    // Use preg_replace to remove the name and colon before the dialogue
-    $cleaned_player_dialogue = addcslashes(preg_replace('/^[^:]+:/', '', $gameRequest[3]),'"');
-    error_log($cleaned_player_dialogue);
-    if (strpos($gameRequest[3],"**")===0 || strpos($cleaned_player_dialogue,"**")===0 ) {
-        // If player speech starts with **
-        error_log("Overwritting user prompt $cleaned_player_dialogue");
-
-        // Profile isn't loaded yet at this point, so derive the NPC name from the DB using the profile MD5
-        $npcTarget = '';
-        $activeProfileForRewrite = synthRuntimeGetActiveProfile();
-        if ($activeProfileForRewrite !== null && $activeProfileForRewrite !== md5('The Narrator')) {
-            $npcRowName = \Synth\Core\DbManager\Dao\NpcDao::current($db)->nameByMd5($activeProfileForRewrite);
-            if (!empty($npcRowName)) {
-                $npcTarget = $npcRowName;
-            }
-        }
-        $escapedDialogue = escapeshellarg($cleaned_player_dialogue);
-        $escapedNpc = escapeshellarg($npcTarget);
-        $player_rewrite_speech=`php player_rewrite.php $escapedDialogue $escapedNpc`;
-        $player_rewrite_speech=cleanResponse($player_rewrite_speech);
-        $player_rewrite_speech=sanitizePlayerRespeechText($player_rewrite_speech, \Synth\Bootstrap::config("PLAYER_NAME") ?? null);
-        $gameRequest[3]=(\Synth\Bootstrap::config('PLAYER_NAME') . ":$player_rewrite_speech");
-        \Synth\Bootstrap::set('SYNTH_EXECUTION_MODE', "AUTOCHAT"); //required when using STANDARD/WHISPER and ** prefix triggers speech database fix
-    }
-}
-
+// Player rewrite (PLAYER_RESPEECH): a "**" player line is rewritten into $gameRequest[3] (managers/ListenerManager).
+$player_rewrite_speech = \Synth\Managers\ListenerManager\TurnInput::rewritePlayerSpeech($turnContext);
 
 // Narrator inititalization
 // Note: We should check if we need to load Narrator profile in all type of requests.
@@ -474,143 +357,8 @@ require(__DIR__."/processor/narrator_init.php");
 // If function is called only in one place,and seems has no other uses elsewhere, then there is no point of having a function, write the code in place.
 // Also, we must not declare functions on this file (main.php).
 
-// Profile loading
-if (!\Synth\Bootstrap::has('NARRATOR_BORED_EVENT_ACTIVE')) {
-    \Synth\Bootstrap::set('NARRATOR_BORED_EVENT_ACTIVE', false);
-}
-
-if (in_array(($gameRequest[0] ?? ''), ['bored', 'auto_greeting'], true) && synthRuntimeGetActiveProfile() === null) {
-    $boredTarget = function_exists('synth_extract_conversation_target')
-        ? synth_extract_conversation_target((string)($gameRequest[3] ?? ""))
-        : "";
-
-    if ($boredTarget !== "" &&
-        strcasecmp($boredTarget, "The Narrator") !== 0) {
-        $boredNpcMaster = new NpcMaster();
-        $boredNpcData = $boredNpcMaster->getByName($boredTarget);
-        if (is_array($boredNpcData) && !empty($boredNpcData["md5"])) {
-            synthRuntimeSetActiveProfile($boredNpcData["md5"]);
-            Logger::info("[GAME_EVENT_PROFILE] Bound {$gameRequest[0]} event to NPC profile {$boredTarget}");
-        } else {
-            Logger::warn("[GAME_EVENT_PROFILE] Could not bind {$gameRequest[0]} event to NPC profile {$boredTarget}");
-        }
-    }
-}
-
-if (in_array(($gameRequest[0] ?? ''), ['rpg_lvlup', 'combatend', 'combatendmighty', 'combatbark', 'lockpicked', 'goodmorning', 'player_consumed', 'location_changed', 'quest_updated'], true) && synthRuntimeGetActiveProfile() === null) {
-    $rpgTarget = function_exists('synth_extract_conversation_target')
-        ? synth_extract_conversation_target((string)($gameRequest[3] ?? ""))
-        : "";
-
-    if ($rpgTarget !== "" &&
-        strcasecmp($rpgTarget, "The Narrator") !== 0) {
-        $rpgNpcMaster = new NpcMaster();
-        $rpgNpcData = $rpgNpcMaster->getByName($rpgTarget);
-        if (is_array($rpgNpcData) && !empty($rpgNpcData["md5"])) {
-            synthRuntimeSetActiveProfile($rpgNpcData["md5"]);
-            Logger::info("[GAME_EVENT_PROFILE] Bound {$gameRequest[0]} event to NPC profile {$rpgTarget}");
-        } else {
-            Logger::warn("[GAME_EVENT_PROFILE] Could not bind {$gameRequest[0]} event to NPC profile {$rpgTarget}");
-        }
-    }
-}
-
-$inputRequestType = $gameRequest[0] ?? '';
-if (in_array($inputRequestType, ["inputtext", "inputtext_s", "cheatmode", "vision", "external_comment", "external_reaction"], true)
-    || ($inputRequestType==='funcret' && synth_npc_native_request())) {
-    Logger::phaseStart("input_profile_bind", [
-        "type" => $inputRequestType,
-    ]);
-    $inputTarget = ($gameRequest[0] ?? '') === "cheatmode"
-        ? trim((string)(\Synth\Bootstrap::config("SYNTH_CHEATMODE_TARGET") ?? ""))
-        : "";
-    if ($inputTarget === "") {
-        $inputTarget = trim((string)(\Synth\Bootstrap::config("SYNTH_INPUT_TARGET") ?? ""));
-    }
-    if ($inputTarget === "") {
-        $inputTarget = function_exists('synth_extract_conversation_target')
-            ? synth_extract_conversation_target((string)($gameRequest[3] ?? ""))
-            : "";
-    }
-
-    if ($inputTarget !== "" &&
-        strcasecmp($inputTarget, "The Narrator") !== 0) {
-        $inputProfileFields = function_exists('synth_extract_npc_profile_fields')
-            ? synth_extract_npc_profile_fields((string)($gameRequest[3] ?? ""))
-            : [];
-        if (empty($inputProfileFields) && isset(\Synth\Bootstrap::requestEvent()["payload"])) {
-            $inputProfileFields = function_exists('synth_extract_npc_profile_fields')
-                ? synth_extract_npc_profile_fields((string)\Synth\Bootstrap::requestEvent()["payload"])
-                : [];
-        }
-        $inputRefid = function_exists('synth_extract_npc_refid')
-            ? synth_extract_npc_refid((string)($gameRequest[3] ?? ""), $inputProfileFields)
-            : "";
-        if ($inputRefid === "" && isset(\Synth\Bootstrap::requestEvent()["payload"])) {
-            $inputRefid = function_exists('synth_extract_npc_refid')
-                ? synth_extract_npc_refid((string)\Synth\Bootstrap::requestEvent()["payload"], $inputProfileFields)
-                : "";
-        }
-        $inputIdentity = is_array(\Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY') ?? null)
-            ? \Synth\Bootstrap::config('SYNTH_INPUT_TARGET_IDENTITY')
-            : null;
-        $inputTurnState = null;
-        $turnStates = is_array(\Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES') ?? null)
-            ? \Synth\Bootstrap::config('SYNTH_TURN_ACTOR_STATES') : [];
-        if ($inputIdentity) {
-            foreach ($turnStates as $turnState) {
-                $stateIdentity = is_array($turnState['actor'] ?? null) ? $turnState['actor'] : [];
-                if (strcasecmp(strval($stateIdentity['form_id'] ?? ''), strval($inputIdentity['form_id'] ?? '')) === 0 &&
-                    strcasecmp(strval($stateIdentity['origin_plugin'] ?? ''), strval($inputIdentity['origin_plugin'] ?? '')) === 0) {
-                    $inputTurnState = $turnState;
-                    break;
-                }
-            }
-        }
-        if (is_array($inputTurnState)) {
-            $inputProfileFields['reference_origin_plugin'] = strval($inputIdentity['origin_plugin'] ?? '');
-            $inputProfileFields['baseid'] = strval($inputTurnState['base_form_id'] ?? '');
-            $inputProfileFields['base_origin_plugin'] = strval($inputTurnState['base_origin_plugin'] ?? '');
-            $detectedVoice = trim(strval($inputTurnState['voice_type'] ?? ''));
-            if (preg_match('/^[A-Za-z0-9_+-]{1,128}$/D', $detectedVoice)) {
-                // Keep the detected identity separate; synth_ensure_npc preserves manual voiceid choices.
-                $inputProfileFields['voice'] = strtolower($detectedVoice);
-                $inputProfileFields['voice_name'] = $detectedVoice;
-            }
-        }
-        synth_ensure_npc($db, $inputTarget, $inputRefid, $inputProfileFields);
-        $inputNpcMaster = new NpcMaster();
-        $inputNpcData = $inputNpcMaster->getByName($inputTarget);
-        if (is_array($inputNpcData) && !empty($inputNpcData["md5"])) {
-            synthRuntimeSetActiveProfile($inputNpcData["md5"]);
-            Logger::info("[INPUT_PROFILE] Bound {$gameRequest[0]} request to NPC profile {$inputTarget}");
-        } else {
-            Logger::warn("[INPUT_PROFILE] Could not bind {$gameRequest[0]} request to NPC profile {$inputTarget}");
-        }
-    }
-    Logger::phaseEnd("input_profile_bind", [
-        "type" => $inputRequestType,
-        "target" => $inputTarget,
-        "active_profile" => synthRuntimeGetActiveProfile() ?? "",
-    ], "info");
-}
-
-
-// Bored
-if (($gameRequest[0] ?? '') === 'bored' && empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
-    $narratorSettings = new Narrator();
-    if ($narratorSettings->getBool('bored_enabled', false)) {
-        $boredChance = max(1, min(100, $narratorSettings->getInt('bored_chance', 25)));
-        $boredRoll = random_int(1, 100);
-        if ($boredRoll <= $boredChance) {
-            synthRuntimeSetActiveProfile(md5('The Narrator'));
-            \Synth\Bootstrap::set('NARRATOR_BORED_EVENT_ACTIVE', true);
-            Logger::info("[NARRATOR_BORED] Routing bored event through The Narrator runtime (roll {$boredRoll}/{$boredChance})");
-        } else {
-            Logger::info("[NARRATOR_BORED] Keeping bored event on NPC runtime (roll {$boredRoll}/{$boredChance})");
-        }
-    }
-}
+// Profile binding: the event or addressed NPC becomes the active runtime profile (managers/CharacterManager).
+\Synth\Managers\CharacterManager\TurnProfileBinding::bind($turnContext);
 
 if (!empty(\Synth\Bootstrap::config('SYNTH_AMBIENT_NPC_EXCHANGE'))) {
     require_once $path.'managers/ContextManager/Native/synth_ambient_npc.php';

@@ -25,3 +25,11 @@ is still unlocked and every one of those fields is still empty, so authored text
 
 See the CharacterManager row in
 [docs/CHEVO-PARITY.md](../../docs/CHEVO-PARITY.md).
+
+## TurnProfileBinding
+
+`TurnProfileBinding::bind()` picks the active runtime profile for a legacy dialogue turn before the profile loads: a
+game event (bored, auto_greeting, level-up, combat, ...) binds to its named NPC, player input and external speech bind
+to the addressed NPC (created or updated from the turn's actor state), and a bored event can route to The Narrator by
+the narrator's `bored_chance` roll. It takes the turn's `DialogueManager\TurnContext` and was moved unchanged from
+`main_synth_pipeline.php` (R07a).
