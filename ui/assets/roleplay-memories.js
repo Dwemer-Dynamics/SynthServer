@@ -3,7 +3,8 @@
  * /api/v1/edit/memory), newest first, filtered by status and text; filters and page live in the address. Every change goes
  * to POST /api/v1/edit/memory-edits with X-Synth-Request: memory-admin: edit (summary, people, tags, at the row's
  * revision), forget and restore (one row or the selection), undo (from the toast bar or Change history), sync (wakes the
- * memory workers) and digest.legacy (rebuilds one NPC's middle-term digest). GET memory-edits gives the chain's backlog and
+ * memory workers), digest.legacy (rebuilds one NPC's middle-term digest) and delete_summaries (every summary memory,
+ * after the typed words). GET memory-edits gives the chain's backlog and
  * the change history.
  */
 SynthUi.page('roleplay-memories', ctx => {
@@ -172,6 +173,25 @@ SynthUi.page('roleplay-memories', ctx => {
             done(`${npc}'s digest is being written again.`, await admin({action: 'digest.legacy', npc_name: npc}));
         } catch (error) {
             fail(error, 'The digest could not be rebuilt.');
+        }
+    });
+    // Delete all memory summaries: typed words, checked again by the server; not audited, so no Undo.
+    root.querySelector('[data-delete-summaries]').addEventListener('click', async () => {
+        const words = 'DELETE ALL MEMORY SUMMARIES';
+        const typed = window.prompt(`This deletes every summary memory for every NPC and cannot be undone. Events, diaries and digests stay.
+
+Type ${words} to continue.`);
+        if (typed === null) return;
+        if (typed.trim() !== words) {
+            toast('Nothing was deleted: the words did not match.', {kind: 'error'});
+            return;
+        }
+        try {
+            const result = await admin({action: 'delete_summaries', confirm: words});
+            toast(`Deleted ${result.deleted} memory summaries.`);
+            await load();
+        } catch (error) {
+            fail(error, 'The memory summaries could not be deleted.');
         }
     });
     const showHistory = async () => {
