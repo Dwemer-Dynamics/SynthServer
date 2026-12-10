@@ -230,7 +230,7 @@ if (!function_exists('synthReadLegacyGlobalValue')) {
         }
 
         $parts = explode('@', $flatId);
-        $cursor = $GLOBALS;
+        $cursor = \Synth\Bootstrap::snapshot();
         foreach ($parts as $part) {
             if (!is_array($cursor) || !array_key_exists($part, $cursor)) {
                 return $default;

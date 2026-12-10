@@ -2719,7 +2719,7 @@ function synthActionCatalogBuildScriptProxyInfoActionMessage($codeName, $context
 
     $arguments = synthActionCatalogBuildScriptProxyReturnArguments($context);
     $actorName = trim(strval($context['actor_name'] ?? ''));
-    $hadSYNTHName = array_key_exists('SYNTH_NAME', $GLOBALS);
+    $hadSYNTHName = \Synth\Bootstrap::exists('SYNTH_NAME');
     $previousSYNTHName = \Synth\Bootstrap::config('SYNTH_NAME') ?? null;
 
     if ($actorName !== '') {

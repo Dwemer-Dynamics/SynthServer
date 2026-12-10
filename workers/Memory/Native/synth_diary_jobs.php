@@ -69,9 +69,9 @@ function synth_diary_prepare_npc($db, array $identity): ?int
         $npc=synth_diary_lock_binding($db,$binding);
         $profile=\Synth\Core\DbManager\Dao\ProfileDao::current($db)->rowById(intval($npc['profile_id'] ?? 0));
         if (!$profile) throw new LogicException('Diary profile unavailable.');
-        $automation=synth_diary_resolve_automation('npc',$event['payload']['reason'],$npc,$profile,$GLOBALS);
+        $automation=synth_diary_resolve_automation('npc',$event['payload']['reason'],$npc,$profile,\Synth\Bootstrap::snapshot());
         if (!synth_diary_automation_available($db,$event,$binding,'npc',$automation)) return null;
-        $settings=synth_diary_resolve_settings('npc',$npc,$profile,$GLOBALS,
+        $settings=synth_diary_resolve_settings('npc',$npc,$profile,\Synth\Bootstrap::snapshot(),
             static fn(int $id)=>\Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->driverAndMaxTokens($id),
             static fn()=>null,intval(LLMRandomizer::getConnectorIdForField($profile,'diary_connector_id')));
         if ($settings===null) return null;
@@ -108,11 +108,11 @@ function synth_diary_prepare_narrator($db): ?int
         $existing=\Synth\Core\DbManager\Dao\DiaryInputDao::current($db)->idForRequest(strval($event['session_id']),strval($event['request_id']),intval($binding['actor_identity_id']),'narrator');
         if ($existing!==null) return $existing;
         $narrator=synth_diary_lock_binding($db,$binding);
-        $automation=synth_diary_resolve_automation('narrator',$event['payload']['reason'],$narrator,[],$GLOBALS);
+        $automation=synth_diary_resolve_automation('narrator',$event['payload']['reason'],$narrator,[],\Synth\Bootstrap::snapshot());
         if (!synth_diary_automation_available($db,$event,$binding,'narrator',$automation)) return null;
         $profile=\Synth\Core\DbManager\Dao\ProfileDao::current($db)->rowById(intval($narrator['profile_id'] ?? 0));
         if (!$profile) throw new LogicException('Narrator diary profile unavailable.');
-        $settings=synth_diary_resolve_settings('narrator',$narrator,$profile,$GLOBALS,
+        $settings=synth_diary_resolve_settings('narrator',$narrator,$profile,\Synth\Bootstrap::snapshot(),
             static fn(int $id)=>\Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->driverAndMaxTokens($id),
             static fn()=>null,intval(LLMRandomizer::getConnectorIdForField($profile,'diary_connector_id')));
         if ($settings===null) return null;
@@ -132,9 +132,9 @@ function synth_diary_prepare_player($db): ?int
         $existing=\Synth\Core\DbManager\Dao\DiaryInputDao::current($db)->idForRequest(strval($event['session_id']),strval($event['request_id']),intval($binding['actor_identity_id']),'player');
         if ($existing!==null) return $existing;
         $player=synth_diary_lock_binding($db,$binding);
-        $automation=synth_diary_resolve_automation('player',$event['payload']['reason'],$player,[],$GLOBALS);
+        $automation=synth_diary_resolve_automation('player',$event['payload']['reason'],$player,[],\Synth\Bootstrap::snapshot());
         if (!synth_diary_automation_available($db,$event,$binding,'player',$automation)) return null;
-        $settings=synth_diary_resolve_settings('player',$player,[],$GLOBALS,
+        $settings=synth_diary_resolve_settings('player',$player,[],\Synth\Bootstrap::snapshot(),
             static fn(int $id)=>\Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->driverAndMaxTokens($id),
             static fn()=>synthResolveDiaryConnectorName(\Synth\Bootstrap::config('CONNECTORS_DIARY') ?? null,false));
         if ($settings===null) return null;
@@ -167,7 +167,7 @@ function synth_diary_with_owner($db, array $owner, callable $work): mixed
         'SYNTH_CORE_CURRENT_CONNECTOR_DATA','CURRENT_CONNECTOR','CONNECTOR','FORCE_MAX_TOKENS','DEBUG_DATA',
         'COMMAND_PROMPT','BASE_FUNCTIONS','SYNTH_CLIENT_CAPABILITIES','DIRECT_NARRATOR_DIALOGUE',
         'PATCH_PROMPT_ENFORCE_ACTIONS','COMMAND_PROMPT_ENFORCE_ACTIONS','gameRequest','SYNTH_NAME','PLAYER_NAME'];
-    $previous=array_intersect_key($GLOBALS,array_flip($keys));
+    $previous=array_intersect_key(\Synth\Bootstrap::snapshot(),array_flip($keys));
     try {
         foreach (['SYNTH_DIARY_JOB_LEASE','SYNTH_MEMORY_JOB_LEASE','SYNTH_PROFILE_JOB_LEASE','SYNTH_RELATIONSHIP_JOB_LEASE','SYNTH_INTERACTION_JOB_LEASE'] as $key) \Synth\Bootstrap::forget($key);
         \Synth\Bootstrap::set('db', $db);\Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', ['json'=>$owner]);\Synth\Bootstrap::set('SYNTH_PROTOCOL_REQUEST_CLAIMED', true);

@@ -217,21 +217,21 @@ class Narrator
         }
 
         if ($seedMissing && !isset($allSettings['remove_asterisks_from_npc_output'])) {
-            $serialized = !array_key_exists('REMOVE_ASTERISKS_FROM_NPC_OUTPUT', $GLOBALS) || !empty(\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_NPC_OUTPUT')) ? '1' : '0';
+            $serialized = !\Synth\Bootstrap::exists('REMOVE_ASTERISKS_FROM_NPC_OUTPUT') || !empty(\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_NPC_OUTPUT')) ? '1' : '0';
             if ($this->set('remove_asterisks_from_npc_output', $serialized)) {
                 $allSettings['remove_asterisks_from_npc_output'] = $serialized;
             }
         }
 
         if ($seedMissing && !isset($allSettings['remove_asterisks_from_player_input'])) {
-            $serialized = !array_key_exists('REMOVE_ASTERISKS_FROM_PLAYER_INPUT', $GLOBALS) || !empty(\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_PLAYER_INPUT')) ? '1' : '0';
+            $serialized = !\Synth\Bootstrap::exists('REMOVE_ASTERISKS_FROM_PLAYER_INPUT') || !empty(\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_PLAYER_INPUT')) ? '1' : '0';
             if ($this->set('remove_asterisks_from_player_input', $serialized)) {
                 $allSettings['remove_asterisks_from_player_input'] = $serialized;
             }
         }
 
         if ($seedMissing && !isset($allSettings['remove_player_autochat_asterisks'])) {
-            $serialized = !array_key_exists('REMOVE_PLAYER_AUTOCHAT_ASTERISKS', $GLOBALS) || !empty(\Synth\Bootstrap::config('REMOVE_PLAYER_AUTOCHAT_ASTERISKS')) ? '1' : '0';
+            $serialized = !\Synth\Bootstrap::exists('REMOVE_PLAYER_AUTOCHAT_ASTERISKS') || !empty(\Synth\Bootstrap::config('REMOVE_PLAYER_AUTOCHAT_ASTERISKS')) ? '1' : '0';
             if ($this->set('remove_player_autochat_asterisks', $serialized)) {
                 $allSettings['remove_player_autochat_asterisks'] = $serialized;
             }

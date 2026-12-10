@@ -270,10 +270,10 @@ if (!function_exists('synthRuntimeReadConfiguration')) {
 if (!function_exists('synthRuntimeConnectDatabase')) {
     // The legacy runtime session for readiness and setup entries (health.php, Quickstart saves): configured from
     // conf.sample.php and conf.php with the environment still winning, and an exception instead of the legacy
-    // plaintext exit when PostgreSQL cannot be reached. The SYNTH_DB_* values also become runtime globals, so the
+    // plaintext exit when PostgreSQL cannot be reached. The SYNTH_DB_* values also go into the runtime projection, so the
     // migration owner (synthDbConnectionSettings) connects as the same user. No log rotation, no settings loads.
     // $connectTimeoutCap (seconds) lowers this one connection's configured SYNTH_DB_CONNECT_TIMEOUT (default 90);
-    // the runtime global keeps the configured value and an environment SYNTH_DB_CONNECT_TIMEOUT still wins.
+    // the runtime value keeps the configured value and an environment SYNTH_DB_CONNECT_TIMEOUT still wins.
     function synthRuntimeConnectDatabase(string $enginePath, ?int $connectTimeoutCap = null): object
     {
         $enginePath = rtrim($enginePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;

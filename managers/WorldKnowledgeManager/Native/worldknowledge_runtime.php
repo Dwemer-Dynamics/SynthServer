@@ -36,7 +36,7 @@ function synthWorldKnowledgeSettingSource(string $name, ?array $npc = null, ?arr
  *  $inputs is the already-layered setting map; ordinary requests use the applied globals. */
 function synthWorldKnowledgeEffectiveSettings(?array $inputs = null, ?array $npc = null, ?array $profile = null): array
 {
-    $inputs ??= $GLOBALS;
+    $inputs ??= \Synth\Bootstrap::snapshot();
     $bool = static function (mixed $value, bool $default = false): bool {
         if (is_bool($value)) {
             return $value;

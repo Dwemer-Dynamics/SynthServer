@@ -117,7 +117,7 @@ function synth_tts_run_job($db, int $jobId, string $root, callable $generate): b
     $job=\Synth\Core\DbManager\Dao\WorkerJobDao::current($db)->ttsJobWithEvent(intval($jobId));
     if (!$job) return false;
     $keys=['db','SYNTH_REQUEST_EVENT','SYNTH_PROTOCOL_REQUEST_CLAIMED','SYNTH_TTS_JOB_LEASE'];
-    $saved=array_intersect_key($GLOBALS,array_flip($keys));$token=null;
+    $saved=array_intersect_key(\Synth\Bootstrap::snapshot(),array_flip($keys));$token=null;
     try {
         $event=synth_protocol_decode_json($job['canonical_event']);
         $payload=synth_protocol_decode_json($job['payload']);
