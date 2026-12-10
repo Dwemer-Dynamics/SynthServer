@@ -164,6 +164,8 @@ $configurationPages = [
     'player' => ['template' => 'player.twig', 'menu' => 'playthrough', 'tab' => 'player', 'no_store' => true],
     // P41: the location catalog, read from /api/v1/locations/catalog. World > Places & Lore, as in chevo.
     'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
+    // P42: the read-only Action Catalog over the action registry (managers/ActionsManager/ActionCatalog).
+    'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
     // P39: the NPC list and editor over the edit API. World > Characters, as in chevo.
     'npc' => ['template' => 'npcs.twig', 'menu' => 'world', 'tab' => 'npc', 'no_store' => true],
 ];

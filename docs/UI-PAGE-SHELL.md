@@ -98,6 +98,10 @@ World > Places & Lore > Locations (P41) is `/ui/configuration?tab=locations` (`l
 `assets/locations.css` on top of `control.css`), reading `/api/v1/locations/catalog`. It has no legacy page; its
 Configuration hub tab answers 302 there. It is read-only (see [LOCATION-CATALOG.md](LOCATION-CATALOG.md)).
 
+World > Places & Lore > Action Catalog (P42) is `/ui/configuration?tab=actioncatalog` (`action-catalog.twig`,
+`assets/action-catalog.js`, data from `GET /api/v1/edit/action-catalog[/actor]`). It is a new tab beside the Action
+Editor, which stays the place that changes an action's text and activation, so nothing redirects.
+
 World > Characters > SYNTH NPCs (P39) is `/ui/configuration?tab=npc` (`npcs.twig`, `assets/npcs.js`, `assets/npcs.css`):
 chevo's NPC list and editor. The list pages the edit API's `npc` entity 48 at a time by name, with search, the Profile,
 Favorites and Locked filters and the name letters (`prefix[npc_name]`, a list parameter added to the edit API for it),
