@@ -14,9 +14,14 @@ Every other v2 turn (`input_text` without conversation intent, `input_audio`, `t
 receives.
 
 `TurnContext` is the turn's explicit state, built once after admission and passed to each moved section instead of the
-pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection and
-the inventory prompt text and the turn's start time. `$gameRequest` and the inventory prompt text are references to the pipeline's own
-variables, so the legacy code that still runs at global scope and the moved classes always see the same values.
+pipeline's globals: the database handle, `$gameRequest`, the wire event, the transcript, the Auto Chat selection, the
+inventory prompt text and the turn's start time. `$gameRequest` and the inventory prompt text are references to the
+pipeline's own variables, so the legacy code that still runs at global scope and the moved classes always see the
+same values.
+
+Each moved section returns what the rest of the pipeline still reads (`TurnProfile`, `TurnHistory`,
+`TurnSystemPrompt`), and the pipeline copies those values back into the same globals until the code that reads them
+moves too.
 
 The moved sections keep their legacy calls (settings through `Bootstrap::config()`, the legacy `sql` helper, the
 global helper functions) and the legacy log lines. They carry no `declare(strict_types=1)` so the moved calls coerce
