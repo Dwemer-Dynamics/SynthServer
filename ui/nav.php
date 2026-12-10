@@ -93,8 +93,8 @@ $navigation['roleplay'] = [
     ]],
     ['key' => 'memories-records', 'label' => 'Memories & Records', 'aria' => 'Memory and record pages', 'items' => [
         ['key' => 'memory', 'icon' => '🧠', 'label' => 'Memories', 'href' => '/?section=roleplay&tab=memory', 'route' => true],
-        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/events-memories.php?tab=diaries', 'menu' => 'diaries'],
-        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/events-memories.php?tab=pipvision', 'page' => 'pipvision_gallery.php'],
+        ['key' => 'diaries', 'icon' => '📔', 'label' => 'SYNTH Diaries', 'href' => '/?section=roleplay&tab=diaries', 'menu' => 'diaries', 'route' => true],
+        ['key' => 'pipvision', 'icon' => '👁️', 'label' => 'PipVision Gallery', 'href' => '/?section=roleplay&tab=pipvision', 'page' => 'pipvision_gallery.php', 'route' => true],
     ]],
     ['key' => 'world-quests', 'label' => 'World & Quests', 'aria' => 'World and quest pages', 'items' => [
         ['key' => 'quests', 'icon' => '🎯', 'label' => 'Active Quests', 'href' => '/events-memories.php?tab=quests'],

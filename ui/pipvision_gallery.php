@@ -1,6 +1,9 @@
 <?php
 
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
+// The gallery moved to the Slim/Twig dashboard (P37c); a GET answers 302 there before any other work. Its POST still works.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+synth_legacy_redirect_send();
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,

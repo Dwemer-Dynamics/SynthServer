@@ -65,3 +65,43 @@
     .roleplay-view .adventure-entry { grid-template-columns: 3rem minmax(0, 1fr); }
     .roleplay-view .adventure-entry .adventure-text { grid-column: 1 / -1; }
 }
+
+/* SYNTH Diaries: a shelf of books beside the open book, one entry per page. */
+.roleplay-view .diary-layout { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: var(--synth-space-6); align-items: start; }
+.roleplay-view .diary-shelf ul { display: grid; gap: var(--synth-space-2); max-height: 75vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.roleplay-view .diary-spine { display: flex; justify-content: space-between; align-items: baseline; gap: var(--synth-space-3); width: 100%; text-align: left; }
+.roleplay-view .diary-spine small { color: var(--synth-text-muted); }
+.roleplay-view .diary-spine[aria-current="true"] { color: var(--synth-accent-on); background: var(--synth-accent); border-color: var(--synth-accent-border); }
+.roleplay-view .diary-spine[aria-current="true"] small { color: inherit; }
+.roleplay-view .diary-book { padding: var(--synth-space-5) var(--synth-space-6); background: var(--synth-surface-1); border: 1px solid var(--synth-border); border-radius: var(--synth-radius); }
+.roleplay-view .diary-book-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--synth-space-3) var(--synth-space-5); margin-bottom: var(--synth-space-4); }
+.roleplay-view .diary-book-head h2 { flex: 1 1 auto; margin: 0; font-size: 1.2rem; color: var(--synth-accent); }
+.roleplay-view .diary-index { display: inline-flex; align-items: center; gap: var(--synth-space-2); margin: 0; color: var(--synth-text-muted); }
+.roleplay-view .diary-index select { max-width: 260px; margin: 0; }
+.roleplay-view .diary-page { min-height: 240px; padding: var(--synth-space-5) 0; border-top: 1px solid var(--synth-border-soft); border-bottom: 1px solid var(--synth-border-soft); }
+.roleplay-view .diary-date { margin: 0; color: var(--synth-text-muted); font-size: .85rem; }
+.roleplay-view .diary-topic { margin: var(--synth-space-2) 0 var(--synth-space-4); font-size: 1.05rem; }
+.roleplay-view .diary-text p { margin: 0 0 var(--synth-space-4); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.roleplay-view .diary-turn { display: flex; justify-content: space-between; align-items: center; gap: var(--synth-space-4); margin-top: var(--synth-space-4); }
+
+/* PipVision Gallery: a grid of capture cards; the kept looks carry the accent border. */
+.roleplay-view .pipvision-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--synth-space-5); }
+.roleplay-view .pipvision-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; background: var(--synth-surface-1); border: 1px solid var(--synth-border); border-radius: var(--synth-radius-sm); }
+.roleplay-view .pipvision-card.is-locked { border-color: var(--synth-accent); }
+.roleplay-view .pipvision-card img, .roleplay-view .pipvision-missing { display: grid; place-items: center; width: 100%; height: 170px; object-fit: cover; color: var(--synth-text-muted); background: var(--synth-surface-3); }
+.roleplay-view .pipvision-card-body { display: grid; gap: var(--synth-space-1); padding: var(--synth-space-3) var(--synth-space-4); }
+.roleplay-view .pipvision-flags { display: flex; flex-wrap: wrap; gap: var(--synth-space-2); }
+.roleplay-view .pipvision-full { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto var(--synth-space-4); border-radius: var(--synth-radius-sm); }
+.roleplay-view .roleplay-check { display: flex !important; align-items: center; gap: var(--synth-space-3); }
+
+@media (max-width: 760px) {
+    .roleplay-view .diary-layout { grid-template-columns: minmax(0, 1fr); }
+    .roleplay-view .diary-shelf ul { max-height: 30vh; }
+    .roleplay-view .diary-book { padding: var(--synth-space-4); }
+}
+
+@media print {
+    .roleplay-view .diary-shelf, .roleplay-view .diary-book-head label, .roleplay-view .diary-book-head button, .roleplay-view .diary-turn button { display: none !important; }
+    .roleplay-view .diary-layout { display: block; }
+    .roleplay-view .diary-book { border: 0; }
+}

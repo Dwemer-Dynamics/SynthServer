@@ -1,4 +1,7 @@
 <?php
+// The diary book moved to the Slim/Twig dashboard (P37c); this script answers 302 there before any other work.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+synth_legacy_redirect_send();
 require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
 session_start();
 
