@@ -90,6 +90,10 @@ final class EntityCatalog
      * - server_set: columns only the server sets; they are returned but never written by a client.
      * - touch: timestamp columns the editor sets to now on create and on every change.
      * - references: column => entity name of the record the column points at.
+     * - undeletable_when: a record holding any of these column => value pairs is refused on delete (409 with this code
+     *   and message), checked in the DELETE statement itself.
+     *
+     * Every JSON column also has its secret-named keys redacted on read and kept on write (EntityEditor::SECRET_KEY).
      *
      * @var array<string, array{
      *     class: class-string,
@@ -100,7 +104,8 @@ final class EntityCatalog
      *     write_only?: list<string>,
      *     server_set?: list<string>,
      *     touch?: list<string>,
-     *     references?: array<string, string>
+     *     references?: array<string, string>,
+     *     undeletable_when?: array{columns: array<string, string>, code: string, message: string}
      * }>
      */
     private const ENTITIES = [
@@ -137,9 +142,17 @@ final class EntityCatalog
         'profile' => [
             'class' => AbstractProfile::class,
             'label' => 'Profiles',
-            'description' => 'Sets of connectors (LLM, TTS) and the prompt used by the NPCs that pick the profile.',
+            'description' => 'Sets of connectors (LLM, TTS) and the prompt used by the NPCs that pick the profile. '
+                . 'The default NPC and Narrator profiles cannot be deleted; PUT /edit/profile/{id}/default moves a default.',
             'writable' => true,
             'generated' => ['id'],
+            // The defaults move only through PUT /edit/profile/{id}/default (ProfileDefaults), so exactly one stays flagged.
+            'server_set' => ['default_npc', 'default_narrator'],
+            'undeletable_when' => [
+                'columns' => ['default_npc' => '1', 'default_narrator' => '1'],
+                'code' => 'default_profile',
+                'message' => 'The default NPC profile and the default Narrator profile cannot be deleted. Make another profile the default first.',
+            ],
             'references' => [
                 'tts_connector_id' => 'tts-connector',
                 'llm_primary_id' => 'llm-connector',
@@ -375,7 +388,7 @@ final class EntityCatalog
     /**
      * Returns the settings of one generic entity.
      *
-     * @return array{class: class-string, label: string, description: string, writable: bool, generated?: list<string>, write_only?: list<string>, server_set?: list<string>, touch?: list<string>, references?: array<string, string>}
+     * @return array{class: class-string, label: string, description: string, writable: bool, generated?: list<string>, write_only?: list<string>, server_set?: list<string>, touch?: list<string>, references?: array<string, string>, undeletable_when?: array{columns: array<string, string>, code: string, message: string}}
      * @throws EditError When no generic entity has this name.
      */
     public static function get(string $name): array

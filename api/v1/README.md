@@ -19,14 +19,14 @@ unchanged and the client does not call these routes yet.
 | `save/loaded` | POST | `main.php` | `init` |
 | `save/created` | POST | `main.php` | `save_created` |
 | `narrator/checkpoint` | POST | `main.php` | `narrator_command`, `narrator_receipt` |
-| `narrator/transcribe` | POST | `stt.php` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
+| `narrator/transcribe` | POST | `GameEndpoints\Transcription` | multipart like `speech/transcribe`, same recording limit, `Cache-Control: no-store` |
 | `locations/save` | POST | `main.php` | `location_catalog` |
 | `readables/read` | POST | `main.php` | `context` with `payload.reading_event` |
-| `npc/add` | POST | `gamedata.php` | `actor_profile` |
+| `npc/add` | POST | `GameEndpoints\GameData` (the former `gamedata.php`) | `actor_profile` |
 | `npc/view` | POST | `CharacterManager\NpcViewRead` (read-only, over the NPC DAOs) | `npc.view.read`; body limit 1 KiB |
-| `plugins/manifest` | POST | `gamedata.php` | `loaded_plugins` |
-| `speech/transcribe` | POST | `stt.php` | multipart, validated by `stt.php` |
-| `vision/describe` | POST | `itt.php` | JSON, validated by `itt.php` |
+| `plugins/manifest` | POST | `GameEndpoints\GameData` | `loaded_plugins` |
+| `speech/transcribe` | POST | `GameEndpoints\Transcription` (the former `stt.php`) | multipart, validated by the endpoint |
+| `vision/describe` | POST | `GameEndpoints\VisualCapture` (the `itt.php` endpoint) | JSON, validated by the endpoint |
 | `messages/<id>` | GET | `tts_status.php` (`cache_key`) | n/a |
 | `tts/studio` | POST | `ui/api/player_tts_preview.php` | none; management guard and dashboard token |
 | `tts/voice-preview` | POST | `voice/preview.php` | none; management guard and dashboard token |
@@ -42,8 +42,10 @@ unchanged and the client does not call these routes yet.
 | `home/summary`, `player/summary` | GET, HEAD | `api/v1/home/summary.php` (`ContextEvent`, `Quest`, `LocationLegacy`, `Plugins`, `AuditRequest`, `DiaryResult`, `ConfigManager` player scope) | none; management guard, read-only, no-store; any query option answers 400 |
 | `player/background` | PATCH | `api/v1/player/background.php` (`ConfigManager::setMany('player', …)`) | JSON of appearance, bio, speech_style (text, 20000 characters at most) and bio_known_by_all, diary_enabled, auto_diary_enabled, auto_diary_wait_enabled (booleans); local access, management guard, `X-Synth-Request: edit-api` |
 | `prompts`, `prompts/{prompt_key}` | GET, HEAD; PATCH | `api/v1/prompts/texts.php` (`PromptManager\PromptTexts`) | list: management guard, read-only, no-store; PATCH `{"custom_prompt": text \| null}` (null or blank clears it, 65536 characters at most): local access, management guard, `X-Synth-Request: edit-api`; 404 unknown prompt; any query option answers 400 |
+| `mcp` | POST | `api/v1/mcp.php` (`Synth\Managers\McpAdapter`), answered before the extension hooks | JSON-RPC 2.0, one message, at most 64 KiB; 404 unless `bin/mcp-access.php` switched it on; direct loopback caller only, cross-site pages refused ([docs/MCP-ADAPTER.md](../../docs/MCP-ADAPTER.md)) |
 | `edit`, `edit/...` | GET, HEAD, PATCH | `api/v1/editing/index.php` | config entity only; management guard |
 | `edit/{llm,tts,stt,itt}-connector/{id}/key` | PUT | `ConnectorKeyBinding` | `{"key": "shared:<uuid>" \| "local:<id>" \| null}`; local access, management guard, `X-Synth-Request: edit-api`; a global key is share-locked while the reference is written |
+| `edit/profile/{id}/default` | PUT | `ProfileDefaults` | `{"role": "npc" \| "narrator"}`; moves that default flag in one locked step and returns the profile; local access, management guard, `X-Synth-Request: edit-api`. Deleting either default profile answers 409 `default_profile`; JSON columns return secret-named keys as `""` and keep the stored value when a write leaves them out or sends `""` |
 | `edit/worldknowledge-library`, `edit/worldknowledge-library/{entry_id}/remove`, `/recover` | POST | `api/v1/editing/worldknowledge-library.php` (`WorldKnowledgeManager\WorldKnowledgeLibrary`) | save `{origin?, topic, aliases, topic_desc, knowledge_class, topic_desc_basic, knowledge_class_basic, tags, category}`, `{}` for remove/recover; local access, management guard, `X-Synth-Request: edit-api`, 256 KiB body; stock articles never change |
 | `extensions` | GET | `ExtensionManager` | n/a (list) |
 | `extensions/{id}/enable`, `extensions/{id}/disable` | POST | `ExtensionManager` | n/a (id must be in the registry; same-origin guard) |
@@ -51,6 +53,25 @@ unchanged and the client does not call these routes yet.
 A known route with another method answers 405 with `Allow`; an unknown route answers 404; a request of another
 route's type answers 422 `route_type_mismatch`. Errors use the legacy `synth.error.response.v1` envelope with
 generic text.
+
+## Game endpoints (`api/v1/GameEndpoints/`)
+
+The game plugin calls fixed root URLs, so those stay as permanent shims of a few lines (R06). Each shim loads the
+autoloader and calls one `Synth\Api\V1\GameEndpoints` class, which holds the endpoint's request checks, status codes,
+headers and bodies exactly as the root script had them; the domain work sits in a manager.
+
+| Root URL | Class | Manager |
+| --- | --- | --- |
+| `diary_status.php` | `DiaryStatus` | MemoryManager (`synth_diary_request_status()`) |
+| `tts_status.php` (and the cache-key form of `messages/<id>`) | `TtsStatus` | `TtsStudio\TtsStatusRead` |
+| `media.php/media/<sha256>` | `Media` | `MessageHandler\MediaObjects` |
+| `processor/npc_tts_play.php` | `NpcTtsPlay` | MessageHandler and TtsStudio (`synth_protocol_bind_trigger_context()`, `synth_tts_generate_for_response()`) |
+| `vsx.php` | `VoiceSample` | `TtsStudio\VoiceSampleImport` |
+| `itt.php` (and `vision/describe`) | `VisualCapture` | `VisualContext\CaptureProcessor` |
+| none: `speech/transcribe` and `narrator/transcribe` only (`stt.php` was deleted) | `Transcription` | `SpeechManager\Transcription` |
+| none: `npc/add` and `plugins/manifest` only (`gamedata.php` was deleted) | `GameData` | `ListenerManager\GameDataRecords` (handlers in `Native/game_data_records.php`) |
+
+Classes ported from a root script without `declare(strict_types=1)` keep coercive typing, so every call behaves as it did.
 
 Serving: the `.htaccess` rewrite sends `/api/v1/*` that is not a real script (for example
 `api/v1/voice/*.php`) to `api/index.php`; `router.php` does the same for the development server; without

@@ -2,9 +2,9 @@
 
 // ActorProfileRegistration: the `actor_profile` game-data record. It makes sure the named NPC has a character row, stores the
 // profile, SPECIAL, skills, stats, equipment, factions and reputation in the character metadata, and applies the enabled
-// profile rules. Moved out of gamedata.php with its behaviour unchanged; gamedata.php and /api/v1/npc/add stay thin adapters.
+// profile rules. Moved out of gamedata.php with its behaviour unchanged; /api/v1/npc/add reaches it through GameDataRecords.
 // The bridge helpers it uses (cleanBridgeString, findNpcForGameData, the metadata builders) are shared with the other
-// gamedata.php record types and stay there.
+// game data record types in ListenerManager/Native/game_data_records.php and stay there.
 
 declare(strict_types=1);
 

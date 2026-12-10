@@ -119,7 +119,7 @@ are added only where a package needs a server endpoint (for the web UI or a new 
 | `npc/hypnosis`, `save/rollback-decision`, `narrator/web` | — | P18, P50, P24 |
 | `speech/` open-mic, target, test; `tts/` connector-test, narrator-preview; `connectors/test` | `speech/transcribe`, `tts/*` (four) | P49, P36 |
 | `config/*`, `player-summary`, `npc-info`, `player-voice/menu`, `gallery/file` | Served by `ui/*.php` pages | P35, P40, P37 |
-| `mcp` | — | P46 |
+| `mcp` | `mcp` (`api/v1/mcp.php`, answered before the extension hooks) | parity (P46) |
 | `skyrim/stats` | Fallout stats in the client protocol | Skipped (Skyrim only) |
 | — | `voice/preview`, `voice/samples` | SYNTH-specific |
 
@@ -170,7 +170,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | VisionManager | `VisualContext` and PipVision capture. | partial (P26) |
 | ReplyReview | Response viewer and replay CLI. | partial (P37) |
 | DatabaseBackups, PlaythroughCopies | Automatic backup in `ServerStatus/Native`; playthrough snapshots in `SaveState`. | partial (P44) |
-| McpAdapter | — | not started (P46) |
+| McpAdapter | `managers/McpAdapter`: loopback-only MCP endpoint over the edit API; 11 read (three server-log tools over `ServerLogTools`) and 4 write tools. No `journal_list` (no Background Life journal yet). | partial (P46) |
 | DialogueManager (`ResolvedGesture`) | Flat `DialogueManager.php`; no gestures. | partial (P49) |
 | Skyrim | Skyrim stats. | skipped |
 | OghmaManager | Skyrim knowledge. SYNTH has `WorldKnowledgeManager` (with `Fallout/` content packs). Dynamic Oghma is P25. | SYNTH-specific |
@@ -198,7 +198,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
 | `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
 | `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; the Diagnose assistant is on the Server Logs page (`managers/ServerLogs`, P34); no CLI diagnostics bundle. | partial (P34) |
-| `bin/mcp-access.php` | — | not started (P46) |
+| `bin/mcp-access.php` | Root-only `status|off|read-only|read-write` over `core_mcp_access_policy`. | parity |
 | `bin/bgl-map-import.php` | — | not started (P32) |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
 | LLM request log tools | `bin/llm-request-log.php`: `list`, `show`, `replay` (dry run unless `--send`) and `prune` with retention settings. | parity |
@@ -384,7 +384,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Message queue | Speech messages only | partial | P45 |
 | Reply review, ratings, explain | Viewer and replay CLI | partial | P37 |
 | Log assistant, request-log explain | Diagnose on Server Logs (P34): bounded read-only tool loop through the Summaries connector, run only on Ask; no request-log explain | partial | P34 |
-| MCP adapter | — | missing | P46 |
+| MCP adapter | 15 tools over the edit API and the server log reader, loopback only, off by default; no journal tool | partial | P46 |
 | Distro assistant (chevo #729, draft) | — | skipped until Wave 5 (D5) | P47 |
 
 Thirteen open CHIM 4 pull requests also count toward parity (chevo #717, #719, #724, #725, #727–#732; CHIM_4 #55, #58;
@@ -408,7 +408,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 
 | chevo page | Synthserver page | Status | Package |
 | --- | --- | --- | --- |
-| Profiles, Prompts Manager | `/ui/configuration?tab=profiles` (P35): profile list and editor (name, slot, prompt, switches, response, voice and backup connectors, setting overrides), New and Delete; the default NPC profile is shown as the protected NPC defaults. `/ui/configuration?tab=prompts` (P35): searchable list, read-only default, custom wording with Save and Clear. Import, export, default changes, profile rules, the RPG comment and dynamic-field controls and the advanced metadata JSON stay on the classic pages until R13 | partial | P35 |
+| Profiles, Prompts Manager | `/ui/configuration?tab=profiles` (P35): profile list and editor (name, slot, prompt, switches, response, voice and backup connectors, setting overrides), New, Delete and Make NPC/Narrator default (P35b; the default NPC and Narrator profiles cannot be deleted). `/ui/configuration?tab=prompts` (P35): searchable list, read-only default, custom wording with Save and Clear. Import, export, profile rules, the RPG comment and dynamic-field controls and the advanced metadata JSON stay on the classic pages until R13 | partial | P35 |
 | NPC Biographies, Descriptions | `/ui/configuration?tab=npcbio\|items` (P38): stock and your rows in one list with a Source column, Edit copy of a stock row, Undo after a delete. CSV upload, export and delete-all stay on the legacy pages until R13 | ported | P38 |
 | Server Plugins | `server_plugins.php`, `extensions.php` | parity (port); SYNTH has more | P33 |
 | Oghma audit, Relationship logs, Cost breakdown, Response queue, Cache | Slim/Twig read-only views (`?section=control&tab=worldknowledgeaudit\|rellogs\|audit\|responses\|cache`); the legacy scripts keep their clean-up actions until R13 | ported, read-only (P33a) | P33 |

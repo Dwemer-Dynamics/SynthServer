@@ -49,3 +49,9 @@ request never counts; a `core_config_setting` gap claim stops two concurrent req
 
 The chance roll stays `RPG_COMMENTS_CHANCE` (`prompts.php`). Today the only candidate is the NPC the client asked for;
 offering several candidates, and the events the client does not report yet, need a paired protocol change.
+
+## Control event
+
+`ControlEvent::acknowledge()` answers the v2 `control` event (`control_state` with the mode and, for an Everyone
+session, the audience). The change itself commits inside the request claim (`synth_control_apply`). api/v2
+`PipelineRouter` calls it.

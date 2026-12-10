@@ -15,7 +15,6 @@ column|public|core_memory_summary|status|text|text|NO|'active'::text|
 column|public|core_memory|revision|bigint|int8|NO|0|
 column|public|core_memory|status|text|text|NO|'active'::text|
 constraint|public|core_memory_edit_audit|core_memory_edit_audit_action_check|c|t|CHECK ((action = ANY (ARRAY['edit'::text, 'forget'::text, 'restore'::text, 'undo'::text, 'digest.rebuild'::text])))
-constraint|public|core_memory_edit_audit|core_memory_edit_audit_channel_check|c|t|CHECK ((channel = ANY (ARRAY['web'::text, 'cli'::text])))
 constraint|public|core_memory_edit_audit|core_memory_edit_audit_pkey|p|t|PRIMARY KEY (id)
 constraint|public|core_memory_edit_audit|core_memory_edit_audit_remote_check|c|t|CHECK (((remote_addr IS NULL) OR (length(remote_addr) <= 64)))
 constraint|public|core_memory_edit_audit|core_memory_edit_audit_state_check|c|t|CHECK (((jsonb_typeof(before_state) = 'object'::text) AND (jsonb_typeof(after_state) = 'object'::text)))
