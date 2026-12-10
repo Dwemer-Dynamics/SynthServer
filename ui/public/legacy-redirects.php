@@ -58,12 +58,19 @@ return [
         ['tab' => 'globals', 'to' => '/configuration?tab=settings'],
         ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
         ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
-        // P43: TTS Studio. ui/xtts_clone.php stays reachable until R13 for provider uploads, sync and clean-up.
+        // P43: TTS Studio.
         ['tab' => 'xtts', 'to' => '/tts-studio'],
     ],
-    // P43: the classic studio's Voice Samples and Pronunciations tabs; its provider tabs stay until their actions are ported.
+    // P43, P43b: the classic studio is a redirect now; each tab opens its Studio tab, anything else the XTTS tab. The old
+    // action, message and language arguments are dropped.
     'xtts_clone.php' => [
         ['tab' => 'samples', 'to' => '/tts-studio?tab=samples'],
         ['tab' => 'pronunciations', 'to' => '/tts-studio/pronunciations'],
+        ['tab' => 'chatterbox', 'to' => '/tts-studio?tab=chatterbox', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'pockettts', 'to' => '/tts-studio?tab=pockettts', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'omnivoice', 'to' => '/tts-studio?tab=omnivoice', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'cartesia', 'to' => '/tts-studio?tab=cartesia', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['tab' => 'inworld', 'to' => '/tts-studio?tab=inworld', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
+        ['to' => '/tts-studio?tab=xtts', 'drop' => ['tab', 'embed', 'action', 'voice', 'provider', 'synced', 'deleted', 'language']],
     ],
 ];
