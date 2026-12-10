@@ -80,7 +80,9 @@ final class CompanionReading
             $from = $readable !== null && hash('sha256', $readable->content()) === $current['content_sha256'] ? $current['next_offset'] : 0;
             $intro = [];
         } else {
-            $readable = self::choose(Readable::readBy($playthrough, $reader, self::CANDIDATES, $db), $intent);
+            // Notes join only through an explicit share to this NPC (ReadableNotes); private reads never qualify.
+            $readable = self::choose(Readable::readBy($playthrough, $reader, self::CANDIDATES, $db,
+                ReadableNotes::readAloudCandidates($db, $event)), $intent);
             $readable = $readable === null ? null : Readable::find($readable['id'], $db);
             $lines = $readable === null ? [] : self::lines($readable->content());
             $from = 0;

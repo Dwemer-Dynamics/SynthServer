@@ -87,7 +87,8 @@ final class DialogueManager
             $latestDiary = $this->context->latestDiary($request, $character);
             $messages = $this->prompts->messages($character, $situation, $history, $request->text(),
                 $this->context->skills($request, $character), $knowledge,
-                $quest['reports'] || $quest['participant_background'] ? \synthQuestKnowledgePrompt($quest) : '', $latestDiary);
+                $quest['reports'] || $quest['participant_background'] ? \synthQuestKnowledgePrompt($quest) : '', $latestDiary,
+                $this->context->noteKnowledge($request, $character));
             // Extension hook (no-op without enabled extensions; never throws).
             $messages = ExtensionManager::dialoguePrompt($messages, ['character_key' => $character->key,
                 'npc_name' => $character->displayName(), 'player_name' => $request->playerName(), 'world' => $situation['world'] ?? []]);

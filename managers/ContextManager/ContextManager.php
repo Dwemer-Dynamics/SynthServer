@@ -132,4 +132,13 @@ final class ContextManager
         } catch (\SYNTHProtocolCancelled $error) { throw $error; }
         catch (\Throwable) { return \synthQuestKnowledgeUnavailable(); }
     }
+
+    // Notes the player explicitly handed to this exact NPC in the request's saved ancestry, as the bounded quoted
+    // <shared_notes> block (ReadingManager\ReadableNotes). The player's private reads never qualify; a failed read is
+    // optional context and yields no block.
+    public function noteKnowledge(TurnRequest $request, PlacedCharacter $character): string
+    {
+        if ($this->db === null || $this->owner === null || $this->owner->event !== $request->event) return '';
+        return \Synth\Managers\ReadingManager\ReadableNotes::knowledge($this->db, $this->owner, $character->identity);
+    }
 }

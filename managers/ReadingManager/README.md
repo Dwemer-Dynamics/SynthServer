@@ -87,8 +87,13 @@ Whisper, Close or Shout, with a Normal audience, outside Auto Chat.
 - The answer ends with status `companion_reading_passage` (status codes are open; no protocol change).
 
 Not done (chevo has them): model comments between passages, automatic continuation on speech receipts,
-an inventory check through the game and `/talk` native turns. Notes are read aloud only once the
-readable-notes work (SynthServer #41) shares one with that NPC. Capture of anything read from the Pip-Boy
-is a client gap (see the SYNTH repository's `docs/design/READING-EVENTS.md`).
+an inventory check through the game and `/talk` native turns. Capture of anything read from the Pip-Boy is a
+client gap (see the SYNTH repository's `docs/design/READING-EVENTS.md`).
+
+## Notes
+
+Paper notes are private until the player shares one (`ReadableNotes`, [docs/READABLE-NOTES.md](../../docs/READABLE-NOTES.md)).
+A share keeps its exact revision as a `core_readable` row of kind `note`; `Readable::readBy()` unites those shared
+notes with the NPC's reading rows, so only the recipient can have a note read aloud.
 
 Legacy hooks (thin, no logic): `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/synth_protocol_state.php`, `managers/MessageHandler/Native/response.php`.

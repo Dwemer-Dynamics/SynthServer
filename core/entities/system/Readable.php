@@ -48,14 +48,21 @@ final class Readable extends AbstractReadable
     }
 
     /**
-     * The readables one NPC may read aloud in a playthrough (READ_ALOUD_KINDS it saw the player read), newest read first.
+     * The readables one NPC may read aloud in a playthrough, newest first: the READ_ALOUD_KINDS it saw the player read,
+     * united with the notes the player explicitly shared with it ($sharedNotes, from ReadingManager\ReadableNotes, already
+     * limited to that NPC and the save's frontier). Both carry the core_history_event id of their newest read or share.
      *
-     * @return list<array{id: int, kind: string, title: string}>
+     * @param list<array{id: int, kind: string, title: string, newest: int}> $sharedNotes
+     * @return list<array{id: int, kind: string, title: string, newest: int}>
      */
-    public static function readBy(string $playthroughId, string $npcName, int $limit, ?object $db = null): array
+    public static function readBy(string $playthroughId, string $npcName, int $limit, ?object $db = null, array $sharedNotes = []): array
     {
-        return ReadableDao::current($db)->readBy($playthroughId, '|'.str_replace('|', ' ', trim($npcName)).'|',
+        $read = ReadableDao::current($db)->readBy($playthroughId, '|'.str_replace('|', ' ', trim($npcName)).'|',
             self::READ_ALOUD_KINDS, $limit);
+        $all = array_merge($read, $sharedNotes);
+        usort($all, static fn (array $a, array $b): int => $b['newest'] <=> $a['newest']);
+
+        return array_slice($all, 0, max(1, $limit));
     }
 
     /**

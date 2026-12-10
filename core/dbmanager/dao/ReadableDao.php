@@ -59,12 +59,12 @@ final class ReadableDao
      * recall). Reads only.
      *
      * @param list<string> $kinds
-     * @return list<array{id: int, kind: string, title: string}>
+     * @return list<array{id: int, kind: string, title: string, newest: int}>
      */
     public function readBy(string $playthroughId, string $people, array $kinds, int $limit): array
     {
         $rows = $this->connection()->fetchAllAssociative(
-            "SELECT b.id, b.kind, b.title FROM (
+            "SELECT b.id, b.kind, b.title, r.newest FROM (
                 SELECT ((h.event_payload->>'party')::jsonb->>'readable_id')::bigint AS readable_id, max(h.id) AS newest
                   FROM public.core_history_event h
                  WHERE h.playthrough_id = :playthrough AND h.event_payload->>'type' = 'reading_event'
@@ -78,7 +78,7 @@ final class ReadableDao
         );
 
         return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'kind' => (string) $row['kind'],
-            'title' => (string) $row['title']], $rows);
+            'title' => (string) $row['title'], 'newest' => (int) $row['newest']], $rows);
     }
 
     /**
