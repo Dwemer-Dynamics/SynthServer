@@ -157,5 +157,7 @@ return [
     'playthrough_stats.php' => [['to' => '/?section=control&tab=playthrough']],
     // R13c: the classic Action Editor. The Action Catalog's Details edit its text and activation (owner decision); its own
     // search and editing arguments do not travel.
+    // R13c: the classic Narrator page; the private narrator library is now a card on Narration.
+    'core/narrator_management.php' => [['to' => '/configuration?tab=narrator', 'drop' => ['tab', 'embed', 'narrator_definition']]],
     'function_editor.php' => [['to' => '/configuration?tab=actioncatalog', 'drop' => ['tab', 'embed', 'search', 'scope', 'edit', 'saved', 'error']]],
 ];
