@@ -512,31 +512,8 @@ final class DwemerPluginPackageManager
         if (!function_exists('pg_connect')) {
             throw new DwemerPluginPackageException('PostgreSQL support is required to run plugin migrations.');
         }
-        $connection = @pg_connect(synthPgConnectionString(synthDbConnectionSettings('synth')));
-        if (!$connection) throw new DwemerPluginPackageException('Could not connect to PostgreSQL for plugin migrations.');
-        try {
-            if (!pg_query($connection, 'BEGIN')) throw new DwemerPluginPackageException('Could not start plugin migration transaction.');
-            $setup = 'CREATE SCHEMA IF NOT EXISTS plugins; CREATE TABLE IF NOT EXISTS plugins.plugin_migrations (plugin_name VARCHAR(255), migration_name VARCHAR(255), executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (plugin_name, migration_name));';
-            if (!pg_query($connection, $setup)) throw new DwemerPluginPackageException('Could not initialize plugin migration tracking.');
-            foreach ($migrations as $migrationPath) {
-                $migrationName = basename($migrationPath);
-                $existing = pg_query_params($connection, 'SELECT 1 FROM plugins.plugin_migrations WHERE plugin_name = $1 AND migration_name = $2', [$pluginName, $migrationName]);
-                if ($existing && pg_num_rows($existing) > 0) continue;
-                $sql = file_get_contents($migrationPath);
-                if ($sql === false || !pg_query($connection, $sql)) {
-                    throw new DwemerPluginPackageException("Migration '{$migrationName}' failed: " . pg_last_error($connection));
-                }
-                if (!pg_query_params($connection, 'INSERT INTO plugins.plugin_migrations (plugin_name, migration_name) VALUES ($1, $2)', [$pluginName, $migrationName])) {
-                    throw new DwemerPluginPackageException("Could not record migration '{$migrationName}'.");
-                }
-            }
-            if (!pg_query($connection, 'COMMIT')) throw new DwemerPluginPackageException('Could not commit plugin migrations.');
-        } catch (Throwable $error) {
-            @pg_query($connection, 'ROLLBACK');
-            throw $error;
-        } finally {
-            pg_close($connection);
-        }
+        \Synth\Core\DbManager\Dao\PluginMigrationDao::run(synthPgConnectionString(synthDbConnectionSettings('synth')), $pluginName,
+            $migrations, static fn(string $message): DwemerPluginPackageException => new DwemerPluginPackageException($message));
     }
 
     private function recordInstalledPackage(array $job, array $serverState): void
