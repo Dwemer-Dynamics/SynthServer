@@ -51,6 +51,9 @@ $synthApiRoutes = [
     'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
     'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
+    'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
+    'control/server-logs/assist' => [['GET', 'HEAD', 'POST'], 'control/server-logs.php'],
     // Home and the Player page (P40): their reads, and the player background save.
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
@@ -87,6 +90,12 @@ if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-conse
 // An NPC's private thought on one Event Log line (managers/PrivateThoughts): loopback-only GET, answers its own gates.
 if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
     require __DIR__ . '/v1/editing/private-thought.php';
+    return;
+}
+
+// What one NPC inherits, for the NPC editor (private thoughts, dynamic profile, its relationships playthrough); read only.
+if (preg_match('#^edit/npc/[^/]+/settings$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/npc-settings.php';
     return;
 }
 

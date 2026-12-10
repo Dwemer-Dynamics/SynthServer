@@ -29,7 +29,7 @@ $navigation = [
     'settings' => [
         ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'page' => 'global_settings.php', 'route' => true],
         ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'page' => 'core/core_profiles.php', 'route' => true],
-        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/core/config_hub.php?tab=npc', 'page' => 'core/npc_master.php', 'default' => true],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
     ],
@@ -64,7 +64,7 @@ $navigation['hub'] = [
 // Manager is the DwemerDistro dashboard's page, so it has none here (control_panel.php builds its URL).
 $navigation['control'] = [
     ['key' => 'diagnostics', 'label' => 'Diagnostics', 'aria' => 'Diagnostics pages', 'items' => [
-        ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/control_panel.php?tab=srvlogs', 'page' => 'server_logs.php', 'default' => true],
+        ['key' => 'srvlogs', 'icon' => '🌲', 'label' => 'Server Logs', 'href' => '/?section=control&tab=srvlogs', 'page' => 'server_logs.php', 'default' => true, 'route' => true],
         ['key' => 'requests', 'icon' => '🔍', 'label' => 'Request Logs', 'href' => '/?section=control&tab=requests', 'page' => 'request_logs.php', 'route' => true],
         ['key' => 'health', 'icon' => '❤️', 'label' => 'System Health', 'href' => '/?section=control&tab=health', 'page' => 'system_health.php', 'route' => true],
         ['key' => 'worldknowledgeaudit', 'icon' => '📖', 'label' => 'World Knowledge Audit', 'href' => '/?section=control&tab=worldknowledgeaudit', 'page' => 'worldknowledge_audit.php', 'route' => true],

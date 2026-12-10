@@ -197,7 +197,7 @@ Code moved from `lib/` lives under `managers/<Name>/Native/`. It was moved, not 
 | `bin/notify-server.php` | Wake-up hints and the GameRpc channel, on by default (D1, P02); `--check` is its health check. | parity |
 | `bin/npc-schedule-tick.php`, `bin/npc-task-destination.php` | — | not started (P17) |
 | `bin/db-backup.php`, `bin/chevo-dbadmin` | Automatic backup only. | partial (P44) |
-| `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; no diagnose assistant. | partial (P34) |
+| `bin/log-maintenance.php`, `bin/chevo-diagnostics.php` | Log trim in `ServerStatus`; the Diagnose assistant is on the Server Logs page (`managers/ServerLogs`, P34); no CLI diagnostics bundle. | partial (P34) |
 | `bin/mcp-access.php` | — | not started (P46) |
 | `bin/bgl-map-import.php` | — | not started (P32) |
 | `bin/message-maintenance.php` | Retention for the response log and the durable message queue: expiry, cancellation of cancelled speech work, announcement retry, and deletion of old terminal messages. History events are counted, never pruned. | parity |
@@ -360,7 +360,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Action set | Caps, items, follow, wait, seat, move, equip, consume, barter, attack | partial | P15, P16 |
 | Decision service | One-off two-step call and Jev | partial | P05 |
 | Chat modes: Hypnosis, Smart Wait; Director scenes | Mode names and legacy Director only | partial | P18 |
-| Event comments, combat barks, bored lines, kill detail | `rpg_comment.php` (level-up), combat end, auto greeting | partial | P14 |
+| Event comments, combat barks, bored lines, kill detail | `EventCommentCatalog` and `EventCommentSpeaker` admission for v2 level-up and post-combat comments; client-chosen speaker; combat barks and bored lines from the client; no kill detail or new events yet | partial | P14 |
 | Gestures | — | missing | P49 |
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |
@@ -383,7 +383,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Database backups, restore, reset | Automatic backup only | partial | P44 |
 | Message queue | Speech messages only | partial | P45 |
 | Reply review, ratings, explain | Viewer and replay CLI | partial | P37 |
-| Log assistant, request-log explain | Log and request pages, no assistant | partial | P34 |
+| Log assistant, request-log explain | Diagnose on Server Logs (P34): bounded read-only tool loop through the Summaries connector, run only on Ask; no request-log explain | partial | P34 |
 | MCP adapter | — | missing | P46 |
 | Distro assistant (chevo #729, draft) | — | skipped until Wave 5 (D5) | P47 |
 
@@ -427,7 +427,7 @@ navbar. Under D2 each page is ported to a Twig shell with SYNTH branding once P0
 | Settings (five categories) | `/ui/configuration?tab=settings` (P35): Dialogue, Models, Memory, Context and World rules, switched in place, with Save All and an unsaved-changes guard. Presets, Test Global Connectors and the filter value pickers stay on `ui/global_settings.php` until R13 | partial | P35 |
 | LLM, TTS, STT, ITT connectors | `/ui/configuration?tab=llm\|ttscfg\|sttcfg\|pipvision`: readiness, service presets, CSV import and export, key picker. No in-page provider test or model catalog yet (the legacy pages keep theirs) | partial | P36 |
 | TTS Studio and pronunciations | `ui/xtts_clone.php`: no Higgs TTS 3 or Fallback Voices | partial | P43 |
-| Server Logs | `ui/server_logs.php`: single-log tail | partial | P34 |
+| Server Logs | `?section=control&tab=srvlogs` (P34): every text log under `log/` merged into one redacted timeline, level, search, time and request-ID filters, Load older, live updates, pins and Diagnose; SYNTH writes text logs, not chevo's JSON journal, so there is no per-component journal view or export bundle. `ui/server_logs.php` still answers until R13 | ported (P34) | P34 |
 | Request Logs | `?section=control&tab=requests` (P33a): purpose, status, text and request filters and a record dialog; no model-written explanation (a provider call, not read-only) | partial | P33 |
 | Playthrough management and timelines | `ui/playthrough_manager.php`: restore and delete paused | partial | P44 |
 | Database | Distro Dashboard iframe | partial | P44 |

@@ -515,7 +515,7 @@ final class Logger
 
     private static function root(): string
     {
-        return dirname(__DIR__, 2);
+        return dirname(__DIR__);
     }
 
     private static function resolveLogFile(?string $logFile): string

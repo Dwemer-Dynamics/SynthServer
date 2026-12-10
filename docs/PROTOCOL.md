@@ -789,6 +789,11 @@ optional context.reading_event: the bounded title and text of something the play
 stores one history row for the target NPC only; paper notes are never sent; nothing is summarized, truncation is flagged, and VR is rejected. See
 docs/READING-EVENTS.md and schemas/reading-event.schema.json.
 
+Flat sessions that register context.world_events receive status.world_events and may send one optional
+context.world_events list of 1 to 8 closed events (crime witnessed, fast travel, furniture used, item picked up,
+container exchange, downed). The server stores one history row per event for the NPCs present; VR is rejected. See
+docs/WORLD-EVENTS.md and schemas/world-events.schema.json.
+
 Quest-aware NPC prompts project only that responder's save-visible, directly addressed
 player reports and exact authored participant background. Journal capture and scalar
 quest transitions remain immutable audit evidence, not NPC hearing or event witnessing.
