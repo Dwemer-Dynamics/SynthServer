@@ -24,7 +24,7 @@ Generation is idempotent: re-running on an existing table rewrites identical fil
 python tools/schema/regdao.py Name1,Name2
 ```
 
-Adds the `use` line and the `Database::DAOS` entry (class names, without `Dao`). Then run `EntityMappingTest` (every mapped column must exist in the live schema) and `DaoCoverageTest` (boots every registered DAO).
+Adds the `use` line and the `Database::DAOS` entry (class names, without `Dao`). Then run `EntityMappingTest` (every mapped column must exist in the live schema).
 
 ## rehash.py: refresh baseline hash pins
 

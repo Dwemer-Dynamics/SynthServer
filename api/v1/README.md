@@ -55,7 +55,7 @@ Serving: the `.htaccess` rewrite sends `/api/v1/*` that is not a real script (fo
 `api/v1/voice/*.php`) to `api/index.php`; `router.php` does the same for the development server; without
 rewriting, `/api/index.php/v1/<route>` works.
 
-Tests: `unittests/tests/ApiV1RoutesTest.php` sends the same probe to the legacy script and the new route and
+Tests: `tests/Api/ApiV1RoutesTest.php` sends the same probe to the legacy script and the new route and
 requires the same answer.
 
 See [api/v2/README.md](../v2/README.md) for the internal native-dispatch layer behind `main.php`.

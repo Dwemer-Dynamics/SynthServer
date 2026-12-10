@@ -209,19 +209,18 @@ Unit-test dependencies are not committed. Run PHPUnit only against a **disposabl
 cluster with pgvector and a `dwemer` superuser (password `dwemer`), never the live one. On the
 DwemerDistro machine the live cluster `17/dwemer` on port 5432 serves chevo, Dialectic and SYNTH;
 tests use the shared test cluster `17/regress` on port **5433**. CI builds the same kind of
-cluster on 5433 (see `.github/workflows/server.yml`):
+cluster on 5433 (see `.github/workflows/server.yml`). The suite is a small core (list in
+[docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md#tests)):
 
 ```bash
-composer install --no-dev
-cd unittests
 composer install
 PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit
 ```
 
 The test server is `SYNTH_DB_HOST`/`SYNTH_DB_PORT` when set, otherwise `PGHOST`/`PGPORT`, otherwise
-`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. Both PHPUnit bootstraps
-(`tests/bootstrap.php`, `unittests/bootstrap.php`) **refuse to start**, before any connection, when
-that is local port 5432 or the database is a live name (`dwemer`, `synth`). Otherwise they export
+`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. The PHPUnit bootstrap
+(`tests/bootstrap.php`) **refuses to start**, before any connection, when
+that is local port 5432 or the database is a live name (`dwemer`, `synth`). Otherwise it exports
 the full `SYNTH_DB_*` settings and `SYNTH_TEST_ENVIRONMENT=1`, and every `php -S` server, worker and
 CLI child a test spawns takes its environment from `synthTestDatabaseEnvironment()`
 (`tests/Fixtures/test_database_guard.php`). While `SYNTH_TEST_ENVIRONMENT=1` is set,

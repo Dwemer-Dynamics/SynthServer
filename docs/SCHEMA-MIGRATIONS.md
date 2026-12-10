@@ -141,8 +141,8 @@ the reference, then on a new empty database:
   function or type in `public`, a `synth`, `plugins` or other schema, or another `synth_meta` table; the
   generated file splits into 783 terminated statements.
 
-Run it inside a disposable environment, from `unittests/`:
-`php vendor/phpunit/phpunit/phpunit -c phpunit.xml tests/SchemaMigrationOwnerTest.php`.
+Run it inside a disposable environment, from the repository root:
+`php vendor/phpunit/phpunit/phpunit -c phpunit.xml tests/Core/SchemaMigrationOwnerTest.php`.
 
 ## Snapshot compatibility guard
 

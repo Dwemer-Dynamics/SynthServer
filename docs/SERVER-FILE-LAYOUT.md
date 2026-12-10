@@ -138,7 +138,7 @@ blanket approval (2026-12-08) for deleting a legacy file that a merged R package
 | Global-function files in `lib/` and the thin-hook shims there | classes in `managers/` and `lib/` | R02, R03, R07 |
 | Loose `managers/*.php` files | `managers/<Name>/` | R02 |
 | `connector/`, `tts/`, `stt/`, `itt/` and `ext/relationship_system` shim roots | `drivers/<kind>/`, `managers/Relationships/Legacy` (removed) | R03 |
-| `unittests/` (own `composer.json`, `phpunit.xml`, fixtures, loopback harness) | `tests/<Area>/` | R04 |
+| `unittests/` (own `composer.json`, `phpunit.xml`, fixtures, loopback harness) | the core suite in `tests/<Area>/`; the rest deleted (removed) | R04 |
 | `main_synth_pipeline.php`, `functions/`, `processor/{request,comm,postrequest}.php`, `prompts/`, `prompt.includes.php` | `api/v2` classes and managers | R05, R14 |
 | Logic in the root game files (`itt.php`, `vsx.php`, `media.php`, `diary_status.php`, `tts_status.php`, `processor/npc_tts_play.php`) and the unreachable `gamedata.php` and `stt.php` | `api/v1` handlers and managers; the allowed roots become shims | R06 |
 | `api/v1/LegacyEntry.php` | real `api/v1/<area>/` handlers | R06, R12 |
@@ -196,6 +196,21 @@ evidence of layout drift; do not move or delete persistent state for layout reas
 
 ## Tests
 
-The target is one suite: `tests/<Area>/`, one root `phpunit.xml` and one `composer.json`. Until R04
-merges, `unittests/` stays the working suite for existing coverage, and new tests go in `tests/`. Run
-PHPUnit only against a disposable PostgreSQL database (the 5433 test cluster, never the live 5432).
+One small core suite: `tests/<Area>/`, one root `phpunit.xml` and one `composer.json`. Shared helpers,
+routers and pinned wire responses are in `tests/Fixtures/`. R04 (2026-12-09, owner decision) kept only:
+
+- Live-database guard: `tests/bootstrap.php` and `tests/Fixtures/test_database_guard.php` refuse local
+  port 5432 for the run and every child process.
+- Schema and migration: `Core/SchemaMigrationOwnerTest`, `Core/SchemaCheckCoreTablesTest`,
+  `Core/EntityMappingTest`.
+- Wire contract: `Protocol/WireFixtureReplayTest` (pinned server replay), `Protocol/JsonSchemaCatalogTest`.
+- Request safety: `Ui/RequestBoundaryTest`, `Api/ApiV1RoutesTest`.
+- Keys and secrets: `Core/SharedApiKeysTest`, `Editor/ConnectorReadinessTest`, `Lib/SynthLoggerTest`,
+  `Drivers/LlmRequestLogTest`.
+- Fast area tests: `ActionsManager/ActionRegistryTest`, `DecisionManager/ChoiceQuestionTest`,
+  `DecisionManager/TypedChoiceTest`, `ContextManager/EventCommentSpeakerTest`, `GameRpc/*`, `ListenerManager/ListenerRouterTest`,
+  `Narrator/NarratorObjectRefusalTest`, `ReferenceResolver/PluginManifestTest`,
+  `ServerLogs/ServerLogsTest`, `WorldManager/WorldManagerTest`.
+
+Run PHPUnit only against a disposable PostgreSQL database (a test cluster such as 5434, never the
+live 5432).
