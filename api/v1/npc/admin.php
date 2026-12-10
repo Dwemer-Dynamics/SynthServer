@@ -7,6 +7,7 @@
  * - POST npcs/bulk/{action}            {csrf_token, confirm, ...}: unlock, delete (every unlocked NPC) or switch-profile
  *                                      (source_profile_id, target_profile_id, include_locked); confirm is the typed word.
  * - POST npcs/{id}/picture             {csrf_token, source}: makes a gallery picture the NPC's portrait.
+ * - GET  npcs/{id}/template            the biography template with the NPC's saved name: {"template": {...}|null} (R13d).
  *
  * Gates: the management guard (allowed host, same-origin) for every route; a POST also takes the edit API's write gate
  * (LocalAccess and "X-Synth-Request: edit-api") and the dashboard session token. Answers are never cached; a failure logs
@@ -35,6 +36,7 @@ if (!isset($route, $method)) {
     $isWrite = $method === 'POST';
     $bulk = preg_match('#^npcs/bulk/([a-z-]+)$#D', $route, $bulkMatch) === 1 ? $bulkMatch[1] : null;
     $pictureId = preg_match('#^npcs/([1-9][0-9]{0,9})/picture$#D', $route, $pictureMatch) === 1 ? (int) $pictureMatch[1] : null;
+    $templateId = preg_match('#^npcs/([1-9][0-9]{0,9})/template$#D', $route, $templateMatch) === 1 ? (int) $templateMatch[1] : null;
     if (PHP_SAPI !== 'cli' && (synthManagementRequestRefusal($_SERVER, 'browser', $isWrite) !== null || ($isWrite && (
         !\Synth\Lib\LocalAccess::allows($_SERVER, synthManagementConfiguredHosts())
         || ($_SERVER['HTTP_X_SYNTH_REQUEST'] ?? '') !== 'edit-api')))) {
@@ -63,12 +65,16 @@ if (!isset($route, $method)) {
     }
 
     try {
-        if (!$isWrite) {
+        if (!$isWrite && $templateId === null) {
             synthApiSend(200, ['ok' => true, 'pictures' => NpcAdmin::galleryPictures($root)]);
             return;
         }
         synthRuntimeBootstrapIfNeeded($root, ['run_db_updates' => false]);
         \Synth\Core\DbManager\Database::boot(\Synth\Bootstrap::db());
+        if ($templateId !== null) {
+            synthApiSend(200, ['ok' => true, 'template' => NpcAdmin::template($templateId)]);
+            return;
+        }
         if ($bulk !== null) {
             synthApiSend(200, ['ok' => true] + NpcAdmin::bulk($bulk, $body));
             return;
@@ -81,6 +87,6 @@ if (!isset($route, $method)) {
         synthApiRefuse(400, $invalid->getMessage(), 'invalid');
     } catch (\Throwable $error) {
         \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'npc', 'admin ' . $route . ' failed: ' . get_class($error));
-        synthApiRefuse(500, $isWrite ? 'The NPC change failed.' : 'The pictures could not be read.', 'internal');
+        synthApiRefuse(500, $isWrite ? 'The NPC change failed.' : ($templateId !== null ? 'The template could not be read.' : 'The pictures could not be read.'), 'internal');
     }
 })((string) $route, (string) $method);

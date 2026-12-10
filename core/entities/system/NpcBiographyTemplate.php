@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Synth\Core\Entities\System;
 
+use Synth\Core\DbManager\Dao\NpcBiographyTemplateDao;
 use Synth\Core\Entities\Base\AbstractNpcBiographyTemplate;
 
 /** One row of core_npc_biography_template. */
@@ -17,5 +18,11 @@ final class NpcBiographyTemplate extends AbstractNpcBiographyTemplate
     public static function fromMapped(AbstractNpcBiographyTemplate $mapped): self
     {
         return self::copyOf($mapped);
+    }
+
+    /** The stock or custom template whose name matches without case, as a column row, or null. @return array<string, mixed>|null */
+    public static function combinedByName(string $npcName): ?array
+    {
+        return NpcBiographyTemplateDao::current()->combinedByNameIgnoreCase($npcName);
     }
 }

@@ -1,8 +1,8 @@
 # Relationships manager
 
 Namespace `Synth\Managers\Relationships`. One home for everything relationship-related; the old `lib/` and
-`ext/relationship_system/` hooks were removed in R03. The pipeline calls the two turn classes below (R07c);
-`ui/core/npc_master.php` still requires `Legacy/` files directly.
+`ext/relationship_system/` hooks were removed in R03. The pipeline calls the two turn classes below (R07c); the classic
+NPC page that required `Legacy/` files directly was deleted in R13d.
 
 | Folder / file | What it holds | Old home |
 | --- | --- | --- |
