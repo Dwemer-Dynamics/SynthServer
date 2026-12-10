@@ -168,6 +168,28 @@
                 "entries": 9
             }
         },
+        "Version20261210093700": {
+            "class": "Synth\\Migrations\\Version20261210093700",
+            "files": {
+                "Version20261210093700.php": "7e89a079e30693cbfe98620e095de75d40b87f509a2b102d6ad5e273e91910ad",
+                "Version20261210093700.structure.txt": "1e418b1f3f6d63ad639a27ff0e58ae855378395fcd461a1fad93af0d664b14b1"
+            },
+            "structure": {
+                "file": "Version20261210093700.structure.txt",
+                "entries": 15
+            }
+        },
+        "Version20261210094500": {
+            "class": "Synth\\Migrations\\Version20261210094500",
+            "files": {
+                "Version20261210094500.php": "0f93399acd8e96ea09cd400775d47d28c81a1b5b3bb8fca0f157937aea96ace3",
+                "Version20261210094500.structure.txt": "b9eaea2acc4f41ba29ecef4f607fd1494771010d21f6efcac215796255a828dc"
+            },
+            "structure": {
+                "file": "Version20261210094500.structure.txt",
+                "entries": 10
+            }
+        },
         "Version20261210100000": {
             "class": "Synth\\Migrations\\Version20261210100000",
             "files": {

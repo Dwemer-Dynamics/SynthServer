@@ -2,6 +2,13 @@
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 
+// AI Responses moved to the Slim/Twig dashboard (P37b); a GET answers 302 there before any other work, except the
+// ?export= download, which has no new home yet.
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php';
+if (!isset($_GET['export'])) {
+    synth_legacy_redirect_send();
+}
+
 // Clearing the log is a confirmed same-origin POST with the dashboard form token; the old GET link is refused.
 // Both are decided before bootstrap.
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
@@ -797,8 +804,6 @@ $promptModalContentById = [];
 
 $TITLE = "AI Responses";
 $BODY_CLASS = 'hub-page';
-// The Roleplay tab row (tmpl/events_memories_navigation.php, from ui/nav.php) is this page's section row.
-$SYNTH_NAV_OWN_ROW = true;
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.html");
 ?>
@@ -1179,8 +1184,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 <main class="container-fluid ai-response-page">
     <div class="tab-container">
         <?php
-        $eventsMemoriesActiveTab = 'responselog';
-        include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'events_memories_navigation.php');
         echo synth_page_head('AI Responses', 'Every AI response, with the context sent to the LLM.');
         ?>
 

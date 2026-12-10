@@ -33,6 +33,7 @@ use Synth\Core\DbManager\Dao\ConfigPresetDao;
 use Synth\Core\DbManager\Dao\ConfigSettingDao;
 use Synth\Core\DbManager\Dao\ContextEventDao;
 use Synth\Core\DbManager\Dao\DialogueOriginPolicyDao;
+use Synth\Core\DbManager\Dao\DatabaseAdminDao;
 use Synth\Core\DbManager\Dao\DialogueRouteDao;
 use Synth\Core\DbManager\Dao\DialogueUtteranceDao;
 use Synth\Core\DbManager\Dao\DiaryControlRevisionDao;
@@ -66,6 +67,8 @@ use Synth\Core\DbManager\Dao\MemoryDao;
 use Synth\Core\DbManager\Dao\MemoryLogDao;
 use Synth\Core\DbManager\Dao\MemoryEditAuditDao;
 use Synth\Core\DbManager\Dao\McpAccessPolicyDao;
+use Synth\Core\DbManager\Dao\EventRemovalDao;
+use Synth\Core\DbManager\Dao\ReplyRatingDao;
 use Synth\Core\DbManager\Dao\MemorySummaryDao;
 use Synth\Core\DbManager\Dao\MemorySummaryRevisionDao;
 use Synth\Core\DbManager\Dao\MiddletermControlRevisionDao;
@@ -195,6 +198,9 @@ final class Database
         MemoryBatchDao::class,
         MemoryEditAuditDao::class,
         McpAccessPolicyDao::class,
+        EventRemovalDao::class,
+        ReplyRatingDao::class,
+        DatabaseAdminDao::class,
         MemorySummaryDao::class,
         MemorySummaryRevisionDao::class,
         MiddletermControlRevisionDao::class,

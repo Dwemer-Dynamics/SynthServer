@@ -176,9 +176,10 @@ function synthLoadActionCatalogBaseSeedRowsFromSeedFile()
     return $cache;
 }
 
-function synthActionCatalogSqlBool($value)
+// The catalog statements, on the request's session.
+function synthActionCatalogDao(): \Synth\Core\DbManager\Dao\ActionCatalogDao
 {
-    return $value ? 'TRUE' : 'FALSE';
+    return new \Synth\Core\DbManager\Dao\ActionCatalogDao(\Synth\Bootstrap::db());
 }
 
 function synthActionCatalogNormalizeImportVersion($value)
@@ -213,6 +214,7 @@ function synthActionCatalogShouldOverwriteImportVersion($incomingVersion, $exist
         > synthActionCatalogNormalizeImportVersion($existingVersion);
 }
 
+// Kept only for the legacy ui/function_editor.php page, which R13 removes; the catalog statements live in ActionCatalogDao.
 function synthActionCatalogSqlText($value)
 {
     $text = strval($value);
@@ -221,27 +223,6 @@ function synthActionCatalogSqlText($value)
     }
 
     return \Synth\Bootstrap::db()->escapeLiteral($text);
-}
-
-function synthActionCatalogSqlJson($value, $allowNull = false)
-{
-    if ($value === null) {
-        return $allowNull ? 'NULL' : "'{}'::jsonb";
-    }
-
-    if (is_string($value)) {
-        $json = trim($value);
-        if ($json === '') {
-            return $allowNull ? 'NULL' : "'{}'::jsonb";
-        }
-    } else {
-        $json = synthActionCatalogJsonEncode($value);
-        if ($json === '') {
-            return $allowNull ? 'NULL' : "'{}'::jsonb";
-        }
-    }
-
-    return \Synth\Bootstrap::db()->escapeLiteral($json) . '::jsonb';
 }
 
 function synthActionCatalogJsonEncode($value)
@@ -1408,16 +1389,7 @@ function synthActionCatalogGetLastActionsIssuedMap()
         return $cachedRows;
     }
 
-    $escapedActorName = \Synth\Bootstrap::db()->escape($localActorName);
-    $rows = \Synth\Bootstrap::db()->fetchAll(
-        "SELECT * FROM (
-            SELECT DISTINCT ON (action) *
-            FROM core_action_issued
-            WHERE (actorname = '$escapedActorName' or actorname like '%$escapedActorName,%' or actorname='*')
-            ORDER BY action, gamets DESC, ts DESC
-        ) AS sub
-        ORDER BY gamets DESC, ts DESC"
-    );
+    $rows = synthActionCatalogDao()->lastIssuedForActor($localActorName);
 
     $cachedKey = $localActorName;
     $cachedRows = [];
@@ -1504,23 +1476,7 @@ function synthActionCatalogDbReady()
         return false;
     }
 
-    $coreAction = \Synth\Bootstrap::db()->fetchOne("
-        SELECT 1 AS exists
-        FROM information_schema.tables
-        WHERE table_schema = 'public' AND table_name = 'core_action'
-    ");
-    $coreActionCustom = \Synth\Bootstrap::db()->fetchOne("
-        SELECT 1 AS exists
-        FROM information_schema.tables
-        WHERE table_schema = 'public' AND table_name = 'core_action_custom'
-    ");
-    $combinedView = \Synth\Bootstrap::db()->fetchOne("
-        SELECT 1 AS exists
-        FROM information_schema.views
-        WHERE table_schema = 'synth' AND table_name = 'combined_core_action'
-    ");
-
-    $ready = isset($coreAction["exists"]) && isset($coreActionCustom["exists"]) && isset($combinedView["exists"]);
+    $ready = synthActionCatalogDao()->tablesExist();
     \Synth\Bootstrap::set('SYNTH_ACTION_CATALOG_DB_READY', $ready);
     return $ready;
 }
@@ -1532,12 +1488,7 @@ function synthActionCatalogGetExistingCustomImportVersion($codeName)
         return null;
     }
 
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT import_version
-        FROM public.core_action_custom
-        WHERE LOWER(code_name) = LOWER(" . synthActionCatalogSqlText($codeName) . ")
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->customImportVersion($codeName);
 
     if (!is_array($row) || !array_key_exists('import_version', $row)) {
         return null;
@@ -1654,16 +1605,7 @@ function synthDeleteNonCanonicalActionCatalogRows($updateCustomRows = true)
         return;
     }
 
-    $literals = [];
-    foreach ($canonicalCodes as $canonicalCode) {
-        $literals[] = synthActionCatalogSqlText($canonicalCode);
-    }
-
-    $inList = implode(',', $literals);
-    if ($updateCustomRows) {
-        \Synth\Bootstrap::db()->execQuery("DELETE FROM public.core_action_custom WHERE code_name NOT IN ({$inList})");
-    }
-    \Synth\Bootstrap::db()->execQuery("DELETE FROM public.core_action WHERE code_name NOT IN ({$inList})");
+    synthActionCatalogDao()->deleteExcept(array_values($canonicalCodes), (bool) $updateCustomRows);
 }
 
 function synthSyncActionCatalogBaseRows($rowsByCode, $updateCustomRows = true)
@@ -1677,10 +1619,7 @@ function synthSyncActionCatalogBaseRows($rowsByCode, $updateCustomRows = true)
 
     $existingCustomMetadataByCode = [];
     if ($updateCustomRows) {
-        $existingCustomRows = \Synth\Bootstrap::db()->fetchAll("
-            SELECT code_name, metadata
-            FROM public.core_action_custom
-        ");
+        $existingCustomRows = synthActionCatalogDao()->customMetadata();
         foreach ($existingCustomRows as $existingCustomRow) {
             $existingCodeName = strtolower(trim(strval($existingCustomRow['code_name'] ?? '')));
             if ($existingCodeName === '') {
@@ -1701,70 +1640,25 @@ function synthSyncActionCatalogBaseRows($rowsByCode, $updateCustomRows = true)
             $existingCustomMetadataByCode[strtolower(trim(strval($row['code_name'])))] ?? []
         );
 
-        \Synth\Bootstrap::db()->execQuery("
-            INSERT INTO public.core_action (
-                code_name,
-                action_name,
-                description,
-                return_message,
-                available_to_npc,
-                available_to_followers,
-                available_to_narrator,
-                is_activated,
-                parameters_json,
-                metadata,
-                game_function,
-                import_version,
-                script_proxy_program
-            ) VALUES (
-                " . synthActionCatalogSqlText($row['code_name']) . ",
-                " . synthActionCatalogSqlText($row['action_name'] ?? '') . ",
-                " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-                " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-                " . synthActionCatalogSqlBool(!empty($row['available_to_npc'])) . ",
-                " . synthActionCatalogSqlBool(!empty($row['available_to_followers'])) . ",
-                " . synthActionCatalogSqlBool(!empty($row['available_to_narrator'])) . ",
-                " . synthActionCatalogSqlBool(!empty($row['is_activated'])) . ",
-                " . synthActionCatalogSqlJson($row['parameters_json'] ?? []) . ",
-                " . synthActionCatalogSqlJson($row['metadata'] ?? []) . ",
-                " . synthActionCatalogSqlBool(!empty($row['game_function'])) . ",
-                " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-                " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . "
-            )
-            ON CONFLICT (code_name) DO UPDATE SET
-                action_name = EXCLUDED.action_name,
-                description = EXCLUDED.description,
-                return_message = EXCLUDED.return_message,
-                available_to_npc = EXCLUDED.available_to_npc,
-                available_to_followers = EXCLUDED.available_to_followers,
-                available_to_narrator = EXCLUDED.available_to_narrator,
-                is_activated = EXCLUDED.is_activated,
-                parameters_json = EXCLUDED.parameters_json,
-                metadata = EXCLUDED.metadata,
-                game_function = EXCLUDED.game_function,
-                import_version = EXCLUDED.import_version,
-                script_proxy_program = EXCLUDED.script_proxy_program,
-                updated_at = NOW()
-        ");
+        $values = [
+            'code_name' => $row['code_name'],
+            'action_name' => $row['action_name'] ?? '',
+            'description' => $row['description'] ?? '',
+            'return_message' => $row['return_message'] ?? '',
+            'available_to_npc' => !empty($row['available_to_npc']),
+            'available_to_followers' => !empty($row['available_to_followers']),
+            'available_to_narrator' => !empty($row['available_to_narrator']),
+            'is_activated' => !empty($row['is_activated']),
+            'parameters_json' => $row['parameters_json'] ?? [],
+            'metadata' => $row['metadata'] ?? [],
+            'game_function' => !empty($row['game_function']),
+            'import_version' => synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0),
+            'script_proxy_program' => $row['script_proxy_program'] ?? null,
+        ];
+        synthActionCatalogDao()->upsertBase($values);
 
         if ($updateCustomRows) {
-            \Synth\Bootstrap::db()->execQuery("
-                UPDATE public.core_action_custom
-                SET
-                    action_name = " . synthActionCatalogSqlText($row['action_name'] ?? '') . ",
-                    description = " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-                    return_message = " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-                    available_to_npc = " . synthActionCatalogSqlBool(!empty($row['available_to_npc'])) . ",
-                    available_to_followers = " . synthActionCatalogSqlBool(!empty($row['available_to_followers'])) . ",
-                    available_to_narrator = " . synthActionCatalogSqlBool(!empty($row['available_to_narrator'])) . ",
-                    parameters_json = " . synthActionCatalogSqlJson($row['parameters_json'] ?? []) . ",
-                    metadata = " . synthActionCatalogSqlJson($preservedCustomMetadata) . ",
-                    game_function = " . synthActionCatalogSqlBool(!empty($row['game_function'])) . ",
-                    import_version = " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-                    script_proxy_program = " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . ",
-                    updated_at = NOW()
-                WHERE LOWER(code_name) = LOWER(" . synthActionCatalogSqlText($row['code_name']) . ")
-            ");
+            synthActionCatalogDao()->updateCustomFromBase(['metadata' => $preservedCustomMetadata] + $values);
         }
     }
 
@@ -1783,29 +1677,14 @@ function synthDeleteUnexpectedBaseActionCatalogRows($rowsByCode, $updateCustomRo
             continue;
         }
 
-        $seedCodeLiterals[] = synthActionCatalogSqlText(strtolower(trim(strval($row['code_name']))));
+        $seedCodeLiterals[] = strtolower(trim(strval($row['code_name'])));
     }
 
     if (count($seedCodeLiterals) === 0) {
         return;
     }
 
-    $seedCodeList = implode(',', array_unique($seedCodeLiterals));
-    $builtinFilter = "metadata @> '{\"source\":\"functions.php\",\"builtin\":true}'::jsonb";
-
-    \Synth\Bootstrap::db()->execQuery("
-        DELETE FROM public.core_action
-        WHERE {$builtinFilter}
-          AND LOWER(code_name) NOT IN ({$seedCodeList})
-    ");
-
-    if ($updateCustomRows) {
-        \Synth\Bootstrap::db()->execQuery("
-            DELETE FROM public.core_action_custom
-            WHERE {$builtinFilter}
-              AND LOWER(code_name) NOT IN ({$seedCodeList})
-        ");
-    }
+    synthActionCatalogDao()->deleteBuiltinsExcept($seedCodeLiterals, (bool) $updateCustomRows);
 }
 
 // The catalog rows by code name. A built-in action's row is its declaration (managers/ActionsManager) with its Action
@@ -1822,22 +1701,8 @@ function synthGetActionCatalogRowsByCode()
         return \Synth\Bootstrap::config("SYNTH_ACTION_CATALOG_ROWS_BY_CODE");
     }
 
-    $columns = "
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program";
-    $customRows = \Synth\Bootstrap::db()->fetchAll("SELECT {$columns} FROM public.core_action_custom");
-    $baseRows = \Synth\Bootstrap::db()->fetchAll("SELECT {$columns} FROM public.core_action");
+    $customRows = synthActionCatalogDao()->customRows();
+    $baseRows = synthActionCatalogDao()->baseRows();
 
     $declaredCodeByLowerCode = [];
     foreach (\Synth\Managers\ActionsManager\ActionRegistry::codes() as $declaredCode) {
@@ -2213,13 +2078,7 @@ function synthActionCatalogHasBaseRows()
         return false;
     }
 
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT 1 AS has_row
-        FROM public.core_action
-        LIMIT 1
-    ");
-
-    return is_array($row) && !empty($row['has_row']);
+    return synthActionCatalogDao()->hasBaseRow();
 }
 
 function synthGetActionCatalogBaseSeedFilePath()
@@ -2244,7 +2103,7 @@ function synthSeedActionCatalogBaseRowsFromSeedFile()
     }
 
     try {
-        \Synth\Bootstrap::db()->execQuery($sql);
+        synthActionCatalogDao()->runSeed($sql);
         synthActionCatalogResetCache();
         return synthActionCatalogHasBaseRows();
     } catch (Throwable $e) {
@@ -2413,80 +2272,39 @@ function synthActionCatalogUpsertCustomToggle($codeName, $enabled)
         return false;
     }
 
-    $literalCode = synthActionCatalogSqlText($codeName);
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-        WHERE code_name = {$literalCode}
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->combinedRow($codeName);
 
     if (!$row) {
         return false;
     }
 
-    $actionName = synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? ''));
-
-    $result = \Synth\Bootstrap::db()->execQuery("
-        INSERT INTO public.core_action_custom (
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        ) VALUES (
-            " . synthActionCatalogSqlText($row['code_name'] ?? $codeName) . ",
-            " . synthActionCatalogSqlText($actionName) . ",
-            " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-            " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_npc'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_followers'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_narrator'] ?? false)) . ",
-            " . synthActionCatalogSqlBool((bool) $enabled) . ",
-            " . synthActionCatalogSqlJson($row['parameters_json'] ?? []) . ",
-            " . synthActionCatalogSqlJson($row['metadata'] ?? []) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['game_function'] ?? false)) . ",
-            " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-            " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . "
-        )
-        ON CONFLICT (code_name) DO UPDATE SET
-            action_name = EXCLUDED.action_name,
-            description = EXCLUDED.description,
-            return_message = EXCLUDED.return_message,
-            available_to_npc = EXCLUDED.available_to_npc,
-            available_to_followers = EXCLUDED.available_to_followers,
-            available_to_narrator = EXCLUDED.available_to_narrator,
-            is_activated = EXCLUDED.is_activated,
-            parameters_json = EXCLUDED.parameters_json,
-            metadata = EXCLUDED.metadata,
-            game_function = EXCLUDED.game_function,
-            import_version = EXCLUDED.import_version,
-            script_proxy_program = EXCLUDED.script_proxy_program,
-            updated_at = NOW()
-    ");
+    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
+        'action_name' => synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? '')),
+        'is_activated' => (bool) $enabled,
+    ]));
 
     synthActionCatalogResetCache();
-    return $result !== false;
+    return $result;
+}
+
+// A combined-view row as the custom-row upsert writes it, with the given fields replaced.
+function synthActionCatalogCustomValues(array $row, string $codeName, array $replace): array
+{
+    return $replace + [
+        'code_name' => $row['code_name'] ?? $codeName,
+        'action_name' => $row['action_name'] ?? '',
+        'description' => $row['description'] ?? '',
+        'return_message' => $row['return_message'] ?? '',
+        'available_to_npc' => synthActionCatalogToBool($row['available_to_npc'] ?? false),
+        'available_to_followers' => synthActionCatalogToBool($row['available_to_followers'] ?? false),
+        'available_to_narrator' => synthActionCatalogToBool($row['available_to_narrator'] ?? false),
+        'is_activated' => synthActionCatalogToBool($row['is_activated'] ?? false),
+        'parameters_json' => $row['parameters_json'] ?? [],
+        'metadata' => $row['metadata'] ?? [],
+        'game_function' => synthActionCatalogToBool($row['game_function'] ?? false),
+        'import_version' => synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0),
+        'script_proxy_program' => $row['script_proxy_program'] ?? null,
+    ];
 }
 
 function synthActionCatalogDeleteCustomOverride($codeName)
@@ -2496,13 +2314,10 @@ function synthActionCatalogDeleteCustomOverride($codeName)
         return false;
     }
 
-    $result = \Synth\Bootstrap::db()->execQuery("
-        DELETE FROM public.core_action_custom
-        WHERE LOWER(code_name) = LOWER(" . synthActionCatalogSqlText($codeName) . ")
-    ");
+    $result = synthActionCatalogDao()->deleteCustom($codeName);
 
     synthActionCatalogResetCache();
-    return $result !== false;
+    return $result;
 }
 
 function synthActionCatalogUpsertCustomConfigValue($codeName, $configKey, $value)
@@ -2513,26 +2328,7 @@ function synthActionCatalogUpsertCustomConfigValue($codeName, $configKey, $value
         return false;
     }
 
-    $literalCode = synthActionCatalogSqlText($codeName);
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-        WHERE code_name = {$literalCode}
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->combinedRow($codeName);
 
     if (!$row) {
         return false;
@@ -2548,26 +2344,7 @@ function synthActionCatalogUpsertCustomConfig($codeName, $configValues)
         return false;
     }
 
-    $literalCode = synthActionCatalogSqlText($codeName);
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-        WHERE code_name = {$literalCode}
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->combinedRow($codeName);
 
     if (!$row) {
         return false;
@@ -2586,56 +2363,13 @@ function synthActionCatalogUpsertCustomConfig($codeName, $configValues)
         $metadata['custom_config'][$configKey] = $configValue;
     }
 
-    $actionName = synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? ''));
-
-    $result = \Synth\Bootstrap::db()->execQuery("
-        INSERT INTO public.core_action_custom (
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        ) VALUES (
-            " . synthActionCatalogSqlText($row['code_name'] ?? $codeName) . ",
-            " . synthActionCatalogSqlText($actionName) . ",
-            " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-            " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_npc'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_followers'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_narrator'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['is_activated'] ?? false)) . ",
-            " . synthActionCatalogSqlJson($row['parameters_json'] ?? []) . ",
-            " . synthActionCatalogSqlJson($metadata) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['game_function'] ?? false)) . ",
-            " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-            " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . "
-        )
-        ON CONFLICT (code_name) DO UPDATE SET
-            action_name = EXCLUDED.action_name,
-            description = EXCLUDED.description,
-            return_message = EXCLUDED.return_message,
-            available_to_npc = EXCLUDED.available_to_npc,
-            available_to_followers = EXCLUDED.available_to_followers,
-            available_to_narrator = EXCLUDED.available_to_narrator,
-            is_activated = EXCLUDED.is_activated,
-            parameters_json = EXCLUDED.parameters_json,
-            metadata = EXCLUDED.metadata,
-            game_function = EXCLUDED.game_function,
-            import_version = EXCLUDED.import_version,
-            script_proxy_program = EXCLUDED.script_proxy_program,
-            updated_at = NOW()
-    ");
+    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
+        'action_name' => synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? '')),
+        'metadata' => $metadata,
+    ]));
 
     synthActionCatalogResetCache();
-    return $result !== false;
+    return $result;
 }
 
 function synthActionCatalogUpsertCustomParameters($codeName, $parameters)
@@ -2645,26 +2379,7 @@ function synthActionCatalogUpsertCustomParameters($codeName, $parameters)
         return false;
     }
 
-    $literalCode = synthActionCatalogSqlText($codeName);
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-        WHERE code_name = {$literalCode}
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->combinedRow($codeName);
 
     if (!$row) {
         return false;
@@ -2673,56 +2388,14 @@ function synthActionCatalogUpsertCustomParameters($codeName, $parameters)
     $normalizedParameters = synthActionCatalogNormalizeParameterSchema(
         synthActionCatalogDecodeJson($parameters, [])
     );
-    $actionName = synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? ''));
 
-    $result = \Synth\Bootstrap::db()->execQuery("
-        INSERT INTO public.core_action_custom (
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        ) VALUES (
-            " . synthActionCatalogSqlText($row['code_name'] ?? $codeName) . ",
-            " . synthActionCatalogSqlText($actionName) . ",
-            " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-            " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_npc'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_followers'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_narrator'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['is_activated'] ?? false)) . ",
-            " . synthActionCatalogSqlJson($normalizedParameters) . ",
-            " . synthActionCatalogSqlJson($row['metadata'] ?? []) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['game_function'] ?? false)) . ",
-            " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-            " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . "
-        )
-        ON CONFLICT (code_name) DO UPDATE SET
-            action_name = EXCLUDED.action_name,
-            description = EXCLUDED.description,
-            return_message = EXCLUDED.return_message,
-            available_to_npc = EXCLUDED.available_to_npc,
-            available_to_followers = EXCLUDED.available_to_followers,
-            available_to_narrator = EXCLUDED.available_to_narrator,
-            is_activated = EXCLUDED.is_activated,
-            parameters_json = EXCLUDED.parameters_json,
-            metadata = EXCLUDED.metadata,
-            game_function = EXCLUDED.game_function,
-            import_version = EXCLUDED.import_version,
-            script_proxy_program = EXCLUDED.script_proxy_program,
-            updated_at = NOW()
-    ");
+    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
+        'action_name' => synthNormalizeActionCatalogDisplayActionName(strval($row['action_name'] ?? '')),
+        'parameters_json' => $normalizedParameters,
+    ]));
 
     synthActionCatalogResetCache();
-    return $result !== false;
+    return $result;
 }
 
 function synthActionCatalogUpsertCustomTextFields($codeName, $fieldValues)
@@ -2732,26 +2405,7 @@ function synthActionCatalogUpsertCustomTextFields($codeName, $fieldValues)
         return false;
     }
 
-    $literalCode = synthActionCatalogSqlText($codeName);
-    $row = \Synth\Bootstrap::db()->fetchOne("
-        SELECT
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        FROM synth.combined_core_action
-        WHERE code_name = {$literalCode}
-        LIMIT 1
-    ");
+    $row = synthActionCatalogDao()->combinedRow($codeName);
 
     if (!$row) {
         return false;
@@ -2771,54 +2425,14 @@ function synthActionCatalogUpsertCustomTextFields($codeName, $fieldValues)
     $description = strval($fieldValues['description'] ?? ($row['description'] ?? ''));
     $returnMessage = strval($fieldValues['return_message'] ?? ($row['return_message'] ?? ''));
 
-    $result = \Synth\Bootstrap::db()->execQuery("
-        INSERT INTO public.core_action_custom (
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        ) VALUES (
-            " . synthActionCatalogSqlText($row['code_name'] ?? $codeName) . ",
-            " . synthActionCatalogSqlText($actionName) . ",
-            " . synthActionCatalogSqlText($description) . ",
-            " . synthActionCatalogSqlText($returnMessage) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_npc'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_followers'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_narrator'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['is_activated'] ?? false)) . ",
-            " . synthActionCatalogSqlJson($row['parameters_json'] ?? []) . ",
-            " . synthActionCatalogSqlJson($row['metadata'] ?? []) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['game_function'] ?? false)) . ",
-            " . synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0) . ",
-            " . synthActionCatalogSqlJson($row['script_proxy_program'] ?? null, true) . "
-        )
-        ON CONFLICT (code_name) DO UPDATE SET
-            action_name = EXCLUDED.action_name,
-            description = EXCLUDED.description,
-            return_message = EXCLUDED.return_message,
-            available_to_npc = EXCLUDED.available_to_npc,
-            available_to_followers = EXCLUDED.available_to_followers,
-            available_to_narrator = EXCLUDED.available_to_narrator,
-            is_activated = EXCLUDED.is_activated,
-            parameters_json = EXCLUDED.parameters_json,
-            metadata = EXCLUDED.metadata,
-            game_function = EXCLUDED.game_function,
-            import_version = EXCLUDED.import_version,
-            script_proxy_program = EXCLUDED.script_proxy_program,
-            updated_at = NOW()
-    ");
+    $result = synthActionCatalogDao()->upsertCustom(synthActionCatalogCustomValues($row, $codeName, [
+        'action_name' => $actionName,
+        'description' => $description,
+        'return_message' => $returnMessage,
+    ]));
 
     synthActionCatalogResetCache();
-    return $result !== false;
+    return $result;
 }
 
 function synthActionCatalogUpsertCustomRow($row)
@@ -2861,51 +2475,21 @@ function synthActionCatalogUpsertCustomRow($row)
         : synthActionCatalogIsGameFunction($metadata);
     $importVersion = synthActionCatalogNormalizeImportVersion($row['import_version'] ?? 0);
 
-    $result = \Synth\Bootstrap::db()->execQuery("
-        INSERT INTO public.core_action_custom (
-            code_name,
-            action_name,
-            description,
-            return_message,
-            available_to_npc,
-            available_to_followers,
-            available_to_narrator,
-            is_activated,
-            parameters_json,
-            metadata,
-            game_function,
-            import_version,
-            script_proxy_program
-        ) VALUES (
-            " . synthActionCatalogSqlText($codeName) . ",
-            " . synthActionCatalogSqlText($actionName) . ",
-            " . synthActionCatalogSqlText($row['description'] ?? '') . ",
-            " . synthActionCatalogSqlText($row['return_message'] ?? '') . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_npc'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_followers'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['available_to_narrator'] ?? false)) . ",
-            " . synthActionCatalogSqlBool(synthActionCatalogToBool($row['is_activated'] ?? true)) . ",
-            " . synthActionCatalogSqlJson($parameters) . ",
-            " . synthActionCatalogSqlJson($metadata) . ",
-            " . synthActionCatalogSqlBool($gameFunction) . ",
-            " . $importVersion . ",
-            " . synthActionCatalogSqlJson($scriptProxyProgram, true) . "
-        )
-        ON CONFLICT (code_name) DO UPDATE SET
-            action_name = EXCLUDED.action_name,
-            description = EXCLUDED.description,
-            return_message = EXCLUDED.return_message,
-            available_to_npc = EXCLUDED.available_to_npc,
-            available_to_followers = EXCLUDED.available_to_followers,
-            available_to_narrator = EXCLUDED.available_to_narrator,
-            is_activated = EXCLUDED.is_activated,
-            parameters_json = EXCLUDED.parameters_json,
-            metadata = EXCLUDED.metadata,
-            game_function = EXCLUDED.game_function,
-            import_version = EXCLUDED.import_version,
-            script_proxy_program = EXCLUDED.script_proxy_program,
-            updated_at = NOW()
-    ");
+    $result = synthActionCatalogDao()->upsertCustom([
+        'code_name' => $codeName,
+        'action_name' => $actionName,
+        'description' => $row['description'] ?? '',
+        'return_message' => $row['return_message'] ?? '',
+        'available_to_npc' => synthActionCatalogToBool($row['available_to_npc'] ?? false),
+        'available_to_followers' => synthActionCatalogToBool($row['available_to_followers'] ?? false),
+        'available_to_narrator' => synthActionCatalogToBool($row['available_to_narrator'] ?? false),
+        'is_activated' => synthActionCatalogToBool($row['is_activated'] ?? true),
+        'parameters_json' => $parameters,
+        'metadata' => $metadata,
+        'game_function' => $gameFunction,
+        'import_version' => $importVersion,
+        'script_proxy_program' => $scriptProxyProgram,
+    ]);
 
     synthActionCatalogResetCache();
     return $result !== false;
@@ -3081,7 +2665,7 @@ function synthActionCatalogExecuteScriptProxyDbInserts($dbInserts, $context)
             $data['original'] = synthActionCatalogApplyFollowupChainToActionsIssuedOriginal($data['original']);
         }
 
-        \Synth\Bootstrap::db()->insert($dbInsert['table'], $data);
+        synthActionCatalogDao()->insertRow(strval($dbInsert['table']), $data);
         $executed = true;
     }
 

@@ -325,7 +325,7 @@ function synthApiBadgeIsLocalId(string $id): bool {
 }
 
 // The page's own message when the shared key store cannot be used; every save is refused then.
-$keyStoreMessage = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+$keyStoreMessage = \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableMessage();
 
 function synthApiBadgeIsPresetRow($row, array $reservedLabelsLower): bool {
  return in_array(strtolower(strval($row['label'] ?? '')), $reservedLabelsLower, true);

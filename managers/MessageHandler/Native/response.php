@@ -120,8 +120,8 @@ function synth_receipt_history_owner(): bool
 {
     $event = \Synth\Bootstrap::requestEvent()['json'] ?? null;
     if (empty(\Synth\Bootstrap::claimedRequest()) || !is_array($event)) return false;
-    require_once dirname(__DIR__, 3).'/core/dbmanager/repositories/UtteranceRepository.php';
-    return \Synth\Core\UtteranceRepository::ordinaryOrigin($event, \Synth\Core\UtteranceRepository::DELIVERY_RECEIPTS);
+    require_once dirname(__DIR__, 3).'/core/dbmanager/dao/UtteranceDao.php';
+    return \Synth\Core\DbManager\Dao\UtteranceDao::ordinaryOrigin($event, \Synth\Core\DbManager\Dao\UtteranceDao::DELIVERY_RECEIPTS);
 }
 
 function synth_receipt_note_route(?string $utterance, bool $enrolled): void

@@ -194,7 +194,7 @@ class LLMConnector
             return []; // Unknown FK
         }
 
-        return (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labels('lower_label');
+        return (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->labels('lower_label');
     }
 
     public function clone($id)

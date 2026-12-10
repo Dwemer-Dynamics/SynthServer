@@ -1,0 +1,38 @@
+{#
+  Playthrough > SYNTH Diaries (/ui/?section=roleplay&tab=diaries[&npc=Name]): one book per NPC, read page by page, from
+  /api/v1/roleplay/diaries. Read-only; the diary archive, its filters and the automatic diary consent stay on the Diaries
+  menu's page (ui/diaries.php) until R13. ui/assets/roleplay-diaries.js fills it.
+#}
+{% extends 'layouts/page.twig' %}
+{% set page = {key: 'roleplay-diaries', class: 'roleplay-view', title: 'SYNTH Diaries', note: 'The diaries your companions keep of life in the Commonwealth, one book each.'} %}
+{% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/roleplay.css">{% endblock %}
+{% block page_head %}
+{% import 'components/ui.twig' as ui %}
+{% set actions %}<a class="button" href="{{ ui_base_path }}/diaries.php">Diary archive and consent</a>{% endset %}
+{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}
+{% endblock %}
+{% block page_body %}
+<p class="synth-status" data-status role="status">Loading diaries…</p>
+<div class="diary-layout" data-layout hidden>
+    <nav class="diary-shelf" aria-label="Diaries by NPC"><ul data-shelf></ul></nav>
+    <article class="diary-book" aria-labelledby="diary-title">
+        <header class="diary-book-head">
+            <h2 id="diary-title" data-book-title tabindex="-1"></h2>
+            <label class="diary-index">Entry<select data-index aria-label="Go to entry"></select></label>
+            <button type="button" data-print>Print</button>
+        </header>
+        <p class="synth-status" data-book-status role="status"></p>
+        <section class="diary-page" data-page aria-live="polite" hidden>
+            <p class="diary-date" data-date></p>
+            <h3 class="diary-topic" data-topic></h3>
+            <div class="diary-text" data-text></div>
+        </section>
+        <footer class="diary-turn">
+            <button type="button" data-previous>‹ Previous</button>
+            <span class="synth-muted" data-position></span>
+            <button type="button" data-next>Next ›</button>
+        </footer>
+    </article>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ ui_base_path }}/assets/roleplay-diaries.js" defer></script>{% endblock %}

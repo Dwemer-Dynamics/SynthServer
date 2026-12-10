@@ -1,10 +1,10 @@
 # Readable paper notes (server)
 
 Wire contract: [protocol/v2/README.md](../protocol/v2/README.md) and `protocol/v2/schemas/note.schema.json`.
-Source: `managers/ReadingManager/ReadableNotes.php` (policy), `core/dbmanager/repositories/ReadableNoteRepository.php`
+Source: `managers/ReadingManager/ReadableNotes.php` (policy), `core/dbmanager/dao/ReadableNoteDao.php`
 (SQL), migration `Version20261210100000`. Thin hooks: `managers/ListenerManager/Native/synth_ingress.php` (types, closed
 payloads, flat-only capability check), `managers/MessageHandler/Native/response.php` (`readable_notes` init grant),
-`api/v2/WireRouter.php` and `api/v2/Dispatcher.php` (route `note`), `main_synth_pipeline.php` (ordinary prompt) and
+`api/v2/WireRouter.php` and `api/v2/Dispatcher.php` (route `note`), `managers/ContextManager/TurnHistoryLoader.php` (ordinary prompt) and
 `managers/ContextManager/ContextManager.php` (`/talk` prompt). The other Fallout 4 readables (terminal entries,
 magazines, holotape titles) are in [READING-EVENTS.md](READING-EVENTS.md) and `managers/ReadingManager/README.md`.
 
@@ -20,7 +20,7 @@ magazines, holotape titles) are in [READING-EVENTS.md](READING-EVENTS.md) and `m
    revision is also kept as a `core_readable` row of kind `note` (source key `<note key>@<body sha256>`, so a later
    revision never rewrites it), and the share names that `readable_id`.
 3. Prompts: the native `/talk` path (`ContextManager::noteKnowledge` -> `PromptManager::messages`) and the ordinary
-   pipeline (`main_synth_pipeline.php` after quest task injection -> `ReadableNotes::legacyPrompt`) read only
+   pipeline (`ContextManager\TurnHistoryLoader` after quest task injection -> `ReadableNotes::legacyPrompt`) read only
    `core_note_share` rows for the exact responder that are visible from the request's save ancestry. Narrator
    responses get nothing. Up to 4 notes, 4 KiB each and 12 KiB in total, rendered as escaped JSON inside
    `<shared_notes>`.

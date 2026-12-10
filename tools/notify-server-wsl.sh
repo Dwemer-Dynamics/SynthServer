@@ -5,8 +5,8 @@
 #   sudo bash tools/notify-server-wsl.sh check /var/www/html/Synthserver
 #
 # restart stops only the channel started from that target, starts a new one as www-data detached from the caller, and waits
-# up to 5 seconds for `notify-server.php --check` to pass. Exit 0 when healthy, 1 when not. service/start.sh also keeps one
-# running; when this one is already answering, start.sh leaves it alone.
+# up to 5 seconds for `notify-server.php --check` to pass. Exit 0 when healthy, 1 when not. bin/synth-services.sh also keeps one
+# running; when this one is already answering, synth-services.sh leaves it alone.
 set -u
 
 ACTION="${1:-}"

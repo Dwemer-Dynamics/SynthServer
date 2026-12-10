@@ -22,8 +22,8 @@ function stt($filePath)
     $apiKey = trim((string)($cfg["API_KEY"] ?? ''));
     if ($apiKey === '') {
         try {
-            require_once dirname(__DIR__, 3) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
-            $row = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->keyByLowerLabel('inworld');
+            require_once dirname(__DIR__, 3) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
+            $row = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao(\Synth\Bootstrap::db()))->keyByLowerLabel('inworld');
             if (is_array($row) && !empty($row['api_key'])) {
                 $apiKey = trim((string)$row['api_key']);
             }

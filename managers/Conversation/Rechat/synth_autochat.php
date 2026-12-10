@@ -83,7 +83,7 @@ function synth_autochat_rewrite($db, array $event, ?string $transcript): array
     };
     $assertActive();
     $intent = synth_dialogue_origin_input($event, $transcript);
-    $saves = new Synth\Managers\SaveState\SaveState(new Synth\Core\SaveRepository($db));
+    $saves = new Synth\Managers\SaveState\SaveState(new Synth\Core\DbManager\Dao\SaveDao($db));
     $context = $saves->boundContext($event);
     $target = is_array($context['target'] ?? null) ? $context['target'] : null;
     $key = $target === null ? null : Synth\Core\CharacterKey::of($target);

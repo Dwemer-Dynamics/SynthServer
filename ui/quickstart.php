@@ -438,12 +438,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['qs_action'])) {
             if ($apiKey !== '') $keys[$slug] = $apiKey;
         }
         $db = \Synth\Bootstrap::db();
-        require_once dirname(__DIR__) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
-        $apiBadges = new \Synth\Core\ApiBadgeRepository($db);
+        require_once dirname(__DIR__) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
+        $apiBadges = new \Synth\Core\DbManager\Dao\ApiKeyRowsDao($db);
         foreach ($keys as $slug => $apiKey) {
             $saved = $apiBadges->saveKeyForLowerLabel($slug, $presetLabels[$slug], $apiKey);
             if (!$saved) {
-                $storeMessage = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+                $storeMessage = \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableMessage();
                 echo json_encode([ 'ok' => false, 'error' => $storeMessage !== '' ? $storeMessage : 'Could not save the ' . $presetLabels[$slug] . ' API key.' ]);
                 exit;
             }
@@ -625,8 +625,8 @@ echo synth_page_head('Quickstart', 'Guided setup of the connectors SYNTH needs.'
 // whitespace-only key counts as not saved.
 function synthQuickstartPresetKeyConfigured($db, string $slug): bool {
     try {
-        require_once dirname(__DIR__) . '/core/dbmanager/repositories/ApiBadgeRepository.php';
-        $row = (new \Synth\Core\ApiBadgeRepository($db))->keyByLowerLabel($slug, true);
+        require_once dirname(__DIR__) . '/core/dbmanager/dao/ApiKeyRowsDao.php';
+        $row = (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao($db))->keyByLowerLabel($slug, true);
         return is_array($row) && trim(strval($row['api_key'] ?? '')) !== '';
     } catch (Throwable $_e) {
         return false;
@@ -635,7 +635,7 @@ function synthQuickstartPresetKeyConfigured($db, string $slug): bool {
 $openrouterConfigured = synthQuickstartPresetKeyConfigured($db, 'openrouter');
 $quickstartSavedKeyPlaceholder = 'Key saved - leave blank to keep';
 // Keys live in the shared dwemer store; without it nothing can be saved or read (one fixed sentence, never a value).
-$keyStoreMessage = \Synth\Core\ApiBadgeRepository::unavailableMessage();
+$keyStoreMessage = \Synth\Core\DbManager\Dao\ApiKeyRowsDao::unavailableMessage();
 $keyStoreNotice = $keyStoreMessage === '' ? '' : '<div class="qs-key-store-notice" role="alert" style="margin:8px 0;padding:8px 10px;border:1px solid #b36b00;border-radius:6px;color:#ffcf8a;">' . htmlspecialchars($keyStoreMessage) . '</div>';
 $player2ForceAllLlm = false;
 try { $player2ForceAllLlm = LLMRandomizer::isPlayer2ForceEnabled(); } catch (Throwable $_e) { $player2ForceAllLlm = false; }
@@ -1339,7 +1339,7 @@ async function saveQuickstartAndDB(){
       saveButton.disabled = true;
       saveButton.textContent = "Saving...";
     }
-    const finishUrl = WEB_ROOT + "/ui/home.php";
+    const finishUrl = WEB_ROOT + "/ui/";
     const postQuickstart = async (formData, stepName) => {
       const response = await fetch("quickstart.php", { method: "POST", body: formData, cache: "no-store", credentials: "same-origin" });
       let result = null;

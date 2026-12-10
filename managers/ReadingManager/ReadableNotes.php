@@ -5,7 +5,7 @@
  * player actually opened; the read is private to that player's save ancestry. An explicit share hands the player's most
  * recent visible read to the one addressed target of the bound snapshot. Only shared notes reach that recipient: in its
  * prompt as quoted document text, and as a `note` readable its companion reading can read aloud. Persistence is
- * Synth\Core\ReadableNoteRepository.
+ * Synth\Core\DbManager\Dao\ReadableNoteDao.
  */
 declare(strict_types=1);
 
@@ -13,9 +13,8 @@ namespace Synth\Managers\ReadingManager;
 
 use DomainException;
 use RuntimeException;
-use Synth\Core\ReadableNoteRepository;
+use Synth\Core\DbManager\Dao\ReadableNoteDao;
 
-require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/ReadableNoteRepository.php';
 require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 final class ReadableNotes
@@ -57,7 +56,7 @@ final class ReadableNotes
     public static function isOffered($db, array $event): bool
     {
         return ($event['type'] ?? '') === 'init' && self::runtimeSupported($event) && is_array($event['payload']['plugins'] ?? null)
-            && is_object($db) && ReadableNoteRepository::schemaReady($db);
+            && is_object($db) && ReadableNoteDao::schemaReady($db);
     }
 
     /**
@@ -124,8 +123,8 @@ final class ReadableNotes
      */
     public static function handle($db, \SYNTHClaimedRequest $owner): string
     {
-        if (!ReadableNoteRepository::schemaReady($db)) throw new DomainException('note_unavailable');
-        $notes = new ReadableNoteRepository($db);
+        if (!ReadableNoteDao::schemaReady($db)) throw new DomainException('note_unavailable');
+        $notes = new ReadableNoteDao($db);
         return $db->withClaimedRequestLock($owner, static function ($connection, array $event) use ($notes): string {
             if (!self::runtimeSupported($event, $event['type'] === 'note_share')) throw new DomainException('note_capability_required');
             $snapshot = $notes->ownedSnapshot($connection, $event);
@@ -194,8 +193,8 @@ final class ReadableNotes
     public static function knowledge($db, \SYNTHClaimedRequest $owner, array $identity): string
     {
         try {
-            if (!self::flatV2($owner->event) || !ReadableNoteRepository::schemaReady($db)) return '';
-            $notes = new ReadableNoteRepository($db);
+            if (!self::flatV2($owner->event) || !ReadableNoteDao::schemaReady($db)) return '';
+            $notes = new ReadableNoteDao($db);
             return self::prompt($db->withClaimedRequestLock($owner,
                 static fn ($connection, array $event): array => self::sharedRows($notes, $connection, $event, $identity, self::PROMPT_NOTES), 2000));
         } catch (\SYNTHProtocolCancelled $error) { throw $error; }
@@ -233,11 +232,11 @@ final class ReadableNotes
         if (empty(\Synth\Bootstrap::claimedRequest()) || !self::flatV2($event) || !is_object($db)
             || !method_exists($db, 'withNativeRequestLock')) return [];
         try {
-            if (!ReadableNoteRepository::schemaReady($db) || \synth_protocol_quest_response_is_narrator($db, $event)) return [];
+            if (!ReadableNoteDao::schemaReady($db) || \synth_protocol_quest_response_is_narrator($db, $event)) return [];
             $context = \synth_protocol_current_context($db, $event);
             $reader = is_array($context) ? \synth_protocol_response_actor_identity($db, $event, $context) : null;
             if (!is_array($reader)) return [];
-            $notes = new ReadableNoteRepository($db);
+            $notes = new ReadableNoteDao($db);
             return $db->withNativeRequestLock(static function ($connection, array $owner) use ($notes, $event, $reader, $limit): array {
                 if ($owner !== $event) throw new \LogicException('note_owner_changed');
                 return self::sharedRows($notes, $connection, $event, $reader, $limit);
@@ -248,7 +247,7 @@ final class ReadableNotes
 
     // The reader must be the snapshot's own target identity row; the player's private reads and other recipients' shares
     // never qualify.
-    private static function sharedRows(ReadableNoteRepository $notes, $connection, array $event, array $reader, int $limit): array
+    private static function sharedRows(ReadableNoteDao $notes, $connection, array $event, array $reader, int $limit): array
     {
         if (!self::flatV2($event) || !is_int($event['context_sequence'] ?? null) || $event['context_sequence'] < 1) return [];
         $recipient = $notes->snapshotTarget($connection, $event, $reader);

@@ -4,10 +4,12 @@
   names the edit API entity, the short kind and the header note. The template is the skeleton only; ui/assets/connectors.js
   (SynthUi.page('connectors')) fills the list and the editor from /api/v1/edit/<entity>, its _setup and readiness routes.
   Saved API keys are never sent to this page: a connector names a key by reference, set through /<entity>/<id>/key.
+  Connector tests stay on the kind's classic page (`connector.classic`, linked in the header).
 #}
 {% extends 'layouts/page.twig' %}
 {% set page = {key: 'connectors', class: 'connectors-page connectors-' ~ connector.tab, title: connector.kind ~ ' Connectors', note: connector.note} %}
 {% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/connectors.css">{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/{{ connector.classic }}">Test connectors</a>{% endset %}{{ ui.page_head(page.title, page.note, {actions_html: actions}) }}{% endblock %}
 {% block page_attrs %} data-entity="{{ connector.entity }}" data-kind="{{ connector.kind }}" data-tab="{{ connector.tab }}"{% endblock %}
 {% block page_body %}
 {% import 'components/ui.twig' as ui %}

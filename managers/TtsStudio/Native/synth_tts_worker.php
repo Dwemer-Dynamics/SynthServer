@@ -37,7 +37,7 @@ function synth_tts_generate_job_audio(array $entry, string $root): bool
 function synth_tts_launch_job(int $id, string $root): bool
 {
     if ($id<1) throw new InvalidArgumentException('Invalid speech job');
-    $php=synth_npc_tts_php_binary();$worker=$root.'/service/tts_worker.php';
+    $php=synth_npc_tts_php_binary();$worker=$root.'/workers/Speech/tts_worker.php';
     $command=PHP_OS_FAMILY==='Windows'
         ? 'cmd /C start "" /B "'.str_replace('"','\\"',$php).'" "'.str_replace('"','\\"',$worker).'" '.$id.' >NUL 2>NUL'
         : 'nohup '.escapeshellarg($php).' '.escapeshellarg($worker).' '.$id.' >/dev/null 2>&1 </dev/null &';
