@@ -49,9 +49,9 @@ body. The development router answers the dashboard to a direct loopback client o
 
 ## Closed on purpose
 
-- `gamedata.php` and `stt.php` are no longer web entry points. The game client never calls them; the API
-  reaches them by include (`/api/v1/npc/add`, `plugins/manifest`, `locations/save`, `speech/transcribe`).
-  `tests/Fixtures/legacy_reference_router.php` serves them to the parity test only.
+- `gamedata.php` and `stt.php` were deleted (R06); the game client never called them. `/api/v1/npc/add` and
+  `plugins/manifest` call `api/v1/GameEndpoints/GameData.php`; `speech/transcribe` and `narrator/transcribe` call
+  `api/v1/GameEndpoints/Transcription.php`.
 - `data/voices/` is no longer browsable. Voice samples are private; the "View Cache Directory" link is gone.
 - `ui/cmd/install-db.php` moved to `bin/install-db.php` (command line only, as before). An installer outside
   this repository that still calls the old path must use the new one.
