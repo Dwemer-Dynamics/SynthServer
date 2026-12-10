@@ -814,8 +814,7 @@ class FalloutCommandBuilder
         $strJson=json_encode($cmd);
         require_once(__DIR__ . DIRECTORY_SEPARATOR . 'synth_command_payload.php');
 
-        \Synth\Bootstrap::db()->insert(
-            'core_response_log',
+        (new \Synth\Core\DbManager\Dao\ActionOutputDao(\Synth\Bootstrap::db()))->queueResponse(
             [
                 'localts' => $localts??time(),
                 'sent'    => 0,
