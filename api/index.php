@@ -72,6 +72,7 @@ $synthApiBodyLimits = [
     'tts/voice-preview' => 4096,
     'tts/voice-sample' => 4096,
     'tts/voice-samples' => 4096,
+    'tts/voice-sample-audio' => 4096,
 ];
 // An extension route takes a small JSON object (api/v1/ext.php); a DELETE without a body is fine.
 if (in_array($method, ['POST', 'PUT', 'PATCH'], true) && str_starts_with($route, 'ext/')) {
