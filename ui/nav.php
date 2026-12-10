@@ -30,7 +30,7 @@ $navigation = [
         ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'route' => true],
         ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
-        ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/narrator_management.php', 'page' => 'core/narrator_management.php'],
+        ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/configuration?tab=narrator', 'page' => 'core/narrator_management.php', 'route' => true],
     ],
 ];
 

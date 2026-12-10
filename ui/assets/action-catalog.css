@@ -59,3 +59,8 @@
     .action-catalog-page .ac-fields { grid-template-columns: minmax(0, 1fr); }
     .action-catalog-page .ac-fields dt { margin-top: var(--synth-space-2); }
 }
+
+/* R13b: the details dialog's edit form. */
+.action-catalog-page .ac-edit { display: grid; gap: var(--synth-space-3); margin-top: var(--synth-space-5); }
+.action-catalog-page .ac-edit label { display: grid; gap: var(--synth-space-1); }
+.action-catalog-page .ac-edit .ac-check { display: flex; align-items: center; gap: var(--synth-space-2); }

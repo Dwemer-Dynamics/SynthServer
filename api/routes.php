@@ -40,6 +40,8 @@ $synthApiRoutes = [
     'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
     'quests/active' => [['GET'], 'quests/active.php'],
     'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
+    // The Narrator page's settings (R13b): read, and save under the edit API write gate.
+    'narrator/settings' => [['GET', 'HEAD', 'PATCH'], 'narrator/settings.php'],
     'tts/studio' => [['POST'], 'tts/studio.php'],
     'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
     'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
@@ -152,7 +154,7 @@ if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/wo
 }
 
 // The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
-if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+if ($route === 'edit/action-catalog' || preg_match('#^edit/action-catalog/[^/]+$#D', $route) === 1) {
     require __DIR__ . '/v1/editing/action-catalog.php';
     return;
 }

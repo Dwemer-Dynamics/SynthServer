@@ -30,4 +30,10 @@ final class Npc extends AbstractNpc
     {
         return NpcDao::current()->takeLegacyMiddletermDigest($npcName);
     }
+
+    /** Whether an NPC has this name, ignoring case (the Narrator page keeps the narrator's name apart). */
+    public static function nameExists(string $name): bool
+    {
+        return NpcDao::current()->rowByNameIgnoreCase($name) !== null;
+    }
 }

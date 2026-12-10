@@ -215,7 +215,8 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
 | `core/player_management.php` | player voice, stats, inventory | Player header |
 | `npc_upload.php`, `description_upload.php`, `worldknowledge_upload.php` (+ `worldknowledge_reset.php`) | CSV upload, export, delete-all, catalog sync | each library page |
-| `core/narrator_management.php`, `function_editor.php` | no Slim page yet | their menu tabs |
+| `core/narrator_management.php` (+ `narrator_private_definitions.php`) | the private narrator library (immutable revisions) | Narration header (Private narrators) |
+| `function_editor.php` | action parameters, configuration, custom actions | Action Catalog header (Parameters & config) |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `ai-response.php`, `adventurelog.php` | `?export=` downloads (other GETs redirect) | Export buttons |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
@@ -235,6 +236,15 @@ R13b also ported the last small World and Control Panel pages and retired their 
 - `?section=control&tab=playthrough` (`control-playthroughs.twig`, `assets/playthroughs.js`): the saved playthroughs from the
   read-only `playthrough-profile` entity. Saving, restoring and switching snapshots stay paused (owner), so the page has
   no buttons for them.
+
+R13b's fourth part added Narration and the Action Editor's owner-scoped edits:
+
+- `/ui/configuration?tab=narrator` (`narrator.twig`, `assets/narrator.js`): every narrator setting the classic page had,
+  over `GET`/`PATCH /api/v1/narrator/settings` (`managers/Narrator/NarratorSettings`, edit API write gate), links to the
+  narration prompts in the Prompts Manager, and the narrator actions' switches.
+- Action Catalog: Details edits an action's prompt name, description, return message and activation
+  (`PATCH /api/v1/edit/action-catalog/{code}`, `managers/ActionsManager/ActionOverrides`). By the owner's decision the Slim
+  port stops at text and activation; parameters, configuration and custom actions stay on `function_editor.php`.
 
 ## Page shell: `ui/assets/page-shell.css`
 
