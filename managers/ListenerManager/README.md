@@ -40,3 +40,12 @@ from `main_synth_pipeline.php` (R07a); the `user_input` mark still writes throug
 diary cooldown, writes the event-only log rows (which end the request), redirects a server-side bored event to the
 Rolemaster and applies the combat bark cooldown. It takes the turn's `DialogueManager\TurnContext` and was moved
 unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn events (formerly processor/comm.php)
+
+`TurnEvents` handles the game events of a legacy turn that need no model call; `MUST_END` (the request ends without a
+model call) is passed by reference. `handleEarly()` runs the request prologue, game load (`init`), `wipe`, the queued
+response poll (`request`) and the speech receipts (`_speech_abort`, `_speech`); `processor/comm.php` still runs the other
+events. Each event's code moved unchanged into its own method (R07b). The player-menu speech helpers that `comm.php`
+defined behind `function_exists()` guards were never used, because `TtsStudio/Native/player_tts_helpers.php` defines
+them first; they were dropped.
