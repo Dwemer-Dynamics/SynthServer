@@ -90,7 +90,7 @@ final class TurnResponse
         }
     }
 
-    // Returns true when the JSON response was emitted and the turn continues into processor/postrequest.php (PHPUnit
+    // Returns true when the JSON response was emitted and the turn continues into MemoryManager\TurnPostRequest (PHPUnit
     // only); outside PHPUnit an emitted response ends the request here.
     public static function emit(TurnContext $turn): bool
     {
