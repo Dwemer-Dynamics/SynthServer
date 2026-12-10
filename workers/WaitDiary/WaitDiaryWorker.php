@@ -38,7 +38,7 @@ final class WaitDiaryWorker extends RuntimeWorker
     protected function loadNative(string $enginePath): void
     {
         \Logger::setCustomLog($enginePath . 'log/manager.log');
-        require_once $enginePath . 'prompts/command_prompt.php';
+        \Synth\Managers\PromptManager\TurnPrompts::commandPromptsOnce();
         require_once $enginePath . 'lib/chat_helper_functions.php';
         require_once $enginePath . 'lib/data_functions.php';
         require_once $enginePath . 'workers/Profiles/Native/dynamic_update_util.php';

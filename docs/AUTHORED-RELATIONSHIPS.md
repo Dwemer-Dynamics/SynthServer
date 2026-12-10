@@ -87,7 +87,7 @@ blocks either kind of update (AGENTS rule).
 
 ## Prompt block
 
-Read path: `AuthoredRelationships::promptBlock()`, called from `managers/Relationships/Legacy/context_pre.php` after the existing
+Read path: `AuthoredRelationships::promptBlock()`, called from `managers/Relationships/TurnRelationshipContext.php` after the existing
 `[RELATIONSHIPS]` block. It resolves the responder through `ActorIdentityDao::idByIdentity`, chooses targets with
 `chooseTargets()` from `RelationshipConfigDao::outgoingTargetNames()` (at most 64 named rows), and reads them with
 `RelationshipConfigDao::readForPrompt()`, which never selects `private_notes` or the lock.

@@ -319,9 +319,7 @@ if (!function_exists('synthWorldKnowledgeInjectForcedActorContext')) {
         $signals = synthWorldKnowledgeCurrentNpcSignals($db);
         $knowledgeTags = synthWorldKnowledgeKnowledgeTags();
         $added = 0;
-        $isEnabled = static fn($value): bool => function_exists('isWorldKnowledgeEnabled')
-            ? isWorldKnowledgeEnabled($value)
-            : !in_array($value, [false, 0, '0', 'false', 'off', 'no', null], true);
+        $isEnabled = static fn($value): bool => \Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::enabled($value);
         if ($isEnabled(\Synth\Bootstrap::config('RACE_WORLDKNOWLEDGE') ?? true)) {
             $added += synthWorldKnowledgeAppendForcedRows(
                 synthWorldKnowledgeFindRowsForSignals($db, $signals['race']),
@@ -350,9 +348,7 @@ if (!function_exists('synthWorldKnowledgeInjectForcedLocationContext')) {
             return 0;
         }
         $enabledValue = \Synth\Bootstrap::config('LOCATION_WORLDKNOWLEDGE') ?? true;
-        $enabled = function_exists('isWorldKnowledgeEnabled')
-            ? isWorldKnowledgeEnabled($enabledValue)
-            : !in_array($enabledValue, [false, 0, '0', 'false', null], true);
+        $enabled = \Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::enabled($enabledValue);
         if (!$enabled) {
             return 0;
         }
