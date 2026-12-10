@@ -1,32 +1,8 @@
 <?php
 
-
-// New structure
-// $PROMPTS["event"]["cue"] => array containing cues. This is the last text sent to LLM, should be an guided instruction
-// $PROMPTS["event"]["player_request"] => array containing requirements. This is what is the player requesting for (a question, a comment...)
-// $PROMPTS["event"]["extra"] =>  enable/disable, force mod, change token limit or define a transformer (non IA related) function.
-// Full Prompt then is $PROMPT_HEAD + $SYNTH_PERS + $COMMAND_PROMPT + CONTEXT + requirement + cue
-
-// Common patterns to use in most functions
-require_once __DIR__ . '/../lib/autoload.php';
-$maxWordsLimit = intval(\Synth\Bootstrap::config("MAX_WORDS_LIMIT") ?? 0);
-$MAXIMUM_WORDS=($maxWordsLimit>0)?"(Maximum {$maxWordsLimit} words)":"";
-\Synth\Bootstrap::set('MAXIMUM_WORDS', $MAXIMUM_WORDS);
-$promptCharacterName = function_exists('synthGetPromptCharacterName')
-    ? synthGetPromptCharacterName()
-    : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator');
-$narratorRoleplayName = function_exists('synthGetNarratorRoleplayName')
-    ? synthGetNarratorRoleplayName()
-    : 'The Narrator';
-
-$directNarratorDialogue = false;
-if (\Synth\Bootstrap::has('DIRECT_NARRATOR_DIALOGUE')) {
-    $directNarratorDialogue = (bool)\Synth\Bootstrap::config("DIRECT_NARRATOR_DIALOGUE");
-} elseif (isset(\Synth\Bootstrap::gameRequest()[0])) {
-    $directNarratorDialogue = (\Synth\Bootstrap::gameRequest()[0] === 'narrator_inputtext');
-} elseif (isset($gameRequest[0])) {
-    $directNarratorDialogue = ($gameRequest[0] === 'narrator_inputtext');
-}
+// The prompt template helpers of the legacy dialogue turn, formerly defined by prompts/dialogue_prompt.php and
+// prompts/prompts.php (shouldTriggerRPGComment). PromptManager\TurnPrompts loads this file when it builds the prompt
+// table, so the function_exists() checks elsewhere see them at the same point of the turn as before (R14a).
 
 if (!function_exists('synthLoadManagedPromptTemplate')) {
     function synthLoadManagedPromptTemplate($promptKey, $fallbackPrompt, array $replacements = [], $logContext = "PROMPT")
@@ -259,89 +235,34 @@ if (!function_exists('synthLoadManagedContinueCuePrompts')) {
     }
 }
 
-
-// Add narration instruction when inline narration mode expects leading asterisk narration blocks.
-$inlineNarrationMode = strtolower(trim((string)(\Synth\Bootstrap::config("INLINE_NARRATION_MODE") ?? '')));
-if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
-    $inlineNarrationMode = 'disabled';
-}
-$inlineNarrationMode = $directNarratorDialogue ? 'disabled' : $inlineNarrationMode;
-$inlineNarrationEnabled = $inlineNarrationMode !== 'disabled';
-if ($inlineNarrationEnabled) {
-    if (in_array($inlineNarrationMode, ['npc', 'text_only'], true)) {
-        $inlineDialoguePromptKey = 'dialogue_line_inline_response_npc';
-        $inlineDialogueFallback = " Write {SYNTH_NAME}'s next dialogue line."
-            . " If needed, you may include one brief third-person narration block in single asterisks before the dialogue."
-            . " Keep any spoken dialogue outside the asterisks, and do not wrap the entire reply in asterisks."
-            . " Be original, creative, knowledgeable, use your own thoughts."
-            . " Review context history to focus on conversation topic and to avoid repeating sentences and phraseology from previous lines.{MAXIMUM_WORDS}";
-        $inlineNarrationPromptKey = 'inline_narration_prompt_npc';
-        $inlineNarrationFallback = "You may include one brief third-person narration block in single asterisks before the dialogue (e.g., *She smiles softly*). Keep any spoken dialogue outside the asterisks. Do not wrap the entire reply in asterisks.";
-    } else {
-        $inlineDialoguePromptKey = 'dialogue_line_inline_response_narrator';
-        $inlineDialogueFallback = " Write {SYNTH_NAME}'s next prose/narration."
-            . " Be original, creative, knowledgeable, use your own thoughts. "
-            . " Review context history to focus on conversation topic and to avoid repeating sentences and phraseology from previous lines.{MAXIMUM_WORDS}";
-        $inlineNarrationPromptKey = 'inline_narration_prompt_narrator';
-        $inlineNarrationFallback = "You may include one brief third-person narration block in single asterisks before the dialogue (e.g., *She smiles*). Do not wrap the entire reply in asterisks; keep any spoken dialogue outside the asterisks.";
+// Helper function to check if RPG comment should trigger based on type and probability
+if (!function_exists('shouldTriggerRPGComment')) {
+function shouldTriggerRPGComment($eventType) {
+    // Check if this event type is enabled
+    if (empty(\Synth\Bootstrap::config('RPG_COMMENTS')) || !in_array($eventType, \Synth\Bootstrap::config("RPG_COMMENTS"))) {
+        return false;
     }
 
-    $TEMPLATE_DIALOG = synthLoadManagedPromptTemplate(
-        $inlineDialoguePromptKey,
-        $inlineDialogueFallback,
-        [
-            "{SYNTH_NAME}" => $promptCharacterName,
-            "{NARRATOR_NAME}" => $narratorRoleplayName,
-            "{MAXIMUM_WORDS}" => $MAXIMUM_WORDS,
-        ],
-        "DIALOGUE_LINE_INLINE_RESPONSE"
-    );
+    // Get the trigger chance percentage (default 50%)
+    $chance = 20;
+    if (\Synth\Bootstrap::has('RPG_COMMENTS_CHANCE')) {
+        $chance = intval(\Synth\Bootstrap::config("RPG_COMMENTS_CHANCE"));
+    }
 
-    $inlineNarrationPrompt = synthLoadManagedPromptTemplate(
-        $inlineNarrationPromptKey,
-        $inlineNarrationFallback,
-        [],
-        "INLINE_NARRATION"
-    );
-    $TEMPLATE_DIALOG .= " " . $inlineNarrationPrompt;
-} else {
-    $TEMPLATE_DIALOG = synthLoadManagedPromptTemplate(
-        'dialogue_line_response',
-        " Write {SYNTH_NAME}'s next dialogue line." .
-        " Be original, creative, knowledgeable, use your own thoughts. " .
-        " Review context history to focus on conversation topic and to avoid repeating sentences and phraseology from previous lines.{MAXIMUM_WORDS}",
-        [
-            "{SYNTH_NAME}" => $promptCharacterName,
-            "{NARRATOR_NAME}" => $narratorRoleplayName,
-            "{MAXIMUM_WORDS}" => $MAXIMUM_WORDS,
-        ],
-        "DIALOGUE_LINE_RESPONSE"
-    );
+    // Clamp chance to 0-100
+    $chance = max(0, min(100, $chance));
+
+    // If chance is 100, always trigger
+    if ($chance >= 100) {
+        return true;
+    }
+
+    // If chance is 0, never trigger
+    if ($chance <= 0) {
+        return false;
+    }
+
+    // Roll the dice: random number 1-100, trigger if <= chance
+    return (rand(1, 100) <= $chance);
 }
-
-if ($directNarratorDialogue) {
-    $TEMPLATE_DIALOG .= (" Reply directly to " . \Synth\Bootstrap::config('PLAYER_NAME') . " in spoken dialogue.") .
-        " If an narrator action matches the request, use it and keep the spoken line consistent with that action." .
-        " Do not include third-person narration, scene description, stage directions, or text in asterisks.";
 }
-
-//$TEMPLATE_DIALOG.=" \"";
-
-
-
-if (isset(\Synth\Bootstrap::config('FEATURES')["MEMORY_EMBEDDING"]["ENABLED"]) && \Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["ENABLED"]) {
-    \Synth\Bootstrap::set('MEMORY_STATEMENT', ".USE #MEMORY.");
-} else
-    \Synth\Bootstrap::set('MEMORY_STATEMENT', "");
-
-
-if (!empty(\Synth\Bootstrap::config('FUNCTIONS_ARE_ENABLED'))) {
-    $TEMPLATE_ACTION="call a function to control {$promptCharacterName} or";
-    $TEMPLATE_ACTION=("(Check #ACTIONS section. If " . \Synth\Bootstrap::config('PLAYER_NAME') . "'s input asks, orders, permits, or clearly implies a concrete in-game action, choose the matching action instead of Talk. Questions that current observations already answer use Talk for an in-character description; known visible gear does not require Inspect or CheckInventory. Otherwise use Talk when no listed action fits.)");
-} else {
-    $TEMPLATE_ACTION="";
-}
-
-// Database Prompt (Dialogue should all be one)
-/* Model-specific overrides removed - prose/narration now handled uniformly */
-?>
