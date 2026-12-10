@@ -280,31 +280,8 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
     $wireEvent = is_array(\Synth\Bootstrap::requestEvent()['json'] ?? null)
         ? \Synth\Bootstrap::requestEvent()['json']
         : [];
-    $claim = synth_protocol_claim_request($db, $wireEvent);
-    if (($claim['status'] ?? '') === 'replay') {
-        synth_protocol_emit_replay($claim);
-        exit;
-    }
-    if (($claim['status'] ?? '') === 'pending') {
-        synth_reject_json_request(409, 'An identical request is already being processed', [
-            'code' => 'request_pending',
-            'retryable' => true,
-        ]);
-    }
-    // Claim admission has committed. Early context ACK work and terminal error reporting
-    // need the same durable owner marker as dialogue; keep the canonical event unchanged.
-    \Synth\Bootstrap::set('SYNTH_PROTOCOL_REQUEST_CLAIMED', true);
-    if (in_array($wireEvent['type'] ?? '', ['init', 'context', 'activate', 'cancel', 'halt'], true)) {
-        if (($wireEvent['type'] ?? '')==='context' && in_array('social.tasks.v1',$wireEvent['capabilities'] ?? [],true)) {
-            require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
-            \Synth\Bootstrap::set('SYNTH_SOCIAL_ACK_TASKS', synth_social_offers($db,$wireEvent));
-        }
-        // The negotiated init ACK reports the audience reset it committed; its stored body is what replays return.
-        synth_protocol_emit_ack(($wireEvent['type'] ?? 'event') . '_accepted',
-            is_array(\Synth\Bootstrap::config('SYNTH_AUDIENCE_INIT_ACK') ?? null) ? ['control_audience'=>\Synth\Bootstrap::config('SYNTH_AUDIENCE_INIT_ACK')] : []);
-        exit;
-    }
-    synth_protocol_assert_request_active();
+    // The v2 wire router claims the request and ends a session or control event in its manager (api/v2 PipelineRouter).
+    \Synth\Api\V2\PipelineRouter::admit($db, $wireEvent, $gameRequest);
     if (in_array($wireEvent['type'] ?? '',['social_task_request','social_task_progress'],true)) {
         require_once $path.'managers/ActionsManager/Native/synth_social_tasks.php';
         try {
@@ -324,22 +301,6 @@ if (PHP_SAPI !== 'cli' && !getenv('PHPUNIT_TEST')) {
                 ? $error->getMessage() : 'social_request_invalid';
             synth_protocol_emit_terminal_error('social_task_rejected',$code);
         }
-        exit;
-    }
-    // Speech receipts and explicit conversation intent (/talk) never reach this pipeline: main.php dispatches
-    // them to api/v2. Unmarked typed text keeps the existing action-capable route unchanged.
-    if (($wireEvent['type'] ?? '') === 'control') {
-        require_once $path.'managers/ContextManager/Native/synth_control.php';
-        $controlState = ['detail'=>synth_control_status($db)];
-        try {
-            $controlAudience = synth_control_audience_status($db, $wireEvent);
-            if ($controlAudience !== null) $controlState['control_audience'] = $controlAudience;
-        } catch (Throwable $error) {
-            // The control itself committed. Without a readable audience the client disables Everyone; it never
-            // assumes a directed fallback.
-            Logger::warn('Control audience status unavailable'.Logger::formatContext(['reason'=>$error->getMessage()]));
-        }
-        synth_protocol_emit_ack('control_state', $controlState);
         exit;
     }
     $transcript = null;
