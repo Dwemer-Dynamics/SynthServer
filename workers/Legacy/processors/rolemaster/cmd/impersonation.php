@@ -3,7 +3,7 @@ require_once(__DIR__ . '/../../../../../lib/legacy_logger.php');
 require_once(__DIR__ . '/../../../../../managers/ActionsManager/Native/synth_command_payload.php');
 
 if (!empty(\Synth\Bootstrap::config('argv')[3])) {
-    $speech=\Synth\Bootstrap::db()->escape(\Synth\Bootstrap::config("argv")[3]);
+    $speech=(new \Synth\Core\DbManager\Dao\RolemasterDao(\Synth\Bootstrap::db()))->escape(\Synth\Bootstrap::config("argv")[3]);
 } else {
     Logger::error("No speech parameter provided for impersonation command");
     die("No speech");
