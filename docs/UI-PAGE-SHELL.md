@@ -99,8 +99,11 @@ Home and Player followed (P40). Home is `/ui/?section=home` (`home.twig`, `asset
 no tab; the top bar's brand and Home item open it, and the classic `ui/home.php` stays reachable (linked from the
 footer). It loads saved data and cheap checks only; Test LLM runs the Profiles page's connector test of the
 default NPC profile's Standard LLM, and only when pressed. Player is `/ui/configuration?tab=player` (`player.twig`,
-`assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there, and
-`ui/core/player_management.php` keeps voice, stats and inventory. Data: `GET /api/v1/home/summary`,
+`assets/player.js`, both pages styled by `assets/home.css`); its hub tab answers 302 there.
+R13c added the player voice (TTS connector, voice ID, ElevenLabs overrides, saved with the background; Preview over
+`POST /api/v1/tts/studio`), AI Generate of the speech style (`POST /api/v1/player/speech-style`, the edit API write gate and the
+session token; `ui/cmd/action_player_generate_speech_style.php` is no longer web-reachable on its own) and Stats & Inventory
+(stats, survival, equipment, skills, inventory as the game last reported them), and deleted `ui/core/player_management.php`. Data: `GET /api/v1/home/summary`,
 `GET /api/v1/player/summary`, `PATCH /api/v1/player/background` and the read-only edit API.
 
 The library pages followed (P38): `/ui/configuration?tab=npcbio|items|worldknowledge` (NPC Biographies, Descriptions,
@@ -224,7 +227,6 @@ the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from i
 | --- | --- | --- |
 | `home.php` | Fallout stats, audience control, word cloud | Home footer |
 | `core/npc_master.php` (+ `core/npc_report.php`) | bulk actions, import/export, pictures, history restore, AI generation | SYNTH NPCs header |
-| `core/player_management.php` | player voice, stats, inventory | Player header |
 | `request_logs.php`, `relationship_logs.php` | Clear log; clean-up of old requests | page headers |
 | `diaries.php`, `diarylog.php` | diary archive, filters, consent; older log and CSV export | SYNTH Diaries header, the archive |
 | `image_gallery.php` | image tools | Audio & Image Cache |

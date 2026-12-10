@@ -6,7 +6,8 @@
  * - GET home/summary    the dashboard figures: event count and newest event time, the five newest dialogue lines, the
  *                       latest reported world state, the quests the game reported, location and mod counts, and the
  *                       recorded LLM requests (Ok and total) over 24h, 72h, 7d and lifetime.
- * - GET player/summary  the player's background (player-scope settings), the newest player diary entries, the
+ * - GET player/summary  the player's background and voice (player-scope settings), what the game last reported (stats,
+ *                       inventory, equipment, skills, survival), the newest player diary entries, the
  *                       reported quests and the newest book, magazine, holotape and terminal reads.
  *
  * Neither calls a provider or the game. Gates: the dashboard's management guard (allowed host, same-origin), as the
@@ -58,8 +59,12 @@ if (!isset($route, $method)) {
                 'llm_requests' => AuditRequest::outcomeCounts(),
             ];
         } else {
-            $settings = ConfigManager::shared()->getMany('player', ['player_name', 'appearance', 'bio', 'bio_known_by_all',
-                'speech_style', 'diary_enabled', 'auto_diary_enabled', 'auto_diary_wait_enabled']);
+            $voiceKeys = ['tts_connector_id', 'tts_voice_override', 'tts_elevenlabs_model_id', 'tts_elevenlabs_speed',
+                'tts_elevenlabs_stability', 'tts_elevenlabs_similarity_boost', 'tts_elevenlabs_style',
+                'tts_elevenlabs_use_speaker_boost', 'tts_elevenlabs_v3_audio_tags'];
+            $gameKeys = ['stats', 'inventory', 'equipment', 'skills', 'survival'];
+            $settings = ConfigManager::shared()->getMany('player', array_merge(['player_name', 'appearance', 'bio', 'bio_known_by_all',
+                'speech_style', 'diary_enabled', 'auto_diary_enabled', 'auto_diary_wait_enabled'], $voiceKeys, $gameKeys));
             $flag = static fn (string $key): bool => in_array(strtolower(trim($settings[$key] ?? '')), ['1', 'true', 'yes', 'on'], true);
             $answer = [
                 'player' => [
@@ -72,6 +77,12 @@ if (!isset($route, $method)) {
                     'auto_diary_enabled' => $flag('auto_diary_enabled'),
                     'auto_diary_wait_enabled' => $flag('auto_diary_wait_enabled'),
                 ],
+                // R13c: the player voice (player-scope strings) and what the game last reported (JSON objects).
+                'voice' => array_combine($voiceKeys, array_map(static fn (string $key): string => trim((string) ($settings[$key] ?? '')), $voiceKeys)),
+                'game' => array_combine($gameKeys, array_map(static function (string $key) use ($settings): array {
+                    $decoded = json_decode((string) ($settings[$key] ?? ''), true);
+                    return is_array($decoded) ? $decoded : [];
+                }, $gameKeys)),
                 'diary' => DiaryResult::playerEntries(5),
                 'quests' => Quest::activeList(50),
                 'books' => ContextEvent::readingEvents(25),
