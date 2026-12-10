@@ -7,24 +7,16 @@ define('BASE_PATH', dirname(dirname(__DIR__)));
 define('CONFIG_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'conf');
 define('LIB_PATH', BASE_PATH . DIRECTORY_SEPARATOR . 'lib');
 
-$configFilepath = CONFIG_PATH . DIRECTORY_SEPARATOR;
-
-if (!file_exists($configFilepath."conf.php")) {
-    http_response_code(500);
-    echo json_encode(['error' => 'Configuration file not found']);
-    exit;
-}
-
 // Load profiles through the centralized profile loader
 require_once(dirname(__DIR__).DIRECTORY_SEPARATOR."profile_loader.php");
 
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."logger.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."{$GLOBALS["DBDRIVER"]}.class.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."utils_game_timestamp.php");
-require_once(LIB_PATH .DIRECTORY_SEPARATOR."eventlog_helper.php");
+require_once(LIB_PATH .DIRECTORY_SEPARATOR."legacy_logger.php");
+require_once(LIB_PATH .DIRECTORY_SEPARATOR.(\Synth\Bootstrap::config('DBDRIVER') . ".class.php"));
+require_once(BASE_PATH . "/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(BASE_PATH . "/managers/MessageHandler/Native/eventlog_helper.php");
 
-$db = $GLOBALS['db'] ?? new sql();
-$GLOBALS['db'] = $db;
+$db = \Synth\Bootstrap::db() ?? new sql();
+\Synth\Bootstrap::set('db', $db);
 
 // Set JSON header
 header('Content-Type: application/json');
@@ -37,10 +29,10 @@ $sinceGamets = isset($_GET["since_gamets"]) ? intval($_GET["since_gamets"]) : 0;
 $selectedEventType = isset($_GET["event_type"]) ? trim((string)$_GET["event_type"]) : '';
 $applySavedFilters = isset($_GET["use_saved_filters"]) && $_GET["use_saved_filters"];
 $savedHiddenTypes = $applySavedFilters ? synthGetPersistedEventLogHiddenTypes($db) : [];
-$eventLogOrderBy = synthGetEventLogUiOrderBy();
 
 // Base event type filter for the Synthserver Events page.
-$typeFilter = synthBuildVisibleEventLogWhereClause($db, $selectedEventType, $savedHiddenTypes);
+$excludedTypes = array_values(array_unique(array_merge(synthGetVisibleEventLogExcludedTypes(), $savedHiddenTypes)));
+$onlyTypes = null;
 
 // If specific event types are requested (for MCM conversation history panel)
 if (isset($_GET["event_types"]) && !empty($_GET["event_types"])) {
@@ -49,17 +41,12 @@ if (isset($_GET["event_types"]) && !empty($_GET["event_types"])) {
     $allowedTypes = array_filter($allowedTypes);
 
     if (!empty($allowedTypes)) {
-        // Sanitize and quote each type for SQL
-        $quotedTypes = array_map(function($type) use ($db) {
-            return "'" . $db->escape($type) . "'";
-        }, $allowedTypes);
-
-        $typeFilter = "type IN (" . implode(',', $quotedTypes) . ")";
+        $onlyTypes = array_values($allowedTypes);
         // Note: Background chat filtering is handled by JavaScript on the client side
     }
 }
 
-// Read-only relationship timeline rows derived from core_npc_master_history snapshots.
+// Read-only relationship timeline rows derived from core_npc_history snapshots.
 // Incremental (since_rowid) polling stays rowid-based, so virtual rows are skipped there.
 $includeRelationshipRows = !isset($_GET["include_relationships"]) || $_GET["include_relationships"] !== "0";
 $relationshipRows = [];
@@ -75,42 +62,12 @@ if ($includeRelationshipRows
 }
 
 // Total count for pagination continues to describe the physical eventlog table only.
-$countQuery = "SELECT COUNT(*) as total FROM eventlog WHERE $typeFilter";
-$countResult = $db->fetchAll($countQuery);
-$totalRecords = $countResult[0]['total'];
+$eventDao = \Synth\Core\DbManager\Dao\ContextEventDao::current($db);
+$totalRecords = $eventDao->countVisible($excludedTypes, $selectedEventType, $onlyTypes);
 $totalPages = $limit > 0 ? ceil($totalRecords / $limit) : 1;
 
-// Build query based on filtering options
-if ($sinceGamets > 0) {
-    // Filter by game timestamp - get events since a specific in-game time
-    $results = $db->fetchAll(
-        "SELECT type, data, people, gamets, localts, ts, rowid
-         FROM eventlog a
-         WHERE $typeFilter
-         AND gamets >= $sinceGamets
-         ORDER BY $eventLogOrderBy
-         LIMIT $limit"
-    );
-} else if ($sinceRowId > 0) {
-    // Filter by rowid - for incremental updates
-    $results = $db->fetchAll(
-        "SELECT type, data, people, gamets, localts, ts, rowid
-         FROM eventlog a
-         WHERE $typeFilter
-         AND rowid > $sinceRowId
-         ORDER BY $eventLogOrderBy
-         LIMIT 50"
-    );
-} else {
-    // Normal paginated query - get most recent events by game timestamp (gamets)
-    $results = $db->fetchAll(
-        "SELECT type, data, people, gamets, localts, ts, rowid
-         FROM eventlog a
-         WHERE $typeFilter
-         ORDER BY $eventLogOrderBy
-         LIMIT $limit OFFSET $offset"
-    );
-}
+// Build query based on filtering options: since_gamets, incremental since_rowid, or the normal paginated page
+$results = $eventDao->visible($excludedTypes, $selectedEventType, $onlyTypes, $limit, $offset, $sinceGamets, $sinceRowId);
 
 $results = is_array($results) ? $results : [];
 if (!empty($relationshipRows)) {

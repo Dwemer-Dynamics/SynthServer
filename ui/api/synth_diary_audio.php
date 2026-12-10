@@ -1,14 +1,14 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 ob_start();
 error_reporting(E_ERROR);
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
-header('Access-Control-Allow-Origin: *');
 
 $enginePath = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
-$GLOBALS['ENGINE_PATH'] = $enginePath;
+\Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
 
@@ -22,16 +22,12 @@ try {
         'load_narrator' => true,
     ]);
 
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php');
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'model_dynmodel.php');
+    require_once($enginePath . 'lib/legacy_logger.php');
+    require_once($enginePath . 'drivers/llm/Native/model_dynmodel.php');
     require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'data_functions.php');
     require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'chat_helper_functions.php');
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'core_profiles.class.php');
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'narrator.class.php');
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'npc_master.class.php');
-    require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'tts_connector.class.php');
-
-    if (function_exists('requireFilesRecursively')) {
+    
+if (function_exists('requireFilesRecursively')) {
         requireFilesRecursively($enginePath . 'ext' . DIRECTORY_SEPARATOR, 'globals.php');
     }
     require_once($enginePath . 'prompt.includes.php');
@@ -41,10 +37,8 @@ try {
         throw new InvalidArgumentException('A valid diary entry is required.');
     }
 
-    $db = $GLOBALS['db'];
-    $entry = $db->fetchOne(
-        'SELECT rowid, content, people FROM synth.diarylog WHERE rowid = ' . intval($entryId) . ' LIMIT 1'
-    );
+    $db = \Synth\Bootstrap::db();
+    $entry = \Synth\Core\DbManager\Dao\MemoryDao::current($db)->diaryEntry(intval($entryId));
     if (!is_array($entry) || empty($entry)) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Diary entry not found.']);
@@ -91,9 +85,9 @@ try {
         throw new RuntimeException("TTS is not configured for {$author}'s profile.");
     }
 
-    $GLOBALS['SYNTH_CORE_CURRENT_PROFILE_DATA'] = $profileData;
+    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_PROFILE_DATA', $profileData);
     $profileManager->setOldGlobals($profileData);
-    $GLOBALS['SYNTH_CORE_CURRENT_NPC_DATA'] = $npcData;
+    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $npcData);
     if ($isNarrator) {
         $narratorManager->loadCharacterIntoGlobals();
     } else {
@@ -101,8 +95,8 @@ try {
     }
 
     $voiceId = trim(strval($isNarrator
-        ? ($GLOBALS['PATCH_OVERRIDE_VOICE'] ?? '')
-        : ($GLOBALS['TTS_NPC_RESOLVED_VOICE'] ?? $GLOBALS['PATCH_OVERRIDE_VOICE'] ?? '')));
+        ? (\Synth\Bootstrap::config('PATCH_OVERRIDE_VOICE') ?? '')
+        : (\Synth\Bootstrap::config('TTS_NPC_RESOLVED_VOICE') ?? \Synth\Bootstrap::config('PATCH_OVERRIDE_VOICE') ?? '')));
     if ($voiceId === '') {
         throw new RuntimeException("No TTS voice could be resolved for {$author}.");
     }
@@ -112,7 +106,7 @@ try {
         'driver' => $driver,
         'url' => $connectorData['url'] ?? '',
         'metadata' => $connectorData['metadata'] ?? '{}',
-        'api_badge_id' => $connectorData['api_badge_id'] ?? null,
+        'api_key_id' => $connectorData['api_key_id'] ?? null,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     $cacheSeed = 'synth-diary-audio|' . hash('sha256', implode('|', [
         strval($entryId),
@@ -125,7 +119,7 @@ try {
     $soundCachePath = $enginePath . 'soundcache' . DIRECTORY_SEPARATOR . $expectedFile;
     $wasCached = is_file($soundCachePath) && filesize($soundCachePath) > 0;
 
-    $lockPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'synth-diary-audio-' . md5($cacheSeed) . '.lock';
+    $lockPath = \Synth\Lib\RuntimeTemp::path('synth-diary-audio-' . md5($cacheSeed) . '.lock');
     $lockHandle = fopen($lockPath, 'c');
     if ($lockHandle === false || !flock($lockHandle, LOCK_EX)) {
         throw new RuntimeException('The diary audio generator is currently unavailable.');
@@ -134,14 +128,14 @@ try {
     try {
         $wasCached = is_file($soundCachePath) && filesize($soundCachePath) > 0;
         if (!$wasCached) {
-            $GLOBALS['AVOID_TTS_CACHE'] = false;
-            $GLOBALS['PATCH_DONT_STORE_SPEECH_ON_DB'] = true;
-            $GLOBALS['SCRIPTLINE_LISTENER'] = '';
-            $GLOBALS['SCRIPTLINE_EXPRESSION'] = '';
-            $GLOBALS['TTS_FFMPEG_FILTERS'] = $GLOBALS['TTS_FFMPEG_FILTERS'] ?? [];
-            $GLOBALS['FEATURES'] = $GLOBALS['FEATURES'] ?? [];
-            $GLOBALS['FEATURES']['MISC'] = $GLOBALS['FEATURES']['MISC'] ?? [];
-            $GLOBALS['FEATURES']['MISC']['TTS_RANDOM_PITCH'] = false;
+            \Synth\Bootstrap::set('AVOID_TTS_CACHE', false);
+            \Synth\Bootstrap::set('PATCH_DONT_STORE_SPEECH_ON_DB', true);
+            \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', '');
+            \Synth\Bootstrap::set('SCRIPTLINE_EXPRESSION', '');
+            \Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', \Synth\Bootstrap::config('TTS_FFMPEG_FILTERS') ?? []);
+            \Synth\Bootstrap::set('FEATURES', \Synth\Bootstrap::config('FEATURES') ?? []);
+            \Synth\Bootstrap::setAt('FEATURES', 'MISC', \Synth\Bootstrap::config('FEATURES')['MISC'] ?? []);
+            \Synth\Bootstrap::setPath('FEATURES', ['MISC', 'TTS_RANDOM_PITCH'], false);
 
             $ttsOutput = callNpcTtsWithFallback($content, 'default', $cacheSeed);
             $generatedFile = basename(strval($ttsOutput));
@@ -194,7 +188,7 @@ try {
     if (class_exists('Logger')) {
         Logger::error('[DIARY AUDIO] ' . $e->getMessage());
     } else {
-        error_log('[DIARY AUDIO] ' . $e->getMessage());
+        \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'DIARY AUDIO', $e->getMessage());
     }
     http_response_code(422);
     echo json_encode(['success' => false, 'error' => $e->getMessage()]);

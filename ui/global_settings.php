@@ -7,7 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 synthRuntimeBootstrap($enginePath, [
  'load_general_settings' => true,
@@ -65,6 +65,9 @@ $gsSections = [
  [ 'name' => 'CORE_CONNECTOR_DECISION', 'type' => 'foreign:core_llm_connector:id:label' ],
  [ 'name' => 'JEV_ACTION_TIMEOUT_MS', 'type' => 'integer', 'min' => 50, 'max' => 750 ],
  [ 'name' => 'JEV_ACTION_MIN_CONFIDENCE', 'type' => 'number' ],
+ [ 'name' => 'TWO_STEP_ACTIONS_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'CORE_CONNECTOR_TWO_STEP', 'type' => 'foreign:core_llm_connector:id:label' ],
+ [ 'name' => 'TWO_STEP_ACTION_TIMEOUT_MS', 'type' => 'integer', 'min' => 500, 'max' => 10000 ],
  [ 'name' => 'CORE_CONNECTOR_PLAYER', 'type' => 'foreign:core_llm_connector:id:label' ],
  [ 'name' => 'CORE_CONNECTOR_SUMMARY', 'type' => 'foreign:core_llm_connector:id:label' ],
  [ 'name' => 'CORE_CONNECTOR_MEDIUMTERM', 'type' => 'foreign:core_llm_connector:id:label' ],
@@ -80,6 +83,7 @@ $gsSections = [
  [ 'name' => 'INVENTORY_ITEMS_DESCRIPTIONS_ONLY', 'type' => 'boolean' ],
  [ 'name' => 'HIDE_AMBIENT_COMBAT', 'type' => 'boolean' ],
  [ 'name' => 'POWER_AWARENESS_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'CONDITION_CONTEXT_ENABLED', 'type' => 'boolean' ],
  [ 'name' => 'PROMPT_TIMESTAMP', 'type' => 'boolean' ],
  ],
  'Filters & Blacklists' => [
@@ -93,6 +97,8 @@ $gsSections = [
  [ 'name' => 'AUTO_LOCK_PROFILE', 'type' => 'boolean' ],
  [ 'name' => 'AUTOFILL_CUSTOM_PROFILES', 'type' => 'boolean' ],
  [ 'name' => 'AUTOFILL_CUSTOM_PROFILES_TRIGGER', 'type' => 'integer', 'min' => 10, 'max' => 100 ],
+ [ 'name' => 'BIOGRAPHY_AUTOFILL_ENABLED', 'type' => 'boolean' ],
+ [ 'name' => 'BIOGRAPHY_AUTOFILL_MIN_LINES', 'type' => 'integer', 'min' => 10, 'max' => 100 ],
  [ 'name' => 'CLEAN_CONTEXT_FOCUS_CHAT_HISTORY', 'type' => 'integer' ],
  ],
 ];
@@ -141,8 +147,13 @@ function pretty_label(string $flatName): string
  'CORE_CONNECTOR_DECISION' => 'Jev Decision Connector',
  'JEV_ACTION_TIMEOUT_MS' => 'Jev Time Budget (ms)',
  'JEV_ACTION_MIN_CONFIDENCE' => 'Jev Minimum Confidence',
+ 'TWO_STEP_ACTIONS_ENABLED' => 'Two-Step Actions',
+ 'CORE_CONNECTOR_TWO_STEP' => 'Two-Step Action Connector',
+ 'TWO_STEP_ACTION_TIMEOUT_MS' => 'Two-Step Time Budget (ms)',
  'SCENE_CLASSIFIER_ENABLED' => 'Scene Classifier',
  'CORE_CONNECTOR_PROFILES' => 'Dynamic Profile',
+ 'BIOGRAPHY_AUTOFILL_ENABLED' => 'Automatic First Biography',
+ 'BIOGRAPHY_AUTOFILL_MIN_LINES' => 'First Biography After (lines)',
  'CORE_CONNECTOR_DIRECTOR' => 'Director Mode',
  'CORE_CONNECTOR_WORLDKNOWLEDGE_CUSTOM' => 'World Knowledge Fallback Connector',
  'WORLDKNOWLEDGE_INFINIUM' => 'World Knowledge Enabled',
@@ -212,6 +223,7 @@ function icon_for_field(string $flatName): string
  'INVENTORY_ITEMS_DESCRIPTIONS_ONLY' => '&#127890;',
  'HIDE_AMBIENT_COMBAT' => '&#128330;&#65039;',
  'POWER_AWARENESS_ENABLED' => '&#9876;&#65039;',
+ 'CONDITION_CONTEXT_ENABLED' => '&#129657;',
  'PROMPT_TIMESTAMP' => '&#128336;',
  'COMPACT_NPC_CONTEXT_HISTORY' => '&#128476;&#65039;',
  'SHORT_TERM_MEMORY_IN_COMPACT_CHAT' => '&#128450;&#65039;',
@@ -223,6 +235,8 @@ function icon_for_field(string $flatName): string
  'AUTO_LOCK_PROFILE' => '&#128274;',
  'AUTOFILL_CUSTOM_PROFILES' => '&#10024;',
  'AUTOFILL_CUSTOM_PROFILES_TRIGGER' => '&#127919;',
+ 'BIOGRAPHY_AUTOFILL_ENABLED' => '&#128221;',
+ 'BIOGRAPHY_AUTOFILL_MIN_LINES' => '&#128172;',
  'CLEAN_CONTEXT_FOCUS_CHAT_HISTORY' => '&#129504;',
  ];
  if (isset($icons[$u])) return $icons[$u];
@@ -311,7 +325,7 @@ function current_value(string $flatName, array $rowMap = [])
   $default = $definition['default'] ?? '';
  }
  if (empty($rowMap)) {
-  global $generalSettingRowMap;
+  $generalSettingRowMap = &\Synth\Bootstrap::ref('generalSettingRowMap');
   if (isset($generalSettingRowMap) && is_array($generalSettingRowMap)) {
   $rowMap = $generalSettingRowMap;
   }
@@ -355,7 +369,14 @@ function normalize_posted_value(string $type, $posted)
  return trim(strval($posted));
 }
 
-$generalSettingRows = synthGetAllGeneralSettings();
+// Settings are read and written through ConfigManager; the posted names come from the page's own field list.
+require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
+$gsConfig = \Synth\Managers\ConfigManager\ConfigManager::forSession(\Synth\Bootstrap::db());
+try {
+ $generalSettingRows = $gsConfig->all('general');
+} catch (\Throwable $e) {
+ $generalSettingRows = [];
+}
 $generalSettingRowMap = [];
 foreach ($generalSettingRows as $row) {
  if (is_array($row) && isset($row['id'])) {
@@ -369,7 +390,7 @@ $filterBrowseFieldConfigs = filter_browse_field_configs();
 
 $foreignOptions = [];
 try {
- $foreignOptions['core_llm_connector:id:label'] = $GLOBALS["db"]->fetchAll("SELECT id, label FROM core_llm_connector ORDER BY LOWER(label) ASC, id ASC");
+ $foreignOptions['core_llm_connector:id:label'] = \Synth\Core\DbManager\Dao\LlmConnectorDao::current(\Synth\Bootstrap::db())->labelOptions();
 } catch (\Throwable $e) {
  $foreignOptions['core_llm_connector:id:label'] = [];
 }
@@ -394,7 +415,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  }
 
  $description = current_description($name, $generalSettingRowMap);
- if (!synthSetGeneralSetting($name, $value, $description)) {
+ if (!$gsConfig->set('general', $name, $value, $description)) {
  $didSave = false;
  }
  $savedValues[$name] = $value;
@@ -409,7 +430,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  foreach ($specialBooleans as $name) {
  $value = normalize_posted_value('boolean', $_POST[$name] ?? 'false');
  $description = current_description($name, $generalSettingRowMap);
- if (!synthSetGeneralSetting($name, $value, $description)) {
+ if (!$gsConfig->set('general', $name, $value, $description)) {
  $didSave = false;
  }
  $savedValues[$name] = $value;
@@ -423,12 +444,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
  'enabled_nearby_actor_subsections' => array_values(array_map('strval', $_POST['prompt_context_enabled_nearby_actor_subsections'] ?? [])),
  ]);
  $promptContextDescription = current_description('PROMPT_CONTEXT_OPTIONS', $generalSettingRowMap);
- if (!synthSetGeneralSetting('PROMPT_CONTEXT_OPTIONS', $postedPromptContextOptions, $promptContextDescription)) {
+ if (!$gsConfig->set('general', 'PROMPT_CONTEXT_OPTIONS', $postedPromptContextOptions, $promptContextDescription)) {
  $didSave = false;
  }
 
  $memoryCompatDescription = current_description('FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', $generalSettingRowMap);
- if (!synthSetGeneralSetting('FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', true, $memoryCompatDescription)) {
+ if (!$gsConfig->set('general', 'FEATURES@MEMORY_EMBEDDING@AUTO_CREATE_SUMMARYS', true, $memoryCompatDescription)) {
  $didSave = false;
  }
 
@@ -450,11 +471,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all'])) {
 $presetsCssVersion = @filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'css' . DIRECTORY_SEPARATOR . 'global_settings_presets.css') ?: '1';
 $presetsJsVersion = @filemtime(__DIR__ . DIRECTORY_SEPARATOR . 'js' . DIRECTORY_SEPARATOR . 'global_settings_presets.js') ?: '1';
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css?v=gs2"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/global_settings_presets.css?v=<?php echo htmlspecialchars(strval($presetsCssVersion)); ?>"><script defer src="<?php echo $webRoot; ?>/ui/js/global_settings_presets.js?v=<?php echo htmlspecialchars(strval($presetsJsVersion)); ?>"></script><style>
-main {
- padding: 10px clamp(10px, 2.5vw, 34px) 24px;
- width: 100%;
- margin: 0;
-}
+main { width: 100%; }
 
 footer {
  position: fixed;
@@ -1240,11 +1257,6 @@ body .settings-tabs .settings-tab.is-active {
  grid-template-columns: 1fr;
  }
 
- main {
- padding-left: 5%;
- padding-right: 5%;
- }
-
  .page-header-row {
  align-items: flex-start;
  }
@@ -1291,7 +1303,7 @@ body .settings-tabs .settings-tab.is-active {
 }
 .gs-scope-tag { display:inline-block; margin-left:6px; padding:0 6px; border-radius:999px; border:1px solid #4a4a4a; color:#9fb1c9; font-size:11px; font-weight:400; line-height:17px; vertical-align:middle; white-space:nowrap; }
 .gs-scope-tag.is-global { border-color:#7a6a4a; color:#d8c08a; }
-</style><main><div class="page-header"><div class="page-header-row"><h1 class="gs-title">Global Settings</h1><div class="page-header-actions"><button type="button" id="global_connector_test_btn" class="btn-action-blue">Test Global Connectors</button><button type="submit" class="btn-save-green" name="save_all" value="1" form="gs_form">Save All</button></div></div></div><div class="gs-presets" id="gs-presets" data-endpoint="<?php echo htmlspecialchars($webRoot); ?>/ui/api/global_settings_presets.php"><div class="gs-presets-row"><label class="gs-presets-label" for="gs-preset-select">Preset</label><select class="gs-presets-select" id="gs-preset-select" aria-describedby="gs-preset-desc" disabled><option value="">Loading presets...</option></select><div class="gs-presets-actions"><button type="button" class="btn-primary gs-presets-btn" id="gs-preset-apply" disabled>Apply</button><button type="button" class="gs-presets-btn" id="gs-preset-save" disabled>Save New</button><button type="button" class="gs-presets-btn" id="gs-preset-overwrite" disabled>Overwrite</button><button type="button" class="gs-presets-btn" id="gs-preset-retry" hidden>Retry</button><button type="button" class="gs-presets-help" id="gs-preset-help" aria-expanded="false" aria-controls="gs-preset-help-text" title="How presets work">?<span class="gs-presets-sr">How presets work</span></button></div></div><p class="gs-presets-desc" id="gs-preset-desc"></p><p class="gs-presets-help-text" id="gs-preset-help-text" hidden>Presets store global toggles, limits and context selections. Prompts, service URLs, connectors and profiles stay unchanged. Save New and Overwrite only save the preset; Apply updates active settings and reloads the page.</p><p class="gs-presets-status" id="gs-preset-status" role="status" aria-live="polite"></p><p class="gs-presets-error" id="gs-preset-error" role="alert" hidden></p></div><?php if ($saveSuccess): ?><div class="result-ok" style="margin-bottom: 16px;">Global settings saved to the database.</div><?php endif; ?><div class="settings-tabs" role="tablist" aria-label="Global settings categories"><?php foreach ($settingsTabs as $tabId => $tabLabel): ?><button type="button" class="settings-tab<?php echo $tabId === 'prompt-rechat' ? ' is-active' : ''; ?>" id="settings-tab-<?php echo htmlspecialchars($tabId); ?>" role="tab" aria-selected="<?php echo $tabId === 'prompt-rechat' ? 'true' : 'false'; ?>" aria-controls="<?php echo htmlspecialchars($tabControlPanels[$tabId]); ?>" data-settings-tab="<?php echo htmlspecialchars($tabId); ?>"><?php echo htmlspecialchars($tabLabel); ?></button><?php endforeach; ?></div><form method="post" action="" id="gs_form"><div class="content-grid"><?php foreach ($gsSections as $sectionTitle => $fields): ?><?php $sectionTab = $sectionTabs[$sectionTitle] ?? 'general'; $isInitialTab = $sectionTab === 'prompt-rechat'; $sectionClasses = 'content-section' . ($sectionTitle === 'Global Connectors' ? ' connector-section' : ''); ?><div class="<?php echo htmlspecialchars($sectionClasses); ?>" id="settings-panel-<?php echo htmlspecialchars($sectionTab); ?>-<?php echo htmlspecialchars(preg_replace('/[^a-z0-9]+/i', '-', strtolower($sectionTitle))); ?>" role="tabpanel" aria-labelledby="settings-tab-<?php echo htmlspecialchars($sectionTab); ?>" data-settings-panel="<?php echo htmlspecialchars($sectionTab); ?>" <?php echo $isInitialTab ? '' : 'hidden'; ?>><h2><?php echo htmlspecialchars($sectionTitle); ?></h2><div class="provider-grid"><?php if ($sectionTitle === $promptContextSectionTitle): ?><div class="prompt-context-wrap"><?php foreach ($promptContextCatalog as $bucket => $options): ?><div class="prompt-context-group"><h3><?php echo htmlspecialchars(prompt_context_bucket_title($bucket)); ?></h3><div class="prompt-context-grid"><?php foreach ($options as $optionId => $meta): ?><?php
+</style><main><div class="page-header chim-page-head synth-page-head"><div class="page-header-row"><h1 class="gs-title api-title chim-page-head-title synth-page-head-title">Global Settings</h1><p class="page-subtitle chim-page-head-note synth-page-head-note">Settings that apply to every NPC unless a profile overrides them.</p><div class="page-header-actions chim-page-head-actions synth-page-head-actions"><button type="button" id="global_connector_test_btn" class="btn-action-blue">Test Global Connectors</button><button type="submit" class="btn-save-green" name="save_all" value="1" form="gs_form">Save All</button></div></div></div><div class="gs-presets" id="gs-presets" data-endpoint="<?php echo htmlspecialchars($webRoot); ?>/ui/api/global_settings_presets.php"><div class="gs-presets-row"><label class="gs-presets-label" for="gs-preset-select">Preset</label><select class="gs-presets-select" id="gs-preset-select" aria-describedby="gs-preset-desc" disabled><option value="">Loading presets...</option></select><div class="gs-presets-actions"><button type="button" class="btn-primary gs-presets-btn" id="gs-preset-apply" disabled>Apply</button><button type="button" class="gs-presets-btn" id="gs-preset-save" disabled>Save New</button><button type="button" class="gs-presets-btn" id="gs-preset-overwrite" disabled>Overwrite</button><button type="button" class="gs-presets-btn" id="gs-preset-retry" hidden>Retry</button><button type="button" class="gs-presets-help" id="gs-preset-help" aria-expanded="false" aria-controls="gs-preset-help-text" title="How presets work">?<span class="gs-presets-sr">How presets work</span></button></div></div><p class="gs-presets-desc" id="gs-preset-desc"></p><p class="gs-presets-help-text" id="gs-preset-help-text" hidden>Presets store global toggles, limits and context selections. Prompts, service URLs, connectors and profiles stay unchanged. Save New and Overwrite only save the preset; Apply updates active settings and reloads the page.</p><p class="gs-presets-status" id="gs-preset-status" role="status" aria-live="polite"></p><p class="gs-presets-error" id="gs-preset-error" role="alert" hidden></p></div><?php if ($saveSuccess): ?><div class="result-ok" style="margin-bottom: 16px;">Global settings saved to the database.</div><?php endif; ?><div class="settings-tabs" role="tablist" aria-label="Global settings categories"><?php foreach ($settingsTabs as $tabId => $tabLabel): ?><button type="button" class="settings-tab<?php echo $tabId === 'prompt-rechat' ? ' is-active' : ''; ?>" id="settings-tab-<?php echo htmlspecialchars($tabId); ?>" role="tab" aria-selected="<?php echo $tabId === 'prompt-rechat' ? 'true' : 'false'; ?>" aria-controls="<?php echo htmlspecialchars($tabControlPanels[$tabId]); ?>" data-settings-tab="<?php echo htmlspecialchars($tabId); ?>"><?php echo htmlspecialchars($tabLabel); ?></button><?php endforeach; ?></div><form method="post" action="" id="gs_form"><div class="content-grid"><?php foreach ($gsSections as $sectionTitle => $fields): ?><?php $sectionTab = $sectionTabs[$sectionTitle] ?? 'general'; $isInitialTab = $sectionTab === 'prompt-rechat'; $sectionClasses = 'content-section' . ($sectionTitle === 'Global Connectors' ? ' connector-section' : ''); ?><div class="<?php echo htmlspecialchars($sectionClasses); ?>" id="settings-panel-<?php echo htmlspecialchars($sectionTab); ?>-<?php echo htmlspecialchars(preg_replace('/[^a-z0-9]+/i', '-', strtolower($sectionTitle))); ?>" role="tabpanel" aria-labelledby="settings-tab-<?php echo htmlspecialchars($sectionTab); ?>" data-settings-panel="<?php echo htmlspecialchars($sectionTab); ?>" <?php echo $isInitialTab ? '' : 'hidden'; ?>><h2><?php echo htmlspecialchars($sectionTitle); ?></h2><div class="provider-grid"><?php if ($sectionTitle === $promptContextSectionTitle): ?><div class="prompt-context-wrap"><?php foreach ($promptContextCatalog as $bucket => $options): ?><div class="prompt-context-group"><h3><?php echo htmlspecialchars(prompt_context_bucket_title($bucket)); ?></h3><div class="prompt-context-grid"><?php foreach ($options as $optionId => $meta): ?><?php
  $checked = in_array($optionId, $currentPromptContextOptions[$bucket] ?? [], true);
  $inputName = 'prompt_context_' . $bucket . '[]';
  ?><label class="prompt-context-card"><input type="checkbox" name="<?php echo htmlspecialchars($inputName); ?>" value="<?php echo htmlspecialchars($optionId); ?>" <?php echo $checked ? 'checked' : ''; ?>><span><div class="prompt-context-label"><?php echo htmlspecialchars($meta['label'] ?? $optionId); ?></div><div class="prompt-context-desc"><?php echo htmlspecialchars($meta['description'] ?? ''); ?></div></span></label><?php endforeach; ?></div></div><?php endforeach; ?></div></div></div><?php continue; ?><?php endif; ?><?php $lastSubsection = null; ?><?php foreach ($fields as $field): ?><?php

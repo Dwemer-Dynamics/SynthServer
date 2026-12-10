@@ -1,14 +1,16 @@
 <?php
 
 /* SYNTH Voice Sample Extractor. Audio stays in the user's runtime, not the package. */
+require_once __DIR__ . '/lib/autoload.php';
 ob_start();
 ini_set('display_errors', '0');
 $path = __DIR__ . DIRECTORY_SEPARATOR;
-$GLOBALS['ENGINE_PATH'] = $path;
-require_once $path . 'lib/voice_sample.php';
+\Synth\Bootstrap::set('ENGINE_PATH', $path);
+require_once $path . 'lib/RequestBody.php';
+require_once $path . 'managers/TtsStudio/Native/voice_sample.php';
 require_once $path . 'lib/runtime_bootstrap.php';
-require_once $path . 'lib/fuz_convert.php';
-require_once $path . 'lib/voice_clone_sync.php';
+require_once $path . 'drivers/tts/Native/fuz_convert.php';
+require_once $path . 'managers/TtsStudio/Native/voice_clone_sync.php';
 
 function synthVsxRespond(int $status, array $payload): void
 {
@@ -22,9 +24,8 @@ function synthVsxRespond(int $status, array $payload): void
 function synthVsxCheckSession(array $metadata): void
 {
     if ($metadata['schema'] !== 'synth.voice_sample.v2') return;
-    $db = $GLOBALS['db'];
-    $session = $db->escapeLiteral($metadata['session_id']);
-    $row = $db->fetchOne("SELECT active_generation, state FROM synth_meta.runtime_sessions WHERE session_id={$session}");
+    $db = \Synth\Bootstrap::db();
+    $row = \Synth\Core\DbManager\Dao\RuntimeSessionDao::current($db)->generationAndState((string)$metadata['session_id']);
     if (!$row || $row['state'] !== 'active' || intval($row['active_generation']) !== $metadata['generation']) {
         throw new RuntimeException('Voice session is missing, halted or stale', 409);
     }
@@ -36,6 +37,10 @@ $temporary = [];
 $lock = null;
 try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') throw new RuntimeException('Method Not Allowed', 405);
+    // The declared length is settled before the upload is parsed: a sample is at most 8 MiB plus multipart framing.
+    $bodyStatus = \Synth\Lib\RequestBody::refusalStatus($_SERVER, 8388608 + 65536);
+    if ($bodyStatus === 411) throw new RuntimeException('Content-Length is required', 411);
+    if ($bodyStatus === 413) throw new RuntimeException('Voice upload is too large (8 MiB maximum)', 413);
     $raw = $_POST['metadata'] ?? '';
     if (!is_string($raw)) throw new InvalidArgumentException('Invalid voice sample metadata');
     // Echo only bounded ownership fields, including for validation failures.
@@ -95,6 +100,8 @@ try {
         if ($converted === '' || !is_file($converted) || filesize($converted) < 132344) {
             throw new InvalidArgumentException('Voice conversion failed or speech sample is shorter than 3 seconds');
         }
+        // Silence teaches a provider nothing: refuse all-zero decoded audio before it can replace or become a sample.
+        \Synth\Managers\TtsStudio\VoiceSampleStore::assertAudible($converted);
         synthVsxCheckSession($metadata);
         $staged = $voiceDir . '/.' . $voice . '.' . bin2hex(random_bytes(8)) . '.wav';
         $temporary[] = $staged;
@@ -123,11 +130,11 @@ try {
 } catch (InvalidArgumentException | JsonException $error) {
     $status = 400;
     $response['error'] = $error->getMessage();
-    error_log('[SYNTH VSX] Rejected sample: ' . $error->getMessage());
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'SYNTH VSX', 'Rejected sample: ' . $error->getMessage());
 } catch (Throwable $error) {
-    $status = in_array($error->getCode(), [404, 405, 409, 423], true) ? $error->getCode() : 500;
+    $status = in_array($error->getCode(), [404, 405, 409, 411, 413, 423], true) ? $error->getCode() : 500;
     $response['error'] = $status === 500 ? 'Voice import failed; check server logs' : $error->getMessage();
-    error_log('[SYNTH VSX] ' . $error->getMessage());
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'SYNTH VSX', $error->getMessage());
 } finally {
     foreach (array_unique($temporary) as $file) if (is_file($file)) @unlink($file);
     if (is_resource($lock)) { flock($lock, LOCK_UN); fclose($lock); }

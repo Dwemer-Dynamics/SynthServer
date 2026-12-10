@@ -15,7 +15,7 @@ verified one successful clone across three workers, shared failure cooldown, the
 60-character label bound, and unchanged full cache identity. Full PHPUnit was not run
 (this checkout has no installed PHPUnit dependency bundle).
 
-Deployed only `lib/voice_clone_resolver.php` to `/var/www/html/Synthserver`, preserving
+Deployed only `managers/TtsStudio/Native/voice_clone_resolver.php` to `/var/www/html/Synthserver`, preserving
 all other runtime files, configuration, media, voices and database state except the
 requested player settings and newly created voice cache. No Apache restart, migrations,
 client deployment, game control, publication or PR. Source changes are uncommitted in

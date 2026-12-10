@@ -1,6 +1,11 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . "../../";
+
+// NPC delete: confirmed same-origin POSTs with the dashboard form token; former GET links are refused before bootstrap.
+require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+$npcAction = synthManagementActionGate(['delete']);
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
@@ -9,19 +14,17 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php");
-require_once($enginePath . "lib/synth_biography.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "eventlog_helper.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "synth_actor_identity_labels.php");
-require_once($enginePath . "ext" . DIRECTORY_SEPARATOR . "relationship_system" . DIRECTORY_SEPARATOR . "npc_save_handler.php");
+require_once($enginePath . "managers/CharacterManager/Native/synth_biography.php");
+require_once($enginePath . "lib/legacy_logger.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
+require_once($enginePath . "managers/CharacterManager/Native/synth_actor_identity_labels.php");
+require_once($enginePath . "managers" . DIRECTORY_SEPARATOR . "Relationships" . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "npc_save_handler.php");
 
-$GLOBALS["ENGINE_PATH"]=$enginePath;
-
-require_once("{$enginePath}/lib/core/npc_master.class.php");
+\Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
 
 //function renderSelect($obj, $fieldName, $labelText, $selectedValue = "")
@@ -43,12 +46,10 @@ require_once(__DIR__.DIRECTORY_SEPARATOR."../profile_loader.php");
 $TITLE = "SYNTH - NPC Master";
 ob_start();
 include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
+echo synthManagementPostScript();
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/npc_event_history.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/relationship_timeline.css"><style>
 /* Core styling alignment */
-main {
- padding-top: 10px;
- padding-bottom: 24px;
-}
+
 .page-header {
  margin: 0 0 24px 0;
  padding: 24px;
@@ -282,11 +283,11 @@ h1.api-title {
 .npc-metadata-collapse-body {
  padding: 12px;
 }
-</style><main><?php
-$GLOBALS["db"] = $GLOBALS["db"] ?? new sql();
+</style><main><?php echo synth_page_head('SYNTH NPCs', 'The NPCs SYNTH knows: profiles, biographies and voices.'); ?><?php
+\Synth\Bootstrap::set('db', \Synth\Bootstrap::db() ?? new sql());
 $npc = new NpcMaster();
 
-$lastInfoRow=$GLOBALS["db"]->fetchOne("select max(gamets) as gamets from eventlog where type='infosave'");
+$lastInfoRow=\Synth\Bootstrap::db()->fetchOne("select max(gamets) as gamets from core_context_event where type='infosave'");
 $LAST_INFOSAVE_EVENT=$lastInfoRow["gamets"];
 
 // Helper: resolve race icon web path if file exists
@@ -301,18 +302,18 @@ if (!function_exists('race_icon_web_path')) {
  $portraitRel = trim((string)$portraitRel);
  if ($portraitRel !== '') {
  $portraitRel = ltrim(str_replace(['\\'], '/', $portraitRel), '/');
- $picturesRootFs = rtrim("{$GLOBALS["ENGINE_PATH"]}/data/pictures/", '/\\') . DIRECTORY_SEPARATOR;
+ $picturesRootFs = rtrim((\Synth\Bootstrap::enginePath() . "/data/pictures/"), '/\\') . DIRECTORY_SEPARATOR;
  $picturesRootUrl = rtrim($webRoot . '/data/pictures/', '/');
  $fs = realpath($picturesRootFs . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $portraitRel));
  $picturesRootFs=realpath($picturesRootFs);
- error_log("<$picturesRootFs><$fs>");
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'npc_master', "<$picturesRootFs><$fs>");
  if ($fs !== false && strpos($fs, $picturesRootFs) === 0 && is_file($fs)) {
  return $picturesRootUrl . '/' . str_replace('%2F','/', rawurlencode($portraitRel));
  }
  }
  // 1) Prefer per-NPC portrait from data/pictures/profile
  $refid = strtoupper($refid);
- $profileDirFs = rtrim("{$GLOBALS["ENGINE_PATH"]}/data/pictures/profile/", '/\\') . DIRECTORY_SEPARATOR;
+ $profileDirFs = rtrim((\Synth\Bootstrap::enginePath() . "/data/pictures/profile/"), '/\\') . DIRECTORY_SEPARATOR;
  $profileDirUrl = rtrim($webRoot . '/data/pictures/profile/', '/');
  $exts = ['png','jpg','jpeg','webp','gif'];
  $candidates = [];
@@ -385,7 +386,7 @@ if (!function_exists('synthUiAutoLockProfileEnabled')) {
  if (!array_key_exists('AUTO_LOCK_PROFILE', $GLOBALS)) {
  return true;
  }
- $raw = $GLOBALS['AUTO_LOCK_PROFILE'];
+ $raw = \Synth\Bootstrap::config('AUTO_LOCK_PROFILE');
  if (is_bool($raw)) {
  return $raw;
  }
@@ -471,7 +472,7 @@ if (!function_exists('synthUiSaveAutoLockProfileSettingFromPost')) {
    throw new RuntimeException('Failed to save Auto Lock Profiles setting.');
   }
 
-  $GLOBALS['AUTO_LOCK_PROFILE'] = $enabled;
+  \Synth\Bootstrap::set('AUTO_LOCK_PROFILE', $enabled);
  }
 }
 
@@ -479,8 +480,8 @@ if (!function_exists('synthResolveNpcIdAfterCreate')) {
  function synthResolveNpcIdAfterCreate($npcName): int
  {
   try {
-   $row = $GLOBALS['db']->fetchOne(
-    "SELECT id FROM core_npc_master WHERE md5 = '" . md5((string)$npcName) . "' AND actor_identity_id IS NULL ORDER BY id DESC LIMIT 1"
+   $row = \Synth\Bootstrap::db()->fetchOne(
+    "SELECT id FROM core_npc WHERE md5 = '" . md5((string)$npcName) . "' AND actor_identity_id IS NULL ORDER BY id DESC LIMIT 1"
    );
    return (int)($row['id'] ?? 0);
   } catch (Throwable $e) {
@@ -658,11 +659,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["toggle_favorite"])) {
  $hasValue = array_key_exists('value', $_POST);
  if ($hasValue) {
  $v = ($_POST['value']==='1'||$_POST['value']===1||$_POST['value']===true)?1:0;
- $sql = "UPDATE core_npc_master SET npc_favorite = {$v} WHERE id = {$id} RETURNING npc_favorite";
+ $sql = "UPDATE core_npc SET npc_favorite = {$v} WHERE id = {$id} RETURNING npc_favorite";
  } else {
- $sql = "UPDATE core_npc_master SET npc_favorite = 1 - COALESCE(npc_favorite,0) WHERE id = {$id} RETURNING npc_favorite";
+ $sql = "UPDATE core_npc SET npc_favorite = 1 - COALESCE(npc_favorite,0) WHERE id = {$id} RETURNING npc_favorite";
  }
- $row = $GLOBALS['db']->fetchOne($sql);
+ $row = \Synth\Bootstrap::db()->fetchOne($sql);
  $val = is_array($row) ? intval($row['npc_favorite'] ?? 0) : 0;
  echo json_encode(["ok"=>true, "favorite"=>$val]);
  } catch (Throwable $e) {
@@ -681,11 +682,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["toggle_lock"])) {
  $hasValue = array_key_exists('value', $_POST);
  if ($hasValue) {
  $v = ($_POST['value']==='1'||$_POST['value']===1||$_POST['value']===true)?1:0;
- $sql = "UPDATE core_npc_master SET lock_profile = {$v} WHERE id = {$id} RETURNING lock_profile";
+ $sql = "UPDATE core_npc SET lock_profile = {$v} WHERE id = {$id} RETURNING lock_profile";
  } else {
- $sql = "UPDATE core_npc_master SET lock_profile = 1 - COALESCE(lock_profile,0) WHERE id = {$id} RETURNING lock_profile";
+ $sql = "UPDATE core_npc SET lock_profile = 1 - COALESCE(lock_profile,0) WHERE id = {$id} RETURNING lock_profile";
  }
- $row = $GLOBALS['db']->fetchOne($sql);
+ $row = \Synth\Bootstrap::db()->fetchOne($sql);
  $val = is_array($row) ? intval($row['lock_profile'] ?? 0) : 0;
  echo json_encode(["ok"=>true, "locked"=>$val]);
  } catch (Throwable $e) {
@@ -703,14 +704,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["bulk_unlock_npcs"])) 
   if ($confirm !== 'Unlock') { echo json_encode(["ok"=>false, "error"=>"Confirmation text mismatch"]); exit; }
 
   $sql = "WITH upd AS (
-             UPDATE core_npc_master
+             UPDATE core_npc
              SET lock_profile = 0
              WHERE COALESCE(lock_profile, 0) = 1
                AND trim(lower(npc_name)) <> 'the narrator'
              RETURNING 1
           )
           SELECT COUNT(*) AS c FROM upd";
-  $row = $GLOBALS['db']->fetchOne($sql);
+  $row = \Synth\Bootstrap::db()->fetchOne($sql);
   $unlocked = intval($row['c'] ?? 0);
   echo json_encode(["ok"=>true, "unlocked"=>$unlocked]);
  } catch (Throwable $e) {
@@ -727,8 +728,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["bulk_delete_npcs"])) 
  $confirm = trim((string)($_POST['confirm'] ?? ''));
  if ($confirm !== 'Delete') { echo json_encode(["ok"=>false, "error"=>"Confirmation text mismatch"]); exit; }
  // The narrator is stored in core_narrator, but preserve any stale imported narrator row by name.
- $sql = "with del as (delete from core_npc_master where (lock_profile is null or lock_profile = 0) and trim(lower(npc_name)) <> 'the narrator' returning 1) select count(*) as c from del";
- $row = $GLOBALS['db']->fetchOne($sql);
+ $sql = "with del as (delete from core_npc where (lock_profile is null or lock_profile = 0) and trim(lower(npc_name)) <> 'the narrator' returning 1) select count(*) as c from del";
+ $row = \Synth\Bootstrap::db()->fetchOne($sql);
  $deleted = intval($row['c'] ?? 0);
  echo json_encode(["ok"=>true, "deleted"=>$deleted]);
  } catch (Throwable $e) {
@@ -764,8 +765,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["bulk_switch_profile"]
  $includeLockedRaw === 'true'
  );
 
- $sourceRow = $GLOBALS['db']->fetchOne("SELECT id, label FROM core_profiles WHERE id = {$sourceProfileId} LIMIT 1");
- $targetRow = $GLOBALS['db']->fetchOne("SELECT id, label FROM core_profiles WHERE id = {$targetProfileId} LIMIT 1");
+ $sourceRow = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->idAndLabel((int)$sourceProfileId);
+ $targetRow = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->idAndLabel((int)$targetProfileId);
  if (!is_array($sourceRow) || empty($sourceRow['id'])) {
  echo json_encode(["ok"=>false, "error"=>"Source profile not found"]);
  exit;
@@ -776,25 +777,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["bulk_switch_profile"]
  }
 
  $baseWhere = "profile_id = {$sourceProfileId} and id <> 1 and trim(lower(npc_name)) <> 'the narrator'";
- $countRow = $GLOBALS['db']->fetchOne("SELECT COUNT(*) AS c FROM core_npc_master WHERE {$baseWhere}");
+ $countRow = \Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM core_npc WHERE {$baseWhere}");
  $totalMatched = intval($countRow['c'] ?? 0);
 
  $skippedLocked = 0;
  if (!$includeLocked) {
- $skippedRow = $GLOBALS['db']->fetchOne("SELECT COUNT(*) AS c FROM core_npc_master WHERE {$baseWhere} AND COALESCE(lock_profile,0)=1");
+ $skippedRow = \Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM core_npc WHERE {$baseWhere} AND COALESCE(lock_profile,0)=1");
  $skippedLocked = intval($skippedRow['c'] ?? 0);
  }
 
  $lockClause = $includeLocked ? "1=1" : "COALESCE(lock_profile,0)=0";
  $sql = "WITH upd AS (
- UPDATE core_npc_master
+ UPDATE core_npc
  SET profile_id = {$targetProfileId}
  WHERE {$baseWhere}
  AND {$lockClause}
  RETURNING 1
  )
  SELECT COUNT(*) AS c FROM upd";
- $row = $GLOBALS['db']->fetchOne($sql);
+ $row = \Synth\Bootstrap::db()->fetchOne($sql);
  $updated = intval($row['c'] ?? 0);
 
  echo json_encode([
@@ -840,7 +841,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["set_portrait"])) {
  $rel = substr($path, strlen($galleryWeb));
  $rel = str_replace(['\\'], '/', $rel);
  $rel = ltrim($rel, '/');
- $galleryRoot = realpath($GLOBALS["ENGINE_PATH"] . '/data/pictures/gallery');
+ $galleryRoot = realpath(\Synth\Bootstrap::enginePath() . '/data/pictures/gallery');
  if ($galleryRoot === false) { echo json_encode(["ok"=>false, "error"=>"Gallery root missing"]); exit; }
  $srcFs = realpath($galleryRoot . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $rel));
  if ($srcFs === false || strpos($srcFs, $galleryRoot) !== 0) { echo json_encode(["ok"=>false, "error"=>"Invalid source path"]); exit; }
@@ -849,7 +850,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["set_portrait"])) {
  $allowed = ['jpg','jpeg','png','webp','gif'];
  if (!in_array($ext, $allowed, true)) { echo json_encode(["ok"=>false, "error"=>"Unsupported format"]); exit; }
 
- $profileRoot = rtrim($GLOBALS["ENGINE_PATH"] . '/data/pictures/profile/', '/\\') . DIRECTORY_SEPARATOR;
+ $profileRoot = rtrim(\Synth\Bootstrap::enginePath() . '/data/pictures/profile/', '/\\') . DIRECTORY_SEPARATOR;
  if (!is_dir($profileRoot)) { @mkdir($profileRoot, 0775, true); }
  $base = $md5 !== '' ? $md5 : ($refid !== '' ? $refid : preg_replace('/[^a-z0-9_-]+/i','_', (string)$name));
  if ($base === '') { echo json_encode(["ok"=>false, "error"=>"Cannot determine filename"]); exit; }
@@ -876,8 +877,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["set_portrait"])) {
 }
 
 // Handle Delete
-if (isset($_GET["delete"])) {
- $toDel = intval($_GET["delete"]);
+if ($npcAction && isset($_POST["delete"])) {
+ $toDel = intval($_POST["delete"]);
  $rowCheck = $npc->getById($toDel);
 
  if ($rowCheck && !empty($rowCheck['lock_profile'])) {
@@ -1058,10 +1059,10 @@ $lockOnly = (isset($_GET['lock']) && $_GET['lock'] === '1');
 $salOnly = (isset($_GET['sal']) && $_GET['sal'] === '1');
 
 // Preload profiles for filter dropdown
-$profileRows = $GLOBALS["db"]->fetchAll("SELECT id, label, metadata FROM core_profiles ORDER BY label ASC");
+$profileRows = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->filterRows();
 // Default new NPCs to the configured default NPC profile.
 $firstProfileId = '';
-$defaultProfileRow = $GLOBALS["db"]->fetchOne("SELECT id FROM core_profiles WHERE default_npc = '1' ORDER BY id ASC LIMIT 1");
+$defaultProfileRow = ['id' => \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->defaultNpcId()];
 if (is_array($defaultProfileRow) && !empty($defaultProfileRow['id'])) {
  $firstProfileId = (string)$defaultProfileRow['id'];
 }
@@ -1071,8 +1072,8 @@ if (is_array($profileRows) && count($profileRows) > 0) {
  }
 }
 // Preload profile connector mappings and LLM connector labels for modal summary
-$profileConnRows = $GLOBALS["db"]->fetchAll("SELECT id, llm_primary_id, llm_secondary_id, llm_tertiary_id, llm_quaternary_id, llm_formatter_id, diary_connector_id, metadata FROM core_profiles ORDER BY id ASC");
-$llmRows = $GLOBALS["db"]->fetchAll("SELECT id, COALESCE(NULLIF(label,''), model) AS label FROM core_llm_connector ORDER BY LOWER(COALESCE(NULLIF(label,''), model)) ASC");
+$profileConnRows = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->connectorMappings();
+$llmRows = \Synth\Core\DbManager\Dao\LlmConnectorDao::current(\Synth\Bootstrap::db())->displayOptions();
 $profilesById = [];
 foreach (($profileRows ?? []) as $pr) {
  $pid = (string)($pr['id'] ?? '');
@@ -1090,7 +1091,7 @@ foreach (($profileRows ?? []) as $pr) {
 // Build profile metadata lookup for inherited settings
 $profileMetaById = [];
 $profilePromptHeadsById = [];
-$globalPromptHead = (string)($GLOBALS['PROMPT_HEAD'] ?? '');
+$globalPromptHead = (string)(\Synth\Bootstrap::config('PROMPT_HEAD') ?? '');
 foreach (($profileConnRows ?? []) as $prow) {
  $pid = (string)($prow['id'] ?? '');
  if ($pid === '') continue;
@@ -1133,12 +1134,12 @@ foreach (($llmRows ?? []) as $lr) {
 
 $where = "trim(lower(npc_name)) <> 'the narrator'";
 if ($q !== ''){
- $qEsc = "%".$GLOBALS['db']->escape($q)."%";
+ $qEsc = "%".\Synth\Bootstrap::db()->escape($q)."%";
  // Match by name primarily; include a few related fields
  $where .= " and (npc_name ilike '".$qEsc."' or coalesce(race,'') ilike '".$qEsc."' or coalesce(voiceid,'') ilike '".$qEsc."' or coalesce(refid,'') ilike '".$qEsc."' or coalesce(tags,'') ilike '".$qEsc."')";
 }
 if ($nameLetterFilter !== '') {
- $letterEsc = $GLOBALS['db']->escape(strtolower($nameLetterFilter));
+ $letterEsc = \Synth\Bootstrap::db()->escape(strtolower($nameLetterFilter));
  $where .= " and lower(npc_name) like '".$letterEsc."%'";
 }
 if ($profileIdFilter !== ''){
@@ -1166,12 +1167,12 @@ if ($salOnly) {
 $order = "order by coalesce(npc_favorite,0) desc, coalesce(gamets_last_updated,0) desc, lower(npc_name) ".$alpha.", id asc";
 
 // Count with filters
-$rowCountRow = $GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM core_npc_master where {$where}");
+$rowCountRow = \Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM core_npc where {$where}");
 $totalRows = intval($rowCountRow['c'] ?? 0);
 $totalPages = max(1, (int)ceil($totalRows / max(1, $perPage)));
 if ($page > $totalPages) $page = $totalPages;
 $offset = ($page - 1) * $perPage;
-error_log("{$where} {$order} limit {$perPage} offset {$offset}");
+\Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'npc_master', "{$where} {$order} limit {$perPage} offset {$offset}");
 $data = $npc->getAll("{$where} {$order} limit {$perPage} offset {$offset}");
 
 // Fetch identity labels once for this page; profile actions continue to submit exact row IDs.
@@ -1179,11 +1180,11 @@ $nativeIdentityLabels=[];
 $nativeActorIds=array_values(array_unique(array_filter(array_map(
     static fn($row):int=>intval($row['actor_identity_id'] ?? 0),$data))));
 if ($nativeActorIds) {
- foreach ($GLOBALS['db']->fetchAll('SELECT id,full_form_id,origin_plugin,playthrough_id FROM synth.actor_identities WHERE id IN ('.implode(',',$nativeActorIds).')') as $identity) {
+ foreach (\Synth\Bootstrap::db()->fetchAll('SELECT id,full_form_id,origin_plugin,playthrough_id FROM public.core_actor_identity WHERE id IN ('.implode(',',$nativeActorIds).')') as $identity) {
   $nativeIdentityLabels[intval($identity['id'])]=$identity['full_form_id'].' · '.$identity['origin_plugin'].' · '.$identity['playthrough_id'];
  }
 }
-$nativeSaveLabels=synthNpcActorSaveLabels($GLOBALS['db'],$nativeActorIds);
+$nativeSaveLabels=synthNpcActorSaveLabels(\Synth\Bootstrap::db(),$nativeActorIds);
 $editItem = null;
 
 if (!function_exists('renderNpcLetterFilter')) {
@@ -1321,7 +1322,7 @@ if (isset($_GET['list']) && $_GET['list'] === '1') {
  if (isset($metaTmp['stats']) && is_array($metaTmp['stats']) && isset($metaTmp['stats']['level'])) {
  $levelDisp = ' ('.intval($metaTmp['stats']['level']).')';
  }
-?><span class="npc-name"><?= htmlspecialchars(($row["npc_name"] ?? '').$levelDisp) ?></span><?php if (!empty($row['actor_identity_id'])): ?><small class="npc-muted" tabindex="0" title="<?= htmlspecialchars($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars('Actor identity: '.($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? ''), ENT_QUOTES, 'UTF-8') ?>"> · Actor #<?= intval($row['actor_identity_id']) ?></small><?php endif; ?><?php $gch = gender_icon_char($row['gender'] ?? ''); $gcl = gender_icon_class($row['gender'] ?? ''); if ($gch!==''): ?><span class="npc-gender-icon <?= htmlspecialchars($gcl) ?>" title="<?= htmlspecialchars($row['gender'] ?? '') ?>"><?= $gch ?></span><?php endif; ?><?php if (!empty($dynEnabled)): ?><span class="npc-dyn-icon" title="Dynamic profile enabled">&#x267B;&#xFE0F;</span><?php endif; ?><?php if (!empty($mtmEnabled)): ?><span class="npc-mtm-icon" title="Middle-term memory enabled">&#x1F4C3;</span><?php endif; ?><?php if (!empty($imbEnabled)): ?><span class="npc-imb-icon" title="Individual memory bank enabled">&#x1F9E0;</span><?php endif; ?><?php if (!empty($adEnabled)): ?><span class="npc-ad-icon" title="Auto diary enabled">&#x1F4D9;</span><?php endif; ?><?php if (!empty($salEnabled)): ?><span class="npc-sal-icon" title="Auto Greeting enabled">&#x1F44B;</span><?php endif; ?></div><div class="npc-title-actions"><?php if ($tagsDisp !== ''): ?><span class="npc-tags-top" title="<?= htmlspecialchars($tagsDisp) ?>"><?= htmlspecialchars($tagsDisp) ?></span><?php endif; ?><a class="btn btn-toggle <?= !empty($row["npc_favorite"]) ? "active" : "" ?>" href="#" data-favorite-id="<?= $row["id"] ?>" title="Toggle favorite"><?php echo !empty($row["npc_favorite"]) ? "&#x2605;" : "&#x2606;"; ?></a><a class="btn btn-toggle" href="#" data-pick-picture-id="<?= $row["id"] ?>" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle <?= !empty($row["lock_profile"]) ? "active" : "" ?>" href="#" data-lock-id="<?= $row["id"] ?>" title="Toggle lock - Locked profiles are protected from history pullback when loading saves"><?php echo !empty($row["lock_profile"]) ? "&#x1F512;" : "&#x1F513;"; ?></a><a class="btn btn-trash<?= !empty($row['lock_profile']) ? ' disabled' : '' ?>" href="<?= !empty($row['lock_profile']) ? '#' : ('?delete='.$row['id']) ?>" onclick="<?= !empty($row['lock_profile']) ? 'alert(\'This NPC is locked and cannot be deleted.\'); return false;' : "return confirm('Delete this NPC?');" ?>" title="<?= !empty($row['lock_profile']) ? 'Locked - cannot delete' : 'Delete' ?>">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><?php $saveLabel=$nativeSaveLabels[intval($row['actor_identity_id'] ?? 0)] ?? null; if ($saveLabel): ?><div class="npc-line"><span class="npc-muted">Save:</span><span class="npc-save<?= $saveLabel['scope']==='latest' ? ' npc-save-latest' : '' ?>" title="<?= htmlspecialchars($saveLabel['detail'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($saveLabel['label'], ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"><?= htmlspecialchars($row["gender"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"><?= htmlspecialchars($row["race"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"><?= htmlspecialchars($row["voiceid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"><?= htmlspecialchars($row["refid"] ?? "") ?></span></div><?php $worldknowledgeVal = trim((string)($row["worldknowledge_tags"] ?? "")); $worldknowledgeDisp = ($worldknowledgeVal === "") ? "none" : $worldknowledgeVal; ?><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"><?= htmlspecialchars($worldknowledgeDisp) ?></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"><?= htmlspecialchars($profLabel) ?></span></div><?php $tagsVal = trim((string)($row["tags"] ?? "")); $tagsDisp = ($tagsVal === "") ? "none" : $tagsVal; ?></div><div class="npc-right"><?php if ($raceIcon !== ''): ?><img class="npc-race-art" src="<?= htmlspecialchars($raceIcon) ?>" alt="Race icon" /><?php endif; ?></div><div class="npc-right-warn"><?php
+?><span class="npc-name"><?= htmlspecialchars(($row["npc_name"] ?? '').$levelDisp) ?></span><?php if (!empty($row['actor_identity_id'])): ?><small class="npc-muted" tabindex="0" title="<?= htmlspecialchars($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars('Actor identity: '.($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? ''), ENT_QUOTES, 'UTF-8') ?>"> · Actor #<?= intval($row['actor_identity_id']) ?></small><?php endif; ?><?php $gch = gender_icon_char($row['gender'] ?? ''); $gcl = gender_icon_class($row['gender'] ?? ''); if ($gch!==''): ?><span class="npc-gender-icon <?= htmlspecialchars($gcl) ?>" title="<?= htmlspecialchars($row['gender'] ?? '') ?>"><?= $gch ?></span><?php endif; ?><?php if (!empty($dynEnabled)): ?><span class="npc-dyn-icon" title="Dynamic profile enabled">&#x267B;&#xFE0F;</span><?php endif; ?><?php if (!empty($mtmEnabled)): ?><span class="npc-mtm-icon" title="Middle-term memory enabled">&#x1F4C3;</span><?php endif; ?><?php if (!empty($imbEnabled)): ?><span class="npc-imb-icon" title="Individual memory bank enabled">&#x1F9E0;</span><?php endif; ?><?php if (!empty($adEnabled)): ?><span class="npc-ad-icon" title="Auto diary enabled">&#x1F4D9;</span><?php endif; ?><?php if (!empty($salEnabled)): ?><span class="npc-sal-icon" title="Auto Greeting enabled">&#x1F44B;</span><?php endif; ?></div><div class="npc-title-actions"><?php if ($tagsDisp !== ''): ?><span class="npc-tags-top" title="<?= htmlspecialchars($tagsDisp) ?>"><?= htmlspecialchars($tagsDisp) ?></span><?php endif; ?><a class="btn btn-toggle <?= !empty($row["npc_favorite"]) ? "active" : "" ?>" href="#" data-favorite-id="<?= $row["id"] ?>" title="Toggle favorite"><?php echo !empty($row["npc_favorite"]) ? "&#x2605;" : "&#x2606;"; ?></a><a class="btn btn-toggle" href="#" data-pick-picture-id="<?= $row["id"] ?>" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle <?= !empty($row["lock_profile"]) ? "active" : "" ?>" href="#" data-lock-id="<?= $row["id"] ?>" title="Toggle lock - Locked profiles are protected from history pullback when loading saves"><?php echo !empty($row["lock_profile"]) ? "&#x1F512;" : "&#x1F513;"; ?></a><a class="btn btn-trash<?= !empty($row['lock_profile']) ? ' disabled' : '' ?>" href="#" onclick="<?= !empty($row['lock_profile']) ? 'alert(\'This NPC is locked and cannot be deleted.\'); return false;' : "if (confirm('Delete this NPC?')) synthManagementPost('npc_master.php', {delete: " . intval($row['id']) . "}); return false;" ?>" title="<?= !empty($row['lock_profile']) ? 'Locked - cannot delete' : 'Delete' ?>">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><?php $saveLabel=$nativeSaveLabels[intval($row['actor_identity_id'] ?? 0)] ?? null; if ($saveLabel): ?><div class="npc-line"><span class="npc-muted">Save:</span><span class="npc-save<?= $saveLabel['scope']==='latest' ? ' npc-save-latest' : '' ?>" title="<?= htmlspecialchars($saveLabel['detail'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($saveLabel['label'], ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"><?= htmlspecialchars($row["gender"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"><?= htmlspecialchars($row["race"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"><?= htmlspecialchars($row["voiceid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"><?= htmlspecialchars($row["refid"] ?? "") ?></span></div><?php $worldknowledgeVal = trim((string)($row["worldknowledge_tags"] ?? "")); $worldknowledgeDisp = ($worldknowledgeVal === "") ? "none" : $worldknowledgeVal; ?><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"><?= htmlspecialchars($worldknowledgeDisp) ?></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"><?= htmlspecialchars($profLabel) ?></span></div><?php $tagsVal = trim((string)($row["tags"] ?? "")); $tagsDisp = ($tagsVal === "") ? "none" : $tagsVal; ?></div><div class="npc-right"><?php if ($raceIcon !== ''): ?><img class="npc-race-art" src="<?= htmlspecialchars($raceIcon) ?>" alt="Race icon" /><?php endif; ?></div><div class="npc-right-warn"><?php
  if ($row["gamets_last_updated"] != $LAST_INFOSAVE_EVENT) {
  echo "<span title='This NPC is out of sync, this means current NPC sheet has been modified after last save. If you edit this NPC, changes will be lost if you reload a previous savegame. '></span>";
  }
@@ -1352,7 +1353,7 @@ if (isset($_GET['race_icon'])) {
   try { $row = $npc->getById($id); if ($row && !empty($row['metadata'])) { $tmp = json_decode((string)$row['metadata'], true); if (is_array($tmp)) { $portraitRel = (string)($tmp['portrait'] ?? ''); $portraitMediaId = (string)($tmp['portrait_media_id'] ?? ''); } } } catch (Throwable $e) {}
   }
 
-  error_log("$race, $webRoot, $refid, $md5, $name, $portraitRel, $gender");
+  \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'npc_master', "$race, $webRoot, $refid, $md5, $name, $portraitRel, $gender");
 
   $url = race_icon_web_path($race, $webRoot, $refid, $md5, $name, $portraitRel, $gender, $portraitMediaId);
  echo json_encode(['url' => $url]);
@@ -1367,8 +1368,8 @@ if (isset($_GET['history'])) {
  $id = intval($_GET['id'] ?? 0);
  if ($id <= 0) { echo json_encode(['ok'=>false, 'error'=>'Invalid id']); exit; }
  // Skip the most recent snapshot (current state); show only historical entries
- $sel = "select history_id,npc_id,npc_name,npc_favorite,lock_profile,prompt_head,npc_static_bio,worldknowledge_tags,emote_moods,personality,relationships,occupation,appearance,skills,speechstyle,goals,voiceid,gender,race,refid,profile_id,dynamic_profile,md5,gamets_last_updated,created,core,base,tags from core_npc_master_history where npc_id = {$id} order by coalesce(gamets_last_updated,0) desc, created desc, history_id desc offset 1";
- $rows = $GLOBALS['db']->fetchAll($sel) ?: [];
+ $sel = "select history_id,npc_id,npc_name,npc_favorite,lock_profile,prompt_head,npc_static_bio,worldknowledge_tags,emote_moods,personality,relationships,occupation,appearance,skills,speechstyle,goals,voiceid,gender,race,refid,profile_id,dynamic_profile,md5,gamets_last_updated,created,core,base,tags from core_npc_history where npc_id = {$id} order by coalesce(gamets_last_updated,0) desc, created desc, history_id desc offset 1";
+ $rows = \Synth\Bootstrap::db()->fetchAll($sel) ?: [];
  $entries = [];
  foreach ($rows as $r){
  $g = isset($r['gamets_last_updated']) ? floatval($r['gamets_last_updated']) : 0.0;
@@ -1423,7 +1424,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["restore_from_history"
  if ($historyId <= 0) { echo json_encode(["ok"=>false, "error"=>"Invalid history_id"]); exit; }
 
  // Fetch the historical record
- $histRow = $GLOBALS['db']->fetchOne("select * from core_npc_master_history where history_id = {$historyId}");
+ $histRow = \Synth\Bootstrap::db()->fetchOne("select * from core_npc_history where history_id = {$historyId}");
  if (!$histRow) { echo json_encode(["ok"=>false, "error"=>"Historical record not found"]); exit; }
 
  $npcId = intval($histRow['npc_id'] ?? 0);
@@ -1489,18 +1490,18 @@ if (isset($_GET['bio_search'])) {
  $pageSize = min(50, max(1, intval($_GET['pageSize'] ?? 20)));
  $where = [];
  if ($search !== '') {
- $q = '%'.$GLOBALS['db']->escape($search).'%';
+ $q = '%'.\Synth\Bootstrap::db()->escape($search).'%';
  $where[] = "(lower(npc_name) like lower('{$q}') or lower(core) like lower('{$q}'))";
  }
  if ($letter !== '' && preg_match('/^[A-Za-z]$/', $letter)) {
- $l = $GLOBALS['db']->escape(strtolower($letter));
+ $l = \Synth\Bootstrap::db()->escape(strtolower($letter));
  $where[] = "lower(npc_name) like '{$l}%'";
  }
  $whereSql = count($where) ? ('where '.implode(' and ', $where)) : '';
- $cntRow = $GLOBALS['db']->fetchOne("select count(*) as c from combined_bio_templates {$whereSql}");
+ $cntRow = \Synth\Bootstrap::db()->fetchOne("select count(*) as c from combined_bio_templates {$whereSql}");
  $total = intval($cntRow['c'] ?? 0);
  $offset = ($page - 1) * $pageSize;
- $rows = $GLOBALS['db']->fetchAll("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates {$whereSql} order by lower(npc_name) asc limit {$pageSize} offset {$offset}");
+ $rows = \Synth\Bootstrap::db()->fetchAll("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates {$whereSql} order by lower(npc_name) asc limit {$pageSize} offset {$offset}");
  $items = [];
  foreach (($rows ?? []) as $r) {
  $extFields = ['npc_static_bio','personality','appearance','relationships','occupation','skills','speechstyle','goals'];
@@ -1531,9 +1532,9 @@ if (isset($_GET['bio_detail'])) {
  header('Content-Type: application/json');
  $name = trim((string)($_GET['name'] ?? ''));
  if ($name === '') { echo json_encode(['ok'=>false,'error'=>'Missing name']); exit; }
- $esc = $GLOBALS['db']->escape($name);
+ $esc = \Synth\Bootstrap::db()->escape($name);
  // Case-insensitive exact match on npc_name to tolerate capitalization differences
- $r = $GLOBALS['db']->fetchOne("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates where lower(npc_name) = lower('{$esc}') limit 1");
+ $r = \Synth\Bootstrap::db()->fetchOne("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates where lower(npc_name) = lower('{$esc}') limit 1");
  if (!$r) { echo json_encode(['ok'=>false,'error'=>'Not found']); exit; }
  $r['npc_static_bio']=synth_biography_background(strval($r['npc_static_bio'] ?? ''),strval($r['skills'] ?? ''));
  $r['skills']='';
@@ -1554,8 +1555,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['import_from_bio'])) {
  $includeVM = ($_POST['include_voice_meta'] ?? '1') ? true : false;
  $profileId = isset($_POST['profile_id']) && $_POST['profile_id']!=='' ? intval($_POST['profile_id']) : null;
 
- $esc = $GLOBALS['db']->escape($name);
- $r = $GLOBALS['db']->fetchOne("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates where npc_name = '{$esc}' limit 1");
+ $esc = \Synth\Bootstrap::db()->escape($name);
+ $r = \Synth\Bootstrap::db()->fetchOne("select npc_name, core, voiceid, gender, race, refid, npc_static_bio, personality, appearance, relationships, occupation, skills, speechstyle, goals, worldknowledge_tags from combined_bio_templates where npc_name = '{$esc}' limit 1");
  if (!$r) { echo json_encode(['ok'=>false,'error'=>'Template not found']); exit; }
 
  $r['npc_static_bio']=synth_biography_background(strval($r['npc_static_bio'] ?? ''),strval($r['skills'] ?? ''));
@@ -1595,7 +1596,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['import_from_bio'])) {
  }
  exit;
 }
-?><?php if ($editItem): ?><h2>Edit NPC (ID: <?= htmlspecialchars($editItem["id"]) ?>)</h2><?php endif; ?><?php if (isset($_GET['partial']) && $_GET['partial']=='1') { ob_end_clean(); ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/npc_event_history.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/relationship_timeline.css"><style>html,body{background:#2a2a2a;margin-bottom:50px;margin-right:5px;} main{background:#2a2a2a; padding:12px;} .form-container{background:#2a2a2a; border:1px solid #4a4a4a; border-radius:8px;}
+?><?php if ($editItem): ?><h2>Edit NPC (ID: <?= htmlspecialchars($editItem["id"]) ?>)</h2><?php endif; ?><?php if (isset($_GET['partial']) && $_GET['partial']=='1') { ob_end_clean(); ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/npc_event_history.css"><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/relationship_timeline.css"><style>html,body{background:#2a2a2a;margin-bottom:50px;margin-right:5px;} main { background: #2a2a2a; } .form-container{background:#2a2a2a; border:1px solid #4a4a4a; border-radius:8px;}
 .modal-inline-actions{display:flex; gap:6px; align-items:center; justify-content:flex-end; margin-bottom:8px;}
 .modal-inline-actions .btn-toggle{background:transparent; border:none; padding:6px; color:#e9efff; font-size:22px; line-height:1; text-decoration:none; cursor:pointer;}
 .modal-inline-actions .btn-toggle:hover{color: var(--synth-accent); text-decoration:none;}
@@ -2185,9 +2186,69 @@ document.addEventListener('DOMContentLoaded', () => {
  <input type="checkbox" id="middle_term_enabled" name="middle_term_enabled" value="1" <?= $mtmChecked ? "checked" : "" ?> data-profile-default="<?= $profileMtmEnabled ? '1' : '0' ?>"></label><small class="hint">Saves a list of recent events after every 10 memory summaries. Will be used for NPC context.<?= $mtmFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="individual_memory_enabled" class="label-with-toggle">Individual Memory Bank
  <input type="checkbox" id="individual_memory_enabled" name="individual_memory_enabled" value="1" <?= $imbChecked ? "checked" : "" ?> data-profile-default="0"></label><small class="hint">When enabled, this NPC will build and recall memories from their own scoped memory bank instead of global memory summaries.</small></div><div class="form-item"><label for="auto_diary_enabled" class="label-with-toggle">Auto Diary
  <input type="checkbox" id="auto_diary_enabled" name="auto_diary_enabled" value="1" <?= $adChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryEnabled ? '1' : '0' ?>"></label><small class="hint">Automatically generate diary entries for this NPC when they are nearby during sleep/wait events.<?= $adFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="auto_diary_wait_enabled" class="label-with-toggle">Auto Diary Wait
- <input type="checkbox" id="auto_diary_wait_enabled" name="auto_diary_wait_enabled" value="1" <?= $adWaitChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryWaitEnabled ? '1' : '0' ?>"></label><small class="hint">When Auto Diary is enabled, this controls whether diary entries are created during wait events. If disabled, auto diary will only trigger on sleep events.<?= $adWaitFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><div class="form-item"><label for="salutation_after_a_while" class="label-with-toggle">Auto Greeting
+ <input type="checkbox" id="auto_diary_wait_enabled" name="auto_diary_wait_enabled" value="1" <?= $adWaitChecked ? "checked" : "" ?> data-profile-default="<?= $profileAutoDiaryWaitEnabled ? '1' : '0' ?>"></label><small class="hint">When Auto Diary is enabled, this controls whether diary entries are created during wait events. If disabled, auto diary will only trigger on sleep events.<?= $adWaitFromProfile ? ' <strong style="color:var(--synth-accent);">(Inherited from profile)</strong>' : '' ?></small></div><?php if (!empty($editItem['id'])): ?><div class="form-item span-2" id="wait-diary-consent" data-npc-id="<?= intval($editItem['id']) ?>"><label>Diary consent</label><div class="wait-consent-row" data-scope="party_wait"><label class="label-with-toggle">After waiting <input type="checkbox" class="wait-consent-toggle" aria-label="Consent to automatic diaries after waiting" disabled></label><small class="hint wait-consent-preview">Loading...</small></div><div class="wait-consent-row" data-scope="nearby_sleep"><label class="label-with-toggle">After sleeping <input type="checkbox" class="wait-consent-toggle" aria-label="Consent to automatic diaries after sleeping" disabled></label><small class="hint wait-consent-preview">Loading...</small></div><small class="hint">Automatic diaries are written only with your consent for the connector shown, and only while the switches above allow them. Changing this NPC's name or profile, the profile's diary connector or that connector withdraws it. Saved at once; not part of Save.</small></div><script>
+(function () {
+ const box = document.getElementById('wait-diary-consent');
+ if (!box) {
+ return;
+ }
+ const url = <?= json_encode($webRoot . '/api/index.php/v1/diary/wait-consent', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+ const npcId = Number(box.dataset.npcId);
+ async function call(path, body) {
+ try {
+ const response = await fetch(url + path, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
+ headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Synth-Request': 'wait-consent'},
+ body: JSON.stringify(body)});
+ return await response.json();
+ } catch (error) {
+ return null;
+ }
+ }
+ function show(row, answer) {
+ const toggle = row.querySelector('.wait-consent-toggle');
+ const preview = row.querySelector('.wait-consent-preview');
+ if (!answer || !answer.ok) {
+ preview.textContent = (answer && answer.error) ? answer.error : 'Consent status unavailable.';
+ toggle.disabled = true;
+ return;
+ }
+ row.dataset.fingerprint = answer.consent_fingerprint || '';
+ toggle.checked = answer.granted === true;
+ toggle.disabled = !answer.connector;
+ if (!answer.connector) {
+ preview.textContent = 'No diary connector on this NPC\'s profile.';
+ return;
+ }
+ const c = answer.connector;
+ preview.textContent = 'Sends to ' + (c.label || ('connector ' + c.id)) + ' (' + [c.driver, c.model, c.host].filter(Boolean).join(', ')
+ + '). Fingerprint ' + String(answer.consent_fingerprint).slice(0, 12) + '...' + (answer.granted ? (answer.granted_via === 'upgrade' ? ' Kept on by the upgrade.' : ' Granted.') : ' Not granted.');
+ }
+ box.querySelectorAll('.wait-consent-row').forEach(function (row) {
+ const scope = row.dataset.scope;
+ call('', {npc_id: npcId, scope: scope}).then(function (answer) { show(row, answer); });
+ row.querySelector('.wait-consent-toggle').addEventListener('change', function (event) {
+ const body = {npc_id: npcId, scope: scope};
+ if (event.target.checked) {
+ body.consent = true;
+ body.consent_fingerprint = row.dataset.fingerprint;
+ }
+ event.target.disabled = true;
+ call(event.target.checked ? '/grant' : '/revoke', body).then(function (answer) {
+ if (answer && answer.ok) {
+ show(row, answer);
+ return;
+ }
+ call('', {npc_id: npcId, scope: scope}).then(function (fresh) {
+ show(row, fresh);
+ row.querySelector('.wait-consent-preview').textContent = ((answer && answer.error) ? answer.error + ' ' : '') + row.querySelector('.wait-consent-preview').textContent;
+ });
+ });
+ });
+ });
+})();
+</script><?php endif; ?><div class="form-item"><label for="salutation_after_a_while" class="label-with-toggle">Auto Greeting
 <input type="checkbox" id="salutation_after_a_while" name="salutation_after_a_while" value="1" <?= $salChecked ? "checked" : "" ?> data-profile-default="<?= $profileSalEnabled ? '1' : '0' ?>"></label><small class="hint">NPC will automatically greet you after you have been away for a while.</small></div><div class="form-item span-2"><label for="prompt_head">Prompt Head Override</label><textarea id="prompt_head" name="prompt_head" placeholder="High-level system instructions injected before the core."><?= htmlspecialchars($editItem["prompt_head"] ?? "") ?></textarea><small class="hint">System preamble inserted before other sections. Do not worry if it is empty, as will pull from global settings prompt head.</small></div><div class="form-item span-2"><label for="core">Short description</label><textarea id="core" name="core" placeholder="Unchanging rules, boundaries, and core identity."><?= htmlspecialchars($editItem["core"] ?? "") ?></textarea><small class="hint">Core NPC description. 1-2 sentences describing the character.</small></div><div class="form-item span-2"><label for="npc_static_bio">Background</label><textarea id="npc_static_bio" name="npc_static_bio" placeholder="Fixed background, history, and facts."><?= htmlspecialchars($editItem["npc_static_bio"] ?? "") ?></textarea><small class="hint">Historical facts and background information.</small></div><div class="form-item span-2"><label for="appearance">Appearance</label><textarea id="appearance" name="appearance" placeholder="Physical appearance."><?= htmlspecialchars($editItem["appearance"] ?? "") ?></textarea><small class="hint">Physical appearance. Keep it limited to character cosmetics, not equipment.</small></div><div class="dynamic-profile-section span-2"><div class="form-item"><label for="personality">Personality</label><textarea id="personality" name="personality" placeholder="Personality traits and speaking characteristics."><?= htmlspecialchars($editItem["personality"] ?? "") ?></textarea><small class="hint">Traits and quirks that guide tone and behavior.</small></div><div class="form-item"><label for="occupation">Occupation</label><textarea id="occupation" name="occupation" placeholder="Role, job, affiliations."><?= htmlspecialchars($editItem["occupation"] ?? "") ?></textarea><small class="hint">Primary role or job. Include relevant guilds or factions.</small></div><div class="form-item"><label for="skills">Expertise</label><textarea id="skills" name="skills" placeholder="Strengths, abilities, and specialties."><?= htmlspecialchars($editItem["skills"] ?? "") ?></textarea><small class="hint">Included in Background. Live SPECIAL values come from the current game snapshot.</small></div><div class="form-item"><label for="speechstyle">Speech Style</label><textarea id="speechstyle" name="speechstyle" placeholder="Dialect, cadence, verbal tics."><?= htmlspecialchars($editItem["speechstyle"] ?? "") ?></textarea><small class="hint">How the NPC speaks their dialogue.</small></div><div class="form-item"><label for="goals">Goals</label><textarea id="goals" name="goals" placeholder="Short and long-term objectives."><?= htmlspecialchars($editItem["goals"] ?? "") ?></textarea><small class="hint">Motivations and goals for the NPC.</small></div><div class="form-item span-2"><label for="emote_moods">Emote Moods Override</label><textarea id="emote_moods" name="emote_moods" placeholder="Allowed mood/emote set (comma-separated)."><?= htmlspecialchars($editItem["emote_moods"] ?? "") ?></textarea><small class="hint">Whitelist of mood/emote cues the NPC may use (e.g., calm, angry, playful). <strong>Overrides</strong> the global EMOTEMOODS setting. Leave empty to use global default.</small></div><?php
- include($enginePath . "ext" . DIRECTORY_SEPARATOR . "relationship_system" . DIRECTORY_SEPARATOR . "relationship_editor.php");
+ include($enginePath . "managers" . DIRECTORY_SEPARATOR . "Relationships" . DIRECTORY_SEPARATOR . "Legacy" . DIRECTORY_SEPARATOR . "relationship_editor.php");
  $mtmLatest = '';
  try {
  if (!empty($editItem['extended_data'])){
@@ -3293,7 +3354,7 @@ document.addEventListener('DOMContentLoaded', () => {
  if (isset($metaTmp['stats']) && is_array($metaTmp['stats']) && isset($metaTmp['stats']['level'])) {
  $levelDisp2 = ' ('.intval($metaTmp['stats']['level']).')';
  }
- ?><span class="npc-name"><?= htmlspecialchars(($row["npc_name"] ?? '').$levelDisp2) ?></span><?php if (!empty($row['actor_identity_id'])): ?><small class="npc-muted" tabindex="0" title="<?= htmlspecialchars($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars('Actor identity: '.($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? ''), ENT_QUOTES, 'UTF-8') ?>"> · Actor #<?= intval($row['actor_identity_id']) ?></small><?php endif; ?><?php $gch = gender_icon_char($row['gender'] ?? ''); $gcl = gender_icon_class($row['gender'] ?? ''); if ($gch!==''): ?><span class="npc-gender-icon <?= htmlspecialchars($gcl) ?>" title="<?= htmlspecialchars($row['gender'] ?? '') ?>"><?= $gch ?></span><?php endif; ?><?php if (!empty($row['dynamic_profile'])): ?><span class="npc-dyn-icon" title="Dynamic profile enabled">&#x267B;&#xFE0F;</span><?php endif; ?><?php if (!empty($mtmEnabled)): ?><span class="npc-mtm-icon" title="Middle-term memory enabled">&#x1F4C3;</span><?php endif; ?><?php if (!empty($imbEnabled)): ?><span class="npc-imb-icon" title="Individual memory bank enabled">&#x1F9E0;</span><?php endif; ?><?php if (!empty($adEnabled)): ?><span class="npc-ad-icon" title="Auto diary enabled">&#x1F4D9;</span><?php endif; ?><?php if (!empty($salEnabled)): ?><span class="npc-sal-icon" title="Auto Greeting enabled">&#x1F44B;</span><?php endif; ?></div><div class="npc-title-actions"><?php if ($tagsDisp !== ''): ?><span class="npc-tags-label">Tags:</span><span class="npc-tags-top" title="Use Search to filter by these tags: <?= htmlspecialchars($tagsDisp) ?>"><?= htmlspecialchars($tagsDisp) ?></span><?php endif; ?><a class="btn btn-toggle <?= !empty($row["npc_favorite"]) ? "active" : "" ?>" href="#" data-favorite-id="<?= $row["id"] ?>" title="Toggle favorite"><?php echo !empty($row["npc_favorite"]) ? "&#x2605;" : "&#x2606;"; ?></a><a class="btn btn-toggle" href="#" data-pick-picture-id="<?= $row["id"] ?>" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle <?= !empty($row["lock_profile"]) ? "active" : "" ?>" href="#" data-lock-id="<?= $row["id"] ?>" title="Toggle lock - Locked profiles are protected from history pullback when loading saves"><?php echo !empty($row["lock_profile"]) ? "&#x1F512;" : "&#x1F513;"; ?></a><a class="btn btn-trash<?= !empty($row['lock_profile']) ? ' disabled' : '' ?>" href="<?= !empty($row['lock_profile']) ? '#' : ('?delete='.$row['id']) ?>" onclick="<?= !empty($row['lock_profile']) ? 'alert(\'This NPC is locked and cannot be deleted.\'); return false;' : "return confirm('Delete this NPC?');" ?>" title="<?= !empty($row['lock_profile']) ? 'Locked - cannot delete' : 'Delete' ?>">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><?php $saveLabel=$nativeSaveLabels[intval($row['actor_identity_id'] ?? 0)] ?? null; if ($saveLabel): ?><div class="npc-line"><span class="npc-muted">Save:</span><span class="npc-save<?= $saveLabel['scope']==='latest' ? ' npc-save-latest' : '' ?>" title="<?= htmlspecialchars($saveLabel['detail'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($saveLabel['label'], ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"><?= htmlspecialchars($row["gender"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"><?= htmlspecialchars($row["race"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"><?= htmlspecialchars($row["voiceid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"><?= htmlspecialchars($row["refid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"><?= htmlspecialchars($worldknowledgeDisp) ?></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"><?= htmlspecialchars($profLabel) ?></span></div></div><div class="npc-right"><?php if ($raceIcon !== ''): ?><img class="npc-race-art" src="<?= htmlspecialchars($raceIcon) ?>" alt="Race icon" /><?php endif; ?></div><div class="npc-right-warn"><?php
+ ?><span class="npc-name"><?= htmlspecialchars(($row["npc_name"] ?? '').$levelDisp2) ?></span><?php if (!empty($row['actor_identity_id'])): ?><small class="npc-muted" tabindex="0" title="<?= htmlspecialchars($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? '', ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars('Actor identity: '.($nativeIdentityLabels[intval($row['actor_identity_id'])] ?? ''), ENT_QUOTES, 'UTF-8') ?>"> · Actor #<?= intval($row['actor_identity_id']) ?></small><?php endif; ?><?php $gch = gender_icon_char($row['gender'] ?? ''); $gcl = gender_icon_class($row['gender'] ?? ''); if ($gch!==''): ?><span class="npc-gender-icon <?= htmlspecialchars($gcl) ?>" title="<?= htmlspecialchars($row['gender'] ?? '') ?>"><?= $gch ?></span><?php endif; ?><?php if (!empty($row['dynamic_profile'])): ?><span class="npc-dyn-icon" title="Dynamic profile enabled">&#x267B;&#xFE0F;</span><?php endif; ?><?php if (!empty($mtmEnabled)): ?><span class="npc-mtm-icon" title="Middle-term memory enabled">&#x1F4C3;</span><?php endif; ?><?php if (!empty($imbEnabled)): ?><span class="npc-imb-icon" title="Individual memory bank enabled">&#x1F9E0;</span><?php endif; ?><?php if (!empty($adEnabled)): ?><span class="npc-ad-icon" title="Auto diary enabled">&#x1F4D9;</span><?php endif; ?><?php if (!empty($salEnabled)): ?><span class="npc-sal-icon" title="Auto Greeting enabled">&#x1F44B;</span><?php endif; ?></div><div class="npc-title-actions"><?php if ($tagsDisp !== ''): ?><span class="npc-tags-label">Tags:</span><span class="npc-tags-top" title="Use Search to filter by these tags: <?= htmlspecialchars($tagsDisp) ?>"><?= htmlspecialchars($tagsDisp) ?></span><?php endif; ?><a class="btn btn-toggle <?= !empty($row["npc_favorite"]) ? "active" : "" ?>" href="#" data-favorite-id="<?= $row["id"] ?>" title="Toggle favorite"><?php echo !empty($row["npc_favorite"]) ? "&#x2605;" : "&#x2606;"; ?></a><a class="btn btn-toggle" href="#" data-pick-picture-id="<?= $row["id"] ?>" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle <?= !empty($row["lock_profile"]) ? "active" : "" ?>" href="#" data-lock-id="<?= $row["id"] ?>" title="Toggle lock - Locked profiles are protected from history pullback when loading saves"><?php echo !empty($row["lock_profile"]) ? "&#x1F512;" : "&#x1F513;"; ?></a><a class="btn btn-trash<?= !empty($row['lock_profile']) ? ' disabled' : '' ?>" href="#" onclick="<?= !empty($row['lock_profile']) ? 'alert(\'This NPC is locked and cannot be deleted.\'); return false;' : "if (confirm('Delete this NPC?')) synthManagementPost('npc_master.php', {delete: " . intval($row['id']) . "}); return false;" ?>" title="<?= !empty($row['lock_profile']) ? 'Locked - cannot delete' : 'Delete' ?>">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><?php $saveLabel=$nativeSaveLabels[intval($row['actor_identity_id'] ?? 0)] ?? null; if ($saveLabel): ?><div class="npc-line"><span class="npc-muted">Save:</span><span class="npc-save<?= $saveLabel['scope']==='latest' ? ' npc-save-latest' : '' ?>" title="<?= htmlspecialchars($saveLabel['detail'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($saveLabel['label'], ENT_QUOTES, 'UTF-8') ?></span></div><?php endif; ?><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"><?= htmlspecialchars($row["gender"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"><?= htmlspecialchars($row["race"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"><?= htmlspecialchars($row["voiceid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"><?= htmlspecialchars($row["refid"] ?? "") ?></span></div><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"><?= htmlspecialchars($worldknowledgeDisp) ?></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"><?= htmlspecialchars($profLabel) ?></span></div></div><div class="npc-right"><?php if ($raceIcon !== ''): ?><img class="npc-race-art" src="<?= htmlspecialchars($raceIcon) ?>" alt="Race icon" /><?php endif; ?></div><div class="npc-right-warn"><?php
  if ($row["gamets_last_updated"] != $LAST_INFOSAVE_EVENT) {
  echo "<span title='This NPC is out of sync, this means current NPC sheet has been modified after last save. If you edit this NPC, changes will be lost if you reload a previous savegame. '></span>";
  }
@@ -3522,7 +3583,7 @@ document.addEventListener('DOMContentLoaded', () => {
  // Global LLM connector data for AI generate dropdown
  const AI_GEN_LLM_CONNECTORS = <?= json_encode($llmRows ?? [], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
  const AI_GEN_PROFILE_CONN = <?= json_encode($profilesConnById ?? [], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
- const AI_GEN_DEFAULT_CONNECTOR = <?= json_encode($GLOBALS["CORE_CONNECTOR_PROFILES"] ?? '', JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
+ const AI_GEN_DEFAULT_CONNECTOR = <?= json_encode(\Synth\Bootstrap::config("CORE_CONNECTOR_PROFILES") ?? '', JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
 
  (function(){
  const regenBtn = document.getElementById('npc_modal_regen');
@@ -4679,7 +4740,7 @@ document.addEventListener('DOMContentLoaded', () => {
  div.id = 'npc_card_'+id;
  div.setAttribute('data-id', id);
  div.innerHTML = `
- <div class="npc-title"><div class="npc-title-left"><span class="npc-name"></span></div><div class="npc-title-actions"><span class="npc-tags-top" style="display:none"></span><a class="btn btn-toggle" href="#" data-favorite-id="${id}" title="Toggle favorite">&#x2606;</a><a class="btn btn-toggle" href="#" data-pick-picture-id="${id}" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle" href="#" data-lock-id="${id}" title="Toggle lock - Locked profiles are protected from history pullback when loading saves">&#x1F513;</a><a class="btn btn-trash" href="?delete=${id}" onclick="return confirm('Delete this NPC?');" title="Delete">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"></span></div><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"></span></div></div><div class="npc-right"></div></div>
+ <div class="npc-title"><div class="npc-title-left"><span class="npc-name"></span></div><div class="npc-title-actions"><span class="npc-tags-top" style="display:none"></span><a class="btn btn-toggle" href="#" data-favorite-id="${id}" title="Toggle favorite">&#x2606;</a><a class="btn btn-toggle" href="#" data-pick-picture-id="${id}" title="Set picture">&#x1F5BC;&#xFE0F;</a><a class="btn btn-toggle" href="#" data-lock-id="${id}" title="Toggle lock - Locked profiles are protected from history pullback when loading saves">&#x1F513;</a><a class="btn btn-trash" href="#" onclick="if (confirm('Delete this NPC?')) synthManagementPost('npc_master.php', {delete: ${Number(id)}}); return false;" title="Delete">&#x274C;</a></div></div><div class="npc-divider"></div><div class="npc-row"><div class="npc-fields"><div class="npc-line"><span class="npc-muted">Gender:</span><span class="npc-gender"></span></div><div class="npc-line"><span class="npc-muted">Race:</span><span class="npc-race"></span></div><div class="npc-line"><span class="npc-muted">Voice:</span><span class="npc-voiceid"></span></div><div class="npc-line"><span class="npc-muted">RefID:</span><span class="npc-refid"></span></div><div class="npc-line"><span class="npc-muted">Knowledge Tags:</span><span class="npc-worldknowledge"></span></div><div class="npc-line"><span class="npc-muted">Profile:</span><span class="npc-profile"></span></div></div><div class="npc-right"></div></div>
  `;
  grid.prepend(div);
  // Wire edit button

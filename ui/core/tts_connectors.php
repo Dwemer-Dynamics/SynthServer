@@ -1,6 +1,12 @@
 <?php
+require_once __DIR__ . '/../../lib/autoload.php';
+require_once dirname(__DIR__, 2) . '/managers/ConfigManager/ConfigManager.php';
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . "../../";
+
+// Connector create, clone and delete: confirmed same-origin POSTs with the dashboard form token; former GET links are refused before bootstrap.
+require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+$ttsAction = synthManagementActionGate(['create_blank', 'clone', 'delete']);
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
@@ -10,9 +16,7 @@ synthRuntimeBootstrap($enginePath, [
  'load_tts_connector' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "api_badge.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 $scriptPath = $_SERVER['SCRIPT_NAME'] ?? '';
 $uiPos = strpos($scriptPath, '/ui/');
@@ -23,11 +27,6 @@ if ($webRoot === '/') {
 $webRoot = rtrim($webRoot, '/');
 $isEmbed = isset($_GET['embed']) && strval($_GET['embed']) === '1';
 
-try {
- require_once($enginePath . "debug" . DIRECTORY_SEPARATOR . "db_updates.php");
-} catch (Throwable $_e) {
-}
-
 $ttsConnector = new TTSConnector();
 
 function h($value): string
@@ -37,7 +36,7 @@ function h($value): string
 
 function ttsPageUrl(array $params = []): string
 {
- global $isEmbed;
+ $isEmbed = &\Synth\Bootstrap::ref('isEmbed');
  $base = 'tts_connectors.php';
  if ($isEmbed && !isset($params['embed'])) {
  $params['embed'] = '1';
@@ -323,7 +322,7 @@ if (isset($_GET['export'])) {
  exit;
  }
 
- $columns = ['id', 'label', 'driver', 'metadata', 'api_badge_id', 'url', 'voice_field'];
+ $columns = ['id', 'label', 'driver', 'metadata', 'api_key_id', 'url', 'voice_field'];
  $filenameBase = trim(strval($row['label'] ?? ('tts_connector_' . $exportId)));
  if ($filenameBase === '') {
  $filenameBase = 'tts_connector_' . $exportId;
@@ -430,7 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import'])) {
  'driver' => $driver,
  'label' => $ttsConnector->uniqueLabel(trim(strval($dataMap['label'] ?? '')) !== '' ? trim(strval($dataMap['label'])) : 'Imported TTS Connector'),
  'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
- 'api_badge_id' => intval($dataMap['api_badge_id'] ?? 0) > 0 ? intval($dataMap['api_badge_id']) : null,
+ 'api_key_id' => \Synth\Core\Contracts\ApiKeyRef::normalize($dataMap['api_key_id'] ?? null),
  'url' => trim(strval($dataMap['url'] ?? '')) !== '' ? trim(strval($dataMap['url'])) : null,
  'voice_field' => trim(strval($dataMap['voice_field'] ?? '')) !== '' ? trim(strval($dataMap['voice_field'])) : $ttsConnector->getVoiceFieldForDriver($driver),
  ];
@@ -445,8 +444,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import'])) {
  $redirectUrl = ttsPageUrl(['edit' => $importedIds[0]]);
  }
  } catch (Throwable $e) {
- error_log('[TTS CSV Import Error] ' . $e->getMessage());
- error_log('[TTS CSV Import Error] Stack trace: ' . $e->getTraceAsString());
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'TTS CSV Import Error', '' . $e->getMessage());
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'TTS CSV Import Error', 'Stack trace: ' . $e->getTraceAsString());
  $redirectUrl = ttsNoticeUrl('Import failed: ' . $e->getMessage());
  }
 
@@ -454,7 +453,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import'])) {
  exit;
 }
 
-if (isset($_GET['create_blank'])) {
+if ($ttsAction && isset($_POST['create_blank'])) {
  $options = ttsVisibleDriverOptions($ttsConnector);
  $newDriver = ttsPreferredNewDriver($ttsConnector, $options);
 
@@ -462,7 +461,7 @@ if (isset($_GET['create_blank'])) {
  'driver' => $newDriver,
  'label' => $ttsConnector->uniqueLabel('New TTS Connector'),
  'metadata' => json_encode([], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
- 'api_badge_id' => $ttsConnector->getDefaultApiBadgeIdForDriver($newDriver),
+ 'api_key_id' => $ttsConnector->getDefaultApiBadgeIdForDriver($newDriver),
  'url' => $ttsConnector->getDefaultUrlForDriver($newDriver),
  'voice_field' => $ttsConnector->getVoiceFieldForDriver($newDriver),
  ]);
@@ -471,16 +470,16 @@ if (isset($_GET['create_blank'])) {
  exit;
 }
 
-if (isset($_GET['clone'])) {
- $newId = $ttsConnector->clone(intval($_GET['clone']));
+if ($ttsAction && isset($_POST['clone'])) {
+ $newId = $ttsConnector->clone(intval($_POST['clone']));
  header('Location: ' . ttsPageUrl($newId > 0 ? ['edit' => $newId] : []));
  exit;
 }
 
-if (isset($_GET['delete'])) {
- $deleteId = intval($_GET['delete']);
- $inUseProfiles = $GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM core_profiles WHERE tts_connector_id = {$deleteId}");
- $inUsePlayer = $GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM core_player WHERE id = 'tts_connector_id' AND value = '" . $GLOBALS["db"]->escape(strval($deleteId)) . "'");
+if ($ttsAction && isset($_POST['delete'])) {
+ $deleteId = intval($_POST['delete']);
+ $inUseProfiles = ['c' => \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->countUsingTtsConnector($deleteId)];
+ $inUsePlayer = ['c' => (\Synth\Managers\ConfigManager\ConfigManager::shared()->get('player', 'tts_connector_id') === strval($deleteId)) ? 1 : 0];
  $totalUse = intval($inUseProfiles['c'] ?? 0) + intval($inUsePlayer['c'] ?? 0);
  if ($totalUse > 0) {
  header('Location: ' . ttsNoticeUrl('Cannot delete a connector that is still assigned.', ['edit' => $deleteId]));
@@ -511,10 +510,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_connector'])) {
  $metadata = ttsParseMetadataFromPost($_POST, $driver, $existingMetadata, $ttsConnector);
  $apiBadgeId = $ttsConnector->driverUsesApiBadge($driver)
  ? $ttsConnector->getDefaultApiBadgeIdForDriver($driver)
- : 0;
+ : null;
  if ($ttsConnector->driverUsesApiBadge($driver)) {
- $postedApiBadgeId = intval($_POST['api_badge_id'] ?? 0);
- if ($postedApiBadgeId > 0) {
+ $postedApiBadgeId = \Synth\Core\Contracts\ApiKeyRef::normalize($_POST['api_key_id'] ?? null);
+ if ($postedApiBadgeId !== null) {
  $apiBadgeId = $postedApiBadgeId;
  }
  }
@@ -527,7 +526,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_connector'])) {
  'driver' => $driver,
  'label' => $ttsConnector->uniqueLabel($label, $editId),
  'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
- 'api_badge_id' => $apiBadgeId > 0 ? $apiBadgeId : null,
+ 'api_key_id' => $apiBadgeId,
  'url' => ttsShouldShowUrlField($ttsConnector, $driver)
  ? (trim(strval($_POST['url'] ?? '')) !== '' ? trim(strval($_POST['url'])) : null)
  : null,
@@ -545,12 +544,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_connector'])) {
 }
 
 $rows = $ttsConnector->readAll();
-$usageRows = $GLOBALS["db"]->fetchAll("SELECT tts_connector_id, COUNT(*) AS c FROM core_profiles WHERE tts_connector_id IS NOT NULL GROUP BY tts_connector_id");
+$usageRows = \Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->ttsConnectorUsage();
 $usageMap = [];
 foreach ($usageRows as $row) {
  $usageMap[strval($row['tts_connector_id'] ?? '')] = intval($row['c'] ?? 0);
 }
-$playerTtsValue = $GLOBALS["db"]->fetchOne("SELECT value FROM core_player WHERE id = 'tts_connector_id' LIMIT 1");
+$playerTtsValue = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('player', 'tts_connector_id', '')];
 $playerConnectorId = trim(strval($playerTtsValue['value'] ?? ''));
 if ($playerConnectorId !== '') {
  if (!isset($usageMap[$playerConnectorId])) {
@@ -559,7 +558,7 @@ if ($playerConnectorId !== '') {
  $usageMap[$playerConnectorId] += 1;
 }
 
-$apiRows = $GLOBALS["db"]->fetchAll("SELECT id, label, api_key FROM core_api_badge ORDER BY LOWER(label) ASC");
+$apiRows = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labelsWithKeys('lower_label');
 $editId = intval($_GET['edit'] ?? 0);
 $editItem = $editId > 0 ? $ttsConnector->getById($editId) : false;
 $currentDriver = $ttsConnector->normalizeDriverValue($editItem['driver'] ?? '');
@@ -578,8 +577,6 @@ $TITLE = "TTS Connectors";
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.html");
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css?v=<?php echo (int) @filemtime(dirname(__DIR__) . '/css/main.css'); ?>"><style>
-main { padding: <?php echo $isEmbed ? '10px 5px 5px' : '30px 5px 5px'; ?>; }
-.page-shell { max-width: 1450px; margin: 0 auto; }
 /* Page header is the shared compact inline row (.synth-page-head in synth-theme.css). */
 .notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(var(--synth-accent-rgb), .25); background: rgba(42,42,42,.9); color: #cace90; }
 .layout { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 18px; align-items: start; }
@@ -623,15 +620,15 @@ main { padding: <?php echo $isEmbed ? '10px 5px 5px' : '30px 5px 5px'; ?>; }
  .list-wrap { max-height: 420px; }
  .editor-grid, .inline-two { grid-template-columns: 1fr; }
 }
-</style><main><div class="page-shell"><div class="page-header synth-page-head"><h1 class="api-title synth-page-head-title">TTS Connectors</h1><p class="page-subtitle synth-page-head-note">Text-to-Speech Setup Options.</p></div><?php if (!empty($_GET['notice'])): ?><div class="notice"><?php echo h($_GET['notice']); ?></div><?php endif; ?><div class="layout"><div class="left-col"><div class="btn-row sidebar-action-grid"><a class="btn-save" href="<?php echo h(ttsPageUrl(['create_blank' => 1])); ?>">New</a><form method="post" action="<?php echo h(ttsPageUrl()); ?>" enctype="multipart/form-data" id="tts_import_form"><input type="hidden" name="import" value="1"><input type="file" name="import_file[]" id="tts_import_file" accept=".csv" multiple style="display:none;"><button type="button" class="btn-primary" id="tts_import_btn">Import</button></form></div><div class="list-wrap" id="tts_connector_list"><?php foreach ($rows as $row): ?><?php
+</style><main><div class="page-shell"><div class="page-header synth-page-head"><h1 class="api-title synth-page-head-title">TTS Connectors</h1><p class="page-subtitle synth-page-head-note">Text-to-Speech Setup Options.</p></div><?php if (!empty($_GET['notice'])): ?><div class="notice"><?php echo h($_GET['notice']); ?></div><?php endif; ?><div class="layout"><div class="left-col"><div class="btn-row sidebar-action-grid"><form method="post" action="<?php echo h(ttsPageUrl()); ?>" id="tts_actions"><?php echo synthManagementCsrfField(); ?><button type="submit" class="btn-save" name="create_blank" value="1">New</button></form><form method="post" action="<?php echo h(ttsPageUrl()); ?>" enctype="multipart/form-data" id="tts_import_form"><input type="hidden" name="import" value="1"><input type="file" name="import_file[]" id="tts_import_file" accept=".csv" multiple style="display:none;"><button type="button" class="btn-primary" id="tts_import_btn">Import</button></form></div><div class="list-wrap" id="tts_connector_list"><?php foreach ($rows as $row): ?><?php
  $rowId = intval($row['id'] ?? 0);
  $rowDriver = $ttsConnector->normalizeDriverValue($row['driver'] ?? 'none');
  $rowActive = ($editItem && intval($editItem['id'] ?? 0) === $rowId) ? ' active' : '';
  $rowUseCount = intval($usageMap[strval($rowId)] ?? 0);
  ?><div class="conn-card<?php echo $rowActive; ?>" data-edit-id="<?php echo h($rowId); ?>"><div class="conn-head"><div class="conn-name"><?php echo h($row['label'] ?? ('Connector #' . $rowId)); ?></div><div class="conn-badge"><?php echo h($ttsConnector->getDisplayName($rowDriver)); ?></div></div><div class="conn-sub"><?php echo h($row['url'] ?? ''); ?></div><div class="conn-usage"><?php echo h($rowUseCount); ?> assignment<?php echo $rowUseCount === 1 ? '' : 's'; ?></div></div><?php endforeach; ?></div></div><div class="right-col"><?php if (!$editItem): ?><div class="placeholder">
  Select a connector from the left to edit it. New installs will already have the currently selected TTS provider migrated into this table.
- </div><?php else: ?><form method="post" action="<?php echo h(ttsPageUrl()); ?>" id="tts_connector_form"><input type="hidden" name="id" value="<?php echo h($editItem['id']); ?>"><div class="btn-row"><button type="submit" class="btn-save" name="save_connector" value="1">Save</button><button type="button" class="btn-primary" id="btn_test_connector">Test</button><button type="submit" class="btn-primary" formmethod="get" formaction="<?php echo h(ttsPageUrl()); ?>" name="export" value="<?php echo h($editItem['id']); ?>">Export</button><a class="btn-primary" href="<?php echo h(ttsPageUrl(['clone' => $editItem['id']])); ?>">Clone</a><a class="btn-danger" href="<?php echo h(ttsPageUrl(['delete' => $editItem['id']])); ?>" onclick="return confirm('Delete this TTS connector?');">Delete</a></div><div class="orm-note">Please save any changes before testing to ensure the latest settings are used.</div><div class="editor-grid"><div class="field-block"><label for="label">Name</label><input type="text" id="label" name="label" value="<?php echo h($editItem['label'] ?? ''); ?>"><div class="field-help">This label appears in profile and player connector pickers.</div></div><div class="field-block"><label for="driver">Service</label><select id="driver" name="driver"><?php foreach ($groupedDriverOptions as $groupLabel => $groupDrivers): ?><?php if (empty($groupDrivers)) { continue; } ?><optgroup label="<?php echo h($groupLabel); ?>"><?php foreach ($groupDrivers as $driverValue): ?><option value="<?php echo h($driverValue); ?>" <?php echo $currentDriver === $driverValue ? 'selected' : ''; ?>><?php echo h($ttsConnector->getDisplayName($driverValue)); ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select><div class="field-help">The provider driver this connector loads at runtime.</div></div><?php $showUrlField = ttsShouldShowUrlField($ttsConnector, $currentDriver); ?><div class="field-block" id="url_block" style="<?php echo $showUrlField ? '' : 'display:none;'; ?>"><label for="url">URL</label><input type="url" id="url" name="url" value="<?php echo h($editItem['url'] ?? ''); ?>"><div class="field-help">Used for providers that expose a local or remote HTTP endpoint.</div></div><div class="field-block" id="api_badge_block" style="<?php echo $ttsConnector->driverUsesApiBadge($currentDriver) ? '' : 'display:none;'; ?>"><label for="api_badge_id">API Badge</label><?php
- $selectedApi = $editItem['api_badge_id'] ?? '';
+ </div><?php else: ?><form method="post" action="<?php echo h(ttsPageUrl()); ?>" id="tts_connector_form"><input type="hidden" name="id" value="<?php echo h($editItem['id']); ?>"><div class="btn-row"><button type="submit" class="btn-save" name="save_connector" value="1">Save</button><button type="button" class="btn-primary" id="btn_test_connector">Test</button><button type="submit" class="btn-primary" formmethod="get" formaction="<?php echo h(ttsPageUrl()); ?>" name="export" value="<?php echo h($editItem['id']); ?>">Export</button><button type="submit" class="btn-primary" form="tts_actions" name="clone" value="<?php echo h($editItem['id']); ?>">Clone</button><button type="submit" class="btn-danger" form="tts_actions" name="delete" value="<?php echo h($editItem['id']); ?>" onclick="return confirm('Delete this TTS connector?');">Delete</button></div><div class="orm-note">Please save any changes before testing to ensure the latest settings are used.</div><div class="editor-grid"><div class="field-block"><label for="label">Name</label><input type="text" id="label" name="label" value="<?php echo h($editItem['label'] ?? ''); ?>"><div class="field-help">This label appears in profile and player connector pickers.</div></div><div class="field-block"><label for="driver">Service</label><select id="driver" name="driver"><?php foreach ($groupedDriverOptions as $groupLabel => $groupDrivers): ?><?php if (empty($groupDrivers)) { continue; } ?><optgroup label="<?php echo h($groupLabel); ?>"><?php foreach ($groupDrivers as $driverValue): ?><option value="<?php echo h($driverValue); ?>" <?php echo $currentDriver === $driverValue ? 'selected' : ''; ?>><?php echo h($ttsConnector->getDisplayName($driverValue)); ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select><div class="field-help">The provider driver this connector loads at runtime.</div></div><?php $showUrlField = ttsShouldShowUrlField($ttsConnector, $currentDriver); ?><div class="field-block" id="url_block" style="<?php echo $showUrlField ? '' : 'display:none;'; ?>"><label for="url">URL</label><input type="url" id="url" name="url" value="<?php echo h($editItem['url'] ?? ''); ?>"><div class="field-help">Used for providers that expose a local or remote HTTP endpoint.</div></div><div class="field-block" id="api_badge_block" style="<?php echo $ttsConnector->driverUsesApiBadge($currentDriver) ? '' : 'display:none;'; ?>"><label for="api_key_id">API Badge</label><?php
+ $selectedApi = $editItem['api_key_id'] ?? '';
  $withKey = [];
  $noKey = [];
  foreach ($apiRows as $apiRow) {
@@ -641,7 +638,7 @@ main { padding: <?php echo $isEmbed ? '10px 5px 5px' : '30px 5px 5px'; ?>; }
  $noKey[] = $apiRow;
  }
  }
- ?><select id="api_badge_id" name="api_badge_id"><option value="">-- None --</option><?php foreach ($withKey as $apiRow): ?><?php
+ ?><select id="api_key_id" name="api_key_id"><option value="">-- Default: the global key for this provider --</option><?php foreach ($withKey as $apiRow): ?><?php
  $apiRowId = intval($apiRow['id'] ?? 0);
  $selected = strval($selectedApi) === strval($apiRowId) ? 'selected' : '';
  $labelText = ' ' . strval($apiRow['label'] ?? ('Key #' . $apiRowId));
@@ -774,7 +771,7 @@ main { padding: <?php echo $isEmbed ? '10px 5px 5px' : '30px 5px 5px'; ?>; }
 
  const driverSelect = document.getElementById('driver');
  const apiBadgeBlock = document.getElementById('api_badge_block');
- const apiBadgeSelect = document.getElementById('api_badge_id');
+ const apiBadgeSelect = document.getElementById('api_key_id');
  const apiKeyNotice = document.getElementById('api_key_notice');
  const urlBlock = document.getElementById('url_block');
  const apiDrivers = <?php echo json_encode(array_values(array_filter($driverOptions, function ($driver) use ($ttsConnector) { return $ttsConnector->driverUsesApiBadge($driver); })), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;

@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__.'/legacy_row_management.php';
+require_once dirname(__DIR__) . '/core/dbmanager/Legacy/legacy_row_management.php';
 // Both management pages start their session before output; other callers remain read-only without one.
 if (session_status()===PHP_SESSION_ACTIVE && (!is_string($_SESSION['synth_row_delete_csrf'] ?? null)
     || !preg_match('/^[a-f0-9]{64}$/D',$_SESSION['synth_row_delete_csrf']))) {
@@ -94,11 +94,11 @@ function print_array_as_table($data)
                 </td>";
             } elseif (stripos($cell, 'background chat') !== false) {
                 echo "<td class='$colorClass'><em>" . $cell . "</em></td>";
-            } elseif (stripos($cell, ($GLOBALS["PLAYER_NAME"] ?? "_none") . ':') !== false) {
+            } elseif (stripos($cell, (\Synth\Bootstrap::config("PLAYER_NAME") ?? "_none") . ':') !== false) {
                 echo "<td class='$colorClass'>" . $cell . "</td>";
             } elseif (stripos($cell, 'obtains a quest') !== false) {
                 echo "<td class='$colorClass'><strong>" . $cell . "</strong></td>";
-            } elseif (stripos($cell, ($GLOBALS["SYNTH_NAME"] ?? "_none") . ":") !== false) {
+            } elseif (stripos($cell, (\Synth\Bootstrap::config("SYNTH_NAME") ?? "_none") . ":") !== false) {
                 echo "<td  class='$colorClass'>" . $cell . "</td>";
 
             } elseif ($n == "cost_USD" || $n == "total_cost_so_far_USD") {

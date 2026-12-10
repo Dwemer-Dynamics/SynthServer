@@ -2,6 +2,11 @@
 
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
+// Clearing the log is a confirmed same-origin POST with the dashboard form token; the old GET link is refused.
+// Both are decided before bootstrap.
+require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+$cleanLogRequested = synthManagementActionGate(['cleanlog']);
+
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
@@ -9,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "profile_loader.php");
 
 function h(mixed $value): string
@@ -17,20 +22,20 @@ function h(mixed $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
 }
 
-function safeFetchAll(sql $db, string $query): array
+function safeFetchAll(callable $fetch): array
 {
     try {
-        return $db->fetchAll($query);
+        return $fetch();
     } catch (Throwable $exception) {
         Logger::warn("request_logs fetchAll failed: " . $exception->getMessage());
         return [];
     }
 }
 
-function safeFetchOne(sql $db, string $query): array
+function safeFetchOne(callable $fetch): array
 {
     try {
-        $row = $db->fetchOne($query);
+        $row = $fetch();
         return is_array($row) ? $row : [];
     } catch (Throwable $exception) {
         Logger::warn("request_logs fetchOne failed: " . $exception->getMessage());
@@ -38,10 +43,11 @@ function safeFetchOne(sql $db, string $query): array
     }
 }
 
-function safeExec(sql $db, string $query): bool
+function safeExec(callable $run): bool
 {
     try {
-        return (bool)$db->execQuery($query);
+        $run();
+        return true;
     } catch (Throwable $exception) {
         Logger::warn("request_logs exec failed: " . $exception->getMessage());
         return false;
@@ -102,17 +108,11 @@ function pickFirstAvailableColumn(array $availableColumns, array $candidates): ?
 
 function getAuditRequestColumns(sql $db): array
 {
-    $rows = safeFetchAll(
-        $db,
-        "SELECT column_name
-         FROM information_schema.columns
-         WHERE table_schema = 'synth' AND table_name = 'audit_request'"
-    );
-    $columnKey = "column_name";
+    $names = safeFetchAll(static fn() => \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->columnNames());
 
     $columns = [];
-    foreach ($rows as $row) {
-        $name = strtolower(trim((string)($row[$columnKey] ?? "")));
+    foreach ($names as $rawName) {
+        $name = strtolower(trim((string)$rawName));
         if ($name !== "") {
             $columns[$name] = true;
         }
@@ -262,7 +262,7 @@ if ($webRoot === "/") {
 $webRoot = rtrim($webRoot, "/");
 
 $db = new sql();
-$GLOBALS["db"] = $db;
+\Synth\Bootstrap::set('db', $db);
 
 $isEmbedded = isset($_GET["embed"]) && strval($_GET["embed"]) === "1";
 $limit = isset($_GET["limit"]) ? intval($_GET["limit"]) : 50;
@@ -271,9 +271,9 @@ $page = isset($_GET["page"]) ? intval($_GET["page"]) : 1;
 $page = max(1, $page);
 $offset = ($page - 1) * $limit;
 
-if (isset($_GET["cleanlog"]) && $_GET["cleanlog"] === "1") {
-    safeExec($db, "DELETE FROM audit_request");
-    header("Location: " . requestLogsUrl(1, $limit, $isEmbedded));
+if ($cleanLogRequested) {
+    safeExec(static fn() => \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->deleteAll());
+    header("Location: " . requestLogsUrl(1, $limit, $isEmbedded), true, 303);
     exit;
 }
 
@@ -300,7 +300,7 @@ $selectExpressions = [];
 foreach ($columnCandidates as $alias => $candidates) {
     $sourceColumn = pickFirstAvailableColumn($availableColumns, $candidates);
     if ($sourceColumn !== null) {
-        $selectExpressions[] = $sourceColumn . (($sourceColumn === $alias) ? "" : (" AS " . $alias));
+        $selectExpressions[$alias] = $sourceColumn;
     }
 }
 
@@ -320,17 +320,10 @@ if (isset($availableColumns["id"])) {
 if (count($selectExpressions) === 0) {
     $rows = [];
 } else {
-    $orderBy = count($orderParts) > 0 ? implode(", ", $orderParts) : "1 DESC";
-    $rows = safeFetchAll(
-        $db,
-        "SELECT " . implode(", ", $selectExpressions) . "
-         FROM audit_request
-         ORDER BY {$orderBy}
-         LIMIT {$limit} OFFSET {$offset}"
-    );
+    $rows = safeFetchAll(static fn() => \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->page($selectExpressions, $orderParts, $limit, $offset));
 }
 
-$totalRow = safeFetchOne($db, "SELECT COUNT(*) AS total FROM audit_request");
+$totalRow = safeFetchOne(static fn() => ["total" => \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->countAll()]);
 $totalRecords = intval($totalRow["total"] ?? 0);
 $totalPages = max(1, (int)ceil($totalRecords / $limit));
 
@@ -341,13 +334,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 
 <link rel="stylesheet" href="<?php echo h($webRoot); ?>/ui/css/main.css">
 <style>
-    main {
-        padding-top: <?= $isEmbedded ? "20px" : "120px" ?>;
-        padding-bottom: 40px;
-        padding-left: 10px;
-        padding-right: 10px;
-    }
-
     footer {
         display: <?= $isEmbedded ? "none" : "block" ?>;
     }
@@ -585,10 +571,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
     }
 
     @media (max-width: 900px) {
-        main {
-            padding-top: <?= $isEmbedded ? "10px" : "100px" ?>;
-        }
-
         .table-container {
             max-height: none;
         }
@@ -605,8 +587,8 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
 </style>
 
 <main class="container-fluid">
+    <?php echo synth_page_head('Request Logs', 'Requests sent to LLM services, newest first.', '', 'page-title'); ?>
     <div class="tab-content">
-        <h1 id="page-title" class="page-title">Request to LLM Services Log</h1>
 
         <div class="btn-row mt-3">
             <?php if ($page > 1): ?>
@@ -617,7 +599,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
             <?php endif; ?>
             <a class="btn-base btn-secondary" href="<?= h(requestLogsUrl(1, 100, $isEmbedded)) ?>">Limit 100</a>
             <a class="btn-base btn-secondary" href="<?= h(requestLogsUrl(1, 200, $isEmbedded)) ?>">Limit 200</a>
-            <a class="btn-base btn-danger" href="<?= h(requestLogsUrl(1, $limit, $isEmbedded)) ?>&cleanlog=1" onclick="return confirm('Delete all request log rows?');">Clear Log</a>
+            <form method="post" action="<?= h(requestLogsUrl(1, $limit, $isEmbedded)) ?>" style="display: contents;"><input type="hidden" name="csrf_token" value="<?= h(synthManagementCsrfToken()) ?>"><button type="submit" name="cleanlog" value="1" class="btn-base btn-danger" onclick="return confirm('Delete all request log rows?');">Clear Log</button></form>
         </div>
 
         <p class="meta-line">

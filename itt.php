@@ -6,9 +6,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR;
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'request.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'media_store.php';
-require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'visual_context_request.php';
+require_once $enginePath . 'managers/ListenerManager/Native/request.php';
+require_once $enginePath . 'drivers/tts/Native/media_store.php';
+require_once $enginePath . 'managers/VisualContext/Native/visual_context_request.php';
 
 function synthIttRespond(int $statusCode, bool $ok, array $request, array $extra = []): void
 {
@@ -46,7 +46,7 @@ function synthIttComplete(int $recordId, int $status, bool $ok, array $extra, ar
         'ok' => $ok,
         'extra' => $extra,
     ];
-    synthVisualContextCompleteOwned($GLOBALS['request'], $recordId, $fields, $persistPortrait);
+    synthVisualContextCompleteOwned(\Synth\Bootstrap::config('request'), $recordId, $fields, $persistPortrait);
 }
 
 $request = [];
@@ -62,16 +62,15 @@ try {
         'load_itt_connector' => $isDescribe,
         'run_db_updates' => false,
     ]);
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php';
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'visual_context.php';
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'synth_protocol_state.php';
-    require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'npc_master.class.php';
+    require_once $enginePath . 'lib/legacy_logger.php';
+    require_once $enginePath . 'managers/VisualContext/Native/visual_context.php';
+    require_once $enginePath . 'managers/MessageHandler/Native/synth_protocol_state.php';
     if ($isDescribe) {
-        require_once $enginePath . 'lib' . DIRECTORY_SEPARATOR . 'itt_service.php';
+        require_once $enginePath . 'drivers/itt/Native/itt_service.php';
     }
     Logger::bootstrapRequestId('itt-' . $request['request_id']);
 
-    $db = $GLOBALS['db'] ?? null;
+    $db = \Synth\Bootstrap::db() ?? null;
     if (!$db) {
         throw new SynthVisualRequestException(503, 'database_unavailable', 'Visual context database is unavailable.', true);
     }
@@ -103,10 +102,7 @@ try {
         || $media['size'] !== $request['media']['size']) {
         throw new SynthVisualRequestException(409, 'media_reference_mismatch', 'Media reference does not match the published object.');
     }
-    $mediaRow = $db->fetchOne(
-        'SELECT content_type, byte_length, sha256, state FROM synth_meta.media_objects WHERE media_id='
-        . $db->escapeLiteral($media['media_id']) . ' LIMIT 1'
-    );
+    $mediaRow = \Synth\Core\DbManager\Dao\MediaObjectDao::current($db)->delivery(strval($media['media_id']));
     if (!$mediaRow || strval($mediaRow['state'] ?? '') !== 'ready'
         || strval($mediaRow['content_type'] ?? '') !== $media['content_type']
         || intval($mediaRow['byte_length'] ?? -1) !== $media['size']
@@ -197,9 +193,7 @@ try {
     ]);
 
     if ($request['interaction_mode'] === 'npc_portrait') {
-        $npcData = $db->fetchOne(
-            'SELECT * FROM synth.core_npc_master WHERE actor_identity_id=' . $actorIdentityId . ' LIMIT 1'
-        );
+        $npcData = \Synth\Core\DbManager\Dao\NpcDao::current($db)->rowByActorIdentity((int)$actorIdentityId);
         if (!$npcData) {
             throw new SynthVisualRequestException(404, 'npc_profile_not_found', 'Targeted NPC profile was not found for this actor identity.');
         }
@@ -263,7 +257,7 @@ try {
             'portrait_media' => $portraitReference,
         ];
         synthIttComplete($recordId, 200, true, $extra, [], static function () use ($db, $actorIdentityId, $portraitMedia): void {
-            $current = $db->fetchOne('SELECT * FROM synth.core_npc_master WHERE actor_identity_id=' . $actorIdentityId . ' FOR UPDATE');
+            $current = \Synth\Core\DbManager\Dao\NpcDao::current($db)->lockRowByActorIdentity((int)$actorIdentityId);
             if (!$current) throw new RuntimeException('NPC portrait profile disappeared.');
             $metadata = json_decode(strval($current['metadata'] ?? '{}'), true);
             $metadata = is_array($metadata) ? $metadata : [];

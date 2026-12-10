@@ -8,21 +8,22 @@
 // Full Prompt then is $PROMPT_HEAD + $SYNTH_PERS + $COMMAND_PROMPT + CONTEXT + requirement + cue
 
 // Common patterns to use in most functions
-$maxWordsLimit = intval($GLOBALS["MAX_WORDS_LIMIT"] ?? 0);
+require_once __DIR__ . '/../lib/autoload.php';
+$maxWordsLimit = intval(\Synth\Bootstrap::config("MAX_WORDS_LIMIT") ?? 0);
 $MAXIMUM_WORDS=($maxWordsLimit>0)?"(Maximum {$maxWordsLimit} words)":"";
-$GLOBALS["MAXIMUM_WORDS"] = $MAXIMUM_WORDS;
+\Synth\Bootstrap::set('MAXIMUM_WORDS', $MAXIMUM_WORDS);
 $promptCharacterName = function_exists('synthGetPromptCharacterName')
     ? synthGetPromptCharacterName()
-    : ($GLOBALS["SYNTH_NAME"] ?? 'The Narrator');
+    : (\Synth\Bootstrap::config("SYNTH_NAME") ?? 'The Narrator');
 $narratorRoleplayName = function_exists('synthGetNarratorRoleplayName')
     ? synthGetNarratorRoleplayName()
     : 'The Narrator';
 
 $directNarratorDialogue = false;
-if (isset($GLOBALS["DIRECT_NARRATOR_DIALOGUE"])) {
-    $directNarratorDialogue = (bool)$GLOBALS["DIRECT_NARRATOR_DIALOGUE"];
-} elseif (isset($GLOBALS["gameRequest"][0])) {
-    $directNarratorDialogue = ($GLOBALS["gameRequest"][0] === 'narrator_inputtext');
+if (\Synth\Bootstrap::has('DIRECT_NARRATOR_DIALOGUE')) {
+    $directNarratorDialogue = (bool)\Synth\Bootstrap::config("DIRECT_NARRATOR_DIALOGUE");
+} elseif (isset(\Synth\Bootstrap::gameRequest()[0])) {
+    $directNarratorDialogue = (\Synth\Bootstrap::gameRequest()[0] === 'narrator_inputtext');
 } elseif (isset($gameRequest[0])) {
     $directNarratorDialogue = ($gameRequest[0] === 'narrator_inputtext');
 }
@@ -30,15 +31,12 @@ if (isset($GLOBALS["DIRECT_NARRATOR_DIALOGUE"])) {
 if (!function_exists('synthLoadManagedPromptTemplate')) {
     function synthLoadManagedPromptTemplate($promptKey, $fallbackPrompt, array $replacements = [], $logContext = "PROMPT")
     {
-        global $db;
+        $db = \Synth\Bootstrap::db();
 
         $promptText = null;
         try {
-            if (isset($db) && is_object($db) && method_exists($db, 'fetchOne')) {
-                $escapedPromptKey = method_exists($db, 'escape')
-                    ? $db->escape((string)$promptKey)
-                    : str_replace("'", "''", (string)$promptKey);
-                $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM synth.prompts WHERE prompt_key = '{$escapedPromptKey}' LIMIT 1");
+            if (isset($db) && is_object($db)) {
+                $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts((string)$promptKey);
                 if ($promptData) {
                     $promptText = (!empty($promptData['custom_prompt'])) ? $promptData['custom_prompt'] : $promptData['default_prompt'];
                 }
@@ -47,7 +45,7 @@ if (!function_exists('synthLoadManagedPromptTemplate')) {
             if (class_exists('Logger')) {
                 Logger::warn("[$logContext] Failed to load prompt from database, using hardcoded fallback: " . $e->getMessage());
             } else {
-                error_log("[$logContext] Failed to load prompt from database, using hardcoded fallback: " . $e->getMessage());
+                \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'dialogue_prompt', "[$logContext] Failed to load prompt from database, using hardcoded fallback: " . $e->getMessage());
             }
         }
 
@@ -98,15 +96,15 @@ if (!function_exists('synthExtractDirectedListenerNamesFromText')) {
 if (!function_exists('synthIsStrictDirectedPlayerResponseContext')) {
     function synthIsStrictDirectedPlayerResponseContext(): bool
     {
-        if (empty($GLOBALS["ENFORCE_STRICT_RECHAT_RESPONSE"])) {
+        if (empty(\Synth\Bootstrap::config('ENFORCE_STRICT_RECHAT_RESPONSE'))) {
             return false;
         }
 
-        if (!isset($GLOBALS["gameRequest"]) || !is_array($GLOBALS["gameRequest"])) {
+        if (!\Synth\Bootstrap::has('gameRequest') || !is_array(\Synth\Bootstrap::gameRequest())) {
             return false;
         }
 
-        $eventType = strtolower(trim((string)($GLOBALS["gameRequest"][0] ?? '')));
+        $eventType = strtolower(trim((string)(\Synth\Bootstrap::gameRequest()[0] ?? '')));
         if (!in_array($eventType, ['inputtext', 'inputtext_s'], true)) {
             return false;
         }
@@ -119,23 +117,22 @@ if (!function_exists('synthGetRechatPreviousSpeakerName')) {
     function synthGetRechatPreviousSpeakerName(): string
     {
         if (synthIsStrictDirectedPlayerResponseContext()) {
-            return trim((string)($GLOBALS["PLAYER_NAME"] ?? "Player"));
+            return trim((string)(\Synth\Bootstrap::config("PLAYER_NAME") ?? "Player"));
         }
 
-        $speaker = trim((string)($GLOBALS["RECHAT_PREVIOUS_SPEAKER"] ?? ""));
+        $speaker = trim((string)(\Synth\Bootstrap::config("RECHAT_PREVIOUS_SPEAKER") ?? ""));
         if ($speaker === "") {
             try {
-                global $db;
+                $db = \Synth\Bootstrap::db();
                 if (isset($db)) {
-                    $row = $db->fetchOne("SELECT speaker FROM speech ORDER BY rowid DESC LIMIT 1");
-                    $speaker = trim((string)($row["speaker"] ?? ""));
+                    $speaker = trim((string)(\Synth\Core\DbManager\Dao\SpeechDao::current($db)->latestSpeaker() ?? ""));
                 }
             } catch (\Throwable $e) {
                 $speaker = "";
             }
         }
         if ($speaker === "") {
-            $speaker = trim((string)($GLOBALS["PLAYER_NAME"] ?? ""));
+            $speaker = trim((string)(\Synth\Bootstrap::config("PLAYER_NAME") ?? ""));
         }
 
         return $speaker;
@@ -145,7 +142,7 @@ if (!function_exists('synthGetRechatPreviousSpeakerName')) {
 if (!function_exists('synthIsStrictRechatResponseEnabled')) {
     function synthIsStrictRechatResponseEnabled(): bool
     {
-        return !empty($GLOBALS["ENFORCE_STRICT_RECHAT_RESPONSE"]);
+        return !empty(\Synth\Bootstrap::config('ENFORCE_STRICT_RECHAT_RESPONSE'));
     }
 }
 
@@ -156,11 +153,11 @@ if (!function_exists('synthIsStrictRechatPromptContext')) {
             return false;
         }
 
-        if (!isset($GLOBALS["gameRequest"]) || !is_array($GLOBALS["gameRequest"])) {
+        if (!\Synth\Bootstrap::has('gameRequest') || !is_array(\Synth\Bootstrap::gameRequest())) {
             return false;
         }
 
-        return in_array(($GLOBALS["gameRequest"][0] ?? ""), ["rechat", "continue"], true);
+        return in_array((\Synth\Bootstrap::gameRequest()[0] ?? ""), ["rechat", "continue"], true);
     }
 }
 
@@ -178,7 +175,7 @@ if (!function_exists('synthLoadManagedRechatCuePrompts')) {
         $replacements = [
             "{SYNTH_NAME}" => synthGetPromptCharacterName(),
             "{NARRATOR_NAME}" => synthGetNarratorRoleplayName(),
-            "{TEMPLATE_DIALOG}" => $GLOBALS["TEMPLATE_DIALOG"],
+            "{TEMPLATE_DIALOG}" => \Synth\Bootstrap::config("TEMPLATE_DIALOG"),
             "{PREVIOUS_SPEAKER}" => $previousSpeaker,
         ];
 
@@ -256,7 +253,7 @@ if (!function_exists('synthLoadManagedContinueCuePrompts')) {
             strtr($fallback, [
                 "{SYNTH_NAME}" => synthGetPromptCharacterName(),
                 "{NARRATOR_NAME}" => synthGetNarratorRoleplayName(),
-                "{TEMPLATE_DIALOG}" => $GLOBALS["TEMPLATE_DIALOG"],
+                "{TEMPLATE_DIALOG}" => \Synth\Bootstrap::config("TEMPLATE_DIALOG"),
             ]),
         ];
     }
@@ -264,7 +261,7 @@ if (!function_exists('synthLoadManagedContinueCuePrompts')) {
 
 
 // Add narration instruction when inline narration mode expects leading asterisk narration blocks.
-$inlineNarrationMode = strtolower(trim((string)($GLOBALS["INLINE_NARRATION_MODE"] ?? '')));
+$inlineNarrationMode = strtolower(trim((string)(\Synth\Bootstrap::config("INLINE_NARRATION_MODE") ?? '')));
 if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
     $inlineNarrationMode = 'disabled';
 }
@@ -323,7 +320,7 @@ if ($inlineNarrationEnabled) {
 }
 
 if ($directNarratorDialogue) {
-    $TEMPLATE_DIALOG .= " Reply directly to {$GLOBALS["PLAYER_NAME"]} in spoken dialogue." .
+    $TEMPLATE_DIALOG .= (" Reply directly to " . \Synth\Bootstrap::config('PLAYER_NAME') . " in spoken dialogue.") .
         " If an narrator action matches the request, use it and keep the spoken line consistent with that action." .
         " Do not include third-person narration, scene description, stage directions, or text in asterisks.";
 }
@@ -332,15 +329,15 @@ if ($directNarratorDialogue) {
 
 
 
-if (isset($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["ENABLED"]) && $GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["ENABLED"]) {
-    $GLOBALS["MEMORY_STATEMENT"]=".USE #MEMORY.";
+if (isset(\Synth\Bootstrap::config('FEATURES')["MEMORY_EMBEDDING"]["ENABLED"]) && \Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["ENABLED"]) {
+    \Synth\Bootstrap::set('MEMORY_STATEMENT', ".USE #MEMORY.");
 } else
-    $GLOBALS["MEMORY_STATEMENT"]="";
+    \Synth\Bootstrap::set('MEMORY_STATEMENT', "");
 
 
-if ($GLOBALS["FUNCTIONS_ARE_ENABLED"]) {
+if (!empty(\Synth\Bootstrap::config('FUNCTIONS_ARE_ENABLED'))) {
     $TEMPLATE_ACTION="call a function to control {$promptCharacterName} or";
-    $TEMPLATE_ACTION="(Check #ACTIONS section. If {$GLOBALS["PLAYER_NAME"]}'s input asks, orders, permits, or clearly implies a concrete in-game action, choose the matching action instead of Talk. Questions that current observations already answer use Talk for an in-character description; known visible gear does not require Inspect or CheckInventory. Otherwise use Talk when no listed action fits.)";
+    $TEMPLATE_ACTION=("(Check #ACTIONS section. If " . \Synth\Bootstrap::config('PLAYER_NAME') . "'s input asks, orders, permits, or clearly implies a concrete in-game action, choose the matching action instead of Talk. Questions that current observations already answer use Talk for an in-character description; known visible gear does not require Inspect or CheckInventory. Otherwise use Talk when no listed action fits.)");
 } else {
     $TEMPLATE_ACTION="";
 }

@@ -2,7 +2,7 @@
 
 namespace Synth\Core;
 
-require_once dirname(__DIR__, 2).'/lib/synth_protocol_state.php';
+require_once dirname(__DIR__, 2).'/managers/MessageHandler/Native/synth_protocol_state.php';
 
 // Stable placed-character key: playthrough + normalized origin plugin + plugin-local REFERENCE ID.
 // Never the base NPC ID or display name. The runtime full form ID is only the current load-order binding.
@@ -57,9 +57,10 @@ final class TurnRequest
 // A registered placed NPC: stable key, current runtime binding and the profile that owns model and voice.
 final class PlacedCharacter
 {
+    /** @param list<array> $fallbackConnectors the profile's backup dialogue connectors, in the order they are tried */
     public function __construct(public readonly string $key, public readonly array $identity,
         public readonly int $identityId, public readonly array $npc, public readonly array $profile,
-        public readonly array $connector) {}
+        public readonly array $connector, public readonly array $fallbackConnectors = []) {}
 
     public function displayName(): string
     {
@@ -67,9 +68,10 @@ final class PlacedCharacter
     }
 }
 
-// Admitted turn: request, character and the profile's explicit speech inputs.
+// Admitted turn: request, character and the profile's explicit speech inputs; null when the profile has no
+// portable TTS connector, in which case every line is delivered as text only.
 final class AdmittedTurn
 {
     public function __construct(public readonly TurnRequest $request, public readonly PlacedCharacter $character,
-        public readonly array $speech) {}
+        public readonly ?array $speech) {}
 }

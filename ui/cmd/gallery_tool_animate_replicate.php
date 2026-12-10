@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'];
 set_time_limit(300);
 
@@ -17,22 +18,17 @@ if ($method === 'POST') {
  'load_narrator' => true,
  ]);
 
- require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php";
+ require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php";
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
- require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+ require_once $enginePath . "lib/legacy_logger.php";
 
- $GLOBALS["ENGINE_PATH"] = $enginePath;
+ \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
- $db = $GLOBALS["db"];
+ $db = \Synth\Bootstrap::db();
 
- require_once $enginePath . "lib/core/npc_master.class.php";
- require_once $enginePath . "lib/core/api_badge.class.php";
- require_once $enginePath . "lib/core/core_profiles.class.php";
- require_once $enginePath . "lib/core/llm_connector.class.php";
-
- error_reporting(E_ALL);
- ini_set('display_errors', 1);
+ 
+error_reporting(E_ALL);
 
  $apiBadge = new ApiBadge();
  $apiKeyData = $apiBadge->getByLabel("openrouter");
@@ -59,7 +55,7 @@ if ($method === 'POST') {
  if (preg_match('/^[0-9A-F]{8}$/i', $filename)) {
  $refid = strtoupper($filename); // Normalize to uppercase if needed
 
- $npcData = $db->fetchOne("SELECT gender, race FROM core_npc_master WHERE refid = '$refid'");
+ $npcData = \Synth\Core\DbManager\Dao\NpcDao::current($db)->genderAndRaceByRefid($refid);
 
  if ($npcData) {
  $gender = $npcData['gender'];
@@ -181,7 +177,7 @@ Camera Tilt Up,Camera Tilt Down,Handheld Shot, Following Shot,Orbiting Shot,",
  die(json_encode(["status" => "error", "msg" => "No description returned"]));
  }
 
- error_log($description);
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_animate_replicate', $description);
 
  $apiBadge = new ApiBadge();
  $apiKeyData = $apiBadge->getByLabel("replicate");
@@ -241,10 +237,10 @@ Camera Tilt Up,Camera Tilt Down,Handheld Shot, Following Shot,Orbiting Shot,",
 // Decodificar JSON
  $responseData = json_decode($output, true);
 
- error_log(print_r($responseData, true));
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_animate_replicate', print_r($responseData, true));
  //https://api.replicate.com/v1/predictions/15kwfzdw7srme0css3qbb11zdc
  if (empty($responseData["output"])) {
- error_log("Generation still in process. ".print_r($responseData["urls"],true));
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_animate_replicate', "Generation still in process. ".print_r($responseData["urls"],true));
  sleep(30);
  // Long generation?? retry.
  $ch = curl_init($responseData["urls"]["get"]);
@@ -263,13 +259,13 @@ Camera Tilt Up,Camera Tilt Down,Handheld Shot, Following Shot,Orbiting Shot,",
 
 // Manejar errores
  if (curl_errno($ch)) {
- error_log("[REPLICATE ANIMATE] Error: ".curl_error($ch));
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'REPLICATE ANIMATE', "Error: ".curl_error($ch));
  die(json_encode(["status" => "error " . curl_error($ch)]));
 
  } else {
  $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
  if ($httpCode !== 200 && $httpCode !== 201 && $httpCode !== 202) {
- error_log("[REPLICATE ANIMATE] Error: ".$httpCode);
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::ERROR, 'REPLICATE ANIMATE', "Error: ".$httpCode);
  die(json_encode(["status" => "error $httpCode"]));
 
  }
@@ -279,7 +275,7 @@ Camera Tilt Up,Camera Tilt Down,Handheld Shot, Following Shot,Orbiting Shot,",
 
  $responseData = json_decode($output, true);
 
- error_log(print_r($responseData, true));
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_animate_replicate', print_r($responseData, true));
 
  }
     $filename = $enginePath . "data" . DIRECTORY_SEPARATOR . "pictures" . DIRECTORY_SEPARATOR . "gallery" . DIRECTORY_SEPARATOR . uniqid('image_repli_', true) . '.mp4';

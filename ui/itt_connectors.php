@@ -3,20 +3,13 @@
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'logger.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'api_badge.class.php');
-require_once($enginePath . 'lib' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'itt_connector.class.php');
+require_once($enginePath . 'lib/legacy_logger.php');
 
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
     'load_stt_connector' => false,
     'load_itt_connector' => false,
 ]);
-
-try {
-    require_once($enginePath . 'debug' . DIRECTORY_SEPARATOR . 'db_updates.php');
-} catch (Throwable $_e) {
-}
 
 $connector = new ITTConnector();
 $isEmbed = strval($_GET['embed'] ?? '') === '1';
@@ -36,7 +29,7 @@ function ih($value): string
 
 function ittPageUrl(array $params = []): string
 {
-    global $isEmbed;
+    $isEmbed = &\Synth\Bootstrap::ref('isEmbed');
     if ($isEmbed && !isset($params['embed'])) {
         $params['embed'] = '1';
     }
@@ -97,7 +90,7 @@ function ittCreateDefaultConnector(ITTConnector $connector): int
         'driver' => $defaultDriver,
         'label' => 'Global ITT Connector',
         'metadata' => json_encode($connector->getDefaultMetadataForDriver($defaultDriver), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        'api_badge_id' => $connector->getDefaultApiBadgeIdForDriver($defaultDriver),
+        'api_key_id' => $connector->getDefaultApiBadgeIdForDriver($defaultDriver),
         'url' => $connector->getDefaultUrlForDriver($defaultDriver),
     ]);
 }
@@ -214,11 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_connector'])) {
 
     $apiBadgeId = null;
     if ($connector->driverUsesApiBadge($driver)) {
-        $postedApiBadgeId = intval($_POST['api_badge_id'] ?? 0);
-        $apiBadgeId = $postedApiBadgeId > 0 ? $postedApiBadgeId : $connector->getDefaultApiBadgeIdForDriver($driver);
-        if ($apiBadgeId <= 0) {
-            $apiBadgeId = null;
-        }
+        $apiBadgeId = \Synth\Core\Contracts\ApiKeyRef::normalize($_POST['api_key_id'] ?? null) ?? $connector->getDefaultApiBadgeIdForDriver($driver);
     }
 
     $url = null;
@@ -233,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_connector'])) {
         'driver' => $driver,
         'label' => $label,
         'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        'api_badge_id' => $apiBadgeId,
+        'api_key_id' => $apiBadgeId,
         'url' => $url,
     ];
     $savedId = $editId > 0 ? ($connector->update($editId, $payload) ? $editId : 0) : $connector->create($payload);
@@ -261,7 +250,7 @@ $currentMetadata = array_replace(
     $connector->getDefaultMetadataForDriver($currentDriver),
     $connector->decodeMetadata($editingRow['metadata'] ?? '{}')
 );
-$apiRows = $GLOBALS['db']->fetchAll('SELECT id, label, api_key FROM synth.core_api_badge ORDER BY LOWER(label) ASC');
+$apiRows = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labelsWithKeys('lower_label');
 
 if (!$isEmbed) {
     require_once(__DIR__ . DIRECTORY_SEPARATOR . 'profile_loader.php');
@@ -275,8 +264,6 @@ include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'head.htm
 
 <link rel="stylesheet" href="<?php echo ih($webRoot); ?>/ui/css/main.css">
 <style>
-main { padding: <?php echo $isEmbed ? '20px 5px 5px' : '30px 5px 5px'; ?>; }
-.page-shell { max-width: 1450px; margin: 0 auto; }
 .page-header, .left-col, .right-col { background: #242424; border: 1px solid #414141; border-radius: 8px; }
 .page-header { padding: 20px; text-align: center; margin-bottom: 30px; }
 h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); text-align: center; }
@@ -329,9 +316,9 @@ h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); te
 
 <main>
     <div class="page-shell">
-        <div class="page-header">
-            <h1 class="api-title">ITT Connector</h1>
-            <p class="page-subtitle">Image-to-Text Setup Options.</p>
+        <div class="page-header chim-page-head synth-page-head">
+            <h1 class="api-title chim-page-head-title synth-page-head-title">ITT/PipVision</h1>
+            <p class="page-subtitle chim-page-head-note synth-page-head-note">Image-to-Text Setup Options.</p>
         </div>
 
         <?php if ($saved): ?>
@@ -403,9 +390,9 @@ h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); te
                             </div>
 
                             <div class="field-block" id="api_badge_block" style="<?php echo $connector->driverUsesApiBadge($currentDriver) ? '' : 'display:none;'; ?>">
-                                <label for="api_badge_id">API Badge</label>
+                                <label for="api_key_id">API Badge</label>
                                 <?php
-                                $selectedApi = $editingRow['api_badge_id'] ?? '';
+                                $selectedApi = $editingRow['api_key_id'] ?? '';
                                 $withKey = [];
                                 $noKey = [];
                                 foreach ($apiRows as $apiRow) {
@@ -416,8 +403,8 @@ h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); te
                                     }
                                 }
                                 ?>
-                                <select id="api_badge_id" name="api_badge_id">
-                                    <option value="">-- None --</option>
+                                <select id="api_key_id" name="api_key_id">
+                                    <option value="">-- Default: the global key for this provider --</option>
                                     <?php foreach ($withKey as $apiRow): ?>
                                         <?php $apiRowId = intval($apiRow['id'] ?? 0); ?>
                                         <option value="<?php echo ih($apiRowId); ?>" data-empty="0" <?php echo strval($selectedApi) === strval($apiRowId) ? 'selected' : ''; ?>><?php echo ih('Configured: ' . strval($apiRow['label'] ?? ('Key #' . $apiRowId))); ?></option>
@@ -519,7 +506,7 @@ h1.api-title { margin: 0 0 8px; font-size: 2.2em; color: var(--synth-accent); te
     const driverSelect = document.getElementById('driver');
     const driverCards = document.querySelectorAll('[data-driver-card]');
     const apiBadgeBlock = document.getElementById('api_badge_block');
-    const apiBadgeSelect = document.getElementById('api_badge_id');
+    const apiBadgeSelect = document.getElementById('api_key_id');
     const apiKeyNotice = document.getElementById('api_key_notice');
     const urlBlock = document.getElementById('url_block');
     const urlInput = document.getElementById('url');

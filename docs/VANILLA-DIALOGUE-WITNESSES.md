@@ -3,10 +3,10 @@
 The server admits the flat client's `context.observed_dialogue`: one vanilla NPC line, observed by
 sampling, with canonical witnesses granted at the first observation. Policy
 `same_cell_speaker_radius_1000_v1`, basis `first_observed`. The client documents capture
-semantics, limits and ABI provenance in its own `docs/VANILLA-DIALOGUE-WITNESSES.md`. Nothing
+semantics, limits and ABI provenance in its own `docs/design/VANILLA-DIALOGUE-WITNESSES.md`. Nothing
 here proves a voice start, audibility or that anyone listened.
 
-- Admission (`lib/observed_dialogue.php`, `lib/synth_ingress.php`) requires protocol v2, the
+- Admission (`managers/ContextManager/Native/observed_dialogue.php`, `managers/ListenerManager/Native/synth_ingress.php`) requires protocol v2, the
   `flat` runtime and the negotiated capability. The observation must bind to its own context:
   no target, the audience is the speaker followed by exactly the witnesses (at most 8), and the
   witness scene and clock are the published world's. Anything else is rejected. Display names
@@ -20,7 +20,7 @@ here proves a voice start, audibility or that anyone listened.
 
 ## Status
 
-The opt-in loopback check (`unittests/loopback/`) compiles the real client driver against this
+The opt-in loopback check (deleted in R04) compiled the real client driver against this
 server's `main.php`, a private disposable database and the fake provider. It publishes synthetic
 game state, not engine or game state. It passes (3 tests, 778 assertions). Counting the
 observed-line marker in the prompts sent to the fake provider: the granted witness (Piper) has it

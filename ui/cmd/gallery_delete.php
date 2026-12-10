@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'POST') {
@@ -19,12 +20,12 @@ if ($method === 'POST') {
         'load_narrator' => true,
     ]);
 
-    require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php";
+    require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
     require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php";
     require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
-    require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+    require_once $enginePath . "lib/legacy_logger.php";
 
-    $GLOBALS["ENGINE_PATH"] = $enginePath;
+    \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
     $source = $jsonDataInput["source"];
     $parsedUrl = parse_url($source);
@@ -37,7 +38,7 @@ if ($method === 'POST') {
     else if ($lastFolder=="uploads")
         $filename  = "$enginePath/data/pictures/gallery/uploads/" .basename($source);
 
-    error_log("Will delete $filename");
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_delete', "Will delete $filename");
     if ($filename)
         unlink($filename);
     
@@ -53,7 +54,7 @@ if ($method === 'POST') {
     else if ($lastFolder=="uploads")
         $filename  = "$enginePath/data/pictures/gallery/uploads/" .basename($source);
 
-    error_log("Will delete $filename");
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_delete', "Will delete $filename");
     if ($filename)
         unlink($filename);
 

@@ -1,12 +1,14 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
+
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 header('Content-Type: application/json');
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
-$GLOBALS["ENGINE_PATH"] = $enginePath;
+\Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php";
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
@@ -14,15 +16,12 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "dynamic_update_util.php";
-require_once $enginePath . "lib/core/npc_master.class.php";
-require_once $enginePath . "lib/core/core_profiles.class.php";
-require_once $enginePath . "lib/core/llm_connector.class.php";
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "lazy_xml.php";
+require_once $enginePath . "lib/legacy_logger.php";
+require_once $enginePath . "workers/Profiles/Native/dynamic_update_util.php";
+require_once $enginePath . "drivers/llm/Native/lazy_xml.php";
 require_once __DIR__ . DIRECTORY_SEPARATOR . "ai_profile_generation_service.php";
 
-$db = $GLOBALS["db"];
+$db = \Synth\Bootstrap::db();
 $jsonDataInput = aiProfileMergeRequestData();
 
 $selectedEvents = [];

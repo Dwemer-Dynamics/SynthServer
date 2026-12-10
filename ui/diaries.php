@@ -7,7 +7,7 @@ if (session_status()===PHP_SESSION_NONE) session_start();
 header('Cache-Control: no-store');
 $enginePath=dirname(__DIR__).DIRECTORY_SEPARATOR;
 require_once $enginePath.'lib/runtime_bootstrap.php';
-require_once $enginePath.'lib/synth_diary_browser.php';
+require_once $enginePath.'managers/MemoryManager/Native/synth_diary_browser.php';
 synthRuntimeBootstrap($enginePath,['load_general_settings'=>true,'load_stt_connector'=>false,'load_tts_connector'=>false]);
 require_once __DIR__.'/profile_loader.php';
 $scriptPath=$_SERVER['SCRIPT_NAME'] ?? '';
@@ -17,7 +17,7 @@ $isEmbed=($_GET['embed'] ?? '')==='1';
 $TITLE='SYNTH Diaries';
 $error='';$view=null;
 try {
-    $view=synth_diary_browser_load($GLOBALS['db'],$_GET);
+    $view=synth_diary_browser_load(\Synth\Bootstrap::db(),$_GET);
 } catch (InvalidArgumentException $exception) {
     http_response_code(400);$error='Choose valid diary filters and try again.';
 } catch (Throwable $exception) {

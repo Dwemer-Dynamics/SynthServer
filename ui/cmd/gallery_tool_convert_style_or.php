@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../lib/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'POST') {
@@ -16,22 +17,17 @@ if ($method === 'POST') {
  'load_narrator' => true,
  ]);
 
- require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "model_dynmodel.php";
+ require_once $enginePath . "drivers/llm/Native/model_dynmodel.php";
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php";
  require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "data_functions.php";
- require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
+ require_once $enginePath . "lib/legacy_logger.php";
 
- $GLOBALS["ENGINE_PATH"] = $enginePath;
+ \Synth\Bootstrap::set('ENGINE_PATH', $enginePath);
 
- $db = $GLOBALS["db"];
+ $db = \Synth\Bootstrap::db();
 
- require_once $enginePath . "lib/core/npc_master.class.php";
- require_once $enginePath . "lib/core/api_badge.class.php";
- require_once $enginePath . "lib/core/core_profiles.class.php";
- require_once $enginePath . "lib/core/llm_connector.class.php";
-
- error_reporting(E_ALL);
- ini_set('display_errors', 1);
+ 
+error_reporting(E_ALL);
 
  $apiBadge = new ApiBadge();
  $apiKeyData = $apiBadge->getByLabel("openrouter");
@@ -91,11 +87,11 @@ if ($method === 'POST') {
  
  switch ($mime) {
  case 'image/jpeg':
- error_log("[GALLERY REIMAGINE] Applying filter image jpeg <$mime> on $filteredImagePath");
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'GALLERY REIMAGINE', "Applying filter image jpeg <$mime> on $filteredImagePath");
  imagejpeg($image, $filteredImagePath) or die(json_encode(["status" => "error", "msg" => "Failed to apply filter"]));
  break;
  case 'image/png':
- error_log("[GALLERY REIMAGINE] Applying filter imagepng <$mime> on $filteredImagePath");
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'GALLERY REIMAGINE', "Applying filter imagepng <$mime> on $filteredImagePath");
  imagepng($image, $filteredImagePath) or die(json_encode(["status" => "error", "msg" => "Failed to apply filter"]));
  break;
  case 'image/gif':
@@ -113,7 +109,7 @@ if ($method === 'POST') {
  }
 
  if (! file_exists($filteredImagePath)) {
- error_log("[GALLERY REIMAGINE] $filteredImagePath does not exists");
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'GALLERY REIMAGINE', "$filteredImagePath does not exists");
 
  }
  }
@@ -182,7 +178,7 @@ if ($method === 'POST') {
 
  // Optionally, save the description to a file (uncomment if needed)
  file_put_contents("/tmp/" . uniqid('desc_') . '.txt', $description);
- error_log($description);
+ \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'gallery_tool_convert_style_or', $description);
  // Step 2: Generate a new image from the description
  $generate_payload = [
  "model" => "google/gemini-2.5-flash-image-preview",

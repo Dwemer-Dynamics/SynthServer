@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../lib/autoload.php';
 header('Content-Type: application/json; charset=UTF-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -16,8 +17,8 @@ error_reporting(0);
 ini_set("display_errors", 0);
 
 $enginePath = dirname(__FILE__) . DIRECTORY_SEPARATOR . "../../" . DIRECTORY_SEPARATOR;
-$GLOBALS["ENGINE_ROOT"] = rtrim($enginePath, "\\/");
-$GLOBALS["ENGINE_PATH"] = rtrim($enginePath, "\\/");
+\Synth\Bootstrap::set('ENGINE_ROOT', rtrim($enginePath, "\\/"));
+\Synth\Bootstrap::set('ENGINE_PATH', rtrim($enginePath, "\\/"));
 
 require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php";
 synthRuntimeBootstrap($enginePath, [
@@ -26,10 +27,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php";
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php";
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "api_badge.class.php";
-require_once $enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "llm_connector.class.php";
+require_once $enginePath . "lib/legacy_logger.php";
 
 function truncate_text($text, $maxLength = 260)
 {
@@ -50,7 +48,7 @@ function truncate_text($text, $maxLength = 260)
 }
 
 try {
-    $db = $GLOBALS["db"];
+    $db = \Synth\Bootstrap::db();
     if (!$db) {
         echo json_encode(["status" => "error", "message" => "Database connection failed"]);
         exit;
@@ -58,20 +56,14 @@ try {
 
     $player = new Player();
     $playerName = trim((string)$player->get('player_name'));
-    if ($playerName === '' && isset($GLOBALS["PLAYER_NAME"])) {
-        $playerName = trim((string)$GLOBALS["PLAYER_NAME"]);
+    if ($playerName === '' && \Synth\Bootstrap::has('PLAYER_NAME')) {
+        $playerName = trim((string)\Synth\Bootstrap::config("PLAYER_NAME"));
     }
     if ($playerName === '') {
         $playerName = "Player";
     }
 
-    $rows = $db->fetchAll(
-        "SELECT data, type, gamets, ts
-         FROM eventlog
-         WHERE type IN ('inputtext','inputtext_s')
-         ORDER BY gamets DESC, ts DESC
-         LIMIT 200"
-    );
+    $rows = \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->latestPlayerInputs(200);
 
     if (!is_array($rows) || empty($rows)) {
         echo json_encode([
@@ -125,7 +117,7 @@ try {
 
     $promptTemplate = null;
     try {
-        $promptData = $db->fetchOne("SELECT custom_prompt, default_prompt FROM prompts WHERE prompt_key = 'player_speech_style_prompt'");
+        $promptData = \Synth\Core\DbManager\Dao\PromptDao::current($db)->texts('player_speech_style_prompt');
         if (is_array($promptData)) {
             $promptTemplate = !empty($promptData['custom_prompt']) ? $promptData['custom_prompt'] : ($promptData['default_prompt'] ?? null);
         }
@@ -150,7 +142,7 @@ try {
     $connector = new LLMConnector();
     $candidateConnectorIds = [];
     foreach (["CORE_CONNECTOR_PLAYER", "CORE_CONNECTOR_PROFILES"] as $key) {
-        $id = isset($GLOBALS[$key]) ? intval($GLOBALS[$key]) : 0;
+        $id = \Synth\Bootstrap::has($key) ? intval(\Synth\Bootstrap::config($key)) : 0;
         if ($id > 0 && !in_array($id, $candidateConnectorIds, true)) {
             $candidateConnectorIds[] = $id;
         }
@@ -173,8 +165,8 @@ try {
         exit;
     }
 
-    $GLOBALS["CURRENT_CONNECTOR"] = $currentConnectorData["driver"];
-    $GLOBALS["SYNTH_CORE_CURRENT_CONNECTOR_DATA"] = $currentConnectorData;
+    \Synth\Bootstrap::set('CURRENT_CONNECTOR', $currentConnectorData["driver"]);
+    \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_CONNECTOR_DATA', $currentConnectorData);
     $connector->setOldGlobals($currentConnectorData);
     $connectionHandler = $connector->getConnector($currentConnectorData);
 

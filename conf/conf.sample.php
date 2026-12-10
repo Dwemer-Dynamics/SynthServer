@@ -1,5 +1,11 @@
 <?php
 
+// Compatibility shim and installation defaults. The database connection and the few pre-database values now have a
+// home of their own, config/config.inc.php (template: config/config.inc.tmpl.php, read by ConfigManager\ConfigFile);
+// every other value below is a stored setting (core_config_setting) once the dashboard saves it. This file and
+// conf/conf.php keep working unchanged for installations that still use them.
+
+
 //[Main Configuration]
 $SYNTH_GAME_ID="fo4";
 $SYNTH_WORLD_NAME="Commonwealth";
@@ -17,6 +23,8 @@ $LOCK_PROFILE=false; //NPC profile lock.
 $AUTO_LOCK_PROFILE=true; //When enabled, saving an NPC profile in SYNTH NPC page automatically locks it.
 $AUTOFILL_CUSTOM_PROFILES=true; //When enabled, custom NPCs with blank profile fields can be auto-filled later using AI profile generation.
 $AUTOFILL_CUSTOM_PROFILES_TRIGGER=40; //Number of usable AI profile events required before blank custom NPCs are auto-filled. Range: 10-100.
+$BIOGRAPHY_AUTOFILL_ENABLED=false; //Writes a first biography for NPCs with none once they answered enough lines. Uses the Dynamic Profile connector.
+$BIOGRAPHY_AUTOFILL_MIN_LINES=40; //Lines an NPC must have answered before its first biography is written. Range: 10-100.
 $PROMPT_HEAD="You are #SYNTH_NAME#, a character in the Fallout 4 world. This is not a simulation or a game; this is your reality. You will embody this persona with absolute conviction, prioritizing narrative authenticity and psychological consistency.
 
 The director provides scene prompts and narrative catalysts. Integrate these prompts seamlessly as the next logical event in the story. Treat them as established fact and build upon them with your character's authentic reaction.
@@ -33,6 +41,7 @@ $SYNTH_SPEECHSTYLE="Speaks clearly and directly with concise, evocative phrasing
 $DIARY_COOLDOWN=120; //Cooldown period in seconds between diary entries to prevent spam. If a diary hotkey is pressed within this time period, the request will be ignored.
 $DYNAMIC_PROFILE=false; //Dynamic profile updates using a timer system.
 // NOTE: AUTO_DIARY and AUTO_DIARY_WAIT have been moved to profile-level settings. Configure them in your profile settings UI instead of here.
+$CONDITION_CONTEXT_ENABLED=true; //Add one short line about radiation, addictions, active chems/effects, crippled limbs, low health and power armor to the prompt.
 $POWER_AWARENESS_ENABLED=false; //Enable Power Awareness system. NPCs will be aware of relative power levels and react appropriately to threats.
 $MINIME_T5=false; //Assists smaller weight LLMs with action and memory functions.
 $WORLDKNOWLEDGE=""; //Active NPC or narrator profile knowledge tags are applied per request.
@@ -151,6 +160,9 @@ $SCENE_CLASSIFIER_ENABLED=true; // Enable post-request scene tone/genre classifi
 $JEV_ACTIONS_ENABLED=false; // Optional action intent selection; ordinary dialogue remains the default.
 $CORE_CONNECTOR_DECISION=0; // Dedicated openrouterjson connector with a typesafe/jev model and API badge.
 $JEV_ACTION_TIMEOUT_MS=350; // One request, no retries; clamped to 50..750 ms, then ordinary actions fall back.
+$TWO_STEP_ACTIONS_ENABLED=false; // Optional second call that picks a negotiated action for an action-free reply.
+$CORE_CONNECTOR_TWO_STEP=0; // Fast connector for the second call; 0 means no second call.
+$TWO_STEP_ACTION_TIMEOUT_MS=4000; // One attempt, clamped to 500..10000 ms; late answers are dropped.
 $JEV_ACTION_MIN_CONFIDENCE=0.8; // Uncertain/invalid answers retain the existing action path.
 $CORE_CONNECTOR_PROFILES=1;
 $RELLLM_CONNECTOR=5; // Relationship Management default (Mistral Small 3.2 24B)

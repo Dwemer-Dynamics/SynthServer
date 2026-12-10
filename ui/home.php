@@ -1,26 +1,34 @@
 <?php
 
+// Origin guard first; without PHP's PostgreSQL extension Home shows the setup guidance before any session,
+// configuration, log or database work (the bare index.php landing redirects here).
+require_once(dirname(__DIR__) . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+if (!function_exists('pg_connect')) {
+    require_once(__DIR__ . DIRECTORY_SEPARATOR . "synth_setup.php");
+    exit;
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 date_default_timezone_set('UTC');
 error_reporting(E_ALL);
-ini_set('display_errors', '1');
 
 $enginePath = dirname(__DIR__) . DIRECTORY_SEPARATOR;
 
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "background_processor.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "fallout_stats.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "eventlog_helper.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "utils_game_timestamp.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "synth_diary_browser.php");
+require_once($enginePath . "lib/legacy_logger.php");
+require_once($enginePath . "managers/WorldKnowledgeManager/Fallout/fallout_stats.php");
+require_once($enginePath . "managers/MessageHandler/Native/eventlog_helper.php");
+require_once($enginePath . "managers/ContextManager/Native/utils_game_timestamp.php");
+require_once($enginePath . "managers/MemoryManager/Native/synth_diary_browser.php");
 
+// Viewing Home is read-only: no log rotation on GET/HEAD and no worker start (main.php owns the worker).
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
     'load_stt_connector' => false,
+    'rotate_logs' => !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true),
 ]);
 
 $scriptPath = $_SERVER['SCRIPT_NAME'] ?? '';
@@ -37,13 +45,9 @@ $webRoot = rtrim($webRoot, '/');
 
 require_once(__DIR__ . DIRECTORY_SEPARATOR . "profile_loader.php");
 
-if (count($_GET) === 0 && function_exists('synthEnsureBackgroundProcessorRunning')) {
-    synthEnsureBackgroundProcessorRunning(true);
-}
-
 $TITLE = "SYNTH Home";
-$db = (isset($GLOBALS["db"]) && is_object($GLOBALS["db"])) ? $GLOBALS["db"] : new sql();
-$GLOBALS["db"] = $db;
+$db = (\Synth\Bootstrap::has('db') && is_object(\Synth\Bootstrap::db())) ? \Synth\Bootstrap::db() : new sql();
+\Synth\Bootstrap::set('db', $db);
 
 function synth_home_h($value): string
 {
@@ -53,9 +57,7 @@ function synth_home_h($value): string
 function synth_home_table_exists($db, string $table): bool
 {
     try {
-        $safeTable = str_replace("'", "''", $table);
-        $row = $db->fetchOne("SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='synth' AND table_name='{$safeTable}') AS exists");
-        return isset($row['exists']) && ($row['exists'] === true || $row['exists'] === 't' || $row['exists'] === '1' || $row['exists'] === 1);
+        return \Synth\Core\DbManager\Dao\SchemaCatalogDao::current($db)->tableExists($table);
     } catch (Throwable $e) {
         return false;
     }
@@ -64,12 +66,7 @@ function synth_home_table_exists($db, string $table): bool
 function synth_home_table_columns($db, string $table): array
 {
     try {
-        $safeTable = str_replace("'", "''", $table);
-        $rows = $db->fetchAll("SELECT column_name FROM information_schema.columns WHERE table_schema='synth' AND table_name='{$safeTable}'");
-        if (!is_array($rows)) {
-            return [];
-        }
-        return array_map(static fn($row) => (string)($row['column_name'] ?? ''), $rows);
+        return \Synth\Core\DbManager\Dao\SchemaCatalogDao::current($db)->tableColumns($table);
     } catch (Throwable $e) {
         if (class_exists('Logger')) {
             Logger::warn("Home dashboard column query failed: " . $e->getMessage());
@@ -78,12 +75,27 @@ function synth_home_table_columns($db, string $table): array
     return [];
 }
 
-function synth_home_value($db, string $query, string $key, $fallback = null)
+// A stored setting through ConfigManager; an unreadable table reads as the fallback, as synth_home_value() does.
+function synth_home_setting($db, string $scope, string $key, $fallback = null)
 {
     try {
-        $row = $db->fetchOne($query);
-        if (is_array($row) && array_key_exists($key, $row)) {
-            return $row[$key];
+        require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
+        return \Synth\Managers\ConfigManager\ConfigManager::forSession($db)->get($scope, $key) ?? $fallback;
+    } catch (Throwable $e) {
+        if (class_exists('Logger')) {
+            Logger::warn("Home dashboard setting read failed: " . $e->getMessage());
+        }
+    }
+    return $fallback;
+}
+
+// A dashboard value read by $read; a failed read gives the fallback.
+function synth_home_value(callable $read, $fallback = null)
+{
+    try {
+        $value = $read();
+        if ($value !== null) {
+            return $value;
         }
     } catch (Throwable $e) {
         if (class_exists('Logger')) {
@@ -93,10 +105,11 @@ function synth_home_value($db, string $query, string $key, $fallback = null)
     return $fallback;
 }
 
-function synth_home_rows($db, string $query): array
+// Dashboard rows read by $read; a failed read gives no rows.
+function synth_home_rows(callable $read): array
 {
     try {
-        $rows = $db->fetchAll($query);
+        $rows = $read();
         return is_array($rows) ? $rows : [];
     } catch (Throwable $e) {
         if (class_exists('Logger')) {
@@ -237,56 +250,50 @@ function synth_home_word_cloud_words(array $rows): array
     return $words;
 }
 
-$hasEventlog = synth_home_table_exists($db, 'eventlog');
-$hasNpcMaster = synth_home_table_exists($db, 'core_npc_master');
-$hasDiary = synth_home_table_exists($db, 'diarylog');
-$hasMemorySummary = synth_home_table_exists($db, 'memory_summary');
-$hasConfOpts = synth_home_table_exists($db, 'conf_opts');
+$hasEventlog = synth_home_table_exists($db, 'core_context_event');
+$hasNpcMaster = synth_home_table_exists($db, 'core_npc');
+$hasDiary = synth_home_table_exists($db, 'core_memory');
+$hasMemorySummary = synth_home_table_exists($db, 'core_memory');
+$hasConfOpts = synth_home_table_exists($db, 'core_config_setting');
 $hasTtsConnector = synth_home_table_exists($db, 'core_tts_connector');
 $hasLlmConnector = synth_home_table_exists($db, 'core_llm_connector');
-$hasLocations = synth_home_table_exists($db, 'locations');
-$hasGamePlugins = synth_home_table_exists($db, 'game_plugins');
-$hasQuests = synth_home_table_exists($db, 'quests');
-$hasAuditRequest = synth_home_table_exists($db, 'audit_request');
-$hasBioTemplates = synth_home_table_exists($db, 'bio_templates');
-$hasWorldKnowledge = synth_home_table_exists($db, 'worldknowledge');
-$hasWorldKnowledgeCatalogs = synth_home_table_exists($db, 'worldknowledge_catalogs');
+$hasLocations = synth_home_table_exists($db, 'core_location_legacy');
+$hasGamePlugins = synth_home_table_exists($db, 'core_plugins');
+$hasQuests = synth_home_table_exists($db, 'core_quest');
+$hasAuditRequest = synth_home_table_exists($db, 'core_audit_request');
+$hasBioTemplates = synth_home_table_exists($db, 'core_npc_biography_template');
+$hasWorldKnowledge = synth_home_table_exists($db, 'core_worldknowledge_article');
+$hasWorldKnowledgeCatalogs = synth_home_table_exists($db, 'core_worldknowledge_catalog');
 
-$eventCount = $hasEventlog ? synth_home_value($db, "SELECT COUNT(*) AS total FROM eventlog", 'total', 0) : 0;
-$chatCount = $hasEventlog ? synth_home_value($db, "SELECT COUNT(*) AS total FROM eventlog WHERE type='chat'", 'total', 0) : 0;
-$npcCount = $hasNpcMaster ? synth_home_value($db, "SELECT COUNT(*) AS total FROM core_npc_master", 'total', 0) : 0;
-$diaryCount = $hasDiary ? synth_home_value($db, "SELECT COUNT(*) AS total FROM diarylog", 'total', 0) : 0;
-$memoryCount = $hasMemorySummary ? synth_home_value($db, "SELECT COUNT(*) AS total FROM memory_summary", 'total', 0) : 0;
+$eventCount = $hasEventlog ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardCount(), 0) : 0;
+$chatCount = $hasEventlog ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardCount('chat'), 0) : 0;
+$npcCount = $hasNpcMaster ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\NpcDao::current($db)->dashboardCount(), 0) : 0;
+$diaryCount = $hasDiary ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\MemoryDao::current($db)->dashboardCountBySource('diary'), 0) : 0;
+$memoryCount = $hasMemorySummary ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\MemoryDao::current($db)->dashboardCountBySource('summary'), 0) : 0;
 
 // Installed libraries are separate from the NPCs already encountered in a save.
 $characterTemplateCount = null;
-if ($hasBioTemplates && in_array('npc_name', synth_home_table_columns($db, 'bio_templates'), true)) {
-    $characterTemplateCount = synth_home_value($db,
-        "SELECT COUNT(*) AS total FROM synth.bio_templates WHERE strpos(npc_name, 'fo4_')=1 AND strpos(npc_name, 'fo4_creature_')<>1",
-        'total');
+if ($hasBioTemplates && in_array('npc_name', synth_home_table_columns($db, 'core_npc_biography_template'), true)) {
+    $characterTemplateCount = synth_home_value(static fn() => \Synth\Core\DbManager\Dao\NpcBiographyTemplateDao::current($db)->dashboardFo4CharacterCount());
 }
 $worldLoreCount = null;
 if ($hasWorldKnowledge && $hasWorldKnowledgeCatalogs
-    && array_diff(['source_kind', 'is_active', 'catalog_id', 'catalog_version'], synth_home_table_columns($db, 'worldknowledge')) === []
-    && array_diff(['is_active', 'catalog_id', 'catalog_version'], synth_home_table_columns($db, 'worldknowledge_catalogs')) === []) {
-    $worldLoreCount = synth_home_value($db,
-        "SELECT COUNT(*) AS total FROM synth.worldknowledge AS article JOIN synth.worldknowledge_catalogs AS catalog"
-        . " ON article.catalog_id=catalog.catalog_id AND article.catalog_version=catalog.catalog_version"
-        . " WHERE article.source_kind='factory' AND article.is_active AND catalog.is_active",
-        'total');
+    && array_diff(['source_kind', 'is_active', 'catalog_id', 'catalog_version'], synth_home_table_columns($db, 'core_worldknowledge_article')) === []
+    && array_diff(['is_active', 'catalog_id', 'catalog_version'], synth_home_table_columns($db, 'core_worldknowledge_catalog')) === []) {
+    $worldLoreCount = synth_home_value(static fn() => \Synth\Core\DbManager\Dao\WorldknowledgeArticleDao::current($db)->dashboardFactoryCount());
 }
 
-$latestEventRow = $hasEventlog ? synth_home_rows($db, "SELECT type, data, people, location, gamets, localts, ts FROM eventlog ORDER BY ts DESC LIMIT 1") : [];
+$latestEventRow = $hasEventlog ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardRecent(null, 1)) : [];
 $latestEvent = $latestEventRow[0] ?? [];
-$recentDialogue = $hasEventlog ? synth_home_rows($db, "SELECT type, data, people, location, gamets, localts, ts FROM eventlog WHERE type IN ('chat', 'inputtext', 'backgroundchat') ORDER BY ts DESC LIMIT 5") : [];
-$eventTypeRows = $hasEventlog ? synth_home_rows($db, "SELECT type, COUNT(*) AS event_count FROM eventlog GROUP BY type ORDER BY COUNT(*) DESC, type ASC") : [];
-$wordSourceRows = $hasEventlog ? synth_home_rows($db, "SELECT data FROM eventlog WHERE type IN ('chat', 'inputtext', 'backgroundchat') ORDER BY ts DESC LIMIT 500") : [];
+$recentDialogue = $hasEventlog ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardRecent(['chat', 'inputtext', 'backgroundchat'], 5)) : [];
+$eventTypeRows = $hasEventlog ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardTypeCounts()) : [];
+$wordSourceRows = $hasEventlog ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardRecent(['chat', 'inputtext', 'backgroundchat'], 500)) : [];
 $wordCloudWords = synth_home_word_cloud_words($wordSourceRows);
-$worldRows = $hasEventlog ? synth_home_rows($db, "SELECT data, location, party, gamets, localts, ts FROM eventlog WHERE type='world_context' ORDER BY gamets DESC, ts DESC LIMIT 1") : [];
+$worldRows = $hasEventlog ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->dashboardLatestWorldContext()) : [];
 $worldContext = isset($worldRows[0]) ? synth_home_json_object($worldRows[0]['party'] ?? '') : [];
 $worldGameTime = synth_home_json_object($worldContext['game_time'] ?? []);
-$activeQuests = $hasQuests ? synth_home_rows($db, "SELECT name, id_quest, briefing, briefing2, status FROM quests ORDER BY CASE WHEN status='selected' THEN 0 ELSE 1 END, gamets DESC LIMIT 6") : [];
-$latestDiaryRows = $hasDiary ? synth_home_rows($db, "SELECT rowid, topic, content, people, location, localts, gamets FROM diarylog ORDER BY gamets DESC, rowid DESC LIMIT 1") : [];
+$activeQuests = $hasQuests ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\QuestDao::current($db)->dashboardActive(6)) : [];
+$latestDiaryRows = $hasDiary ? synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\MemoryDao::current($db)->dashboardLatestDiary()) : [];
 $latestDiary = $latestDiaryRows[0] ?? [];
 try {
     $writtenDiaries=synth_diary_browser_summary($db);
@@ -302,8 +309,8 @@ try {
 }
 
 
-// Read-only relationship activity derived from core_npc_master_history snapshots.
-$hasNpcHistory = synth_home_table_exists($db, 'core_npc_master_history');
+// Read-only relationship activity derived from core_npc_history snapshots.
+$hasNpcHistory = synth_home_table_exists($db, 'core_npc_history');
 $relationshipActivity = [];
 if ($hasNpcHistory) {
     try {
@@ -324,13 +331,11 @@ $llmStats = [
     'lifetime' => ['success' => 0, 'total' => 0],
 ];
 if ($hasAuditRequest) {
-    foreach ([
-        '24h' => "created_at >= NOW() - INTERVAL '24 HOURS'",
-        '72h' => "created_at >= NOW() - INTERVAL '72 HOURS'",
-        '7d' => "created_at >= NOW() - INTERVAL '7 DAYS'",
-        'lifetime' => 'TRUE',
-    ] as $period => $condition) {
-        $rows = synth_home_rows($db, "SELECT COUNT(*) FILTER (WHERE result='Ok') AS success, COUNT(*) AS total FROM audit_request WHERE {$condition}");
+    foreach (['24h', '72h', '7d', 'lifetime'] as $period) {
+        $rows = synth_home_rows(static function () use ($db, $period) {
+            $counts = \Synth\Core\DbManager\Dao\AuditRequestDao::current($db)->dashboardOutcomeCounts($period);
+            return $counts === null ? [] : [$counts];
+        });
         if (isset($rows[0])) {
             $llmStats[$period] = $rows[0];
         }
@@ -339,7 +344,7 @@ if ($hasAuditRequest) {
 $locationRows = [];
 $locationCount = 0;
 if ($hasLocations) {
-    $locationColumns = synth_home_table_columns($db, 'locations');
+    $locationColumns = synth_home_table_columns($db, 'core_location_legacy');
     $locationSelect = ['name', 'formid'];
     if (in_array('worldspace', $locationColumns, true)) {
         $locationSelect[] = 'worldspace';
@@ -347,30 +352,25 @@ if ($hasLocations) {
     if (in_array('updated_at', $locationColumns, true)) {
         $locationSelect[] = 'updated_at';
     }
-    $locationCount = synth_home_value($db, "SELECT COUNT(*) AS total FROM locations", 'total', 0);
-    $locationRows = synth_home_rows($db, "SELECT " . implode(', ', $locationSelect) . " FROM locations ORDER BY name ASC LIMIT 250");
+    $locationCount = synth_home_value(static fn() => \Synth\Core\DbManager\Dao\LocationLegacyDao::current($db)->dashboardCount(), 0);
+    $locationRows = synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\LocationLegacyDao::current($db)->dashboardRows($locationSelect));
 }
 $gamePluginRows = [];
 $gamePluginCount = 0;
 if ($hasGamePlugins) {
-    $gamePluginColumns = synth_home_table_columns($db, 'game_plugins');
+    $gamePluginColumns = synth_home_table_columns($db, 'core_plugins');
     $gamePluginSelect = [];
     foreach (['plugin_name', 'is_light', 'compile_index', 'small_file_compile_index', 'formid_prefix'] as $columnName) {
         if (in_array($columnName, $gamePluginColumns, true)) {
             $gamePluginSelect[] = $columnName;
         }
     }
-    if (empty($gamePluginSelect)) {
-        $gamePluginSelect[] = '*';
-    }
-    $gamePluginCount = synth_home_value($db, "SELECT COUNT(*) AS total FROM game_plugins", 'total', 0);
-    $gamePluginOrder = in_array('plugin_name', $gamePluginColumns, true) ? " ORDER BY plugin_name ASC" : "";
-    $gamePluginRows = synth_home_rows($db, "SELECT " . implode(', ', $gamePluginSelect) . " FROM game_plugins" . $gamePluginOrder . " LIMIT 250");
+    $gamePluginCount = synth_home_value(static fn() => \Synth\Core\DbManager\Dao\PluginsDao::current($db)->dashboardCount(), 0);
+    $gamePluginRows = synth_home_rows(static fn() => \Synth\Core\DbManager\Dao\PluginsDao::current($db)->dashboardRows($gamePluginSelect));
 }
 
-$playerName = isset($GLOBALS['PLAYER_NAME']) && trim((string)$GLOBALS['PLAYER_NAME']) !== '' ? (string)$GLOBALS['PLAYER_NAME'] : 'Player';
+$playerName = \Synth\Bootstrap::has('PLAYER_NAME') && trim((string)\Synth\Bootstrap::config('PLAYER_NAME')) !== '' ? (string)\Synth\Bootstrap::config('PLAYER_NAME') : 'Player';
 try {
-    require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
     $playerHelper = new Player();
     $storedPlayerName = $playerHelper->get('player_name');
     if ($storedPlayerName !== null && trim((string)$storedPlayerName) !== '') {
@@ -380,12 +380,12 @@ try {
     // Keep runtime fallback.
 }
 
-$currentMode = $hasConfOpts ? synth_home_value($db, "SELECT value FROM conf_opts WHERE id='synth_mode' LIMIT 1", 'value', 'STANDARD') : 'STANDARD';
-$currentModelSlot = $hasConfOpts ? (int)synth_home_value($db, "SELECT value FROM conf_opts WHERE id='synth_profile_model' LIMIT 1", 'value', 1) : 1;
+$currentMode = $hasConfOpts ? synth_home_setting($db, 'conf', 'synth_mode', 'STANDARD') : 'STANDARD';
+$currentModelSlot = $hasConfOpts ? (int)synth_home_setting($db, 'conf', 'synth_profile_model', 1) : 1;
 $modelLabels = [1 => 'Standard', 2 => 'Fast', 3 => 'Powerful', 4 => 'Experimental'];
 $currentModel = $modelLabels[$currentModelSlot] ?? 'Standard';
-$ttsConnectorCount = $hasTtsConnector ? synth_home_value($db, "SELECT COUNT(*) AS total FROM core_tts_connector", 'total', 0) : 0;
-$llmConnectorCount = $hasLlmConnector ? synth_home_value($db, "SELECT COUNT(*) AS total FROM core_llm_connector", 'total', 0) : 0;
+$ttsConnectorCount = $hasTtsConnector ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\TtsConnectorDao::current($db)->dashboardCount(), 0) : 0;
+$llmConnectorCount = $hasLlmConnector ? synth_home_value(static fn() => \Synth\Core\DbManager\Dao\LlmConnectorDao::current($db)->dashboardCount(), 0) : 0;
 $currentModeLabel = ucwords(strtolower(str_replace('_', ' ', (string)$currentMode)));
 $worldLocation = trim((string)($worldContext['location'] ?? ''));
 $worldspace = trim((string)($worldContext['worldspace'] ?? ''));
@@ -397,14 +397,17 @@ $latestLocalTimestamp = $latestEvent['localts'] ?? ($latestEvent['ts'] ?? null);
 $falloutStatCategories = synthFalloutStatCategories();
 $falloutStats = [];
 if ($hasConfOpts) {
-    $statIds = array_map(static function (string $statName) use ($db): string {
-        return "'" . $db->escape($statName) . "'";
-    }, synthFalloutStatNames());
-    if ($statIds !== []) {
-        foreach (synth_home_rows($db, "SELECT id, value FROM conf_opts WHERE id IN (" . implode(',', $statIds) . ")") as $statRow) {
-            $statName = (string)($statRow['id'] ?? '');
-            if ($statName !== '' && is_numeric($statRow['value'] ?? null)) {
-                $falloutStats[$statName] = max(0, (int)$statRow['value']);
+    $statNames = synthFalloutStatNames();
+    if ($statNames !== []) {
+        try {
+            require_once dirname(__DIR__) . '/managers/ConfigManager/ConfigManager.php';
+            $statRows = \Synth\Managers\ConfigManager\ConfigManager::forSession($db)->getMany('conf', array_values($statNames));
+        } catch (Throwable $e) {
+            $statRows = [];
+        }
+        foreach ($statRows as $statName => $statValue) {
+            if (is_numeric($statValue)) {
+                $falloutStats[(string)$statName] = max(0, (int)$statValue);
             }
         }
     }
@@ -648,6 +651,51 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
         color: var(--synth-accent);
         font-size: 0.95rem;
         font-weight: 400;
+    }
+
+    .audience-control {
+        margin: 16px 0 0;
+        min-width: 0;
+    }
+
+    .audience-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        margin-top: 8px;
+    }
+
+    .audience-row label {
+        display: inline-flex;
+        align-items: center;
+        margin: 0;
+    }
+
+    .audience-row select {
+        flex: 1 1 200px;
+        min-width: 0;
+        width: auto;
+        max-width: 100%;
+        padding: 6px 8px;
+    }
+
+    .audience-row .btn-base {
+        margin: 0;
+        padding: 6px 14px;
+        font-size: 0.9rem;
+    }
+
+    .audience-help,
+    .audience-note,
+    .audience-status {
+        margin: 6px 0 0;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+    }
+
+    .audience-help {
+        color: #f2f2f2;
     }
 
     .quest-list {
@@ -949,8 +997,25 @@ $debugPaneLink = false;
                         <?php endif; ?>
                         <tr><td>SYNTH Mode</td><td><?php echo synth_home_h($currentModeLabel); ?></td></tr>
                         <tr><td>Active Model</td><td><?php echo synth_home_h($currentModel); ?></td></tr>
+                        <tr><td>Native /talk Model</td><td>Standard <span class="muted">(fixed; ignores the selected slot)</span></td></tr>
                     </table>
                 </div>
+                <fieldset id="audienceControl" class="audience-control" aria-busy="true" aria-describedby="audienceHelp">
+                    <legend class="section-label">Audience</legend>
+                    <p id="audienceHelp" class="audience-help">Save, then press SYNTH Control in game to refresh. Applies to future input.</p>
+                    <div class="audience-row">
+                        <label for="audienceSession">Game session</label>
+                        <select id="audienceSession" disabled><option value="">Choose a game session</option></select>
+                        <button type="button" id="audienceRefresh" class="btn-base" disabled>Refresh list</button>
+                    </div>
+                    <div class="audience-row" role="radiogroup" aria-label="Audience preference">
+                        <label><input type="radio" name="audienceIntent" value="normal" checked disabled> Normal</label>
+                        <label><input type="radio" name="audienceIntent" value="everyone" disabled> Everyone</label>
+                        <button type="button" id="audienceApply" class="btn-base" disabled>Apply</button>
+                    </div>
+                    <p id="audienceNote" class="audience-note muted" hidden></p>
+                    <p id="audienceStatus" class="audience-status" role="status" aria-live="polite">Loading game sessions...</p>
+                </fieldset>
                 <div class="quest-list">
                     <h4 class="section-label">Current Quests</h4>
                     <div class="table-wrap">
@@ -1429,6 +1494,137 @@ $debugPaneLink = false;
                     cyclePeriod();
                 }
             });
+        })();
+
+        (() => {
+            const endpoint = <?php echo json_encode($webRoot . '/ui/api/audience_control.php'); ?>;
+            const box = document.getElementById('audienceControl');
+            if (!box) return;
+            const select = document.getElementById('audienceSession');
+            const refreshButton = document.getElementById('audienceRefresh');
+            const applyButton = document.getElementById('audienceApply');
+            const radios = box.querySelectorAll('input[name="audienceIntent"]');
+            const note = document.getElementById('audienceNote');
+            const status = document.getElementById('audienceStatus');
+            let sessions = [];
+            let csrfToken = '';
+            let everyoneAllowed = false;
+            let busy = false;
+            let requestId = 0;
+
+            const intentLabel = intent => intent === 'everyone' ? 'Everyone' : 'Normal';
+            const selectedSession = () => sessions.find(session => session.session_id === select.value) || null;
+            const selectedIntent = () => (box.querySelector('input[name="audienceIntent"]:checked') || {}).value || 'normal';
+            // Shown as option text only (never HTML); the session id tail separates otherwise identical rows.
+            const describe = session => `${session.runtime_variant === 'vr' ? 'VR' : 'Flat'} - playthrough ${session.playthrough_id || '?'}`
+                + ` - client ${session.client_version || '?'} - ...${String(session.session_id).slice(-8)}`
+                + ` - saved: ${intentLabel(session.audience_intent)}`;
+
+            function render() {
+                box.setAttribute('aria-busy', busy ? 'true' : 'false');
+                select.disabled = busy || sessions.length === 0;
+                refreshButton.disabled = busy;
+                radios.forEach(radio => { radio.disabled = busy || (radio.value === 'everyone' && !everyoneAllowed); });
+                applyButton.disabled = busy || !csrfToken || !selectedSession() || (selectedIntent() === 'everyone' && !everyoneAllowed);
+            }
+
+            // The radios show the server-saved preference for the chosen session, not what the game has applied.
+            function syncIntent() {
+                const session = selectedSession();
+                const intent = session ? session.audience_intent : 'normal';
+                radios.forEach(radio => { radio.checked = radio.value === intent; });
+            }
+
+            // One request at a time: controls stay disabled while busy, and a superseded reply is ignored.
+            async function request(options) {
+                const id = ++requestId;
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 8000);
+                busy = true;
+                render();
+                try {
+                    const response = await fetch(endpoint, Object.assign({ credentials: 'same-origin', cache: 'no-store', signal: controller.signal }, options));
+                    const result = await response.json().catch(() => null);
+                    if (!response.ok || !result || result.ok !== true) {
+                        throw new Error(result && typeof result.error === 'string' ? result.error : 'Audience request failed.');
+                    }
+                    return id === requestId ? result : null;
+                } catch (error) {
+                    if (id === requestId) {
+                        // A timed-out POST may still have been saved by the server.
+                        const timeoutMessage = options.method === 'POST'
+                            ? 'Save status is unknown. Refresh the list before trying again.'
+                            : 'The server did not answer in time. Try again.';
+                        status.textContent = error.name === 'AbortError' ? timeoutMessage : error.message;
+                    }
+                    return null;
+                } finally {
+                    clearTimeout(timer);
+                    if (id === requestId) busy = false;
+                }
+            }
+
+            async function loadSessions() {
+                const previous = selectedSession();
+                status.textContent = 'Loading game sessions...';
+                const result = await request({ method: 'GET' });
+                sessions = result && Array.isArray(result.sessions) ? result.sessions : [];
+                csrfToken = result && typeof result.csrf_token === 'string' ? result.csrf_token : '';
+                everyoneAllowed = !!result && result.everyone_allowed === true;
+                select.length = 0;
+                select.add(new Option('Choose a game session', ''));
+                sessions.forEach(session => select.add(new Option(describe(session), session.session_id)));
+                // Keep an explicit choice only for the same session generation; never preselect a session otherwise.
+                if (previous && sessions.some(session => session.session_id === previous.session_id && session.active_generation === previous.active_generation)) {
+                    select.value = previous.session_id;
+                }
+                const lines = [];
+                if (result) {
+                    const mode = result.mode ? result.mode.charAt(0) + result.mode.slice(1).toLowerCase().replace(/_/g, ' ') : 'the current';
+                    if (!everyoneAllowed) lines.push(`Everyone is unavailable in ${mode} mode. Switch to Standard or Shout first.`);
+                    if (!sessions.length) lines.push('No active game session supports Everyone. Start the game with a compatible SYNTH client, then refresh the list.');
+                    if (result.truncated) lines.push('Only the first 16 game sessions are shown. If yours is missing, close other game sessions and refresh the list.');
+                    status.textContent = sessions.length ? `${sessions.length} game session(s) found. Choose one to change.` : '';
+                }
+                note.textContent = lines.join(' ');
+                note.hidden = !lines.length;
+                syncIntent();
+                render();
+            }
+
+            async function applyIntent() {
+                const session = selectedSession();
+                if (!session || busy) return;
+                // The generation is copied at Apply so the server refuses the write if that session has restarted.
+                const generation = session.active_generation;
+                status.textContent = 'Saving...';
+                const result = await request({
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ csrf_token: csrfToken, session_id: session.session_id, generation: generation, intent: selectedIntent() })
+                });
+                if (result) {
+                    if (result.session_id === session.session_id && result.generation === generation && result.audience) {
+                        session.audience_intent = result.audience.intent;
+                        session.audience_reset_epoch = result.audience.reset_epoch;
+                        select.options[select.selectedIndex].text = describe(session);
+                        syncIntent();
+                    }
+                    status.textContent = result.message || 'Saved on the server. Press SYNTH Control in game to refresh.';
+                }
+                render();
+            }
+
+            select.addEventListener('change', () => {
+                const session = selectedSession();
+                syncIntent();
+                status.textContent = session ? `Saved on the server: ${intentLabel(session.audience_intent)}. The game uses it after a SYNTH Control refresh.` : '';
+                render();
+            });
+            radios.forEach(radio => radio.addEventListener('change', render));
+            refreshButton.addEventListener('click', loadSessions);
+            applyButton.addEventListener('click', applyIntent);
+            loadSessions();
         })();
 
         document.addEventListener('click', event => {

@@ -11,11 +11,11 @@ may carry `payload.world.location_ancestry` beside `world.location_ref`: the pla
 explicit `end` (`root`, `unresolved`, `cycle` or `depth_limit`). The client decodes every
 `local_form_id` through the loaded plugin that defines it. The contract is in
 [protocol/v2/README.md](../protocol/v2/README.md#plugin-local-location-ancestry) and the capture in
-the SYNTH client's `docs/LOCATION-ANCESTRY.md`.
+the SYNTH client's `docs/design/LOCATION-ANCESTRY.md`.
 
 ## Validation
 
-`lib/synth_location.php` owns the check; `lib/synth_ingress.php` calls it for every v2 world.
+`managers/ListenerManager/Native/synth_location.php` owns the check; `managers/ListenerManager/Native/synth_ingress.php` calls it for every v2 world.
 
 - Exact keys, one to eight entries; `depth_limit` requires eight entries. A root or unresolved
   parent reached at the bound keeps its actual end.
@@ -39,7 +39,7 @@ nothing. The `world_context` history row still compares only the display fields.
 
 ## Integration API
 
-For the turn-context owner (`managers/ContextManager.php` or the prompt builder). Both functions
+For the turn-context owner (`managers/ContextManager/ContextManager.php` or the prompt builder). Both functions
 re-validate the given world and return nothing for an invalid or absent ancestry.
 
 - `synth_location_ancestry_facts(?array $world): ?array` returns `end`, `complete` (only for

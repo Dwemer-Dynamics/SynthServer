@@ -9,10 +9,7 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "api_badge.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 // Determine web root
 $scriptPath = $_SERVER['SCRIPT_NAME'];
@@ -158,21 +155,7 @@ if (!$isEmbed) {
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Font Face Declaration */
  /* Override main container styles */
- main {
- padding-top: <?php echo $isEmbed ? '10px' : '80px'; ?>;
- padding-bottom: 24px;
- padding-left: 5%;
- padding-right: 5%;
- /*width: 100%;*/
- margin: 0;
- display: flex;
- justify-content: center;
- }
 
- .page-container {
- width: 100%;
- max-width: 1400px;
- }
 
  /* Override footer styles */
  footer {
@@ -822,10 +805,7 @@ if (!$isEmbed) {
  }
 
  @media (max-width: 768px) {
- main {
- padding-left: 5%;
- padding-right: 5%;
- }
+
 
  .content-grid {
  grid-template-columns: 1fr;
@@ -855,10 +835,7 @@ if (!$isEmbed) {
  }
 
  @media (max-width: 480px) {
- main {
- padding-left: 2%;
- padding-right: 2%;
- }
+
 
  .toggle-row {
  padding: 10px 12px;
@@ -884,7 +861,7 @@ if (!$isEmbed) {
  }
 </style><?php if ($isEmbed): ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/synth-theme.css?v=<?php echo filemtime(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'css' . DIRECTORY_SEPARATOR . 'synth-theme.css'); ?>"><style>
  /* Embedded in hub: remove extra top padding since navbar is hidden */
- main { padding-top: 10px; }
+
 </style><?php endif; ?><main><div class="page-container"><div id="toast" class="toast-notification <?php echo (!$saveSuccess && $saveMessage) ? 'error' : ''; ?>"><span class="message"><?php echo htmlspecialchars($saveMessage); ?></span></div><script>
  function showToast(message, isError=false, duration=3200) {
  try {

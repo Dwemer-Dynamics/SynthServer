@@ -1,4 +1,5 @@
-/connector/vendor/
+/vendor/
+# Left behind by the retired unittests/ suite in older checkouts.
 /unittests/vendor/
 
 # Runtime logs
@@ -57,3 +58,11 @@ data/CurrentModel_*.json
 *.swo
 *.log
 */Zone.Identifier
+
+# Local extension state (enabled list, settings) and per-extension data
+/conf/extensions.json
+/conf/extensions.json.lock
+/data/extensions/*
+
+# Local connection file (config/config.inc.tmpl.php is the tracked template)
+/config/config.inc.php

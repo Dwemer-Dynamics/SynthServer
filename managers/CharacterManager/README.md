@@ -1,0 +1,27 @@
+# CharacterManager
+
+`Synth\Managers\CharacterManager\CharacterManager::resolve(TurnRequest)` resolves the addressed target to a
+registered placed NPC (`PlacedCharacter`): the stable placed key, the current runtime binding, the profile that owns
+its model, backup models and voice, and the save-visible dynamic profile.
+
+- Reads go through `CharacterRepository`; the manager holds no SQL.
+- A target without a placed reference, an unregistered NPC or an ambiguous load order throws `TurnRejected` with a
+  fixed code (`target_missing`, `target_not_placed_reference`, `npc_not_registered`,
+  `load_order_identity_ambiguous`); it never guesses by name.
+- The admitted save's latest revision replaces only the five dynamic profile fields of this turn's copy.
+- Backup dialogue connectors: when the profile's metadata sets `LLM_FALLBACK_ENABLED`, `llm_fallback_id`, then
+  `LLM_FALLBACK_2_ID` and `LLM_FALLBACK_3_ID` (`Profile::dialogueFallbackConnectorIds()`) ride on `PlacedCharacter`.
+  `DialogueManager` tries them in order, each once, only while no line of the turn has been sent: after a provider
+  failure or an empty reply. Over-limit output and any failure after the first line stand.
+
+## BiographyGenerator
+
+`BiographyGenerator::generate($npcId, $publish)` writes a first biography (core, background, personality, occupation,
+speech style) for an NPC that has none, from its name, race and gender, with one call to the Dynamic Profile connector
+(`CORE_CONNECTOR_PROFILES`). It returns a reason instead of calling the model when the NPC is locked, has no Fallout 4
+actor, already has biography text, or a biography template carries its name. The answer is stored only while the NPC
+is still unlocked and every one of those fields is still empty, so authored text is never replaced. The
+`biography-autofill` worker calls it while `BIOGRAPHY_AUTOFILL_ENABLED` is on (see [workers/README.md](../../workers/README.md)).
+
+See the CharacterManager row in
+[docs/CHEVO-PARITY.md](../../docs/CHEVO-PARITY.md).

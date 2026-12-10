@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Picks the handler of a version one API route; included by `api/index.php`.
+ *
+ * Expects `$route` (the path after `/api/v1/`) and `$method`. Every row maps a route to the allowed methods
+ * and a handler script under `api/v1/<area>/`. The handler validates and adapts; it never reimplements the
+ * logic of the legacy entry point it calls. A known route with another method answers 405, an unknown one 404.
+ * `edit` and `extensions` route themselves (`v1/editing/index.php`, `v1/extensions.php`).
+ */
+
+/** @var array<string, array{0: list<string>, 1: string}> $synthApiRoutes */
+$synthApiRoutes = [
+    'health' => [['GET', 'HEAD'], 'health.php'],
+    'health/live' => [['GET', 'HEAD'], 'health.php'],
+    'health/db' => [['GET', 'HEAD'], 'health.php'],
+    'health/api-keys-configured' => [['GET', 'HEAD'], 'health.php'],
+    'health/npcs-available' => [['GET', 'HEAD'], 'health.php'],
+    'health/llm' => [['GET', 'HEAD'], 'health.php'],
+    'context/event' => [['POST'], 'context/event.php'],
+    'context/history' => [['POST'], 'context/history.php'],
+    'dialogue/request' => [['POST'], 'dialogue/request.php'],
+    'dialogue/spoken' => [['POST'], 'dialogue/spoken.php'],
+    'dialogue/cancel' => [['POST'], 'dialogue/cancel.php'],
+    'dialogue/observe' => [['POST'], 'dialogue/observe.php'],
+    'user/input' => [['POST'], 'user/input.php'],
+    'save/created' => [['POST'], 'save/created.php'],
+    'save/loaded' => [['POST'], 'save/loaded.php'],
+    'speech/transcribe' => [['POST'], 'speech/transcribe.php'],
+    'vision/describe' => [['POST'], 'vision/describe.php'],
+    'plugins/manifest' => [['POST'], 'plugins/manifest.php'],
+    'npc/add' => [['POST'], 'npc/add.php'],
+    'npc/view' => [['POST'], 'npc/view.php'],
+    'readables/read' => [['POST'], 'readables/read.php'],
+    'locations/save' => [['POST'], 'locations/save.php'],
+    // The Locations page's catalog reads (P41); one handler answers the list and one location.
+    'locations/catalog' => [['GET', 'HEAD'], 'locations/catalog.php'],
+    'narrator/checkpoint' => [['POST'], 'narrator/checkpoint.php'],
+    'quests/active' => [['GET'], 'quests/active.php'],
+    'narrator/transcribe' => [['POST'], 'narrator/transcribe.php'],
+    'tts/studio' => [['POST'], 'tts/studio.php'],
+    'tts/voice-preview' => [['POST'], 'tts/voice-preview.php'],
+    'tts/voice-sample' => [['POST'], 'tts/voice-sample.php'],
+    'tts/voice-samples' => [['POST'], 'tts/voice-samples.php'],
+    // The Control Panel's read-only views (P33a); one handler answers them all.
+    'control/request-log-purposes' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/cost-breakdown' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/response-queue' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/relationship-logs' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/worldknowledge-audit' => [['GET', 'HEAD'], 'control/reads.php'],
+    'control/cache' => [['GET', 'HEAD'], 'control/reads.php'],
+    // Server Logs and its Diagnose assistant (P34); only the assistant's POST calls a model.
+    'control/server-logs' => [['GET', 'HEAD'], 'control/server-logs.php'],
+    'control/server-logs/assist' => [['GET', 'HEAD', 'POST'], 'control/server-logs.php'],
+    // Home and the Player page (P40): their reads, and the player background save.
+    'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
+    'player/background' => [['PATCH'], 'player/background.php'],
+    // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
+    'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
+];
+
+if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
+
+if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH'], 'prompts/texts.php'];
+}
+
+if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {
+    $messageIdText = $synthApiMessage[1];
+    $synthApiRoutes[$route] = [['GET', 'HEAD'], 'messages.php'];
+}
+
+// Memory administration (forget, restore, edit, undo, sync, digest rebuild) answers its own methods and gates.
+if ($route === 'edit/memory-edits') {
+    require __DIR__ . '/v1/editing/memory-edits.php';
+    return;
+}
+
+// Standing consent for automatic NPC diaries (status, grant, revoke) answers its own methods and gates.
+if ($route === 'diary/wait-consent' || str_starts_with($route, 'diary/wait-consent/')) {
+    require __DIR__ . '/v1/diary/wait-consent.php';
+    return;
+}
+
+// An NPC's private thought on one Event Log line (managers/PrivateThoughts): loopback-only GET, answers its own gates.
+if (preg_match('#^edit/context-event/[^/]+/private-thought$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/private-thought.php';
+    return;
+}
+
+// What one NPC inherits, for the NPC editor (private thoughts, dynamic profile, its relationships playthrough); read only.
+if (preg_match('#^edit/npc/[^/]+/settings$#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/npc-settings.php';
+    return;
+}
+
+// Authored relationships of a playthrough (docs/AUTHORED-RELATIONSHIPS.md): list, pair read and replace, player attitude and
+// build preview. They hold private notes, so they answer their own gates.
+if (preg_match('#^edit/playthrough/[^/]+/relationships(?:/|$)#D', $route) === 1) {
+    require __DIR__ . '/v1/editing/relationships.php';
+    return;
+}
+
+// The World Knowledge library page's article writes (save, recoverable remove, recover); they answer their own gates.
+if ($route === 'edit/worldknowledge-library' || str_starts_with($route, 'edit/worldknowledge-library/')) {
+    require __DIR__ . '/v1/editing/worldknowledge-library.php';
+    return;
+}
+
+// The Action Catalog's read-only views (managers/ActionsManager/ActionCatalog), GET or HEAD only.
+if ($route === 'edit/action-catalog' || $route === 'edit/action-catalog/actor') {
+    require __DIR__ . '/v1/editing/action-catalog.php';
+    return;
+}
+
+if ($route === 'edit' || str_starts_with($route, 'edit/')) {
+    require __DIR__ . '/v1/editing/index.php';
+    return;
+}
+
+// Routes an enabled extension registered (/api/v1/ext/<id>/...); routed by v1/ext.php from the registry.
+if (str_starts_with($route, 'ext/')) {
+    require __DIR__ . '/v1/ext.php';
+    return;
+}
+
+if ($route === 'extensions' || str_starts_with($route, 'extensions/')) {
+    require __DIR__ . '/v1/extensions.php';
+    return;
+}
+
+// The dashboard's voice routes are scripts of their own that answer their own methods and guard (they are
+// management routes, not game endpoints); they run behind the body limits set in `index.php`.
+if ($route === 'voice/preview.php' || $route === 'voice/samples.php') {
+    require __DIR__ . '/v1/' . $route;
+    return;
+}
+
+if (!isset($synthApiRoutes[$route])) {
+    synthApiRefuse(404, 'Route not found');
+    return;
+}
+
+[$synthApiMethods, $synthApiHandler] = $synthApiRoutes[$route];
+if (!in_array($method, $synthApiMethods, true)) {
+    header('Allow: ' . implode(', ', $synthApiMethods));
+    synthApiRefuse(405, 'Method not allowed');
+    return;
+}
+
+require __DIR__ . '/v1/' . $synthApiHandler;
+return;

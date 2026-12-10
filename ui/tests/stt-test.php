@@ -3,7 +3,7 @@ session_start();
 error_reporting(E_ALL);
 
 require_once(__DIR__.DIRECTORY_SEPARATOR."../profile_loader.php");
-require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR."logger.php");
+require_once(__DIR__.DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."..".DIRECTORY_SEPARATOR."lib/legacy_logger.php");
 
 $TITLE = "SYNTH - STT Test - SYNTH Server";
 $HIDE_NAVBAR = true;
@@ -34,7 +34,7 @@ function sttTestJsonEncode($value): string
 
 function sttTestCollectDebugInfo(string $testFile): array
 {
- $driver = strval($GLOBALS['STTFUNCTION'] ?? 'none');
+ $driver = strval(\Synth\Bootstrap::config('STTFUNCTION') ?? 'none');
  $info = [
  'service' => $driver,
  'active_connector_id' => function_exists('synthGetGeneralSettingInt')
@@ -48,13 +48,13 @@ function sttTestCollectDebugInfo(string $testFile): array
 
  if ($driver === 'localwhisper') {
  $info['localwhisper'] = [
- 'url' => trim(strval($GLOBALS['STT']['LOCALWHISPER']['URL'] ?? '')),
- 'form_field' => trim(strval($GLOBALS['STT']['LOCALWHISPER']['FORMFIELD'] ?? 'file')),
- 'timeout_seconds' => intval($GLOBALS['STT']['LOCALWHISPER']['TIMEOUT'] ?? 60),
+ 'url' => trim(strval(\Synth\Bootstrap::config('STT')['LOCALWHISPER']['URL'] ?? '')),
+ 'form_field' => trim(strval(\Synth\Bootstrap::config('STT')['LOCALWHISPER']['FORMFIELD'] ?? 'file')),
+ 'timeout_seconds' => intval(\Synth\Bootstrap::config('STT')['LOCALWHISPER']['TIMEOUT'] ?? 60),
  ];
  }
 
- $diagnostic = $GLOBALS['STT_LAST_DIAGNOSTIC'] ?? [];
+ $diagnostic = \Synth\Bootstrap::config('STT_LAST_DIAGNOSTIC') ?? [];
  if (is_array($diagnostic) && !empty($diagnostic)) {
  $info['runtime_diagnostic'] = $diagnostic;
  }
@@ -69,22 +69,21 @@ $missingSampleMessage = 'No local STT test sample is installed. Place a short En
 
 // Include the appropriate STT function based on configuration
 if ($STTFUNCTION == "azure") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-azure.php");
+ require_once($enginePath . "drivers/stt/Native/stt-azure.php");
 } else if ($STTFUNCTION == "whisper") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-whisper.php");
+ require_once($enginePath . "drivers/stt/Native/stt-whisper.php");
 } else if ($STTFUNCTION == "localwhisper") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-localwhisper.php");
+ require_once($enginePath . "drivers/stt/Native/stt-localwhisper.php");
 } else if ($STTFUNCTION == "deepgram") {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-deepgram.php");
-} else if (file_exists($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php")){
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-{$STTFUNCTION}.php");
+ require_once($enginePath . "drivers/stt/Native/stt-deepgram.php");
+} else if (file_exists($enginePath . "drivers/stt/Native/stt-{$STTFUNCTION}.php")){
+ require_once($enginePath . "drivers/stt/Native/stt-{$STTFUNCTION}.php");
 
 } else {
- require_once($enginePath . "stt" . DIRECTORY_SEPARATOR . "stt-none.php");
+ require_once($enginePath . "drivers/stt/Native/stt-none.php");
  //$error_message = "Unknown STT function: $STTFUNCTION";
 }
 
-ini_set('display_errors', 1);
 
 $transcription = '';
 $error_message = '';
@@ -224,7 +223,7 @@ if (php_sapi_name() != "cli") {
  }
  }
 
- echo '<div class="message">Service used: <strong>' . htmlspecialchars($GLOBALS['STTFUNCTION']) . '</strong></div>';
+ echo '<div class="message">Service used: <strong>' . htmlspecialchars(\Synth\Bootstrap::config('STTFUNCTION')) . '</strong></div>';
 
  echo '</div>'; // End of section
 
@@ -255,7 +254,7 @@ if (php_sapi_name() != "cli") {
  $transcription = stt($defaultTestFile);
  echo $transcription . PHP_EOL;
  echo "Service used: ";
- print_r($GLOBALS["STTFUNCTION"] . PHP_EOL);
+ print_r(\Synth\Bootstrap::config("STTFUNCTION") . PHP_EOL);
  if (empty($transcription)) {
  echo sttTestJsonEncode(sttTestCollectDebugInfo($defaultTestFile)) . PHP_EOL;
  }

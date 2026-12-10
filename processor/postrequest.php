@@ -6,6 +6,7 @@ Post tasks.
 */
 
 // Helper function to properly check boolean values (handles string "false" from form submissions)
+require_once __DIR__ . '/../lib/autoload.php';
 if (!function_exists('isWorldKnowledgeSettingEnabled')) {
     function isWorldKnowledgeSettingEnabled($value) {
         if ($value === null) return false;
@@ -15,16 +16,16 @@ if (!function_exists('isWorldKnowledgeSettingEnabled')) {
     }
 }
 $minimeEnabled = isMinimeT5Enabled();
-$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled($GLOBALS["WORLDKNOWLEDGE_INFINIUM"] ?? false);
+$worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
 
 if ($minimeEnabled) {
     // Use the managed WORLDKNOWLEDGE_INFINIUM global setting.
     if ($worldknowledgeInfiniumEnabled) {
         if (in_array($gameRequest[0], ["inputtext", "inputtext_s", "rechat", "continue"])) {
 
-            //$TEST_TEXT=lastSpeech($GLOBALS["SYNTH_NAME"]);
-            //$TEST_TEXT="{$GLOBALS["SYNTH_NAME"]}:".implode(" ",$GLOBALS["talkedSoFar"]);
-            $TEST_TEXT = implode(" ", $GLOBALS["talkedSoFar"]);
+            //$TEST_TEXT=lastSpeech(\Synth\Bootstrap::config("SYNTH_NAME"));
+            //$TEST_TEXT="{\Synth\Bootstrap::config("SYNTH_NAME")}:".implode(" ",\Synth\Bootstrap::config("talkedSoFar"));
+            $TEST_TEXT = implode(" ", \Synth\Bootstrap::config("talkedSoFar"));
 
             $topic = json_decode(minimePostTopic($TEST_TEXT), true);
 
@@ -34,20 +35,20 @@ if ($minimeEnabled) {
 // POST MEMORY
 if ($minimeEnabled) {
     if (in_array($gameRequest[0], ["inputtext", "inputtext_s"])) {
-        if (sizeof($memoryInjectionCtx) == 0 && empty($GLOBALS['MEMORY_STRICT_FALLBACK_ATTEMPTED'])) {
+        if (sizeof($memoryInjectionCtx) == 0 && empty(\Synth\Bootstrap::config('MEMORY_STRICT_FALLBACK_ATTEMPTED'))) {
             // In case main memory search didnt return resutls because minime activated and user is nt directly asking a question
-            error_log("[POST MEMORY SEARCH]");
-            $GLOBALS["PATCH_BYPASS_MINIME_EXTRACT"] = true;
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'POST MEMORY SEARCH', "");
+            \Synth\Bootstrap::set('PATCH_BYPASS_MINIME_EXTRACT', true);
 
-            $GLOBALS["MEMORY_THRESHOLD_MODIFIER"] = 0.5;
+            \Synth\Bootstrap::set('MEMORY_THRESHOLD_MODIFIER', 0.5);
             $memoryInjection                      = offerMemory($gameRequest);
             if ($memoryInjection) {
 
                 $gameRequestCopy    = $gameRequest;
                 $gameRequestCopy[0] = "infoaction";
-                $gameRequestCopy[3] = "#MEMORY: {$GLOBALS["SYNTH_NAME"]} remembers this: [$memoryInjection]";
-                error_log("[POST MEMORY SEARCH], memory found ($memoryInjection)");
-                logEvent($gameRequestCopy, $GLOBALS["SYNTH_NAME"]); // Memory log only avaibale to current NPC.
+                $gameRequestCopy[3] = ("#MEMORY: " . \Synth\Bootstrap::config('SYNTH_NAME') . " remembers this: [$memoryInjection]");
+                \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'POST MEMORY SEARCH', ", memory found ($memoryInjection)");
+                logEvent($gameRequestCopy, \Synth\Bootstrap::config("SYNTH_NAME")); // Memory log only avaibale to current NPC.
             }
 
         }
@@ -57,7 +58,7 @@ if ($minimeEnabled) {
         $lastListener = "";
         $lastDateTime = "";
 
-        foreach (json_decode(DataSpeechJournal($GLOBALS["SYNTH_NAME"], 10), true) as $element) {
+        foreach (json_decode(DataSpeechJournal(\Synth\Bootstrap::config("SYNTH_NAME"), 10), true) as $element) {
             if ($element["listener"] == "The Narrator") {
                 continue;
             }
@@ -91,7 +92,7 @@ if ($minimeEnabled) {
         //$topic  = json_decode(minimePostScene($historyData), true);// Not working well for now.
         $sceneClassifierEnabled = true;
         if (array_key_exists("SCENE_CLASSIFIER_ENABLED", $GLOBALS)) {
-            $sceneClassifierEnabledValue = $GLOBALS["SCENE_CLASSIFIER_ENABLED"];
+            $sceneClassifierEnabledValue = \Synth\Bootstrap::config("SCENE_CLASSIFIER_ENABLED");
             if (is_string($sceneClassifierEnabledValue)) {
                 $sceneClassifierEnabled = !in_array(strtolower(trim($sceneClassifierEnabledValue)), ["", "0", "false", "off", "no"], true);
             } else {
@@ -107,8 +108,8 @@ if ($minimeEnabled) {
                 "Scene Classifier (Gemma 3N E4B)",
                 "Scene Classifier (Gemini 2.5 Flash Lite)"
             ];
-            $sceneClassifierConnectorId = intval($GLOBALS["CORE_CONNECTOR_SCENECLASSIFIER"] ?? 0);
-            $mediumTermConnectorId = intval($GLOBALS["CORE_CONNECTOR_MEDIUMTERM"] ?? 0);
+            $sceneClassifierConnectorId = intval(\Synth\Bootstrap::config("CORE_CONNECTOR_SCENECLASSIFIER") ?? 0);
+            $mediumTermConnectorId = intval(\Synth\Bootstrap::config("CORE_CONNECTOR_MEDIUMTERM") ?? 0);
             $currentConnectorData = null;
             $connectionHandler = null;
 
@@ -116,12 +117,9 @@ if ($minimeEnabled) {
                 $currentConnectorData = $connector->getById($sceneClassifierConnectorId);
             }
 
-            if (empty($currentConnectorData) && isset($GLOBALS["db"]) && $GLOBALS["db"]) {
+            if (empty($currentConnectorData) && \Synth\Bootstrap::has('db') && \Synth\Bootstrap::db()) {
                 foreach ($sceneClassifierLabels as $sceneClassifierLabel) {
-                    $sceneClassifierLabelEscaped = $GLOBALS["db"]->escape($sceneClassifierLabel);
-                    $sceneClassifierRow = $GLOBALS["db"]->fetchOne(
-                        "SELECT id FROM core_llm_connector WHERE LOWER(COALESCE(label,'')) = LOWER('{$sceneClassifierLabelEscaped}') LIMIT 1"
-                    );
+                    $sceneClassifierRow = ['id' => \Synth\Core\DbManager\Dao\LlmConnectorDao::current(\Synth\Bootstrap::db())->findIdByLabel($sceneClassifierLabel)];
                     if (is_array($sceneClassifierRow) && !empty($sceneClassifierRow["id"])) {
                         $sceneClassifierConnectorId = intval($sceneClassifierRow["id"]);
                         $currentConnectorData = $connector->getById($sceneClassifierConnectorId);
@@ -175,13 +173,13 @@ if ($minimeEnabled) {
             
             $topic = ["generated_tags" => $detectedGenre];
 
-            error_log("[minimePostScene] Detected genre: {$topic["generated_tags"]} from buffer $buffer");
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'minimePostScene', "Detected genre: {$topic["generated_tags"]} from buffer $buffer");
         } else {
             Logger::info("[SCENE CLASSIFIER] Disabled, skipping scene genre detection");
         }
         if ($topic["generated_tags"] == "relax") {
-            $GLOBALS["db"]->insert(
-                'rolemaster',
+            \Synth\Bootstrap::db()->insert(
+                'core_director_note',
                 [
                     'localts' => time(),
                     'ttl'     => 60,
@@ -193,8 +191,8 @@ if ($minimeEnabled) {
             $status = "relax";
 
         } else if ($topic["generated_tags"] == "romance") {
-            $GLOBALS["db"]->insert(
-                'rolemaster',
+            \Synth\Bootstrap::db()->insert(
+                'core_director_note',
                 [
                     'localts' => time(),
                     'ttl'     => 60,
@@ -207,7 +205,7 @@ if ($minimeEnabled) {
         }
 
         $npcManager = new NpcMaster();
-        $npcData    = $npcManager->getByName($GLOBALS["SYNTH_NAME"]);
+        $npcData    = $npcManager->getByName(\Synth\Bootstrap::config("SYNTH_NAME"));
         if ($npcData) {
             if (isset($npcData["extended_data"])) {
                 $extended = json_decode($npcData["extended_data"], true);

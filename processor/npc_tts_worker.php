@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../lib/autoload.php';
 error_reporting(E_ALL);
 ini_set("display_errors", "0");
 ini_set("log_errors", "1");
@@ -16,14 +17,14 @@ if (!is_array($job)) {
 
 $root = dirname(__DIR__);
 $path = $root . DIRECTORY_SEPARATOR;
-require_once $path . 'lib/synth_protocol_state.php';
+require_once $path . 'managers/MessageHandler/Native/synth_protocol_state.php';
 // Native five-provider jobs must be admitted and leased in PostgreSQL. Never
 // resurrect an old file envelope after cutover or delete its recovery evidence.
 $owner = $job['protocol_event'] ?? [];
 $driver = $job['tts_plan']['inputs']['TTSFUNCTION'] ?? $job['tts_function'] ?? '';
 if (is_array($owner) && synth_protocol_owns_dialogue_turn($owner)
     && in_array($driver, ['xtts-fastapi', 'chatterbox', 'pockettts', 'cartesia', 'inworld'], true)) {
-    error_log('[SYNTH TTS] Legacy native speech job retained; durable admission required.');
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'SYNTH TTS', 'Legacy native speech job retained; durable admission required.');
     exit(0);
 }
 // Only attempt envelopes in this server's job directory are disposable. Old job
@@ -43,33 +44,30 @@ if ($speaker === "" || $text === "" || $cacheSeed === "") {
     exit(0);
 }
 
-$GLOBALS["ENGINE_PATH"] = $path;
-$GLOBALS["SYNTH_RESPONSE_FORMAT"] = "json";
-$GLOBALS["SYNTH_RESPONSE_STREAMING"] = false;
-$GLOBALS["SYNTH_GAME_ID"] = "fo4";
-$GLOBALS["SYNTH_WORLD_NAME"] = "Commonwealth";
-$GLOBALS["SYNTH_NAME"] = $speaker;
-$GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-$GLOBALS["AUDIT_RUNID_REQUEST"] = "npc_tts_worker";
-$GLOBALS["gameRequest"] = [
+\Synth\Bootstrap::set('ENGINE_PATH', $path);
+\Synth\Bootstrap::set('SYNTH_RESPONSE_FORMAT', "json");
+\Synth\Bootstrap::set('SYNTH_RESPONSE_STREAMING', false);
+\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
+\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
+\Synth\Bootstrap::set('SYNTH_NAME', $speaker);
+\Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+\Synth\Bootstrap::set('AUDIT_RUNID_REQUEST', "npc_tts_worker");
+\Synth\Bootstrap::set('gameRequest', [
     "npc_tts_worker",
     strval(time()),
     strval(time()),
     $speaker . ": " . $text,
-];
+]);
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "response.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_protocol_state.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "npc_tts_status.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "npc_master.class.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "llm_connector.class.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "core_profiles.class.php");
+require_once($path . "managers/MessageHandler/Native/response.php");
+require_once($path . "managers/MessageHandler/Native/synth_protocol_state.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
+require_once($path . "lib/legacy_logger.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts.php");
+require_once($path . "managers/TtsStudio/Native/npc_tts_status.php");
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts_plan.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts_plan.php");
 
 if (synth_npc_tts_status_key($cacheKey) === "") {
     $cacheKey = md5($cacheSeed);
@@ -95,8 +93,8 @@ try {
         "run_db_updates" => false,
     ]);
     if (is_array($job['protocol_event'] ?? null)) {
-        $GLOBALS['SYNTH_REQUEST_EVENT'] = ['json' => $job['protocol_event']];
-        $GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED'] = true;
+        \Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', ['json' => $job['protocol_event']]);
+        \Synth\Bootstrap::set('SYNTH_PROTOCOL_REQUEST_CLAIMED', true);
         synth_protocol_assert_request_active();
     }
 
@@ -119,15 +117,15 @@ try {
     }
     if ($ttsPlan === null && !empty($job["npc_data"]) && is_array($job["npc_data"])) {
         $npcMaster = new NpcMaster();
-        $GLOBALS["SYNTH_CORE_CURRENT_NPC_DATA"] = $job["npc_data"];
-        $GLOBALS["SYNTH_NAME"] = trim(strval($job["npc_data"]["npc_name"] ?? $speaker));
-        if ($GLOBALS["SYNTH_NAME"] === "") {
-            $GLOBALS["SYNTH_NAME"] = $speaker;
+        \Synth\Bootstrap::set('SYNTH_CORE_CURRENT_NPC_DATA', $job["npc_data"]);
+        \Synth\Bootstrap::set('SYNTH_NAME', trim(strval($job["npc_data"]["npc_name"] ?? $speaker)));
+        if (\Synth\Bootstrap::config("SYNTH_NAME") === "") {
+            \Synth\Bootstrap::set('SYNTH_NAME', $speaker);
         }
         $npcMaster->setOldGlobalsFromCurrentNpcData($job["npc_data"], true);
     }
     if (trim(strval($job["tts_function"] ?? "")) !== "") {
-        $GLOBALS["TTSFUNCTION"] = trim(strval($job["tts_function"]));
+        \Synth\Bootstrap::set('TTSFUNCTION', trim(strval($job["tts_function"])));
     }
 
     $correlation = [
@@ -139,7 +137,7 @@ try {
     ];
     $statusMetadata = array_merge($correlation, [
         'speaker_identity' => $job['speaker_identity'] ?? null,
-        'speaker' => $GLOBALS['SYNTH_NAME'] ?? $speaker,
+        'speaker' => \Synth\Bootstrap::config('SYNTH_NAME') ?? $speaker,
     ]);
 
     $cachePath = $path . "soundcache" . DIRECTORY_SEPARATOR . $cacheKey . ".wav";
@@ -154,9 +152,9 @@ try {
     }
     synth_protocol_assert_request_active();
     if (is_file($cachePath) && filesize($cachePath) > 44) {
-        if (synth_register_npc_tts_media($cacheKey, $GLOBALS['db'] ?? null, $correlation, $root, $statusMetadata) !== null) {
+        if (synth_register_npc_tts_media($cacheKey, \Synth\Bootstrap::db() ?? null, $correlation, $root, $statusMetadata) !== null) {
             Logger::debug("[TTS] NPC deferred worker found existing cache" . Logger::formatContext([
-                "speaker" => $GLOBALS["SYNTH_NAME"] ?? $speaker,
+                "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? $speaker,
                 "cache_key" => $cacheKey,
             ]));
         } else {
@@ -167,8 +165,8 @@ try {
     } else {
         $phaseName = "npc_tts_worker:" . substr(md5($speaker . "|" . $cacheKey), 0, 8);
         Logger::phaseStart($phaseName, [
-            "speaker" => $GLOBALS["SYNTH_NAME"] ?? $speaker,
-            "connector" => $GLOBALS["TTSFUNCTION"] ?? "",
+            "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? $speaker,
+            "connector" => \Synth\Bootstrap::config("TTSFUNCTION") ?? "",
             "cache_key" => $cacheKey,
             "chars" => strlen($text),
         ]);
@@ -178,12 +176,12 @@ try {
         synth_protocol_assert_request_active();
         $cacheReady = is_file($cachePath) && @filesize($cachePath) > 44;
         $published = $ttsOutput && $cacheReady
-            ? synth_register_npc_tts_media($cacheKey, $GLOBALS['db'] ?? null, $correlation, $root, array_merge($statusMetadata,['output'=>$ttsOutput]))
+            ? synth_register_npc_tts_media($cacheKey, \Synth\Bootstrap::db() ?? null, $correlation, $root, array_merge($statusMetadata,['output'=>$ttsOutput]))
             : null;
         if ($published !== null) {
             Logger::phaseEnd($phaseName, [
                 "status" => "ok",
-                "speaker" => $GLOBALS["SYNTH_NAME"] ?? $speaker,
+                "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? $speaker,
                 "output" => $ttsOutput,
             ], "info");
         } else {
@@ -194,7 +192,7 @@ try {
             ]), $root);
             Logger::phaseEnd($phaseName, [
                 "status" => "failed",
-                "speaker" => $GLOBALS["SYNTH_NAME"] ?? $speaker,
+                "speaker" => \Synth\Bootstrap::config("SYNTH_NAME") ?? $speaker,
                 "cache_key" => $cacheKey,
             ], "warn");
         }

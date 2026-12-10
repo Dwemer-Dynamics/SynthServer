@@ -1,7 +1,7 @@
 # Cartesia request prosody
 
 This change is a source candidate, not deployment or audible acceptance evidence.
-The Cartesia driver uses `lib/cartesia_generation.php` to build requests for Sonic 3,
+The Cartesia driver uses `managers/TtsStudio/Native/cartesia_generation.php` to build requests for Sonic 3,
 3.5, 3.6, dated Sonic 3 variants and `sonic-latest`. Earlier models keep their existing
 API version, authentication header, voice object and top-level speed field.
 
@@ -27,7 +27,7 @@ The existing plan digest already distinguishes mood and connector settings.
 
 ## Validation
 
-`unittests/tests/CartesiaProsodyTest.php` covers modern and legacy wire formats,
+`CartesiaProsodyTest` (deleted in R04) covered modern and legacy wire formats,
 English-only opt-in guidance, natural delivery, input bounds, actual driver requests
 through a fake HTTPS stream, captured worker settings and speech-cache identities.
 These tests need no credentials, provider network access or database.

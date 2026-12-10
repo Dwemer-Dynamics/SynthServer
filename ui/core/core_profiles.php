@@ -2,6 +2,10 @@
 
 $enginePath = __DIR__.DIRECTORY_SEPARATOR."../../";
 
+// Profile create, clone, delete and default reassignment: confirmed same-origin POSTs with the dashboard form token; former GET links are refused before bootstrap.
+require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+$profileAction = synthManagementActionGate(['create_blank', 'clone', 'delete']);
+
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
@@ -9,16 +13,11 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."model_dynmodel.php");
+require_once($enginePath . "drivers/llm/Native/model_dynmodel.php");
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."chat_helper_functions.php");
 require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."data_functions.php");
-require_once($enginePath . "lib" .DIRECTORY_SEPARATOR."logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
-require_once "{$enginePath}/lib/core/core_profiles.class.php";
-require_once "{$enginePath}/lib/core/llm_connector.class.php";
-require_once "{$enginePath}/lib/core/tts_connector.class.php";
-require_once "{$enginePath}/lib/core/api_badge.class.php";
-require_once "{$enginePath}/lib/core/import_rules.class.php";
 
 //function renderSelect($obj, $fieldName, $labelText, $selectedValue = "")
 //function include from below file
@@ -45,7 +44,7 @@ include(__DIR__.DIRECTORY_SEPARATOR."../tmpl/head.html");
 <link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css?v=<?php echo (int) @filemtime(dirname(__DIR__) . '/css/main.css'); ?>">
 <style>
 /* Match WorldKnowledge/Connectors spacing and title styling */
-main { padding-top: 10px; padding-bottom: 24px; }
+
 
 /* Page header is the shared compact inline row (.synth-page-head in synth-theme.css). */
 .wide-centered { max-width: 1300px; margin: 0 auto; }
@@ -463,7 +462,7 @@ body .setting-key .profile-setting-sync-btn:hover { border-color:var(--synth-acc
         <span class="message"></span>
     </div>
 <?php
-$GLOBALS["db"] = $GLOBALS["db"] ?? new sql();
+\Synth\Bootstrap::set('db', \Synth\Bootstrap::db() ?? new sql());
 
 $profiles = new CoreProfile();
 
@@ -568,13 +567,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["update"])) {
 
         if (array_key_exists($syncSettingKey, $metadata)) {
             $encodedValue = json_encode($metadata[$syncSettingKey], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $escapedValue = $GLOBALS['db']->escape($encodedValue);
-            $syncResult = $GLOBALS['db']->execQuery(
+            $escapedValue = \Synth\Bootstrap::db()->escape($encodedValue);
+            $syncResult = \Synth\Bootstrap::db()->execQuery(
                 "UPDATE core_profiles
                  SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{{$syncSettingKey}}', '{$escapedValue}'::jsonb, true)"
             );
         } else {
-            $syncResult = $GLOBALS['db']->execQuery(
+            $syncResult = \Synth\Bootstrap::db()->execQuery(
                 "UPDATE core_profiles
                  SET metadata = COALESCE(metadata, '{}'::jsonb) - '{$syncSettingKey}'"
             );
@@ -603,8 +602,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["update"])) {
 }
 
 // Handle Delete
-if (isset($_GET["delete"])) {
-    $deleteId = intval($_GET["delete"]);
+if ($profileAction && isset($_POST["delete"])) {
+    $deleteId = intval($_POST["delete"]);
     $profileToDelete = $profiles->readOne($deleteId);
 
     if (!$profileToDelete) {
@@ -616,8 +615,8 @@ if (isset($_GET["delete"])) {
     $isDefaultNarrator = $profileToDelete['default_narrator'] == '1';
 
     // If a replacement was selected, promote it first then delete
-    if (isset($_GET["replace_with"]) && is_numeric($_GET["replace_with"])) {
-        $replaceId = intval($_GET["replace_with"]);
+    if (isset($_POST["replace_with"]) && is_numeric($_POST["replace_with"])) {
+        $replaceId = intval($_POST["replace_with"]);
         if ($replaceId <= 0 || $replaceId === $deleteId || !$profiles->readOne($replaceId)) {
             header("Location: core_profiles.php?error=" . urlencode("Invalid replacement profile selected."));
             exit;
@@ -704,8 +703,8 @@ if (isset($_GET["export"]) && is_numeric($_GET["export"])) {
         $conn = $llmConnector->readOne($llmId);
         if ($conn) {
             // Track API badge IDs
-            if (!empty($conn['api_badge_id'])) {
-                $apiBadgeIds[] = $conn['api_badge_id'];
+            if (!empty($conn['api_key_id'])) {
+                $apiBadgeIds[] = $conn['api_key_id'];
             }
             $llmConnectors[] = $conn;
         }
@@ -715,8 +714,8 @@ if (isset($_GET["export"]) && is_numeric($_GET["export"])) {
     $ttsConn = null;
     if (!empty($profileRow['tts_connector_id'])) {
         $ttsConn = $ttsConnector->readOne($profileRow['tts_connector_id']);
-        if ($ttsConn && !empty($ttsConn['api_badge_id'])) {
-            $apiBadgeIds[] = $ttsConn['api_badge_id'];
+        if ($ttsConn && !empty($ttsConn['api_key_id'])) {
+            $apiBadgeIds[] = $ttsConn['api_key_id'];
         }
     }
 
@@ -763,7 +762,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["inline_update_connect
         if ($id <= 0) { echo json_encode(["ok"=>false, "error"=>"Invalid id"]); exit; }
 
         $allowed = [
-            'label','service','url','model','provider','driver','max_tokens','temperature','presence_penalty','frequency_penalty','repetition_penalty','top_p','top_k','min_p','top_a','enforce_json','prefill_json','reasoning_model','json_schema','api_badge_id','extra_parameters_yaml','extra_parameters_enabled','disable_streaming'
+            'label','service','url','model','provider','driver','max_tokens','temperature','presence_penalty','frequency_penalty','repetition_penalty','top_p','top_k','min_p','top_a','enforce_json','prefill_json','reasoning_model','json_schema','api_key_id','extra_parameters_yaml','extra_parameters_enabled','disable_streaming'
         ];
         $data = [];
         $readConnectorMetadata = function() use (&$data, $llm, $id) {
@@ -789,11 +788,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["inline_update_connect
                 $data[$k] = ($v === '' ? null : intval($v));
             } else if (in_array($k, ['temperature','presence_penalty','frequency_penalty','repetition_penalty','top_p','min_p','top_a'], true)) {
                 $data[$k] = ($v === '' ? null : floatval($v));
-            } else if ($k === 'api_badge_id') {
-                $data[$k] = ($v === '' ? null : intval($v));
+            } else if ($k === 'api_key_id') {
+                $data[$k] = \Synth\Core\Contracts\ApiKeyRef::normalize($v);
             } else if ($k === 'extra_parameters_yaml') {
                 // Parse YAML and store as metadata.extra_parameters
-                require_once __DIR__ . '/../../connector/parse_simple_yaml.php';
+                require_once __DIR__ . '/../../drivers/llm/Native/parse_simple_yaml.php';
                 $extra_parameters = parse_simple_yaml($v);
                 $metadata = $readConnectorMetadata();
                 if (is_array($extra_parameters)) {
@@ -849,7 +848,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["inline_update_profile
         $data = [ $field => $val ];
         // Fallback direct update for llm_formatter_id to ensure persistence
         if ($field === 'llm_formatter_id') {
-            $ok = $GLOBALS["db"]->updateRow('core_profiles', ['llm_formatter_id' => $val], 'id = '.$id);
+            $ok = \Synth\Bootstrap::db()->updateRow('core_profiles', ['llm_formatter_id' => $val], 'id = '.$id);
         } else {
             $ok = $profiles->update($id, $data);
         }
@@ -865,8 +864,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["inline_update_profile
 }
 
 // Add a new action for cloning a connector
-if (isset($_GET["clone"])) {
-    $newId = $profiles->clone($_GET["clone"]);
+if ($profileAction && isset($_POST["clone"])) {
+    $newId = $profiles->clone($_POST["clone"]);
     if ($newId) {
         header("Location: core_profiles.php?edit=".urlencode((string)$newId));
     } else {
@@ -904,8 +903,8 @@ if (!function_exists('synthUniqueProfileLabel')) {
             $label = 'Imported Profile';
         }
 
-        $escaped = $GLOBALS["db"]->escape($label);
-        $existing = $GLOBALS["db"]->fetchOne("SELECT id FROM core_profiles WHERE label = '{$escaped}' LIMIT 1");
+        $escaped = \Synth\Bootstrap::db()->escape($label);
+        $existing = \Synth\Bootstrap::db()->fetchOne("SELECT id FROM core_profiles WHERE label = '{$escaped}' LIMIT 1");
         if (!$existing) {
             return $label;
         }
@@ -914,8 +913,8 @@ if (!function_exists('synthUniqueProfileLabel')) {
         $candidate = $base;
         $counter = 2;
         while (true) {
-            $escapedCandidate = $GLOBALS["db"]->escape($candidate);
-            $existingCandidate = $GLOBALS["db"]->fetchOne("SELECT id FROM core_profiles WHERE label = '{$escapedCandidate}' LIMIT 1");
+            $escapedCandidate = \Synth\Bootstrap::db()->escape($candidate);
+            $existingCandidate = \Synth\Bootstrap::db()->fetchOne("SELECT id FROM core_profiles WHERE label = '{$escapedCandidate}' LIMIT 1");
             if (!$existingCandidate) {
                 return $candidate;
             }
@@ -968,7 +967,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
             exit;
         }
 
-        if ($GLOBALS["db"]->query("BEGIN") === false) {
+        if (\Synth\Bootstrap::db()->query("BEGIN") === false) {
             throw new Exception('Could not start profile import transaction');
         }
         $importTransactionStarted = true;
@@ -998,17 +997,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
             $existing = $apiBadgeObj->getByLabel($label);
             if ($existing) {
                 $apiBadgeIdMap[$oldId] = $existing['id'];
-            } else {
-                // Create new badge (without API key - user must set it manually)
-                $newBadgeId = $apiBadgeObj->create([
-                    'label' => $label,
-                    'api_key' => '' // Empty, user must fill in
-                ]);
-                if (!$newBadgeId) {
-                    throw new Exception($apiBadgeObj->getLastError() ?: "Could not import API key entry '{$label}'");
-                }
-                $apiBadgeIdMap[$oldId] = $newBadgeId;
             }
+            // A key that is not saved here is not created: a key cannot be empty, so the imported connector has no key
+            // until one is saved on the API Keys page.
         }
 
         // Step 2: Create or match LLM connectors
@@ -1019,11 +1010,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
             $model = $conn['model'];
 
             // Try to find existing connector by label + driver + model
-            $existingConn = $GLOBALS["db"]->fetchOne(
+            $existingConn = \Synth\Bootstrap::db()->fetchOne(
                 "SELECT id FROM core_llm_connector WHERE label = '" .
-                $GLOBALS["db"]->escape($label) . "' AND driver = '" .
-                $GLOBALS["db"]->escape($driver) . "' AND model = '" .
-                $GLOBALS["db"]->escape($model) . "' LIMIT 1"
+                \Synth\Bootstrap::db()->escape($label) . "' AND driver = '" .
+                \Synth\Bootstrap::db()->escape($driver) . "' AND model = '" .
+                \Synth\Bootstrap::db()->escape($model) . "' LIMIT 1"
             );
 
             if ($existingConn) {
@@ -1032,10 +1023,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
                 // Remap API badge ID if present
                 $connData = $conn;
                 unset($connData['id']); // Remove old ID
-                if (!empty($connData['api_badge_id']) && isset($apiBadgeIdMap[$connData['api_badge_id']])) {
-                    $connData['api_badge_id'] = $apiBadgeIdMap[$connData['api_badge_id']];
+                if (!empty($connData['api_key_id']) && isset($apiBadgeIdMap[$connData['api_key_id']])) {
+                    $connData['api_key_id'] = $apiBadgeIdMap[$connData['api_key_id']];
                 } else {
-                    $connData['api_badge_id'] = null;
+                    $connData['api_key_id'] = null;
                 }
 
                 // Create new connector
@@ -1052,10 +1043,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
             $label = $ttsConnector['label'];
             $driver = $ttsConnector['driver'];
 
-            $existingTts = $GLOBALS["db"]->fetchOne(
+            $existingTts = \Synth\Bootstrap::db()->fetchOne(
                 "SELECT id FROM core_tts_connector WHERE label = '" .
-                $GLOBALS["db"]->escape($label) . "' AND driver = '" .
-                $GLOBALS["db"]->escape($driver) . "' LIMIT 1"
+                \Synth\Bootstrap::db()->escape($label) . "' AND driver = '" .
+                \Synth\Bootstrap::db()->escape($driver) . "' LIMIT 1"
             );
 
             if ($existingTts) {
@@ -1063,10 +1054,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
             } else {
                 $ttsData = $ttsConnector;
                 unset($ttsData['id']);
-                if (!empty($ttsData['api_badge_id']) && isset($apiBadgeIdMap[$ttsData['api_badge_id']])) {
-                    $ttsData['api_badge_id'] = $apiBadgeIdMap[$ttsData['api_badge_id']];
+                if (!empty($ttsData['api_key_id']) && isset($apiBadgeIdMap[$ttsData['api_key_id']])) {
+                    $ttsData['api_key_id'] = $apiBadgeIdMap[$ttsData['api_key_id']];
                 } else {
-                    $ttsData['api_badge_id'] = null;
+                    $ttsData['api_key_id'] = null;
                 }
 
                 $ttsConnectorId = $ttsConn->create($ttsData);
@@ -1121,7 +1112,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
         }
 
         if ($assignSlot !== null) {
-            if ($GLOBALS["db"]->query("UPDATE core_profiles SET slot = NULL WHERE slot = {$assignSlot}") === false) {
+            if (\Synth\Bootstrap::db()->query("UPDATE core_profiles SET slot = NULL WHERE slot = {$assignSlot}") === false) {
                 throw new Exception('Could not clear the selected profile slot');
             }
             $slotOk = $profiles->update($newProfileId, ['slot' => $assignSlot]);
@@ -1143,9 +1134,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
                 $whereParts[] = "profile_id = {$previousDefaultNpcId}";
             }
             $where = implode(' OR ', $whereParts);
-            $countRow = $GLOBALS["db"]->fetchOne("SELECT COUNT(*) AS c FROM core_npc_master WHERE {$where}");
+            $countRow = \Synth\Bootstrap::db()->fetchOne("SELECT COUNT(*) AS c FROM core_npc WHERE {$where}");
             $migratedNpcCount = (int)($countRow['c'] ?? 0);
-            if ($GLOBALS["db"]->query("UPDATE core_npc_master SET profile_id = {$newProfileId} WHERE {$where}") === false) {
+            if (\Synth\Bootstrap::db()->query("UPDATE core_npc SET profile_id = {$newProfileId} WHERE {$where}") === false) {
                 throw new Exception('Could not move current default NPCs to the imported profile');
             }
         }
@@ -1160,7 +1151,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
         if ($migrateOldDefaultNpcs) {
             $messageParts[] = "migrated {$migratedNpcCount} NPCs from old default/empty profile";
         }
-        if ($GLOBALS["db"]->query("COMMIT") === false) {
+        if (\Synth\Bootstrap::db()->query("COMMIT") === false) {
             throw new Exception('Could not commit imported profile');
         }
         $importTransactionStarted = false;
@@ -1173,7 +1164,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["import_profile"])) {
 
     } catch (Throwable $e) {
         if ($importTransactionStarted) {
-            $GLOBALS["db"]->query("ROLLBACK");
+            \Synth\Bootstrap::db()->query("ROLLBACK");
         }
         echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
     }
@@ -1226,7 +1217,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["create_import_rule"])
     ];
 
     $importRules->create($data);
-    $last = $GLOBALS['db']->fetchOne("SELECT id FROM import_rules ORDER BY id DESC LIMIT 1");
+    $last = \Synth\Bootstrap::db()->fetchOne("SELECT id FROM core_npc_profile_rule ORDER BY id DESC LIMIT 1");
     $newId = $last['id'] ?? '';
     echo json_encode(['ok' => true, 'id' => $newId]);
     exit;
@@ -1283,11 +1274,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_import_rule"])
 }
 
 // Create a blank profile and open it for editing
-if (isset($_GET["create_blank"])) {
+if ($profileAction && isset($_POST["create_blank"])) {
     try {
         $defaultMeta = json_encode(CoreProfile::defaultMetadata(), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-        $row = $GLOBALS["db"]->fetchOne("INSERT INTO core_profiles (label, metadata) VALUES ('New Profile', '".pg_escape_string($defaultMeta)."') RETURNING id");
-        $newId = is_array($row) ? ($row['id'] ?? '') : '';
+        $newId = (string)\Synth\Core\DbManager\Dao\ProfileDao::current(\Synth\Bootstrap::db())->insertBlank('New Profile', $defaultMeta);
         $redir = 'core_profiles.php' . ($newId !== '' ? ('?edit=' . urlencode($newId)) : '');
         header("Location: $redir");
         exit;
@@ -1299,7 +1289,7 @@ if (isset($_GET["create_blank"])) {
 
 // Fetch Data
 $data = $profiles->readAll();
-$npcCountRows = $GLOBALS["db"]->fetchAll("SELECT profile_id, COUNT(*) AS c FROM core_npc_master WHERE trim(lower(npc_name)) <> 'the narrator' GROUP BY profile_id");
+$npcCountRows = \Synth\Bootstrap::db()->fetchAll("SELECT profile_id, COUNT(*) AS c FROM core_npc WHERE trim(lower(npc_name)) <> 'the narrator' GROUP BY profile_id");
 $profileIdToNpcCount = [];
 foreach ($npcCountRows as $r) {
     $pid = (string)($r['profile_id'] ?? '');
@@ -1312,9 +1302,15 @@ if (isset($_GET["edit"])) {
     $editItem = $profiles->getById($_GET["edit"]);
 }
 // Preload connector details for left list and editors
-$llmRows = $GLOBALS["db"]->fetchAll("SELECT c.*, b.label AS api_badge_label FROM core_llm_connector c LEFT JOIN core_api_badge b ON b.id=c.api_badge_id ORDER BY LOWER(COALESCE(NULLIF(c.label,''), c.model)) ASC");
-$ttsRows = $GLOBALS["db"]->fetchAll("SELECT t.*, b.label AS api_badge_label FROM core_tts_connector t LEFT JOIN core_api_badge b ON b.id=t.api_badge_id ORDER BY t.id ASC");
-$apiBadgeRows = $GLOBALS["db"]->fetchAll("SELECT id, label FROM core_api_badge ORDER BY id ASC");
+$llmRows = \Synth\Bootstrap::db()->fetchAll("SELECT c.* FROM core_llm_connector c ORDER BY LOWER(COALESCE(NULLIF(c.label,''), c.model)) ASC");
+$ttsRows = \Synth\Bootstrap::db()->fetchAll("SELECT t.* FROM core_tts_connector t ORDER BY t.id ASC");
+$apiBadgeRows = (new \Synth\Core\ApiBadgeRepository(\Synth\Bootstrap::db()))->labels('id');
+// Key labels come from the shared key store; a connector whose key is missing there shows none.
+$apiBadgeLabels = array_column($apiBadgeRows, 'label', 'id');
+foreach ($llmRows as $i => $r) $llmRows[$i] = \Synth\Core\Contracts\ApiKeyRef::decorateRow($r);
+foreach ($ttsRows as $i => $r) $ttsRows[$i] = \Synth\Core\Contracts\ApiKeyRef::decorateRow($r);
+foreach ($llmRows as $i => $r) $llmRows[$i]['api_badge_label'] = $apiBadgeLabels[$r['api_key_id'] ?? ''] ?? null;
+foreach ($ttsRows as $i => $r) $ttsRows[$i]['api_badge_label'] = $apiBadgeLabels[$r['api_key_id'] ?? ''] ?? null;
 
 $byId = function($rows){
     $out = [];
@@ -1334,7 +1330,8 @@ $ttsById = $byId($ttsRows);
 <div class="llm-layout">
     <div class="llm-left">
         <div class="sidebar-action-grid">
-            <form method="get" action="core_profiles.php">
+            <form method="post" action="core_profiles.php">
+                <?php echo synthManagementCsrfField(), synthManagementPostScript(); ?>
                 <input type="hidden" name="create_blank" value="1">
                 <button type="submit" class="btn-save">New</button>
             </form>
@@ -1426,7 +1423,8 @@ $ttsById = $byId($ttsRows);
                                     <button type="submit" class="btn-primary">Export</button>
                                 </form>
                                 <button type="button" class="btn-danger" onclick="handleProfileDelete(${r.id}, ${String(r.default_npc)==='1'}, ${String(r.default_narrator)==='1'}, '${deleteLabel}')">Delete</button>
-                                <form method="get" action="core_profiles.php" style="display:inline">
+                                <form method="post" action="core_profiles.php" style="display:inline">
+                                    <?php echo synthManagementCsrfField(); ?>
                                     <input type="hidden" name="clone" value="${r.id}">
                                     <button type="submit" class="btn-primary">Clone</button>
                                 </form>
@@ -1489,7 +1487,7 @@ $ttsById = $byId($ttsRows);
                 document.getElementById('replace-confirm-btn').onclick = function() {
                     const replaceWith = select.value;
                     if (!replaceWith) return;
-                    window.location.href = 'core_profiles.php?delete=' + id + '&replace_with=' + replaceWith;
+                    synthManagementPost('core_profiles.php', { delete: id, replace_with: replaceWith });
                 };
 
                 modal.style.display = 'flex';
@@ -1497,7 +1495,7 @@ $ttsById = $byId($ttsRows);
             }
 
             if (confirm('Delete profile "' + label + '"? NPCs using this profile will be unassigned.')) {
-                window.location.href = 'core_profiles.php?delete=' + id;
+                synthManagementPost('core_profiles.php', { delete: id });
             }
         }
 
@@ -1791,7 +1789,7 @@ $ttsById = $byId($ttsRows);
         $randomizerEnabled = !empty($profileMetadata['LLM_RANDOMIZER_ENABLED']);
         $fallbackEnabled = !empty($profileMetadata['LLM_FALLBACK_ENABLED']);
 
-        $usedSlotsRows = $GLOBALS["db"]->fetchAll("SELECT id, slot FROM core_profiles WHERE slot IS NOT NULL ORDER BY slot ASC");
+        $usedSlotsRows = \Synth\Bootstrap::db()->fetchAll("SELECT id, slot FROM core_profiles WHERE slot IS NOT NULL ORDER BY slot ASC");
         $usedSlots = [];
         foreach ($usedSlotsRows as $r){ $s=intval($r['slot']??0); if ($s>=1 && $s<=4) $usedSlots[$s]=(int)$r['id']; }
         $currentId = (int)($editItem['id'] ?? 0);
@@ -2395,7 +2393,7 @@ const saveAllBtn = document.getElementById('btn_save_all');
                     <div>Driver</div><input name=\"driver\" value=\"${escapeHtml(val('driver'))}\">
                     <div>URL</div><input name=\"url\" value=\"${escapeHtml(val('url'))}\">
                     <div>Voice Field</div><input name=\"voice_field\" value=\"${escapeHtml(val('voice_field'))}\">
-                    <div>API Badge</div>${renderApiBadgeSelect('api_badge_id', val('api_badge_id'))}
+                    <div>API Badge</div>${renderApiBadgeSelect('api_key_id', val('api_key_id'))}
                 </div>
                 <div style=\"margin-top:8px; display:flex; gap:8px;\">
                     <button type=\"button\" class=\"btn-save save\">Save</button>

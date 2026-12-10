@@ -1,12 +1,129 @@
 # Synthserver developer handoff
 
+## Confirmed NPC trade candidate
+
+The model's `Barter` action is now a validated one-unit sale offer (exact stack from the NPC's complete observed inventory,
+a sane whole-caps price the player can pay). It rides the ordinary action-intent path as a `barter` action, the client confirms
+with Yes/Cancel, and every outcome returns as the existing paired transfer receipt, verified against the original snapshot and
+told to the NPC as a known outcome only. Flat only, behind the `action.trade_confirmation` acknowledgement; no storage added.
+See [CONFIRMED-TRADE.md](CONFIRMED-TRADE.md) and [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#confirmed-npc-trade). Paired with
+the SYNTH client `trade` module; game acceptance is open.
+
+## Auto Chat candidate
+
+Explicit `AUTOCHAT` rewrites typed or server-transcribed intent into one generated player line,
+publishes it at once as player speech (player TTS when configured) and lets the selected NPC answer
+on the ordinary route. `/talk` refuses the mode and Everyone cannot carry it. Supported rewrite
+providers are default OpenRouter #2 and Quickstart `openaijson`; anything else fails closed. No
+new settings, tables or capabilities; the existing control-mode enum gains `AUTOCHAT`.
+See [AUTO-CHAT.md](AUTO-CHAT.md); open gates are in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#auto-chat).
+
+## Schema migration owner candidate
+
+Doctrine Migrations now owns versioned schema changes through `core/dbmanager/SchemaMigrations.php`, on
+its own transaction-capable connection; the shared-session read adapter is unchanged. The bootstrap and
+the `debug/db_updates.php` compatibility entry both go through it under one session advisory lock. It
+refuses unknown migration records and open legacy transactions first. It runs the frozen chain only for a
+pre-ledger install below the frozen version floors, then records baseline `Version20261117000000` in the
+same transaction that verifies it. Verification covers a frozen copy of the baseline's gate contract
+(47 version floors and mandatory seeds, never the live runtime gate) and a generated structure
+manifest of the baseline's tables, columns, constraints and indexes. View and function bodies are not
+compared. New schema work is a migration, never a `db_updates.php` block. Existing rows,
+defaults, protocol, save and identity behavior are unchanged; no new schema object except the version
+table. See [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md); checks are in
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#schema-migration-owner).
+
+Legacy playthrough snapshots are paused (candidate): the Playthrough Manager only lists existing profiles,
+and snapshot create, switch, delete and the Timeline Break autosnapshot change nothing. Existing snapshots
+are kept and not marked compatible. Re-enabling needs versioned snapshots and a ledger-checked restore
+first ([SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md#limits)).
+
+Schema conventions and a read-only drift check (candidate, docs and tooling only): decisions D1-D6 are recorded
+in [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md#schema-conventions) (new work only; new tables named
+`synth_meta.<domain>_<noun>`; one manifest entry per migration; ORM pilot frozen; no shared `api_keys` table; the
+first future migration is snapshot version metadata). Three questions stay open for review: the meaning of "CHIM
+4.0 planning format", the PostgreSQL major the manifest targets, and acceptance of the D2 naming.
+`php tools/schema-check.php` compares a live database with `migrations/schema-manifest.json` and reports drift
+without migrating, locking or writing ([drift check](SCHEMA-MIGRATIONS.md#drift-check)). No schema, migration,
+installed database or runtime behavior changes.
+
+## Setup readiness candidate
+
+`health.php` is a read-only readiness check. It connects through `synthRuntimeConnectDatabase`, which throws
+instead of the legacy plaintext exit, and adds `schema_migrations` (`current`, `missing`, `pending`, `unknown`
+or `unavailable`) from the owner's lock-free `SchemaMigrations::status()`. It answers 200 only when the
+database, UTF8 encoding, runtime gate and ledger are ready, otherwise 503 with one fixed, actionable error;
+it never migrates or loads settings, writes no SYNTH log file, and the background processor stays advisory.
+Granular read-only checks (`?check=live|db|api-keys|npcs|llm|all`), the Health tab's checks table and the client's
+connection notice are described in [HEALTH-CHECKS.md](HEALTH-CHECKS.md).
+Quickstart GET answers a 503 page linking to `health.php` unless the database, UTF8 encoding, runtime gate,
+current ledger and vendor dependencies are ready; its saves answer a database or migration failure with a fixed
+JSON 503 before any settings save. `tools/bootstrap-database.php` reads `conf.php` once, checks UTF8 before
+migrating and exits nonzero when PostgreSQL is unreachable. The legacy `sql` class honors `SYNTH_DB_PORT` (environment, then
+configuration, then libpq's `PGPORT` or 5432), and its explicit-settings path does not log the password. CI
+creates an explicit PostgreSQL 17 (PGDG) cluster on 5432 and checks its major and role. See [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md#readiness) and
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#install-and-upgrade).
+
+## Doctrine settings read pilot
+
+`SettingsRepository::value()` and `values()` read through Doctrine ORM on the legacy `sql`
+session, with their original signatures and failure behavior. Writes, locks, schema and
+migrations are unchanged. Production dependencies come from the root `composer.lock`
+(PHP 8.2 floor), which the deploy script installs with the distro's Composer. Ownership, connection
+choice and limits: [DOCTRINE-SETTINGS-PILOT.md](DOCTRINE-SETTINGS-PILOT.md). Checks:
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#doctrine-settings-read-pilot). On upstream base
+`3181ed18` the full PHPUnit suite passed (1322 tests, 26848 assertions, no skips or failures).
+Native loopback (server `b38d2c57`, client `59faa806`, fake provider) passed 4 tests and 1291
+assertions, including Auto Chat. Clean and seeded upgrades (54/55 settings, byte-identical `synth`
+schema dumps), rollback, PostgreSQL 15.20/17.11 parity and a 65536-key read were verified.
+Hosted CI, deployment, game and live providers are untested; no flat or VR claim.
+
+## Everyone audience candidate
+
+Everyone is an explicit public audience for one Standard or Shout turn, negotiated as `dialogue.everyone`;
+Normal input and older clients are unchanged. The client chooses one captured responder; at first claim the
+server checks that it is an available non-player member of an observed captured audience and checks the
+acknowledged reset epoch, then makes one reply and keeps continuations inside the original captured group.
+Every global mode writer now shares one audience gate and resets incompatible audiences atomically. The
+dashboard home page's Audience fieldset saves the preference for one explicitly chosen session. The additive
+migration is `synth_protocol_schema` 20261113002. See [EVERYONE-AUDIENCE.md](EVERYONE-AUDIENCE.md) and
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#everyone-audience). These automated checks passed on exact
+commit exports of the pair combined with vanilla dialogue witnesses (server `d288852`, client `ed4b155`):
+
+- The full suite passed on disposable PostgreSQL 17: 1313 tests, 26641 assertions, none failed or skipped.
+- A paired run drove a compiled-client driver over real HTTP, covering migration, held duplicates, receipt
+  boundaries and bounded continuations. The repository loopback check also passed, including the vanilla
+  witness case.
+- Quest checks passed: an ordinary Everyone report is quest-readable only by the frozen exact responder.
+- A private-history control found no leak: Whisper, Close and vanilla rows stay with their own hearers across
+  ordinary and native Everyone turns, within the inherited 12-row native budget.
+- The paired client's native Windows and portable Linux checks passed on the same pins.
+- Independent exact-source and runtime-evidence reviews found no new privacy or integration blockers.
+
+Still open:
+
+- Native `/talk` records `(Talking to everyone)` in Shout too; ordinary input uses `(Shouting to everyone)`.
+- Native-origin reports lack the required origin policy and are excluded as quest sources in Standard and
+  Shout, with or without Everyone. This inherited producer gap is separate from Everyone and unchanged.
+- Cancelled-source exclusion is proven only for the quest block, not the generic full prompt.
+- The legacy `setconf`, requested-mode and Director call sites have not run; only their shared writer was
+  tested.
+- Primary dashboard visual acceptance is blocked; automated headless checks do not replace it.
+- Hosted Actions are unavailable and have not passed for this pair; the local Debian 12 run is a workflow
+  equivalent, not the hosted Ubuntu image. Gameplay and deployment are unverified. Publication state is
+  tracked on the pull requests.
+- Flat and VR client DLLs were built and their packages checked, but there is no native gameplay, microphone,
+  headset, performance, deployment or publication evidence.
+
 ## Vanilla dialogue witnesses candidate
 
 Admits flat `context.observed_dialogue` (policy `same_cell_speaker_radius_1000_v1`) into one
-identity-bound history row. Ordinary and `/talk` reads use the bound hearers. The full existing
-suite passes with one skip, and the skipped client-wiring test passed separately against the
-paired client. A loopback prompt check with a fake provider and synthetic state shows the line
-reaches only the granted witness. A source review found no wrong-grant defect. There is no
+identity-bound history row. Ordinary and `/talk` reads use the bound hearers. On the earlier
+witness-only slice, the full existing suite passed with one skip, and the skipped client-wiring
+test passed separately against the paired client; the combined Everyone pair's full suite above
+(1313 tests, 26641 assertions) had no skips. A loopback prompt check with a fake provider and synthetic state shows the line
+reaches only the granted witness; it was rerun on the combined Everyone pair. The witness grant is
+dialogue-only, not physical-perception proof. A source review found no wrong-grant defect. There is no
 model-answer review, migration or game run. VR is unavailable. See
 [VANILLA-DIALOGUE-WITNESSES.md](VANILLA-DIALOGUE-WITNESSES.md).
 
@@ -14,7 +131,7 @@ model-answer review, migration or game run. VR is unavailable. See
 
 Native `/talk` conversation turns previously sent no lore. The candidate adds deterministic,
 request-owned selection through the existing catalogue, retriever, tier policy and renderer
-(`managers/WorldKnowledgeManager.php`). It uses explicit configuration, profile and NPC settings,
+(`managers/WorldKnowledgeManager/WorldKnowledgeManager.php`). It uses explicit configuration, profile and NPC settings,
 the admitted actor and the bound snapshot. It adds no provider call, extractor fallback or forced
 location/actor articles. Participant-only quest tiers use the native quest view below. The vocabulary
 article can still appear on a turn with no matched topic. Disposable-database loopback checks and the
@@ -28,21 +145,13 @@ the existing locked quest reader once per turn with the explicit claimed owner (
 and the admitted NPC as the exact recipient. The same rendered `<quest_knowledge>` block reaches the
 prompt only when it has attributed reports or authored participant background; World Knowledge
 participant tiers reuse that view. The narrator role, journal privacy and all reader checks are
-unchanged. Disposable loopback and focused suites only; no client, game or VR check. See
+unchanged. A report typed on a native turn (no origin policy) is admitted only from its exact canonical
+conversation event and stored line. This reader declines explicit Everyone native reports; merging #36
+alone does not enable them (needs coordinated #36 reader integration/validation under the existing hold).
+In disposable fixtures, ordinary asks to Piper (Wright) fail before the provider at both 7950230 and
+this candidate (`backend_request_failed`); native turns to that target work.
+Disposable loopback and focused suites only; no client, game or VR check. See
 [QUEST-AWARE-KNOWLEDGE.md](QUEST-AWARE-KNOWLEDGE.md).
-
-## Readable paper notes candidate (server)
-
-Flat `1.11.240` clients can report a note the player actually opened (`note_read`). The read becomes an immutable,
-private player grant. An explicit `note_share` hands the newest visible read to the bound snapshot's addressed
-target. Only that recipient's later native `/talk` and ordinary prompts carry the bounded, quoted
-`<shared_notes>` block, and only from saves that contain the share. Additive schema `readable_notes_schema`. Each
-grant is keyed by its own immutable history marker and seen only through the saved insertion frontier.
-Disposable-PostgreSQL probes passed, and the compiled flat client core ran against this server over loopback HTTP
-(scratch callbacks and injected reads, not native or game proof). No game or VR check; VR is refused. The mode guard
-sees modes only, not the unmerged Everyone audience, which the client refuses locally; combined integration is held.
-See
-[READABLE-NOTES.md](READABLE-NOTES.md).
 
 ## NPC biography and SPECIAL candidate
 
@@ -59,7 +168,7 @@ or gameplay acceptance is claimed; VR remains unavailable.
 
 Flat v2 contexts that negotiate `context.location_identity` and `context.location_ancestry`
 may carry `world.location_ancestry`: the current location and its parent chain as bounded
-plugin-local IDs with an explicit end. Ingress validates it strictly (`lib/synth_location.php`),
+plugin-local IDs with an explicit end. Ingress validates it strictly (`managers/ListenerManager/Native/synth_location.php`),
 init acknowledges it, and it is stored only inside the existing context snapshot; there is no
 database schema change. `ContextManager` projects its bounded current-location sentence into the
 next native prompt. Ordinary dialogue already includes the immutable world object. See LOCATION-ANCESTRY.md.
@@ -78,6 +187,7 @@ The optional private narrator contract adds separate immutable definition revisi
 transcripts. Existing context snapshots capture opaque private-state IDs; SCTX and ordinary NPC receipts remain
 unchanged. Private data is excluded from NPC history and journal sources. See [PRIVATE-NARRATOR.md](PRIVATE-NARRATOR.md).
 The additive migration is `private_narrator_schema` 20261113001. No deployment or gameplay acceptance is included.
+Talking objects extend it with object-bound definitions; the contract is accepted and refused until storage lands. See [TALKING-OBJECTS.md](TALKING-OBJECTS.md).
 
 ## Installed gift screen and shared wording
 
@@ -140,8 +250,10 @@ over `Synth\Drivers\Tts\ProfileSpeechDriver`, `Synth\Drivers\Llm\OpenAiCompatibl
 root. Legacy `lib/` and the existing schema update chain are unchanged by this layout.
 Eligibility, identity and receipt rules are in `protocol/v2/README.md`. Limits: plain
 `openaijson` connectors only; TTS uses the NPC profile's own TTS connector and resolved voice,
-with no server-wide fallback; a missing or non-portable profile TTS makes the turn ineligible
-with a reason. Schema `synth_protocol_schema` 20261109001 adds `synth_meta.dialogue_utterances`
+with no server-wide fallback. Voice is optional: a missing or non-portable profile TTS, a speech
+queue failure, failed or timed-out synthesis, or silent (all-zero PCM) synthesized audio all deliver
+the line as text only (no `speech` block, or a `failed` speech status); the turn still completes and
+a later `text_presented` receipt records the line as heard. Schema `synth_protocol_schema` 20261109001 adds `synth_meta.dialogue_utterances`
 and `synth_meta.json_object_has_unique_keys(text)`, which replaces the PostgreSQL 16-only
 `IS JSON OBJECT WITH UNIQUE KEYS` predicate in the wait-proof checks. Before this,
 every native history read failed on PostgreSQL 15. A scratch HTTP-plus-PostgreSQL 15
@@ -250,6 +362,11 @@ confirms the shortcut: Sturges' new 1,429-character entry completed on the first
 attempt in about 33 seconds. Published input/result hashes and ownership are valid,
 and the entry appears in the dashboard. Older failed requests remain preserved.
 VR shortcut gameplay remains unproven.
+
+Native `/talk` turns now include the addressed NPC's own latest save-visible diary entry when
+the profile enables latest-diary context (see `NATIVE-DIARY-MIGRATION.md`). This is loopback
+evidence only. Native memory and relationship context, the ordinary-route diary omission and
+physical witness capture are not part of it.
 
 ## Supported NPC action return checks
 
@@ -448,7 +565,7 @@ Its five optional override fields are blank. It is a custom-template import, not
 factory identity bundle; see [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md).
 
 - Windows hosts Fallout 4 and the SYNTH client. A WSL Linux distribution runs Apache with PHP
-  (cli and Apache module; `curl`, `mbstring`, `pgsql` and `xml` extensions) and PostgreSQL
+  (cli and Apache module; `curl`, `mbstring`, `pgsql` and `xml` extensions) and PostgreSQL 17
   with `pgvector` and `pg_trgm`.
 - Apache serves `/var/www/html/Synthserver` on **`127.0.0.1:8087`** with
   `Require local` (`tools/apache/synthserver.conf`). This matches the client default
@@ -456,8 +573,10 @@ factory identity bundle; see [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md).
 - The database is `synth` on loopback PostgreSQL. The local role defaults to
   `dwemer`/`dwemer` (`conf/conf.sample.php`, `lib/db_connection_settings.php`). These are
   loopback-only development defaults. Never expose PostgreSQL or Apache beyond loopback.
-- The background processor (`service/start.sh`, `service/manager.php`) runs memory,
-  relationship and TTS workers. `health.php` reports the database, schema and processor state.
+- The background processor (`service/start.sh`) runs the worker supervisor (`bin/worker-supervisor.php`: a general lane with the
+  memory, relationship, middleterm, dynamicprofile and player2health workers, and a speech lane with the TTS dispatcher);
+  `service/manager.php` is the one-release fallback behind `SYNTH_LEGACY_MANAGER=1`. `health.php` reports the database, schema, migration ledger and
+  (advisory) processor state.
   It can be supervised or started directly with `service/start.sh`. The SYNTH UI and legacy game
   traffic through `main.php` also start it on demand. Explicit v2 dialogue (`/talk` and speech
   receipts) is dispatched before that step and never loads or probes the processor helper; its
@@ -483,13 +602,17 @@ controls are held as separate development work. The JSON/CSV authoring files and
 The [README](../README.md#install) has the steps. Safeguards:
 
 - `tools/create-synth-db-wsl.ps1` creates the database only if it is missing. It requires
-  UTF-8, enables the extensions, imports `data/database_default.sql` only when the baseline
-  schema is absent, then runs the idempotent migration chain. It drops data **only** when the
-  explicit `-Reset` switch is passed. The default never resets.
+  UTF-8, enables the extensions, then runs the bootstrap. On an empty database the baseline
+  migration installs the schema and stock data in one transaction, without the legacy chain or a
+  SQL import ([SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md#fresh-install)). Without
+  the production `vendor/` it fails before touching the database. It drops data
+  **only** when the explicit `-Reset` switch is passed. The default never resets.
 - `tools/deploy-synthserver-wsl.ps1` refuses any target other than
   `/var/www/html/Synthserver`, then stops before any change unless the read-only
   `tools/check-php-runtime-security.sh` passes in the chosen distro (patched PHP CLI and Apache
-  PHP runtime; floors in the [README](../README.md#install)). Its `rsync --delete` excludes configuration, voices, caches,
+  PHP runtime; floors in the [README](../README.md#install)). It installs the locked production
+  dependencies in a private staging directory and syncs `vendor/` before the source; a stale lock,
+  failed install or unmet platform requirement stops it before any change. Its `rsync --delete` excludes `/vendor/`, configuration, voices, caches,
   uploads, logs and runtime state. It creates `conf/conf.php` from the sample only when
   `conf.php` is missing, protects it with mode `0640`, runs the database bootstrap, and installs
   the Apache site only after `apache2ctl configtest` passes.
@@ -511,19 +634,14 @@ protocol or database schema.
 - CI policy (2026-10-06): hosted `server.yml` runs the source-tree audit, the protocol
   manifest check and PHPUnit on disposable PostgreSQL. It builds no release package. The
   last hosted run before this note passed at `d171ec7`.
-- PHPUnit (`unittests/`, run `composer install` first) needs a **disposable** PostgreSQL with
+- PHPUnit (`tests/<Area>/`, run `composer install` in the root first) needs a **disposable** PostgreSQL with
   pgvector and the `dwemer` role, as in `.github/workflows/server.yml`. Never run it against a
   database that holds real data.
-- `unittests/tests/AutoGreetingRuntimeTest.php` reads the client source through
-  `SYNTH_CLIENT_ROOT` (default `../SYNTH`). If the client source is missing, the test is skipped.
-- The opt-in compiled-client loopback dialogue check runs outside PHPUnit discovery and CI:
-  `sudo bash SERVER/unittests/loopback/run-loopback-dialogue.sh CLIENT`. It builds the client's
-  test driver and runs it against real `main.php`, a disposable PostgreSQL cluster and a
-  loopback fake provider, all in private namespaces. It checks the duplicated receipt and the
-  older and newer co-save loads, and that each `/talk` prompt carries the dynamic profile revision
-  its save makes visible (published by the production profile worker against a loopback JSON
-  provider). See [unittests/loopback/README.md](../unittests/loopback/README.md)
-  for prerequisites and limits. It is not game evidence.
+- R04 (2026-12-09, owner decision) cut the suite to a small core: the live-database guard,
+  schema and migration, wire replay and protocol schemas, request boundary, API key safety and
+  the fast root tests. The list is in [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md#tests). The
+  other suites, including the opt-in compiled-client loopback check, were deleted; feature notes
+  that name them describe the coverage at the time.
 - `ui/tests/stt-test.php` needs a locally supplied WAV (`debug/data/test.wav` or a CLI path).
   No sample or expected transcript ships. Without a sample it reports that the test is
   unavailable and makes no provider call.
@@ -697,7 +815,7 @@ remain open. See
   Chatterbox, PocketTTS, Cartesia and Inworld.
 - Vision connectors are disabled.
 - Client-side gaps (pickup disabled, VR-only gaps, in-game acceptance) are listed in the
-  SYNTH client's `docs/HANDOFF.md`.
+  SYNTH client's `docs/design/HANDOFF.md`.
 
 ## Retired ledgers
 
@@ -708,6 +826,26 @@ They remain in Git history at `bcb0c06` and in a private archive. The ledger hel
 workstation-specific deployment receipts, hashes and backup paths. It was not a current
 specification. Documents that cite it for evidence or remaining gates now point here. Current
 open requirements are listed above and in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md).
+
+## Ordinary dialogue delivery receipts
+
+The optional protocol v2 grant requires turn ownership. Ordinary NPC lines with pending
+or ready speech can be enrolled. Check the stored exact line and confirm that only
+an accepted heard receipt adds its history. Known text-only responses keep their
+existing history. If enrolled audio fails later, the line stays unheard without an
+explicit accepted presentation receipt. A caption timer supplies no receipt.
+
+Exercise cancellation both before and after receipt commit. An accepted heard row
+survives cancellation. When cancellation revokes a pending line first, a late receipt
+cannot promote it. Owned rechat waits for the exact enrolled parent to be accepted
+as heard before reserving the child. For Whisper and Close, verify hearers against
+the frozen origin capture.
+
+For deferred relationship directives, the active origin and worker window still apply.
+Every enrolled line required by the saved response must be heard inside its evidence
+cutoff. An interrupted later line can keep the full response out of a relationship
+job even when an earlier line was heard. Verified physical gift facts have their
+own evidence.
 
 ## Historical receipts and placeholders
 
@@ -733,7 +871,7 @@ These checks ran on the baseline commit, not on the cleanup head:
 - The release audit passed: 428 PHP files, 206 JSON files and 3 World Knowledge checksums.
 - Full PHPUnit stopped at about test 300 of 472 with a pre-existing fatal error: a repeated
   `_relGetConversationListener()` declaration when a test includes
-  `ext/relationship_system/postrequest.php` a second time. The cleanup guards that file's
+  `managers/Relationships/Legacy/postrequest.php` a second time. The cleanup guards that file's
   helpers with `function_exists`, following the file's existing pattern. The hook still runs
   its per-request side effects.
 
@@ -776,9 +914,14 @@ the value Clear would inherit; for NPCs that includes NPC metadata and the Emote
 Head fields, which the runtime applies before `extended_data`. Explicit Off and 0 apply; `null` and
 `''` (and `[]` for NPCs) are skipped. Global-only settings are marked on the global page and cannot
 be overridden. The unmarked ordinary dialogue pipeline applies profile and NPC overrides from its
-next request. Native marked `/talk` uses only the profile's primary LLM and TTS connector; it ignores
-metadata overrides and the other model slots. The existing fallback to the default NPC profile is
-unchanged. Evidence is HTTP with a fake provider in a disposable database; there is no deployment,
+next request. Native marked `/talk` uses the profile's primary LLM and TTS connector; it ignores
+metadata overrides and the other model slots, except the backup dialogue connectors the profile opted in to
+(`LLM_FALLBACK_ENABLED`), which it tries in order only while no line of the turn has been sent. This is now visible: Home shows a "Native /talk Model" row
+(Standard, fixed), `processor/runtime_status.php` adds `native_talk_model_slot` (1) and
+`native_talk_ignores_model_slot` (true), and the server logs one `[talk]` info line when the slot a `/talk`
+request carries changes to a non-Standard value (last seen slot kept in `conf_opts.synth_talk_slot_seen`; no
+per-turn line, no schema change). Routing is unchanged and the client receives no new notice.
+The existing fallback to the default NPC profile is unchanged. Evidence is HTTP with a fake provider in a disposable database; there is no deployment,
 game, flat or VR claim.
 
 ## Observed equipment and save identity
@@ -805,3 +948,79 @@ holder, and the GPLv3 does not narrow those MIT terms. Keep `MIT-LICENSE` and th
 CC BY-SA 4.0 and OFL notices. History and publication decisions remain open. See
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the
 [publication gates](ALPHA-ACCEPTANCE.md#publication-gates).
+
+## Dashboard request safety candidate
+
+`lib/management_request_guard.php` refuses cross-origin browser requests to web scripts under `ui/` before
+configuration or database work. It is the first include of `lib/runtime_bootstrap.php` and
+`ui/profile_loader.php`. Quickstart, the API key test, URL check, package API, log/cache/diary/stats views and
+pages that act before bootstrap require it directly. Browser evidence (`Sec-Fetch-Site`, `Origin`, else
+`Referer`) must show the same scheme, Host and port, or a typed URL. `same-site` (another local port),
+`Origin: null` and unknown values are refused. A request with none of these headers is a native or operator
+client and passes, except an unsafe request with a browser User-Agent; the Quickstart MiniMe GET probe counts as
+unsafe and HEAD answers 405. This is CSRF defence, not authentication; loopback `Require local` stays the only access control.
+A Host-header allowlist blocks DNS rebinding, where a hostile name resolves to loopback and so matches its own Origin.
+Every `ui/` request (GET included, before the origin checks) must carry a Host that is `localhost`, `*.localhost`, an
+IPv4 or bracketed IPv6 literal, this machine's own host name, or a name listed in `SYNTH_ALLOWED_HOSTS`; anything else
+gets a generic `403` and one `management_host_refused` line in the PHP error log (Host, method and path only). IP
+literals are allowed because a browser sends one only when the page was opened by that address, so a rebound name can
+never present as one; this keeps the WSL IP, PC IP and LAN IP working without configuration. A LAN or DNS name for the
+dashboard must be listed: set the environment variable `SYNTH_ALLOWED_HOSTS` (the process environment of PHP, so for
+Apache/FPM set it in the service environment), else `$SYNTH_ALLOWED_HOSTS="synth.lan other.lan";` in `conf/conf.php`,
+as comma, semicolon or space separated plain host names (ports ignored, no wildcards, invalid entries dropped). The
+environment wins over `conf.php`. Native game and plugin endpoints (`main.php`, `health.php`, `api/` and the other
+scripts outside `ui/`) are outside this guard and unaffected. Bad Host names do not change the Apache `Require local`
+rule, which still limits the client address. Web
+requests to `debug/` and `tools/` scripts are refused. The root `.htaccess` and the pmstt and diary-audio
+endpoints no longer send `Access-Control-Allow-Origin: *`.
+
+Converted GET actions are confirmed POSTs carrying one session token (`synthManagementActionGate`,
+`synthManagementPost`). They cover the index event, memory and log deletes; Events/Memories delete-last,
+delete-all, memory delete and hidden event types; AI Response and Request Log clear; vector memory delete-all and
+compact (compact calls the AI connector); profile create, clone, delete and default reassignment; LLM and TTS
+connector create, clone and delete; NPC delete; and API key delete (transport only). Old links answer 400 and
+token failures answer 403, both before bootstrap. Array values for action keys answer 400. `bin/install-db.php` has no web route.
+
+`ui/index.php` GET only reads or redirects. The bare URL redirects to Home before session or configuration work;
+Home shows the setup page first when PHP's PostgreSQL extension is missing.
+`conf/conf.php` is an optional override of the tracked sample and environment, so the index and Events/Memories
+no longer bounce to Quickstart without it. The direct-require standalone pages load the sample first. Home and
+profile-loader page views pass `rotate_logs => false` and `seed_narrator => false` on GET/HEAD, and
+`synthRuntimeBootstrap` now defaults both to false for any web GET/HEAD (explicit caller options still win; CLI,
+POST and `main.php`'s own game-path rotation are unchanged). A dashboard page view therefore neither renames
+logs nor inserts missing optional narrator rows (they are read as defaults), and a malformed NPC `extended_data`
+or `metadata` value is recovered in memory without being written back; POST saves and the CLI still persist
+the repair. Not covered: an append to an already oversized log still rotates it, and the first view of the
+TTS and STT connector pages can still write a default connector row. Home no longer
+starts the background processor (`main.php` does). STT, ITT and TTS connector views no longer apply schema
+migrations; Quickstart's explicit save still does. Snapshot restore stays paused. Provider key fields, their
+rendering and key-test provider resolution are described under
+[write-only credential forms](#write-only-credential-forms-candidate). Open checks are in
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#dashboard-request-safety).
+
+## Write-only credential forms candidate
+
+The Slim API Keys page (`/ui/configuration?tab=keys`, `ui/assets/keys.js`, P36) keeps the same rules over the edit API
+entity `api-badge`: a key field is always empty, a blank field keeps the saved key, Clear (SYNTH-only keys only) is
+confirmed, and global changes carry the row's revision. It has no key Test yet; the legacy page below keeps it until
+the cutover. The connector workbench names a key by reference only (`PUT /api/v1/edit/<kind>-connector/<id>/key`).
+
+The API Keys page (`ui/core/api_badge.php`) and Quickstart never render a saved key into an input value or a
+browser script; they show only whether a key is saved. A blank field keeps the saved key. Only an explicit,
+confirmed Clear, carrying the page's session token, empties one key. The API Keys page trims submitted keys and
+refuses one longer than 4096 bytes, not UTF-8 or carrying control characters. The key test
+(`ui/core/tests/apikey_test.php`) is a token-checked POST to the two server-known OpenRouter and OpenAI endpoints. Without a typed key it reads the
+saved key server-side by badge id, and it never echoes a provider response body. SQL caller traces in
+`lib/postgresql.class.php` record frames only, never arguments.
+
+`core_api_badge.label` is unique only in exact case, so `OpenRouter` and `openrouter` can both exist. A provider
+card, Quickstart and `getByLabel()` all use the lowest-id case-insensitive match. Other case-variant rows stay
+listed under the provider with their actual label and id, and their Save, Test and Clear act on that row. Bulk
+Save Keys refuses a form whose displayed provider row has changed (`err=stale`) before writing anything. A missing
+preset row is created only by Save Keys, never by viewing the page. No rows are deleted, relabelled or migrated.
+
+Known limits: a custom key created through the create action gets `max(100, highest id + 1)` computed in PHP,
+not a database-assigned id, so two concurrent creates can collide. Custom-key Delete accepts only an exact positive
+row id of an existing custom row; a malformed, missing or preset id answers `err=not_found` and deletes nothing,
+and a failed delete (for example a row a connector still references) answers `err=save_failed`. Open checks are in
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#write-only-credential-forms).

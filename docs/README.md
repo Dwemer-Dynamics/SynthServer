@@ -11,43 +11,54 @@ is never in-game evidence.
 - [CONTRIBUTING](../CONTRIBUTING.md): branches, rules, code and comment conventions, PR checks.
 - [AGENTS](../AGENTS.md): engineering and data-safety rules.
 - [HANDOFF.md](HANDOFF.md): current source, runtime topology, deferred work.
-- [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md): which folder owns what.
+- [SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md): which folder owns what, in the chevo layout; package order in [PLAN.md](../PLAN.md).
+- [REQUEST-BOUNDARY.md](REQUEST-BOUNDARY.md): what the web can reach (deny by default), and why each path is allowed.
+- [LLM-REQUEST-LOG.md](LLM-REQUEST-LOG.md): the replayable log of LLM requests (`core_llm_request_log`), its redaction, retention and `bin/llm-request-log.php`.
 - [PROTOCOL.md](PROTOCOL.md) and [protocol/README.md](../protocol/README.md): the wire contract
   mirrored with the SYNTH client.
 - [NPC-BIOGRAPHY-REPAIR.md](NPC-BIOGRAPHY-REPAIR.md): authored layout, guarded existing-profile repair and runtime SPECIAL ownership.
 
 ## Components
 
-Paths are relative to the repository root. Tests are in `unittests/tests/` unless shown
+Paths are relative to the repository root. Tests are in `tests/<Area>/` unless shown
 otherwise. "Nearest tests" are suites that exercise that code; they do not prove the whole
-feature. "No dedicated note" means the behavior is described only in the handoff, matrix or
+feature. R04 (2026-12-09) cut the server tests to a small core suite (list in
+[SERVER-FILE-LAYOUT.md](SERVER-FILE-LAYOUT.md#tests)); test names in feature notes,
+[ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md) and [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md)
+record the coverage when that work was done, not current coverage. "No dedicated note" means the behavior is described only in the handoff, matrix or
 source comments.
 
 | Component | Notes | Source entry points | Nearest tests |
 |---|---|---|---|
-| Ingress and protocol | [PROTOCOL.md](PROTOCOL.md), [json-data-transfer-audit.md](json-data-transfer-audit.md) | `main.php`, `lib/synth_ingress.php`, `lib/synth_protocol_state.php`, `protocol/` | `JsonSchemaCatalogTest`, `RequestStreamingTest`; CI protocol manifest check |
-| Native v2 dialogue (`/talk`, speech receipts) | No dedicated note; [HANDOFF.md](HANDOFF.md), [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md) | `api/v2/routes.php`, `api/v2/dispatch.php`, `bootstrap.php`, `managers/`, `core/`, `drivers/` | `NativeDialogueTurnTest`; `unittests/loopback/` (opt-in) |
-| Legacy dialogue pipeline | [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md), [MIGRATION-SOURCE-AUDIT.md](MIGRATION-SOURCE-AUDIT.md) | `main_synth_pipeline.php`, `processor/`, `prompts/`, `connector/` | `ResponseRuntimeRegressionTest`, `RequestStreamingTest` |
-| Characters and authored content | [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md), [FALLOUT-CATALOGUE-SQL.md](FALLOUT-CATALOGUE-SQL.md), [CHARACTER-COMPLETION.md](CHARACTER-COMPLETION.md), [NATIVE-NPC-PROFILE-OWNERSHIP.md](NATIVE-NPC-PROFILE-OWNERSHIP.md), [OBSERVED-EQUIPMENT.md](OBSERVED-EQUIPMENT.md) | `lib/fallout_catalogue_sql.php`, `lib/fallout_content_pack.php`, `lib/synth_profile_jobs.php`, `lib/core/npc_master.class.php`, `tools/build-fallout-content-sql.py` | `FalloutCatalogueSqlTest`, `CharacterCompletionCatalogTest`, `EquipmentPromptTest` |
-| Location ancestry | [LOCATION-ANCESTRY.md](LOCATION-ANCESTRY.md) | `lib/synth_location.php`, `lib/synth_ingress.php`, `lib/response.php` | `SocialTaskContractTest` |
-| World knowledge and quests | [WORLDKNOWLEDGE-PARITY-V1.md](WORLDKNOWLEDGE-PARITY-V1.md), [LORE-ACCURACY.md](LORE-ACCURACY.md), [QUEST-AWARE-KNOWLEDGE.md](QUEST-AWARE-KNOWLEDGE.md), [QUEST-REACTIONS.md](QUEST-REACTIONS.md) | `lib/worldknowledge_*.php`, `lib/quest_knowledge.php`, `lib/quest_access.php`, `lib/quest_reaction.php` | `WorldKnowledgeTest`, `QuestKnowledgeTest`, `QuestAccessPolicyTest` |
-| Readable paper notes | [READABLE-NOTES.md](READABLE-NOTES.md) | `lib/synth_notes.php`, `lib/core/database_schema/synth_readable_notes.sql` | `NativeDialogueTurnTest` |
-| Memory and middle-term narrative | [NATIVE-MEMORY-RECOVERY.md](NATIVE-MEMORY-RECOVERY.md), [NATIVE-MIDDLETERM-MIGRATION.md](NATIVE-MIDDLETERM-MIGRATION.md) | `lib/synth_memory*.php`, `lib/synth_middleterm*.php`, `service/processors/native_memory/`, `service/processors/middleterm/` | `MemoryTest`, `NativeMemoryRecoveryTest` |
-| Relationships | [NATIVE-RELATIONSHIP-MIGRATION.md](NATIVE-RELATIONSHIP-MIGRATION.md) | `lib/synth_relationship*.php`, `service/relationship_worker.php` | `NativeRelationshipDispatchTest`, `RelationshipRuntimeTest` |
-| Rechat and idle exchanges | [NATIVE-RECHAT-OWNERSHIP.md](NATIVE-RECHAT-OWNERSHIP.md) | `lib/synth_rechat_*.php` | `NativeTriggerHistoryPromptTest`, `ResponseRuntimeRegressionTest` |
-| Diaries | [NATIVE-DIARY-MIGRATION.md](NATIVE-DIARY-MIGRATION.md), [NATIVE-DIARY-INSPECTION.md](NATIVE-DIARY-INSPECTION.md) | `lib/synth_diary_*.php`, `ui/diaries.php`, `ui/diary_book.php` | `DiaryTest`, `DiaryBrowserTest` |
-| Actions, holds and combat | [JEV-ACTIONS.md](JEV-ACTIONS.md), [CONVERSATION-HOLDS.md](CONVERSATION-HOLDS.md), [COMBAT-TARGETS.md](COMBAT-TARGETS.md) | `functions/`, `lib/core/action_catalog.php`, `lib/synth_wait_actions.php`, `lib/synth_jev_actions.php`, `lib/synth_attack_actions.php`, `lib/synth_combat_target.php` | `ActionCatalogTest`, `NativeWaitActionTest`, `JevActionTest`, `ConversationHoldTest`, `CombatTargetTest` |
-| Follower errands (social tasks) | No dedicated note; [HANDOFF.md](HANDOFF.md#saved-follower-conversation-tasks-candidate) | `lib/synth_social_tasks.php`, `lib/synth_social_contract.php` | `SocialTaskContractTest`, `SocialTaskStateTest` |
-| Speech (TTS, STT, voices) | [VOICE-CLONING.md](VOICE-CLONING.md), [CURATED-VOICE-CATALOG.md](CURATED-VOICE-CATALOG.md), [INWORLD-VOICE-REPAIR.md](INWORLD-VOICE-REPAIR.md), [CARTESIA-PROSODY.md](CARTESIA-PROSODY.md) | `tts/`, `stt/`, `lib/synth_tts*.php`, `lib/synth_stt_pipeline.php`, `service/tts_worker.php`, `vsx.php` | `CanonicalTtsBindingTest`, `CartesiaProsodyTest`, `SttOutcomeTest` |
-| Background processor and health | [HANDOFF.md](HANDOFF.md#runtime-topology) | `service/manager.php`, `service/start.sh`, `lib/background_processor.php`, `health.php` | `BackgroundProcessorTest` |
-| Database schema and migrations | [CONTRIBUTING](../CONTRIBUTING.md#rules), [HANDOFF.md](HANDOFF.md#fresh-install) | `debug/db_updates.php`, `lib/core/database_schema/`, `data/database_default.sql`, `tools/bootstrap-database.php` | `DatabaseTestCase` suites (disposable PostgreSQL only) |
-| LLM providers | [CODEX-LOCAL-PROVIDER.md](CODEX-LOCAL-PROVIDER.md) | `connector/`, `lib/core/llm_connector.class.php`, `drivers/llm/OpenAiCompatibleDriver.php`, `tools/codex_bridge.py` | `tools/test_codex_*.py` |
+| Ingress and protocol | [PROTOCOL.md](PROTOCOL.md), [json-data-transfer-audit.md](json-data-transfer-audit.md) | `main.php`, `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/synth_protocol_state.php`, `protocol/` | `JsonSchemaCatalogTest`, CI protocol manifest check |
+| Stored general settings (Doctrine read pilot) | [DOCTRINE-SETTINGS-PILOT.md](DOCTRINE-SETTINGS-PILOT.md) | `core/dbmanager/repositories/SettingsRepository.php`, `core/dbmanager/SharedSessionDriver.php`, `composer.json` | None (removed in R04) |
+| Scoped settings (design only) | [CONFIG-SCOPES.md](CONFIG-SCOPES.md) | No code yet; replaces `synth.general_settings` readers and the profile/NPC override loaders | None yet |
+| Native v2 dialogue (`/talk`, speech receipts) | No dedicated note; [HANDOFF.md](HANDOFF.md), [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md) | `api/v2/routes.php`, `api/v2/dispatch.php`, `bootstrap.php`, `managers/`, `core/`, `drivers/` | `WireFixtureReplayTest` |
+| Legacy dialogue pipeline | [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md), [MIGRATION-SOURCE-AUDIT.md](MIGRATION-SOURCE-AUDIT.md) | `main_synth_pipeline.php`, `processor/`, `prompts/`, `drivers/llm/` | None (removed in R04) |
+| Characters and authored content | [FALLOUT-CONTENT.md](FALLOUT-CONTENT.md), [FALLOUT-CATALOGUE-SQL.md](FALLOUT-CATALOGUE-SQL.md), [CHARACTER-COMPLETION.md](CHARACTER-COMPLETION.md), [NATIVE-NPC-PROFILE-OWNERSHIP.md](NATIVE-NPC-PROFILE-OWNERSHIP.md), [OBSERVED-EQUIPMENT.md](OBSERVED-EQUIPMENT.md) | `managers/WorldKnowledgeManager/Fallout/fallout_catalogue_sql.php`, `managers/WorldKnowledgeManager/Fallout/fallout_content_pack.php`, `workers/Profiles/Native/synth_profile_jobs.php`, `lib/core/npc_master.class.php`, `tools/build-fallout-content-sql.py` | None (removed in R04) |
+| Location ancestry | [LOCATION-ANCESTRY.md](LOCATION-ANCESTRY.md) | `managers/ListenerManager/Native/synth_location.php`, `managers/ListenerManager/Native/synth_ingress.php`, `managers/MessageHandler/Native/response.php` | None (removed in R04) |
+| Location catalog (stored; sync verdict at init; place and nearby prompt lines) | [LOCATION-CATALOG.md](LOCATION-CATALOG.md) | `managers/LocationManager/`, `api/v2/dispatch.php`, `protocol/v2/schemas/location-catalog.schema.json` | `JsonSchemaCatalogTest` |
+| World knowledge and quests | [WORLDKNOWLEDGE-PARITY-V1.md](WORLDKNOWLEDGE-PARITY-V1.md), [LORE-ACCURACY.md](LORE-ACCURACY.md), [QUEST-AWARE-KNOWLEDGE.md](QUEST-AWARE-KNOWLEDGE.md), [QUEST-REACTIONS.md](QUEST-REACTIONS.md) | `managers/WorldKnowledgeManager/`, `managers/QuestManager/Native/quest_knowledge.php`, `managers/QuestManager/Native/quest_access.php`, `managers/QuestManager/Native/quest_reaction.php` | None (removed in R04) |
+| Memory and middle-term narrative | [NATIVE-MEMORY-RECOVERY.md](NATIVE-MEMORY-RECOVERY.md), [NATIVE-MIDDLETERM-MIGRATION.md](NATIVE-MIDDLETERM-MIGRATION.md) | `managers/MemoryManager/`, `workers/Memory/`, `service/processors/native_memory/`, `service/processors/middleterm/` | None (removed in R04) |
+| Relationships | [NATIVE-RELATIONSHIP-MIGRATION.md](NATIVE-RELATIONSHIP-MIGRATION.md), [AUTHORED-RELATIONSHIPS.md](AUTHORED-RELATIONSHIPS.md) (design, flagged prompt read) | `managers/Relationships/`, `workers/Relationships/`, `managers/Relationships/AuthoredRelationships.php`, `service/relationship_worker.php` | None (removed in R04) |
+| Auto Chat (generated player line) | [AUTO-CHAT.md](AUTO-CHAT.md) | `managers/Conversation/Rechat/synth_autochat.php`, `managers/Conversation/Rechat/synth_player_rewrite.php`, `drivers/llm/PlayerRewriteDriver.php`, `main_synth_pipeline.php`, `processor/player_tts.php` | None (removed in R04) |
+| Audiences (Whisper, Close, Everyone) | [WHISPER-CLOSE-AUDIENCE.md](WHISPER-CLOSE-AUDIENCE.md), [EVERYONE-AUDIENCE.md](EVERYONE-AUDIENCE.md) | `managers/ContextManager/Native/synth_control.php`, `managers/ContextManager/Native/synth_audience_control.php`, `ui/api/audience_control.php`, `managers/Conversation/Rechat/synth_rechat_routes.php` | `JsonSchemaCatalogTest` |
+| Rechat and idle exchanges | [NATIVE-RECHAT-OWNERSHIP.md](NATIVE-RECHAT-OWNERSHIP.md) | `managers/Conversation/Rechat/` | None (removed in R04) |
+| Diaries | [NATIVE-DIARY-MIGRATION.md](NATIVE-DIARY-MIGRATION.md), [NATIVE-DIARY-INSPECTION.md](NATIVE-DIARY-INSPECTION.md) | `managers/MemoryManager/Native/synth_diary_*.php`, `ui/diaries.php`, `ui/diary_book.php` | None (removed in R04) |
+| Companion orders | [COMPANION-ORDERS.md](COMPANION-ORDERS.md) | `managers/ActionsManager/CompanionOrders.php` | None (removed in R04) |
+| Actions, holds and combat | [JEV-ACTIONS.md](JEV-ACTIONS.md), [CONFIRMED-TRADE.md](CONFIRMED-TRADE.md), [TWO-STEP-ACTIONS.md](TWO-STEP-ACTIONS.md), [CONVERSATION-HOLDS.md](CONVERSATION-HOLDS.md), [COMBAT-TARGETS.md](COMBAT-TARGETS.md) | `functions/`, `lib/core/action_catalog.php`, `managers/ActionsManager/Native/synth_wait_actions.php`, `managers/ActionsManager/Native/synth_jev_actions.php`, `managers/ActionsManager/TwoStepActions.php`, `managers/ActionsManager/Native/synth_attack_actions.php`, `managers/ActionsManager/Native/synth_combat_target.php` | `ActionRegistryTest` |
+| Follower errands (social tasks) | No dedicated note; [HANDOFF.md](HANDOFF.md#saved-follower-conversation-tasks-candidate) | `managers/ActionsManager/Native/synth_social_tasks.php`, `managers/ActionsManager/Native/synth_social_contract.php` | None (removed in R04) |
+| Speech (TTS, STT, voices) | [VOICE-CLONING.md](VOICE-CLONING.md), [CURATED-VOICE-CATALOG.md](CURATED-VOICE-CATALOG.md), [INWORLD-VOICE-REPAIR.md](INWORLD-VOICE-REPAIR.md), [CARTESIA-PROSODY.md](CARTESIA-PROSODY.md) | `drivers/tts/`, `drivers/stt/`, `drivers/stt/Native/synth_stt_pipeline.php`, `service/tts_worker.php`, `vsx.php`, `managers/TtsStudio/`, `api/v1/voice/` | None (removed in R04) |
+| Background processor and health | [HANDOFF.md](HANDOFF.md#runtime-topology), [HEALTH-CHECKS.md](HEALTH-CHECKS.md) | `service/manager.php`, `service/start.sh`, `workers/Supervisor/Native/background_processor.php`, `health.php`, `managers/ServerStatus/`, `ui/system_health.php` | None (removed in R04) |
+| Database schema redesign (design only) | [SCHEMA-REDESIGN.md](SCHEMA-REDESIGN.md) | none yet; proposed `core/entities/{base,system}`, `core/dbmanager/dao/` | none yet |
+| Database schema and migrations | [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md), [CONTRIBUTING](../CONTRIBUTING.md#rules), [HANDOFF.md](HANDOFF.md#fresh-install) | `core/dbmanager/SchemaMigrations.php`, `core/dbmanager/migrations/` (fresh install: `Version20261117000000.fresh.sql`), `data/database_default.sql` (legacy fixture and reset command), `tools/bootstrap-database.php`, `tools/schema-check.php` (read-only drift check), `core/dbmanager/SchemaCheck.php`, `core/dbmanager/migrations/schema-manifest.json` | `SchemaMigrationOwnerTest`, `SchemaCheckCoreTablesTest`, `EntityMappingTest` (disposable PostgreSQL only) |
+| Runtime (`0xFF`) actors, load-order continuity, deferred references (design only) | [RUNTIME-ACTORS.md](RUNTIME-ACTORS.md) | none yet | none yet |
+| LLM providers | [CODEX-LOCAL-PROVIDER.md](CODEX-LOCAL-PROVIDER.md) | `drivers/llm/`, `lib/core/llm_connector.class.php`, `drivers/llm/OpenAiCompatibleDriver.php`, `tools/codex_bridge.py` | `tools/test_codex_*.py` |
 | Install, deploy and launchers | [README](../README.md#install), [WINDOWS-LAUNCHER.md](WINDOWS-LAUNCHER.md) | `tools/create-synth-db-wsl.ps1`, `tools/deploy-synthserver-wsl.ps1`, `start-dev.ps1`, `tools/windows-launcher/` | Launcher tests only: `tools/windows-launcher/Tests/`, `tools/codex-launcher/Test-Startup.ps1`, `tools/test_codex_startup.py`; install and deploy scripts have no automated test |
-| Management UI | No dedicated note; [HANDOFF.md](HANDOFF.md#roleplay-page-cleanup) | `ui/`, `ui/api/`, `ui/core/` | `DashboardContentCatalogTest` |
+| Management UI | No dedicated note; [HANDOFF.md](HANDOFF.md#roleplay-page-cleanup) | `ui/`, `ui/api/`, `ui/core/` | `RequestBoundaryTest` |
 | Release-tree audit and publication | [server-release-file-audit.md](server-release-file-audit.md), [PUBLIC-SNAPSHOT.md](PUBLIC-SNAPSHOT.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | `tools/audit-release-tree.ps1` | The audit itself |
 
-Cross-cutting status: [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md). Off-game client/server
-check: [unittests/loopback/README.md](../unittests/loopback/README.md).
+Cross-cutting status: [FEATURE-PARITY-MATRIX.md](FEATURE-PARITY-MATRIX.md).
 
 ## Documentation audit (2026-11-13)
 

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../lib/autoload.php';
 if (!function_exists('synthActionShouldEmitDebugNotification')) {
 	function synthActionShouldEmitDebugNotification($functionCodeName)
 	{
@@ -71,7 +72,7 @@ if (!function_exists('synthLogFuncretResultInfoAction')) {
 			return false;
 		}
 
-        $native=$GLOBALS['SYNTH_REQUEST_EVENT']['json']??[];
+        $native=\Synth\Bootstrap::requestEvent()['json']??[];
         if (($native['protocol_version']??1)===2 && ($native['type']??'')==='action_result'
             && in_array($functionCodeName,['WaitHere','wait_here','ReleaseWait','release_wait'],true))return false;
 
@@ -84,7 +85,7 @@ if (!function_exists('synthLogFuncretResultInfoAction')) {
 			return false;
 		}
 
-		$gameRequestCopy = $GLOBALS["gameRequest"] ?? [];
+		$gameRequestCopy = \Synth\Bootstrap::gameRequest() ?? [];
 		if (!is_array($gameRequestCopy)) {
 			return false;
 		}
@@ -110,7 +111,7 @@ if (is_array($decodedFuncretPayload)) {
 	return;
 }
 
-$nativeActionEvent = $GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [];
+$nativeActionEvent = \Synth\Bootstrap::requestEvent()['json'] ?? [];
 if (($nativeActionEvent['protocol_version'] ?? 1) === 2) {
 	$lastCallId = synth_protocol_action_tool_call_id($nativeActionEvent, $decodedFuncretPayload);
 } elseif (file_exists(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "data" . DIRECTORY_SEPARATOR . ".last_tool_call_openai.id.txt")) {
@@ -164,7 +165,7 @@ if (isset($returnFunction[2])) {
 	// Patch. 
 	$returnFunction[2] = trim($returnFunction[2]);
 
-	error_log("[SYNTH] Checking <$functionCodeName> <{$returnFunction[1]}>");
+	\Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'SYNTH', "Checking <$functionCodeName> <{$returnFunction[1]}>");
 
 	$followupEnabled = !empty($followupConfig['enabled']);
 	$followupPrompt = trim(strval($followupConfig['prompt'] ?? ''));
@@ -183,7 +184,7 @@ if (isset($returnFunction[2])) {
 		: 1;
 
 	if ($useFunctionsAgain && $followupChainLimit > 0 && $currentFollowupChainDepth >= $followupChainLimit) {
-		error_log("[SYNTH] Follow-up action chaining disabled for {$functionCodeName}: depth {$currentFollowupChainDepth} reached limit {$followupChainLimit}");
+		\Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'SYNTH', "Follow-up action chaining disabled for {$functionCodeName}: depth {$currentFollowupChainDepth} reached limit {$followupChainLimit}");
 		$useFunctionsAgain = false;
 	}
 
@@ -215,7 +216,7 @@ if (isset($returnFunction[2])) {
 
 $debugNotificationText = synthSanitizeDebugNotificationText($returnFunction[3] ?? '');
 if ($debugNotificationText !== '' && synthActionShouldEmitDebugNotification($functionCodeName)) {
-	$notificationSpeaker = trim(strval($GLOBALS["SYNTH_NAME"] ?? ''));
+	$notificationSpeaker = trim(strval(\Synth\Bootstrap::config("SYNTH_NAME") ?? ''));
 	if ($notificationSpeaker === '') {
 		$notificationSpeaker = 'The Narrator';
 	}
@@ -235,16 +236,16 @@ $returnFunctionArray[] = array('role' => $LAST_ROLE, 'content' => $request);
 
 $contextData = array_merge($head, ($contextDataFull), $functionCalled, $returnFunctionArray);
 
-file_put_contents(__DIR__ . "/../log/context_for_{$GLOBALS["SYNTH_NAME"]}_after_func.txt", print_r($contextData, true));
+file_put_contents(__DIR__ . ("/../log/context_for_" . \Synth\Bootstrap::config('SYNTH_NAME') . "_after_func.txt"), print_r($contextData, true));
 
 if ($useFunctionsAgain) {
-	$GLOBALS["FUNCTIONS_ARE_ENABLED"] = true;
-	$GLOBALS["FUNCTIONS"];
-	$GLOBALS["FUNCTIONS_FORCE_CALL"] = "auto";
-	$GLOBALS["FOLLOWUP_CHAIN_NEXT_DEPTH"] = $currentFollowupChainDepth + 1;
+	\Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
+	\Synth\Bootstrap::config("FUNCTIONS");
+	\Synth\Bootstrap::set('FUNCTIONS_FORCE_CALL', "auto");
+	\Synth\Bootstrap::set('FOLLOWUP_CHAIN_NEXT_DEPTH', $currentFollowupChainDepth + 1);
 } else {
-	$GLOBALS["FUNCTIONS_ARE_ENABLED"] = false;
-	unset($GLOBALS["FOLLOWUP_CHAIN_NEXT_DEPTH"]);
+	\Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', false);
+	\Synth\Bootstrap::forget('FOLLOWUP_CHAIN_NEXT_DEPTH');
 }
 
 ?>

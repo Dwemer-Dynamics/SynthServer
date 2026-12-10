@@ -1,5 +1,70 @@
 # Synthserver feature parity matrix
 
+This file has two parts:
+
+1. **[CHIM 4 parity](#chim-4-parity-2026-12-08)**: the current measure, against chevo (CHIM 4 server) and CHIM_4
+   (CHIM 4 client).
+2. **[Dialectic-era ledger](#dialectic-era-ledger-historical)**: SYNTH's earlier parity work against
+   Dialectic/DialecticServer and its own dated acceptance checkpoints. It is kept as evidence. It is not a CHIM 4 measure.
+
+## CHIM 4 parity (2026-12-08)
+
+Baselines: chevo `ceb8d16d` and CHIM_4 `8043f03` (both `abeiro` `unstable`), Synthserver `1a7878a` and SYNTH client
+`08fda83` (Dwemer-Dynamics `unstable`). From reading code only: no install, provider, flat or VR check backs any row.
+
+- **Live tracker:** the SYNTH Full Parity Plan (https://claude.ai/artifact/VdZkSSrR4gzo7kQtzqGNif): decisions D1–D6 and
+  work packages P01–P51.
+- **Server detail:** [CHEVO-PARITY.md](CHEVO-PARITY.md) has the structural status, the per-area
+  [feature table](CHEVO-PARITY.md#feature-parity) and the per-page [UI table](CHEVO-PARITY.md#ui-parity).
+- **Client detail:** the SYNTH repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
+- **Rough coverage:** about 8 of chevo's 40 feature areas and about 12 of its 35 pages are at parity. The client
+  covers core dialogue, speech, trade and PipVision, but few CHIM_4 actions, events or menus.
+- **Decisions (2026-12-08):** keep the v2 protocol and turn on the notify socket and GameRpc by default (D1); port the
+  Slim/Twig UI page by page with SYNTH branding (D2); chevo-style action registry, Action Editor as override (D3);
+  SYNTH ESP authorized, flat first (D4); distro assistant skipped until Wave 5 (D5); promote `unstable` to `dev` first
+  (D6). The 2026-11-20 deferral of the Slim/Twig UI and Background Life is lifted.
+
+Cross-cutting view. S = Synthserver, C = SYNTH client, UI = Synthserver web UI.
+
+| Area | S | C | UI | Packages |
+| --- | --- | --- | --- | --- |
+| Dialogue, Rechat, group conversation, push-to-talk, TTS, subtitles | parity or ahead | parity | — | — |
+| Trade, caps, barter, inventory actions | ahead (SYNTH-only economy) | parity (flat; VR read-only subset) | — | — |
+| Transport and game calls | GameRpc server channel, opt-in, no caller | v2 protocol; `ping` and `session.info` only; opt-in | — | P02 |
+| Location catalog | catalog classes, no storage or prompt use | export state written, never called; no game reader; never advertised | missing | P03, P41 |
+| Runtime actors and load-order references | classes only; no `context_metadata` | — | — | P04 |
+| Decisions and action registry | two-step and Jev calls; Action Editor | — | Action Editor (different model) | P05, P06, P42 |
+| Action set top-up and movement | partial | follow, wait, seat, take item | — | P15, P16 |
+| NPC tasks and schedules | social visit tasks | social visit tasks | — | P17 |
+| Hypnosis, Smart Wait, Director scenes, Interact | missing (Director legacy only) | mode names only | — | P18, P19 |
+| Event comments and context events | partial | location, combat, deaths, level-up | — | P14, P20 |
+| NPC perception | missing | missing | — | P21 |
+| Memory, diaries, private thoughts | partial; no WaitDiary or private thoughts | — | partial | P10, P11, P37 |
+| Relationships, profiles, biographies | partial | — | parity (port) for profiles and bios | P12, P13, P38, P39 |
+| Quests (engine, authoring) | partial; authoring missing | stage events and tracking | missing | P22, P23 |
+| Narrator | partial | private narrator and objects | partial | P24 |
+| WorldKnowledge (Dynamic Oghma) | partial | — | partial | P25, P38 |
+| PipVision (Soulgaze) | partial | partial | partial | P26 |
+| Books | reading events | reading events | — | P27 |
+| Background Life | missing | missing | missing | P28–P32 |
+| Control Panel, logs, connectors, TTS Studio, settings | partial | — | partial; legacy `ui/*.php` | P33–P36, P43 |
+| Database, timelines, rollback prompt | partial | missing prompt | partial | P44, P50 |
+| Message queue | speech only | speech only | — | P45 |
+| In-game chat and menus | — | flat ImGui chatbox and Control menu; nothing in VR | — | P48 |
+| Speech polish, gestures | missing gestures | default mic only; jaw from envelope | — | P49 |
+| Mod API | — | native ABI and Papyrus; no event injection | — | P51 |
+| MCP adapter, distro assistant | missing | — | missing | P46, P47 (D5) |
+
+SYNTH-only features must survive every port; the list is in [CHEVO-PARITY.md](CHEVO-PARITY.md#feature-parity).
+
+---
+
+## Dialectic-era ledger (historical)
+
+Everything below is the earlier ledger. Its parity target was Dialectic/DialecticServer (branch names such as
+`codex/dialectic-parity-core` refer to that work) together with SYNTH's own acceptance checkpoints. Dates, hashes and
+limits are original. Use the CHIM 4 section above for current parity.
+
 ## NPC biography candidate
 
 Short description, Background (including legacy expertise), Appearance, Personality, Occupation, Speech style and authored Goals remain distinct. Both lanes support optional actor-owned SPECIAL observations; flat and VR gameplay acceptance remain open. Save/history ownership is unchanged.
@@ -18,6 +83,26 @@ The dated sections below are historical checkpoints, newest first. Their dates, 
 limits are original; workstation paths are replaced with placeholders (see
 [HANDOFF.md](HANDOFF.md#historical-receipts-and-placeholders)). Current open requirements are
 in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md).
+
+## Structural source baseline (2026-11-22)
+
+Server source at `unstable` `2bbe8c86794484afe5c692f8347350981430f2d4` (#225 merged, 2026-11-22). Re-checked at
+`1a7878a` on 2026-12-08: unchanged except that #231 converted the two original-context reads. This section
+comes from Git source inspection only. It adds no test, deployment, provider, flat or VR evidence, and it does not
+upgrade any dated checkpoint below to current acceptance.
+
+| Area | Source state | Acceptance |
+|---|---|---|
+| Entities and DAOs | 117 base and 119 system entities, 119 DAO classes; every `core_*` table has an entity or a table DAO | Disposable-database and fake-connection suites only |
+| Raw SQL outside `core/dbmanager` | Moved to DAOs in #168–#225. About 90 statements remain to convert; the rest are transaction, savepoint and lock control or intentional adapters. Two original-context reads are a separate follow-up | Installed-server behaviour unchecked |
+| Durable message queue | Speech messages only; on by default (server `SYNTH_MESSAGE_QUEUE` unset = on, client source lists `message.queue` by default) and used only when both agree; `SYNTH_MESSAGE_QUEUE=0` or client `[Server] MessageQueue=false` keeps the legacy polling path | Flat and VR game checks open |
+| LLM request log and replay | Built; replay sends only with an explicit flag | Live provider checks open |
+| Extension host API 1.1 | 15 hooks, routes, workers, store and tables; no time limits, uninstall data removal or distribution | No installed-server check |
+| GameRpc, NpcRegistration, ReferenceResolver, WorldManager | Server classes exist; GameRpc has no production caller; NpcRegistration handles only `actor_profile` (placed and runtime registration are called only by tests); WorldManager feeds location context | No in-game check |
+
+Counts, methods and remaining gaps against the chevo reference are in [CHEVO-PARITY.md](CHEVO-PARITY.md). The
+Background Life and Slim/Twig UI deferrals were lifted on 2026-12-08 (D2); `playthrough_id` stays `text`. Flat in-game and VR
+in-headset evidence stay separate gates in [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md).
 
 ## Current Windows launcher
 
@@ -925,7 +1010,7 @@ AI/management/public APIs, paired deployment and manual flat/VR gates remain.
 
 COMPONENT SOURCE + ISOLATED POSTGRESQL VALIDATION / NOT WIRED INTO LIVE
 SPEECH / NOT DEPLOYED / FULL GOAL ACTIVE.
-Product 7fffed8 adds lib/synth_tts_jobs.php using the existing worker_jobs tts
+Product 7fffed8 adds managers/TtsStudio/Native/synth_tts_jobs.php using the existing worker_jobs tts
 type and lease columns; no schema migration or protocol/version change.
 
 Implemented primitives:
@@ -2343,7 +2428,7 @@ inactive. Ordered scalar queue/load/exception boundaries pass both native builds
 all17 suites, MSVC/GCC observer74 and2M concurrent attempts per platform. Protocol
 and packages pass. Server runtimef26fcf1 unchanged/HTTP200. Native event transport,
 player-visible eligibility, canonical/save-bound history and reactions remain open.
-See SYNTH docs/FLAT-SEMANTIC-EVENT-AUDIT.md and the paired goal ledgers; no game proof.
+See SYNTH docs/design/FLAT-SEMANTIC-EVENT-AUDIT.md and the paired goal ledgers; no game proof.
 
 ## Native semantic-event binding audit (2026-09-06)
 
@@ -2351,7 +2436,7 @@ AUDITED / NOT IMPLEMENTED: client exact-runtime audit identifies6 concrete nativ
 sinks with13 instruction checks. Scalar quest stage/start-stop events are the next
 paired boundary. Current strict v2 context has no native-event batch; ordered
 transport, canonical/save-owned history, hidden-quest eligibility and permission-
-gated reactions remain incomplete. Details: SYNTH docs/FLAT-SEMANTIC-EVENT-AUDIT.md.
+gated reactions remain incomplete. Details: SYNTH docs/design/FLAT-SEMANTIC-EVENT-AUDIT.md.
 Installed d454b3e/f26fcf1 unchanged; client hash/HTTP200 and protocol24/77/93 pass.
 No new product code, deployment or gameplay proof; full goal remains active.
 
@@ -2553,7 +2638,7 @@ verified the installed DLL and unchanged custom INI; server unchanged, health 20
 Claude UI delegation failed without edits; Codex performed the bounded fallback.
 VR prompt presentation, PEX compilation, native/script runtime calls, flat visual/
 input/save-load behavior and full parity remain unproven. See the paired goal
-checkpoint and SYNTH docs/NATIVE-EVENT-API.md for exact limits.
+checkpoint and SYNTH docs/design/NATIVE-EVENT-API.md for exact limits.
 
 ## Value-only Papyrus native bridge (2026-09-05)
 
@@ -2580,7 +2665,7 @@ retain their turn's owner. Both DLL builds/all 17 suites, focused owner tests,
 Installed DLL hash and unchanged custom INI verified through synth-full-deploy;
 server code/runtime unchanged, health 200. Actual interruption timing, complete
 conversation lifetime, third-party/flat/VR acceptance and full API parity remain
-unproven. See the paired goal checkpoint and SYNTH docs/NATIVE-EVENT-API.md.
+unproven. See the paired goal checkpoint and SYNTH docs/design/NATIVE-EVENT-API.md.
 
 ## Exact API actors outside nearest discovery (2026-09-05)
 
@@ -2609,7 +2694,7 @@ ambiguity; not claimed passing. Client DLL hash and preserved INI verified throu
 the deployment skill; server runtime unchanged, health 200. Papyrus, OpenPrompt,
 followers, same-actor Ask preemption, crowded-scene exact targeting, SDK packaging
 and actual third-party/flat/VR gameplay acceptance remain open. See
-docs/NATIVE-EVENT-API.md in SYNTH and the paired goal checkpoint for the contract.
+docs/design/NATIVE-EVENT-API.md in SYNTH and the paired goal checkpoint for the contract.
 
 ## Faction extra-data traversal bound (2026-09-05)
 

@@ -32,10 +32,8 @@
 //      Example: "give me 1000 caps" => <give me 1000 caps>
 //
 // * Auto Chat (AUTOCHAT)
-//      Generates clean text following player instructions using Fallout lore language.
-//      Wraps input with **() to generate contextual text without stage directions.
-//      Example: "Speech about being the Sole Survivor" => **(Generate text employing Fallout lore language and drawing upon the context, following the next instruction:Speech about being the Sole Survivor)
-//      Example: "Hello" => **(Hello) 
+//      Explicit native selection only: the typed or transcribed intent becomes one validated generated player line
+//      (managers/Conversation/Rechat/synth_autochat.php), which the selected NPC then answers. Legacy input never uses this mode.
 //
 // * Event Injection (INJECTION_LOG)
 //      (Whatever is typed/said is injected into event log as an roleplay instruction)
@@ -45,9 +43,10 @@
 //      (Whatever is typed/said is injected into event log as an roleplay instruction expecting response)
 //      Just store player speech on eventlog and follow the standard flow.
 
+require_once __DIR__ . '/../lib/autoload.php';
 if (!isset($db)) $db = new sql();
 
-function synthRunServiceManager(array $args, array &$output = null, int &$returnCode = null): void
+function synthRunServiceManager(array $args, ?array &$output = null, ?int &$returnCode = null): void
 {
     $managerPath = realpath(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "service" . DIRECTORY_SEPARATOR . "manager.php");
     if ($managerPath === false) {
@@ -220,16 +219,20 @@ function synthModeExtractRequestedMode(array $gameRequest, string $receivedData)
     return in_array($mode, $allowedModes, true) ? $mode : '';
 }
 
+// Legacy global mode write through the shared audience gate; it commits before any later service call.
+function synthModeWriteGlobal($db, string $mode): void
+{
+    require_once __DIR__.'/../managers/ContextManager/Native/synth_control.php';
+    try {
+        synth_control_write_global_mode($db, $mode);
+    } catch (Throwable $error) {
+        Logger::error("Mode change failed: ".$error->getMessage());
+    }
+}
+
 function synthModeResetToStandard($db): void
 {
-    $db->upsertRow(
-        'conf_opts',
-        array(
-            'id' => 'synth_mode',
-            'value' => 'STANDARD'
-        ),
-        "id='synth_mode'"
-    );
+    synthModeWriteGlobal($db, 'STANDARD');
 }
 
 function synthModeNotify(string $message): void
@@ -272,16 +275,19 @@ function synthModeFlushQueuedRolecommands(): void
     }
 }
 
-$EXECUTION_MODE_=$db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_mode'");
+$EXECUTION_MODE_=['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_mode')];
 $EXECUTION_MODE=isset($EXECUTION_MODE_["value"])?$EXECUTION_MODE_["value"]:"STANDARD";
 
 $EXECUTION_MODE=strtoupper($EXECUTION_MODE);
 
 // Native turns carry their admission-time selection. Never re-read mutable UI state mid-response.
-$nativeControl = $GLOBALS['SYNTH_REQUEST_EVENT']['json']['payload']['control'] ?? null;
-$nativeInput = ($GLOBALS['SYNTH_REQUEST_EVENT']['json']['protocol_version'] ?? null) === 2
-    && in_array($GLOBALS['SYNTH_REQUEST_EVENT']['json']['type'] ?? '', ['input_text','input_audio'], true);
+$nativeControl = \Synth\Bootstrap::requestEvent()['json']['payload']['control'] ?? null;
+$nativeInput = (\Synth\Bootstrap::requestEvent()['json']['protocol_version'] ?? null) === 2
+    && in_array(\Synth\Bootstrap::requestEvent()['json']['type'] ?? '', ['input_text','input_audio'], true);
 if ($nativeInput) $EXECUTION_MODE = is_array($nativeControl) ? $nativeControl['mode'] : 'STANDARD';
+// AUTOCHAT is an explicit native per-turn selection; a global value written by a native control is never inherited
+// by legacy input, which would reach the unowned player_rewrite.php subprocess.
+elseif ($EXECUTION_MODE === 'AUTOCHAT') $EXECUTION_MODE = 'STANDARD';
 
 if (!in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"])) {
     $EXECUTION_MODE="STANDARD";
@@ -289,19 +295,12 @@ if (!in_array($gameRequest[0],["inputtext","inputtext_s","narrator_inputtext"]))
     $REQUESTED_EXECUTION_MODE = synthModeExtractRequestedMode($gameRequest, $receivedData ?? '');
     if ($REQUESTED_EXECUTION_MODE !== '') {
         $EXECUTION_MODE = $REQUESTED_EXECUTION_MODE;
-        if (!$nativeInput) $db->upsertRow(
-            'conf_opts',
-            array(
-                'id' => 'synth_mode',
-                'value' => $EXECUTION_MODE
-            ),
-            "id='synth_mode'"
-        );
+        if (!$nativeInput) synthModeWriteGlobal($db, $EXECUTION_MODE);
     }
 }
 
 // Store globally for later use (e.g., updating speech table after LLM response)
-$GLOBALS["SYNTH_EXECUTION_MODE"] = $EXECUTION_MODE;
+\Synth\Bootstrap::set('SYNTH_EXECUTION_MODE', $EXECUTION_MODE);
 
 if ($EXECUTION_MODE=="STANDARD") {
 
@@ -328,7 +327,7 @@ if ($EXECUTION_MODE=="STANDARD") {
         $gameRequest[0] = 'cheatmode';
         // Bracketed so event scoping reads it as a context label, not a "Director instruction" speaker; rows then keep the selected NPC's audience.
         $gameRequest[3] = '[Director instruction: '.$instruction.'. Respond as the selected character and use only supported structured actions; do not claim unsupported game changes.]';
-        $GLOBALS['FUNCTIONS_ARE_ENABLED'] = true;
+        \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
     } else {
     
     ignore_user_abort(true);
@@ -362,20 +361,18 @@ if ($EXECUTION_MODE=="STANDARD") {
         $target = trim(str_replace(["\r", "\n", "|", "(", ")"], " ", $target));
         $target = preg_replace('/\s+/', ' ', $target);
         if ($target !== '') {
-            $GLOBALS["SYNTH_CHEATMODE_TARGET"] = $target;
+            \Synth\Bootstrap::set('SYNTH_CHEATMODE_TARGET', $target);
         }
     }
-    error_log("[SYNTH_MODE] Cheat Mode request: " . $newSpeech);
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'SYNTH_MODE', "Cheat Mode request: " . $newSpeech);
     $gameRequest[0] = "cheatmode";
     $gameRequest[3] = "<$newSpeech>";
-    $GLOBALS["FUNCTIONS_ARE_ENABLED"] = true;
+    \Synth\Bootstrap::set('FUNCTIONS_ARE_ENABLED', true);
     
 } else if ($EXECUTION_MODE=="AUTOCHAT") {
-    
-    $cleaned_player_dialogue = synthModeExtractPlayerText($gameRequest, $receivedData ?? '');
-    $gameRequest[3]="**(".trim($cleaned_player_dialogue).")";
-    $GLOBALS["PLAYER_RESPEECH"] = true; // Route through player_rewrite.php for bio/speech style context
-    
+    // Native only (see above): the bound structured input is kept and managers/Conversation/Rechat/synth_autochat.php replaces its derived
+    // text in main_synth_pipeline.php. It never sets PLAYER_RESPEECH or a `**` wrapper.
+
 } else if ($EXECUTION_MODE=="INJECTION_LOG") {
     $cleaned_player_dialogue = synthModeExtractPlayerText($gameRequest, $receivedData ?? '');
     $gameRequest[3] = synthModeReadablePayloadWithTarget($gameRequest, $cleaned_player_dialogue);
@@ -390,11 +387,11 @@ if ($EXECUTION_MODE=="STANDARD") {
     
 }
 
-$CONTEXT_MODE=$db->fetchOne("SELECT value FROM conf_opts WHERE id='synth_context_mode'");
+$CONTEXT_MODE=['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'synth_context_mode')];
 if (isset($CONTEXT_MODE["value"]) && $CONTEXT_MODE["value"]==1) 
-    $GLOBALS["CLEAN_CONTEXT_FOCUS_CHAT"]=true;
+    \Synth\Bootstrap::set('CLEAN_CONTEXT_FOCUS_CHAT', true);
 else
-    $GLOBALS["CLEAN_CONTEXT_FOCUS_CHAT"]=false;
+    \Synth\Bootstrap::set('CLEAN_CONTEXT_FOCUS_CHAT', false);
 
 
 ?>

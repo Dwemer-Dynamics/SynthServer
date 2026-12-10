@@ -1,10 +1,11 @@
 <?php
-require_once($GLOBALS["ENGINE_PATH"]."/lib/dynamic_update_util.php");
-require_once($GLOBALS["ENGINE_PATH"]."/lib/utils_game_timestamp.php");
-require_once($GLOBALS["ENGINE_PATH"]."/lib/playthrough_snapshot.php");
-require_once($GLOBALS["ENGINE_PATH"]."/lib/save_rollback.php");
-require_once($GLOBALS["ENGINE_PATH"]."/lib/core/game_plugins.php");
-require_once($GLOBALS["ENGINE_PATH"]."/lib/player_tts_helpers.php");
+require_once __DIR__ . '/../lib/autoload.php';
+require_once(\Synth\Bootstrap::enginePath()."/workers/Profiles/Native/dynamic_update_util.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/ContextManager/Native/utils_game_timestamp.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/SaveState/Native/playthrough_snapshot.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/SaveState/Native/save_rollback.php");
+require_once(\Synth\Bootstrap::enginePath()."/lib/core/game_plugins.php");
+require_once(\Synth\Bootstrap::enginePath()."/managers/TtsStudio/Native/player_tts_helpers.php");
 
 $MUST_END=false;
 
@@ -37,10 +38,10 @@ if (!function_exists("resolvePeopleForIncomingEvent")) {
         if ($fallbackPeople === "") {
             if ($isPluginAuthoritativeActorEvent) {
                 $fallbackPeople = "";
-            } elseif (isset($GLOBALS["CACHE_PEOPLE_LIMITED"]) && trim((string)$GLOBALS["CACHE_PEOPLE_LIMITED"]) !== "") {
-                $fallbackPeople = (string)$GLOBALS["CACHE_PEOPLE_LIMITED"];
-            } elseif (isset($GLOBALS["CACHE_PEOPLE"]) && trim((string)$GLOBALS["CACHE_PEOPLE"]) !== "") {
-                $fallbackPeople = (string)$GLOBALS["CACHE_PEOPLE"];
+            } elseif (\Synth\Bootstrap::has('CACHE_PEOPLE_LIMITED') && trim((string)\Synth\Bootstrap::config("CACHE_PEOPLE_LIMITED")) !== "") {
+                $fallbackPeople = (string)\Synth\Bootstrap::config("CACHE_PEOPLE_LIMITED");
+            } elseif (\Synth\Bootstrap::has('CACHE_PEOPLE') && trim((string)\Synth\Bootstrap::config("CACHE_PEOPLE")) !== "") {
+                $fallbackPeople = (string)\Synth\Bootstrap::config("CACHE_PEOPLE");
             } elseif (!$strictModeEnabled) {
                 $fallbackPeople = DataBeingsInCloseRange(true);
             }
@@ -49,7 +50,7 @@ if (!function_exists("resolvePeopleForIncomingEvent")) {
         return buildScopedPeopleForEvent(
             $eventType,
             $eventData,
-            $GLOBALS["SYNTH_NAME"] ?? "",
+            \Synth\Bootstrap::config("SYNTH_NAME") ?? "",
             $fallbackPeople
         );
     }
@@ -93,7 +94,7 @@ if (!function_exists("playerMenuTtsCachePath")) {
     function playerMenuTtsCachePath($line)
     {
         $subtitle = function_exists('formatPlayerSubtitleText')
-            ? formatPlayerSubtitleText((string)$line, $GLOBALS["PLAYER_NAME"] ?? null)
+            ? formatPlayerSubtitleText((string)$line, \Synth\Bootstrap::config("PLAYER_NAME") ?? null)
             : trim(preg_replace('/\s+/', ' ', str_replace(["\r", "\n", "|"], " ", (string)$line)));
 
         if (function_exists('synth_tts_soundcache_path')) {
@@ -127,25 +128,18 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
     }
     $now=time();
 
-    error_log("[INIT] Pruning SYNTH data after loaded-save gamets {$gameRequest[2]}");
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'INIT', "Pruning SYNTH data after loaded-save gamets {$gameRequest[2]}");
     synthMaybeHandleIncomingGametsRollback($gameRequest[2], 'init', true);
     try {
-        $inFlightDeliverySql = synthBuildChatDeliveryStateSql(
-            'delivery_state',
-            array_values(array_unique(array_merge(synthGetInFlightChatDeliveryStates(), ['playing']))),
-            'emitted'
-        );
-        $db->update(
-            'eventlog',
-            "delivery_state='aborted'",
-            "type='chat' AND synth_session_id IS NULL AND {$inFlightDeliverySql}"
+        \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->abortInFlightChat(
+            array_values(array_unique(array_merge(synthGetInFlightChatDeliveryStates(), ['playing'])))
         );
         Logger::info("[INIT] Aborted stale in-flight dialogue delivery rows after game load");
     } catch (Throwable $e) {
         Logger::warn("[INIT] Could not abort stale in-flight dialogue rows: " . $e->getMessage());
     }
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -158,14 +152,7 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
     );
     
     if (isset($gameRequest[3]) && preg_match('/^\d+(?:\.\d+){1,3}/', trim((string)$gameRequest[3]))) {
-        $db->upsertRowOnConflict(
-            'conf_opts',
-            array(
-                'id' => "plugin_dll_version",
-                'value' =>$gameRequest[3]
-            ),
-            "id"
-        );
+        \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', "plugin_dll_version", $gameRequest[3]);
     }
 
     Logger::trace("INIT PROCESSING ".(time()-$now));
@@ -201,7 +188,6 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
     
     // Narrator Welcome Message on Load
     try {
-        require_once($GLOBALS["ENGINE_PATH"] . "/lib/core/narrator.class.php");
         $narrator = new Narrator();
         
         // Check if narrator is enabled and welcome message is enabled
@@ -211,7 +197,7 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
             $cooldownSeconds = $cooldownMinutes * 60;
             
             // Check cooldown
-            $lastWelcomeTs = $db->fetchOne("SELECT value FROM conf_opts WHERE id='last_narrator_welcome'");
+            $lastWelcomeTs = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'last_narrator_welcome')];
             $currentTime = time();
             
             $canTrigger = true;
@@ -226,7 +212,7 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
             if ($canTrigger) {
                 // Queue the event in eventlog so it shows up in context
                 $db->insert(
-                    'eventlog',
+                    'core_context_event',
                     array(
                         'ts' => $gameRequest[1],
                         'gamets' => $gameRequest[2],
@@ -239,17 +225,10 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
                 );
                 
                 // Update last welcome timestamp
-                $db->upsertRowOnConflict(
-                    'conf_opts',
-                    array(
-                        'id' => 'last_narrator_welcome',
-                        'value' => (string)$currentTime
-                    ),
-                    'id'
-                );
+                \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', 'last_narrator_welcome', (string)$currentTime);
                 
                 // Store flag to trigger narrator after init processing
-                $GLOBALS["TRIGGER_NARRATOR_WELCOME"] = true;
+                \Synth\Bootstrap::set('TRIGGER_NARRATOR_WELCOME', true);
                 
                 Logger::info("Narrator welcome message will be triggered");
             }
@@ -265,24 +244,22 @@ if ($gameRequest[0] == "init") { // Reset responses if init sent (Think about th
 
 if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about this)
     $now=time();
-    $db->delete("eventlog", " 1=1");
-    $db->delete("quests", " 1=1");
-    $db->delete("speech", " 1=1 ");
-    $db->delete("diarylog", " 1=1 ");
+    \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->wipe();
+    \Synth\Core\DbManager\Dao\QuestDao::current($db)->deleteAll();
+    \Synth\Core\DbManager\Dao\SpeechDao::current($db)->deleteAll();
 
-    if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["ENABLED"]) {
-        $results = $db->query("select gamets_truncated,uid from memory_summary where gamets_truncated>{$gameRequest[2]}");
-        while ($memoryRow = $db->fetchArray($results)) {
-            deleteElement($memoryRow["uid"]);
+    if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["ENABLED"]) {
+        foreach (\Synth\Core\DbManager\Dao\MemoryDao::current($db)->summaryUidsAfter(intval($gameRequest[2])) as $summaryUid) {
+            deleteElement($summaryUid);
         }
     }
-    $db->delete("memory_summary", " 1=1 ");
-    $db->delete("memory", " 1=1 ");
+    \Synth\Core\DbManager\Dao\MemoryDao::current($db)->deleteAll();
+    \Synth\Core\DbManager\Dao\MemoryLogDao::current($db)->deleteAll();
 
     //die(print_r($gameRequest,true));
-    $db->update("responselog", "sent=0", "sent=1 and (action='synth_dialogue_response')");
+    \Synth\Core\DbManager\Dao\ResponseLogDao::current($db)->markDialogueResponsesUnsent();
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -350,26 +327,12 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                 if ($utteranceId === "") {
                     continue;
                 }
-                $utteranceIds[$utteranceId] = $db->escape($utteranceId);
+                $utteranceIds[$utteranceId] = $utteranceId;
             }
         }
 
         if (!empty($utteranceIds)) {
-            $quotedIds = array_map(function ($escapedId) {
-                return "'" . $escapedId . "'";
-            }, array_values($utteranceIds));
-            $abortableChatStateSql = synthBuildChatDeliveryStateSql(
-                'delivery_state',
-                synthGetInFlightChatDeliveryStates(),
-                'emitted'
-            );
-            $db->execQuery(
-                "UPDATE synth.eventlog
-                 SET delivery_state='aborted'
-                 WHERE type='chat' AND synth_session_id IS NULL
-                   AND utterance_id IN (" . implode(",", $quotedIds) . ")
-                   AND {$abortableChatStateSql}"
-            );
+            \Synth\Core\DbManager\Dao\ContextEventDao::current($db)->abortInFlightChat(synthGetInFlightChatDeliveryStates(), array_values($utteranceIds));
         }
     }
 
@@ -381,7 +344,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
    
     // error_log(print_r($speech,true));
     if (is_array($speech)) {
-        $nonAbortedChatStateSql = "synth_session_id IS NULL AND COALESCE(delivery_state, 'emitted')<>'aborted'";
+        $contextEvents = \Synth\Core\DbManager\Dao\ContextEventDao::current($db);
         $speechSpeaker = isset($speech["speaker"]) ? trim((string)$speech["speaker"]) : "";
         $speechListener = isset($speech["listener"]) ? trim((string)$speech["listener"]) : "";
         $speechUtteranceId = isset($speech["utterance_id"]) ? trim((string)$speech["utterance_id"]) : "";
@@ -404,18 +367,18 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         $distance = isset($speech["distance"]) ? floatval($speech["distance"]) : 0.0;
 
         // Store distance globally for context building
-        $GLOBALS["LAST_SPEECH_DISTANCE"] = $distance;
+        \Synth\Bootstrap::set('LAST_SPEECH_DISTANCE', $distance);
 
         if (isset($speech["spatial_volume"])) {
-            $GLOBALS["LAST_SPEECH_VOLUME"] = max(0.0, min(1.0, floatval($speech["spatial_volume"])));
+            \Synth\Bootstrap::set('LAST_SPEECH_VOLUME', max(0.0, min(1.0, floatval($speech["spatial_volume"]))));
         } else {
-            unset($GLOBALS["LAST_SPEECH_VOLUME"]);
+            \Synth\Bootstrap::forget('LAST_SPEECH_VOLUME');
         }
 
         if (isset($speech["spatial_reason"]) && is_string($speech["spatial_reason"])) {
-            $GLOBALS["LAST_SPEECH_REASON"] = trim($speech["spatial_reason"]);
+            \Synth\Bootstrap::set('LAST_SPEECH_REASON', trim($speech["spatial_reason"]));
         } else {
-            unset($GLOBALS["LAST_SPEECH_REASON"]);
+            \Synth\Bootstrap::forget('LAST_SPEECH_REASON');
         }
 
         $topic = isset($speech["debug"]) ? $speech["debug"] : null;
@@ -424,8 +387,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
             $topic = empty($topic) ? $spatialTag : "{$topic}|{$spatialTag}";
         }
         
-        $db->insert(
-            'speech',
+        \Synth\Core\DbManager\Dao\SpeechDao::current($db)->record(
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -444,17 +406,8 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
 
         $matchedUtteranceRowIds = [];
         if ($speechUtteranceId !== "") {
-            $speechUtteranceIdEscaped = $db->escape($speechUtteranceId);
-            $matchedRows = $db->fetchAll(
-                "SELECT rowid
-                 FROM eventlog
-                 WHERE type='chat'
-                   AND utterance_id='{$speechUtteranceIdEscaped}'
-                   AND {$nonAbortedChatStateSql}
-                 ORDER BY rowid DESC"
-            );
-            foreach ((array)$matchedRows as $matchedRow) {
-                $matchedRowId = intval($matchedRow["rowid"] ?? 0);
+            foreach ($contextEvents->liveChatRowIdsForUtterance($speechUtteranceId) as $matchedRowId) {
+                $matchedRowId = intval($matchedRowId);
                 if ($matchedRowId > 0) {
                     $matchedUtteranceRowIds[] = $matchedRowId;
                 }
@@ -466,7 +419,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         // actor-originated audience scope. For direct NPC replies to player prompts,
         // we temporarily inherit the latest player-scoped audience as SOT until fresh
         // spatial truth is available for that reply.
-        $playerName = isset($GLOBALS["PLAYER_NAME"]) ? trim((string)$GLOBALS["PLAYER_NAME"]) : "";
+        $playerName = \Synth\Bootstrap::has('PLAYER_NAME') ? trim((string)\Synth\Bootstrap::config("PLAYER_NAME")) : "";
         $normalizedPlayerName = normalizeActorNameForComparison($playerName);
         $normalizedSpeechSpeaker = normalizeActorNameForComparison($speechSpeaker);
         $normalizedSpeechListener = normalizeActorNameForComparison($speechListener);
@@ -502,7 +455,6 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
             if (!$isPlayerSpeech && $speechSpeaker !== "") {
                 $chatRowId = 0;
                 $rowsToUpdate = $matchedUtteranceRowIds;
-                $speakerEscaped = $db->escape($speechSpeaker);
                 $matchesSpeechListener = function ($chatData) use ($speechListener) {
                     if ($speechListener === "") {
                         return true;
@@ -527,16 +479,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                     $chatRowId = intval($rowsToUpdate[0]);
                 } else {
                     // Fast path: same gamets linkage if available.
-                    $sameGametsChatRows = $db->fetchAll(
-                        "SELECT rowid, gamets, data
-                         FROM eventlog
-                         WHERE gamets={$speechGamets}
-                           AND type='chat'
-                           AND {$nonAbortedChatStateSql}
-                           AND data ILIKE '{$speakerEscaped}:%'
-                         ORDER BY ts DESC, rowid DESC
-                         LIMIT 40"
-                    );
+                    $sameGametsChatRows = $contextEvents->liveChatRowsBySpeakerAtGamets($speechGamets, $speechSpeaker, 40);
                     foreach ((array)$sameGametsChatRows as $sameRow) {
                         $sameRowId = intval($sameRow["rowid"] ?? 0);
                         $sameData = isset($sameRow["data"]) ? (string)$sameRow["data"] : "";
@@ -556,16 +499,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                 }
 
                 if ($chatRowId <= 0) {
-                    $recentChatRows = $db->fetchAll(
-                        "SELECT rowid, gamets, data
-                         FROM eventlog
-                         WHERE type='chat'
-                           AND {$nonAbortedChatStateSql}
-                           AND localts>" . (time() - 180) . "
-                           AND data ILIKE '{$speakerEscaped}:%'
-                         ORDER BY rowid DESC
-                         LIMIT 60"
-                    );
+                    $recentChatRows = $contextEvents->recentLiveChatRowsBySpeaker($speechSpeaker, time() - 180, 60);
 
                     $expectedSpeech = normalizeDialogTextForComparison($speech["speech"] ?? "");
                     $bestChatRowId = 0;
@@ -665,7 +599,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                         if ($rowIdToUpdate <= 0) {
                             continue;
                         }
-                        $db->update("eventlog", "delivery_state='spoken'", "rowid={$rowIdToUpdate} AND {$nonAbortedChatStateSql}");
+                        $contextEvents->setLiveChatDeliveryState($rowIdToUpdate, 'spoken');
                     }
                 }
             } elseif (!empty($matchedUtteranceRowIds)) {
@@ -673,7 +607,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                     if ($matchedRowId <= 0) {
                         continue;
                     }
-                    $db->update("eventlog", "delivery_state='spoken'", "rowid={$matchedRowId} AND {$nonAbortedChatStateSql}");
+                    $contextEvents->setLiveChatDeliveryState($matchedRowId, 'spoken');
                 }
             }
         }
@@ -687,13 +621,13 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
 
     $newModel=DMtoggleModel();
     if (function_exists('synth_buffer_command_response_line')) {
-        synth_buffer_command_response_line((string)$GLOBALS["SYNTH_NAME"], "ToggleModel", ["model" => $newModel]);
+        synth_buffer_command_response_line((string)\Synth\Bootstrap::config("SYNTH_NAME"), "ToggleModel", ["model" => $newModel]);
     } else {
         Logger::warn("[actions] ToggleModel requested before JSON response buffer was available");
     }
 
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -729,13 +663,12 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     } else
         $MUST_END=true;
     /*
-    if (isset($GLOBALS["FEATURES"]["MISC"]["QUEST_COMMENT"]))
-        if ($GLOBALS["FEATURES"]["MISC"]["QUEST_COMMENT"]===false)
+    if (isset(\Synth\Bootstrap::config("FEATURES")["MISC"]["QUEST_COMMENT"]))
+        if (\Synth\Bootstrap::config("FEATURES")["MISC"]["QUEST_COMMENT"]===false)
             $MUST_END=true;
     */
     // Check if quest comments are enabled for narrator
     try {
-        require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
         $narrator = new Narrator();
         
         if ($narrator->getBool('enabled', true) && $narrator->getBool('quest_comment_enabled', false)) {
@@ -750,7 +683,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                 $cooldownSeconds = $cooldownMinutes * 60;
                 
                 // Fetch last quest comment timestamp
-                $lastQuestCommentTs = $db->fetchOne("SELECT value FROM conf_opts WHERE id='QUEST_COMMENT_LAST_TIMESTAMP'");
+                $lastQuestCommentTs = ['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'QUEST_COMMENT_LAST_TIMESTAMP')];
                 $currentTime = time();
                 
                 $canTrigger = true;
@@ -767,7 +700,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                 } else {
                     // Queue the event in eventlog so it shows up in context
                     $db->insert(
-                        'eventlog',
+                        'core_context_event',
                         array(
                             'ts' => $gameRequest[1],
                             'gamets' => $gameRequest[2],
@@ -780,17 +713,10 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
                     );
                     
                     // Update timestamp for successful quest comment
-                    $db->upsertRowOnConflict(
-                        "conf_opts",
-                        array(
-                            "id"    => "QUEST_COMMENT_LAST_TIMESTAMP",
-                            "value" => $currentTime
-                        ),
-                        'id'
-                    );
+                    \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', "QUEST_COMMENT_LAST_TIMESTAMP", $currentTime);
                     
                     // Store flag to trigger narrator after init processing
-                    $GLOBALS["TRIGGER_NARRATOR_QUEST_COMMENT"] = true;
+                    \Synth\Bootstrap::set('TRIGGER_NARRATOR_QUEST_COMMENT', true);
                     
                     Logger::info("Narrator quest comment will be triggered");
                 }
@@ -823,28 +749,27 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         Logger::warn("TimelineBreak: Snapshot attempt (playerdied) failed: ".$e->getMessage());
     }
 
-    $lastSaveHistory=$db->fetchAll("select gamets from eventlog where type='infosave' order by ts desc limit 1 offset 0");
+    $lastSaveHistory=$db->fetchAll("select gamets from core_context_event where type='infosave' order by ts desc limit 1 offset 0");
     if (isset($lastSaveHistory[0]["ts"])) {
         $lastSave=$lastSaveHistory[0]["ts"];
         
-        $db->delete("eventlog", "gamets>$lastSave ");
+        $db->delete("core_context_event", "gamets>$lastSave ");
         
-        $db->delete("speech", "gamets>$lastSave  ");
-        $db->delete("diarylog", "gamets>$lastSave  ");
+        $db->delete("core_speech", "gamets>$lastSave  ");
 
-        if ($GLOBALS["FEATURES"]["MEMORY_EMBEDDING"]["ENABLED"]) {
-            $results = $db->query("select gamets_truncated,uid from memory_summary where gamets_truncated>$lastSave");
+        if (\Synth\Bootstrap::config("FEATURES")["MEMORY_EMBEDDING"]["ENABLED"]) {
+            $results = $db->query("select gamets_truncated,uid from core_memory where source_type='summary' AND gamets_truncated>$lastSave");
             while ($memoryRow = $db->fetchArray($results)) {
                 deleteElement($memoryRow["uid"]);
             }
         }
-        $db->delete("memory_summary", "gamets_truncated>$lastSave  ");
-        $db->delete("memory", "gamets>$lastSave  ");
+        $db->delete("core_memory", "gamets_truncated>$lastSave  ");
+        $db->delete("core_memory_log", "gamets>$lastSave  ");
 
         //die(print_r($gameRequest,true));
-        $db->update("responselog", "sent=0", "sent=1 and (action='synth_dialogue_response')");
+        $db->update("core_response_log", "sent=0", "sent=1 and (action='synth_dialogue_response')");
         $db->insert(
-            'eventlog',
+            'core_context_event',
             array(
                 'ts' => $gameRequest[1],
                 'gamets' => $gameRequest[2],
@@ -887,7 +812,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         return;
     }
     if ($vars[0]=="synth_context_mode") {
-        $cRw=$db->fetchOne("select value from conf_opts where id='{$vars[0]}'");
+        $cRw=['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', $vars[0])];
         $vars[1]=(isset($cRw["value"])&&$cRw["value"]=="1")?"0":"1";
         synthQueueCommandResponse(
             "rolemaster",
@@ -911,7 +836,15 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
             Logger::warn("Invalid synth_mode requested: ".$vars[1]);
             $mode = "STANDARD";
         }
-        $vars[1] = $mode;
+        // The global mode shares the audience gate and reset with every other mode writer, never the generic upsert.
+        require_once __DIR__.'/../managers/ContextManager/Native/synth_control.php';
+        try {
+            synth_control_write_global_mode($db, $mode);
+        } catch (Throwable $error) {
+            Logger::error("Mode change failed: ".$error->getMessage());
+        }
+        $MUST_END=true;
+        return;
     } else if ($vars[0]=="synth_profile_model") {
         $slot = isset($vars[1]) ? intval($vars[1]) : 1;
         $slot = max(1, min(4, $slot));
@@ -956,22 +889,14 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         }
         
 
-        $confOptId = $db->escape($vars[0]);
-        $db->upsertRow(
-            'conf_opts',
-            array(
-                'id' => $vars[0],
-                'value' => $vars[1]
-            ),
-            "id='{$confOptId}'"
-        );
+        \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', $vars[0], $vars[1]);
     
     
     $MUST_END=true;
     
 } elseif (strpos($gameRequest[0], "infosave")===0) {    // user saves. lets backup all NPC state.
 
-    error_log("[INFOSAVE] Backup all profiles");
+    \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'INFOSAVE', "Backup all profiles");
     logEvent($gameRequest);
 
     $npcMaster=new NpcMaster();
@@ -1025,16 +950,16 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     
     // Native v2 keys are stable actor bindings re-derived from the claimed request, never display names.
     $nativeBindings = null;
-    $requestEvent = $GLOBALS['SYNTH_REQUEST_EVENT']['json'] ?? [];
+    $requestEvent = \Synth\Bootstrap::requestEvent()['json'] ?? [];
     if (($requestEvent['protocol_version'] ?? 1) === 2) {
         $nativeBindings = [];
         try {
-            if (empty($GLOBALS['SYNTH_PROTOCOL_REQUEST_CLAIMED']) || ($requestEvent['type'] ?? '') !== 'profile_refresh') {
+            if (empty(\Synth\Bootstrap::claimedRequest()) || ($requestEvent['type'] ?? '') !== 'profile_refresh') {
                 throw new LogicException('Native profile eligibility requires its claimed profile refresh.');
             }
-            require_once($GLOBALS["ENGINE_PATH"] . "/lib/synth_profile_scope.php");
+            require_once(\Synth\Bootstrap::enginePath() . "/workers/Profiles/Native/synth_profile_scope.php");
             synth_protocol_assert_request_active();
-            $nativeBindings = synth_profile_refresh_bindings($GLOBALS['db'], $requestEvent, true);
+            $nativeBindings = synth_profile_refresh_bindings(\Synth\Bootstrap::db(), $requestEvent, true);
         } catch (SYNTHProtocolCancelled $error) {
             throw $error;
         } catch (Throwable $e) {
@@ -1059,7 +984,6 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         
         // Handle The Narrator separately
         if ($npcName === "The Narrator") {
-            require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
             $narrator = new Narrator();
             
             // Check if narrator has dynamic profile enabled
@@ -1073,7 +997,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         // Check if profile exists for this NPC
         if ($nativeBindings !== null) {
             $binding = $nativeBindings[$npcName];
-            $npcData = empty($binding['narrator']) ? $GLOBALS['db']->fetchOne('SELECT * FROM synth.core_npc_master WHERE id=' . intval($binding['npc_id'] ?? 0)
+            $npcData = empty($binding['narrator']) ? \Synth\Bootstrap::db()->fetchOne('SELECT * FROM public.core_npc WHERE id=' . intval($binding['npc_id'] ?? 0)
                 . ' AND actor_identity_id=' . intval($binding['actor_identity_id'] ?? 0) . ' LIMIT 1') : null;
         } else {
             $npcMaster=new NpcMaster();
@@ -1084,7 +1008,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         }
         
         // Check if DYNAMIC_PROFILE is enabled for this NPC
-        $isDynamicEnabled = $npcData["dynamic_profile"] ?? $GLOBALS["DYNAMIC_PROFILE"] ?? false;
+        $isDynamicEnabled = $npcData["dynamic_profile"] ?? \Synth\Bootstrap::config("DYNAMIC_PROFILE") ?? false;
 
         // Check  if DYNAMIC_PROFILE is enabled for NPC's profile.
         $profile=new CoreProfile();
@@ -1128,14 +1052,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     
     
     if (isset($gameRequest[3]) && $gameRequest[3]) {
-        $db->upsertRowOnConflict(
-            'conf_opts',
-            array(
-                'id' => "last_waitstart",
-                'value' =>$gameRequest[2]
-            ),
-            "id"
-        );
+        \Synth\Managers\ConfigManager\ConfigManager::shared()->set('conf', "last_waitstart", $gameRequest[2]);
     }
     
     // AUTO_DIARY functionality - trigger diary entries for nearby NPCs with auto_diary_enabled
@@ -1149,7 +1066,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     
     // Log the goodnight event
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -1170,11 +1087,11 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     
 } elseif (strpos($gameRequest[0], "waitstop")===0) {
     
-    $lastgameTs=$db->fetchOne("select value from conf_opts where id='last_waitstart'");
+    $lastgameTs=['value' => \Synth\Managers\ConfigManager\ConfigManager::shared()->get('conf', 'last_waitstart')];
     
     $elapsed=($gameRequest[2]-$lastgameTs["value"])* 0.0000024;
     $db->insert(
-        'eventlog',
+        'core_context_event',
         array(
             'ts' => $gameRequest[1],
             'gamets' => $gameRequest[2],
@@ -1193,7 +1110,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     
     Logger::info("diary_narrator: Direct narrator diary request received");
     
-    if (empty($GLOBALS["NARRATOR_DIARY_ENABLED"])) {
+    if (empty(\Synth\Bootstrap::config('NARRATOR_DIARY_ENABLED'))) {
         synth_buffer_command_response_line("The Narrator", "DebugNotification", ["message" => "Narrator diary is disabled."]);
         Logger::warn("diary_narrator: Narrator diary is disabled");
         terminate();
@@ -1221,8 +1138,8 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     Logger::info("diary_player: Direct player diary request received");
     
     if (!isPlayerDiaryEnabled()) {
-        $playerName = isset($GLOBALS["PLAYER_NAME"]) && trim((string)$GLOBALS["PLAYER_NAME"]) !== ''
-            ? trim((string)$GLOBALS["PLAYER_NAME"])
+        $playerName = \Synth\Bootstrap::has('PLAYER_NAME') && trim((string)\Synth\Bootstrap::config("PLAYER_NAME")) !== ''
+            ? trim((string)\Synth\Bootstrap::config("PLAYER_NAME"))
             : "Player";
         synth_buffer_command_response_line($playerName, "DebugNotification", ["message" => $playerName . " diary is disabled."]);
         Logger::warn("diary_player: Player diary is disabled");
@@ -1230,8 +1147,7 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
     }
     
     if (!class_exists('Player')) {
-        require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "player.class.php");
-    }
+        }
     $player = new Player();
     $playerName = getConfiguredPlayerDiaryName($player);
     
@@ -1273,13 +1189,13 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
         if (is_array($currentNpcData)) {
             $currentNpcData["profile_id"]=$profileData["id"];
             $npcMaster->updateByArray($currentNpcData);
-            error_log("[CORE SYSTEM] <{$currentNpcData["npc_name"]}> asigned to slot <{$profileData["label"]}>");
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'CORE SYSTEM', "<{$currentNpcData["npc_name"]}> asigned to slot <{$profileData["label"]}>");
             
         } else {
-            error_log("[CORE SYSTEM] No valid NPC found {$activeProfile}");
+            \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'CORE SYSTEM', "No valid NPC found {$activeProfile}");
         }
     } else {
-        error_log("[CORE SYSTEM] No valid profile specified");
+        \Synth\Lib\Logger::log(\Synth\Lib\Logger::INFO, 'CORE SYSTEM', "No valid profile specified");
     }
     
     $MUST_END=true;
@@ -1295,20 +1211,19 @@ if ($gameRequest[0] == "wipe") { // Reset reponses if init sent (Think about thi
 } 
 
 // Trigger narrator welcome message if flagged during init
-if (isset($GLOBALS["TRIGGER_NARRATOR_WELCOME"]) && $GLOBALS["TRIGGER_NARRATOR_WELCOME"]) {
+if (\Synth\Bootstrap::has('TRIGGER_NARRATOR_WELCOME') && \Synth\Bootstrap::config("TRIGGER_NARRATOR_WELCOME")) {
     // Change the request type to narrator_welcome so main.php processes it
     $gameRequest[0] = "narrator_welcome";
     $MUST_END = false; // Don't end, continue to main.php
     
     // Load narrator profile
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
     $narrator = new Narrator();
     
     // Get narrator profile ID
     $narratorProfileId = $narrator->getProfileId();
     if (!$narratorProfileId) {
         // Try to find The Narrator profile
-        $narratorProfile = $db->fetchOne("SELECT id FROM core_profiles WHERE name = 'The Narrator' LIMIT 1");
+        $narratorProfile = ['id' => \Synth\Core\DbManager\Dao\ProfileDao::current($db)->findIdByName('The Narrator')];
         if ($narratorProfile && isset($narratorProfile['id'])) {
             $narratorProfileId = $narratorProfile['id'];
         }
@@ -1318,7 +1233,7 @@ if (isset($GLOBALS["TRIGGER_NARRATOR_WELCOME"]) && $GLOBALS["TRIGGER_NARRATOR_WE
         if (function_exists('synthRuntimeSetActiveProfile')) {
             synthRuntimeSetActiveProfile($narratorProfileId);
         } else {
-            $GLOBALS["active_profile"] = $narratorProfileId;
+            \Synth\Bootstrap::set('active_profile', $narratorProfileId);
         }
     } else {
         Logger::warn("[NARRATOR_WELCOME] Could not find narrator profile, welcome message cancelled");
@@ -1327,20 +1242,19 @@ if (isset($GLOBALS["TRIGGER_NARRATOR_WELCOME"]) && $GLOBALS["TRIGGER_NARRATOR_WE
 }
 
 // Trigger narrator quest comment if flagged during quest event
-if (isset($GLOBALS["TRIGGER_NARRATOR_QUEST_COMMENT"]) && $GLOBALS["TRIGGER_NARRATOR_QUEST_COMMENT"]) {
+if (\Synth\Bootstrap::has('TRIGGER_NARRATOR_QUEST_COMMENT') && \Synth\Bootstrap::config("TRIGGER_NARRATOR_QUEST_COMMENT")) {
     // Change the request type to narrator_quest_comment so main.php processes it
     $gameRequest[0] = "narrator_quest_comment";
     $MUST_END = false; // Don't end, continue to main.php
     
     // Load narrator profile
-    require_once(__DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
     $narrator = new Narrator();
     
     // Get narrator profile ID
     $narratorProfileId = $narrator->getProfileId();
     if (!$narratorProfileId) {
         // Try to find The Narrator profile
-        $narratorProfile = $db->fetchOne("SELECT id FROM core_profiles WHERE name = 'The Narrator' LIMIT 1");
+        $narratorProfile = ['id' => \Synth\Core\DbManager\Dao\ProfileDao::current($db)->findIdByName('The Narrator')];
         if ($narratorProfile && isset($narratorProfile['id'])) {
             $narratorProfileId = $narratorProfile['id'];
         }
@@ -1350,7 +1264,7 @@ if (isset($GLOBALS["TRIGGER_NARRATOR_QUEST_COMMENT"]) && $GLOBALS["TRIGGER_NARRA
         if (function_exists('synthRuntimeSetActiveProfile')) {
             synthRuntimeSetActiveProfile($narratorProfileId);
         } else {
-            $GLOBALS["active_profile"] = $narratorProfileId;
+            \Synth\Bootstrap::set('active_profile', $narratorProfileId);
         }
     } else {
         Logger::warn("[NARRATOR_QUEST_COMMENT] Could not find narrator profile, quest comment cancelled");

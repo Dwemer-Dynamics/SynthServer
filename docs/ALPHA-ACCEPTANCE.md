@@ -1,12 +1,157 @@
 # Synthserver open-alpha acceptance
 
+## Auto Chat
+
+See [AUTO-CHAT.md](AUTO-CHAT.md#automated-checks).
+
+- [ ] Automated: the listed database-free PHPUnit cases, the disposable-PostgreSQL history case and
+  the paired `testCompiledClientAutoChat` loopback, on the exact client and server commits.
+- [ ] Fake provider: exactly one rewrite call per Auto Chat root; ordinary routes keep their counts.
+- [ ] Older-save load after an Auto Chat turn: the generated row follows the saved-ancestry cutoffs.
+- [ ] Flat in game and VR in headset, separately: selection, typed and voice turns, the generated
+  player line and the NPC reply.
+- [ ] Physical microphone input and heard player voice, flat and VR independently.
+
+## Schema migration owner
+
+See [SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md).
+
+- [x] `php -l` on the changed PHP files; `git diff --check`.
+- [x] Database-free wiring probe against Doctrine Migrations 3.9.8 and DBAL 4.5.0: configuration,
+      `synth_meta` version table, all-or-nothing, and discovery of the transactional baseline class.
+- [x] `composer.lock` adds only `doctrine/migrations` 3.9.8 and `symfony/stopwatch` v7.4.8; every other
+      locked package and reference is unchanged.
+- [ ] `composer validate`, `install --no-dev` and `check-platform-reqs --no-dev` under the PHP 8.2.35
+      platform pin (hosted CI).
+- [x] `SchemaMigrationOwnerTest` (18 tests) on disposable PostgreSQL 15.19 with pgvector 0.7.0 and PHP
+      8.4.27. It covers populated legacy recognition with unchanged schema and rows, rerun, and
+      fresh-install convergence. Ten structural drift cases are refused without legacy repair, and extra
+      objects are allowed. Damage after the recorded baseline is refused and left unrepaired. A partial
+      schema is refused, then recognized once repaired. It also covers baseline revert, unknown-record
+      refusal before legacy work on both entries, the direct `db_updates.php` lock wait and its
+      open-transaction refusal, lock wait and bounded wait, two concurrent fresh bootstraps, and a killed
+      fresh bootstrap followed by a rerun. `NamedGiftUpgradeTest`, `FalloutDlcContentPackTest`,
+      `SettingsRepositoryTest`, `FalloutPronunciationDatabaseTest` and `RequestStreamingTest` pass in the
+      same run.
+- [x] Primary: `SchemaMigrationOwnerTest` (19 tests, 560 assertions) and `NamedGiftUpgradeTest` on disposable
+      PostgreSQL 17.11 with pgvector 0.8.7 and PHP 8.4.27, then the full `tests` directory in the same run
+      (run `final-pg17-r3`: 1368 tests, 27765 assertions, 0 failures, 0 risky, 5 deprecations;
+      `NamedGiftUpgradeTest` 1 test, 17 assertions; source unchanged since) with the paired client source mounted
+      read-only. The PostgreSQL 15 runs above remain compatibility evidence. The added case shows a later
+      transactional migration runs after the baseline while the runtime gate it satisfies is still unmet,
+      and that its failure rolls back its DDL and leaves no version record.
+- [x] Release-tree audit of the tracked files passes; the six new untracked files were scanned separately.
+- [x] `composer validate` and `check-platform-reqs --no-dev` pass against the locked vendor (PHP 8.4.27).
+- [ ] The same under PHP 8.2 and hosted CI with the new lock.
+- [ ] Upgrade of a real installed database copy (not the fixture) through the deploy script.
+- [ ] Deploy and in-game play: none claimed.
+- [x] Legacy playthrough snapshots gated (automated check only): the manager page is read-only and refuses
+      every non-GET/HEAD request before loading anything; the clone/drop/recreate helpers and the Timeline
+      Break autosnapshot refuse without touching the database; readiness only reads. Legacy rollback pruning
+      therefore proceeds without an automatic snapshot. On disposable PostgreSQL 17.11 with pgvector 0.8.7
+      and PHP 8.4.27: `SchemaCloneIdentityTest` (3 tests, 42 assertions, no risky), `SchemaMigrationOwnerTest`
+      (20 tests, 637 assertions), a disposable HTTP check (1 test, 291 assertions) that GET on an empty and a
+      populated install and forged create/switch/delete/unknown requests leave schemas, profiles, data, both
+      ledgers and `vector` columns unchanged, then the full `tests` directory (1371 tests, 27883 assertions,
+      0 failures, 0 risky, 5 deprecations). The server runs used a snapshot identical at runtime to the final
+      source, which adds only one tooltip CSS declaration and these docs. The HTTP check was then rerun on the
+      final source, and its captured pages were rendered at 1440x1000 and 390x844 with 0 failures (keyboard
+      focus and Escape, no horizontal overflow, injected names rendered as text). Those were captured pages
+      with fixture stats and external assets blocked, not the deployed UI. Real install, deploy, gameplay and
+      hosted CI (Actions disabled) are not verified.
+- [ ] Before snapshots are re-enabled: snapshots record the latest migration version and restore refuses a
+      mismatch with the `synth_meta` ledger. Recovery of an install already switched by the old UI uses a
+      verified backup or reviewed repair, approved separately; deleting the ledger or `revertTo` is not
+      recovery.
+- [x] Schema drift check (`php tools/schema-check.php`, read-only) on disposable PostgreSQL 17.11 with pgvector
+      0.8.7 and PHP 8.4.27, in a private network namespace: a fresh Doctrine-baseline install matches (0
+      differences, ledger current); an extra table and column are allowed and counted; an unknown ledger record
+      is drift; a hand-made drift (changed column default, renamed column, dropped index, dropped table) is
+      reported by object name and status only (exit 1); a wrong password, an unreachable server, a stale
+      manifest, a missing manifest and bad usage exit 2 or 3 with fixed messages and no secret. Each tool run
+      sent 11 statements (BEGIN READ ONLY, SET LOCAL, SHOW, SELECT, ROLLBACK), none a write or an advisory lock,
+      and a `pg_dump` digest of `synth` and `synth_meta` was identical before and after both the clean and the
+      drifted run. The full `tests` directory passes on the same source (1380 tests, 32388 assertions, 0
+      failures, 0 risky, 5 deprecations). Not tested: an installed database, a PostgreSQL 15 server, hosted CI.
+- [ ] Open for review: the meaning of "CHIM 4.0 planning format", the PostgreSQL major the manifest targets, and
+      acceptance of the D2 table naming ([SCHEMA-MIGRATIONS.md](SCHEMA-MIGRATIONS.md#open-questions-for-review)).
+
+## Doctrine settings read pilot
+
+- [x] Measured on Debian PHP 8.2.35 (`pgsql`, `pdo_pgsql`, `ctype`, `mbstring`), Debian
+      Composer 2.5.5 and PostgreSQL 17.11.
+- [x] Lock checked with that PHP and Composer: `validate` passes (exit 2 on a stale lock) and
+      `check-platform-reqs --lock --no-dev` passes.
+- [x] Actual install as `nobody` from the lock: 23 packages, zero dev packages.
+- [x] Parity with the legacy reads: quoted, empty, nonexistent and SQL `NULL` values; direct
+      writes visible within a transaction and gone after rollback.
+- [x] A backend terminated mid-request ends in the same `SQL: bad connection.` stop as a plain
+      legacy `execQuery()`. This is existing `re_connect()` behavior, not a regression.
+- [x] Full PHPUnit suite on disposable PostgreSQL, on upstream base `3181ed18`: 1322 tests,
+      26848 assertions, zero skips or failures, including `SettingsRepositoryTest`.
+- [x] Native loopback, server snapshot `b38d2c57` with client `59faa806`: 4 tests, 1291
+      assertions, including Auto Chat. Real native server `main.php`, the compiled client driver
+      and a fake provider.
+- [x] Migration: a clean bootstrap gives 54 settings and a legacy seeded upgrade gives 55, with
+      byte-identical `synth` schema dumps; a rollback to the legacy build reads the sentinel
+      setting.
+- [x] PostgreSQL 15.20 and 17.11 parity, and a cold 65536-key `values()` read that succeeds.
+- [ ] Hosted CI with the new root `composer install` step.
+- [ ] Deploy and upgrade of the WSL install from an earlier tree (vendor staging, Apache serving
+      `/talk` and the speech language read).
+- [ ] In-game play and live providers.
+
+## Everyone audience
+
+See [EVERYONE-AUDIENCE.md](EVERYONE-AUDIENCE.md#evidence-boundary). These are off-game results on exact
+commit archives of the combined pair with vanilla dialogue witnesses (server `d288852`, client `ed4b155`),
+run on Linux with disposable PostgreSQL and the source hash unchanged after each run. Synthetic actors over
+real HTTP are not `PluginSession`, game, microphone, headset, performance or deployment proof.
+
+- [x] Full PHPUnit on PostgreSQL 17: 1313 tests, 26641 assertions, 0 failures, 0 errors, 0 skipped.
+- [x] Migration: a fresh install, an upgrade from a pre-Everyone install that keeps seeded UTF-8 rows
+      byte-identical, and an idempotent re-run of `synth_protocol_schema` 20261113002.
+- [x] Paired run (3 tests, 1239 assertions; the count varies with an unforced concurrency case): synthetic
+      actors went through the compiled client driver and codec over real loopback HTTP. A duplicate while the
+      provider is held returns `request_pending` and writes nothing. Delivered and undelivered native replies
+      stay distinct in heard history and in the witnesses' next prompts. Ordinary emitted history is visible
+      without a receipt. Continuations stay bounded.
+- [x] Quest knowledge on PostgreSQL 15 with pgvector (original 6 tests, 198 assertions; Everyone probe 2 tests,
+      346 assertions): an ordinary Everyone report reaches only the frozen exact responder on both consumers;
+      bystander Nick gets no quest block; older anchors cut the full prompt off; native-origin reports stay
+      excluded as an inherited producer gap outside this change. Cancelled-source exclusion is proven for the
+      quest block only, not the generic full prompt.
+- [x] Private-history control (1 test, 757 assertions, hand-posted v2 events): Whisper reaches only its
+      listener; a Close continuation selects Nick from the original group and not the newcomer Deacon. Across
+      ordinary and native Everyone Standard and Shout turns, Piper keeps her own private and witness rows, Nick
+      keeps only his Close rows, and Deacon gets none of the private or vanilla markers. Early, mid and late
+      saved anchors hold. Native readers keep the inherited 12-row budget and heard-only rows, so this does not
+      show every private row persisting beyond that budget; unreceipted ordinary replies reach only the
+      ordinary reader.
+- [x] The shared global mode writer resets active sessions to Normal and advances the epoch. Standard and an
+      invalid mode leave sessions unchanged, and a held gate times out without writing.
+- [ ] The legacy `setconf`, requested-mode and Director reset call sites run at runtime. So far they are
+      confirmed only by reading the source.
+- [ ] Dashboard Audience fieldset, primary visual check: Apply saves Normal or Everyone, a restarted
+      generation is refused, and a timed-out save reports unknown. This is blocked by browser URL policy, and
+      the 14 automated headless checks (GET only) do not replace it.
+- [ ] Flat in game, then VR in headset, separately.
+- [x] Combined with vanilla dialogue witnesses: the results above and the witness loopback check below were
+      rerun on the combined pair. Independent exact-source and runtime-evidence reviews found no new privacy
+      blocker.
+- [ ] Hosted Actions: unavailable and not passed for this pair. The local Debian 12 workflow equivalent is not
+      the hosted Ubuntu image.
+
 ## Vanilla dialogue witnesses
 
 - [x] Disposable loopback prompt check (fake provider, synthetic state): the line reaches the
   granted witness's ordinary and `/talk` prompts once each, and never a non-witness, a same-name
-  actor or a save loaded from before the observation. A retry keeps one history row.
-- [x] Full existing suite on a private disposable database: 1310 tests, 0 failures, 1 skip; the
-  skipped client-wiring test passed separately against the paired client.
+  actor or a save loaded from before the observation. A retry keeps one history row. Rerun on the
+  combined Everyone pair (3 tests, 772 assertions). `first_observed` is dialogue-only, not
+  physical-perception proof.
+- [x] Earlier witness-only slice, full existing suite on a private disposable database: 1310 tests,
+  0 failures, 1 skip; the skipped client-wiring test passed separately against the paired client.
+  The combined Everyone pair's full suite (1313 tests, 26641 assertions) had 0 skips; see above.
 - [ ] Model answers: ordinary and `/talk` answers from witnesses reflect the observed line, and
   answers from non-witnesses do not.
 - [ ] Flat in game with the paired client; VR is not offered.
@@ -35,33 +180,43 @@ See [QUEST-AWARE-KNOWLEDGE.md](QUEST-AWARE-KNOWLEDGE.md). Disposable loopback an
 - [x] Preston receives the same authored background on both routes; a same-name actor receives none.
   Each turn makes one provider call.
 - [x] The explicit-owner reader keeps recipient, earlier-save, runtime-lane and completed-input checks.
+- [x] Disposable loopback: a report typed on a native turn in each of the four modes reaches Piper on both
+  routes without an origin-policy row; Nick and a same-name actor receive none.
+- [x] Disposable loopback: completed, cancelled-while-claimed and completed-then-cancelled native sources,
+  earlier/later saved anchors, a VR session and a private Whisper with captured unaddressed actors.
+- [ ] Everyone native source: declined by this reader; merging #36 alone does not enable it. Support
+  needs coordinated #36 reader integration/validation under the existing hold, then runtime evidence
+  for the addressed responder only.
+- [ ] Disposable fixture target Piper (Wright): ordinary asks return `backend_request_failed` with no
+  provider call at both 7950230 and this candidate; native turns succeed.
 - [ ] Flat in game, then VR independently: an informed NPC recalls the report on a native turn; another does not.
 
-## Readable paper notes
+## Actor condition
 
-See [READABLE-NOTES.md](READABLE-NOTES.md).
+See [PROTOCOL.md](PROTOCOL.md#actor-condition-radiation-addictions-effects-limbs). Off-game evidence only.
 
-- [x] Ingress rejects VR, partial capabilities, dynamic/zero-local BOOK forms, origin/reference/recipient claims
-  and broadcast modes; protocol fixtures are mirrored and the manifest verifies.
-- [x] Disposable PostgreSQL (scratch probe, not CI): fresh and 7950230 upgrade migration plus an idempotent rerun;
-  grants anchored to immutable history markers; a bound context never sees a later read or share; replay,
-  conflict, stale and cancelled owners add no grant; revised text keeps the prior revision.
-- [x] Fake-provider HTTP through real `main.php` (scratch probe): a private read reaches no prompt; after the share
-  both routes carry it for Piper only; Nick, a same-name impostor and saves before the share see nothing; a save
-  after the share keeps the revision it was given.
-- [ ] Flat in game: open a note, `/share-note` to Piper, then ask her about it on both routes. VR stays unsupported.
+- [ ] Flat in game: with radiation, a chem, an addiction and a crippled limb on the player, compare the
+  captured values with the Pip-Boy and the next provider request's condition line; confirm the radiation
+  ratio, limb rule and addiction recognition; then confirm an NPC in power armor or at low health.
+- [ ] VR in headset, separately: the capability is negotiated, the active-effect list is not read yet and
+  the line must not claim there are none.
 
 ## NPC biography and actor stats
 
 - [ ] Flat in game: compare all seven SPECIAL base/current values with the next provider request, including an older-save load.
 - [ ] VR in headset: independently verify the same capture and prompt behavior.
 - [ ] Existing installation: review the biography repair dry run and back up the database before an explicitly authorized apply.
+- [ ] Automatic first biography (P13): with `BIOGRAPHY_AUTOFILL_ENABLED` on and a live Dynamic Profile connector, a blank
+      settler gets one biography after the set number of lines; a locked or templated NPC is never written. Untested live.
+- [ ] Backup dialogue connectors on native `/talk` (P13): with a failing primary connector and `LLM_FALLBACK_ENABLED`, the
+      reply comes from the backup with no repeated or lost line, flat and VR independently. Only fake-driver tests so far.
 
 ## Private narrator
 
 - [ ] Reviewed installation upgrade and paired client negotiation (no deployment is part of this change).
 - [ ] Flat and VR game acceptance independently: saved revisions/selection/transcript, cancellation and next-NPC privacy.
 - [ ] Live configured model, speech recognition and voice-provider acceptance. Disposable tone fixtures prove no voice quality.
+- [ ] Talking objects ([design](TALKING-OBJECTS.md)): terminal, radio and held-item binding, `0xFF` reference persistence, inventory-item identity probe and flat/VR targeting, after storage lands. Blocked on the schema redesign narrator step.
 
 ## Optional companion combat comments
 
@@ -176,6 +331,21 @@ See [the feature note](COMPANION-COMBAT-COMMENTS.md). No deployment or gameplay 
   exact observed Player-to-NPC transfer without opening the generic gift screen.
 
 
+## Confirmed NPC trade
+
+Contract and boundaries: [CONFIRMED-TRADE.md](CONFIRMED-TRADE.md). Server checks use a disposable PostgreSQL and synthetic
+receipts only; nothing below has been seen in the game or with a live model.
+
+- [ ] A paired flat client/server: a model-chosen `Barter` for an item the NPC really carries produces one box with the NPC,
+  item, price and the player's caps; an item the NPC does not carry, a price above the ceiling or one the player cannot
+  pay produces no box and no claim of a sale in the NPC's line.
+- [ ] Yes moves one item and the price once and the NPC's follow-up acknowledges a completed sale; both inventories and the
+  stored paired receipt agree.
+- [ ] Cancel, a stale answer (cell change, load, spent caps) and an expired box move nothing; the NPC accepts the refusal
+  or lapse without re-offering and never claims the sale happened.
+- [ ] A late Yes after Cancel or after the deadline is refused and does not change the stored result.
+- [ ] VR and a client without `action.trade_confirmation` never receive the `Barter` tool.
+
 ## Player-pack follow-up wording
 
 - [x] Install the reviewed one-file backend wording correction; installed hash and server health verified.
@@ -206,6 +376,8 @@ See [the feature note](COMPANION-COMBAT-COMMENTS.md). No deployment or gameplay 
   completed on the first attempt in about 33 seconds, with valid published
   ownership/hashes and dashboard visibility (4 November 2026).
 - [ ] VR: verify a controller-accessible diary request and saved entry in-headset.
+- [ ] Native `/talk` latest-diary context: loopback evidence only (fake provider, synthetic
+  dialogue source). Flat in-game and VR use are not verified. The ordinary-route omission remains open.
 
 ## Location ancestry
 
@@ -282,7 +454,7 @@ Earlier unchecked scenarios below remain separate unless explicitly covered here
 Status: **OPEN**. Unchecked items remain open. The historical feature baseline was `bcb0c06`
 with client `f34da88`; see [HANDOFF.md](HANDOFF.md#current-cleanup-source) for current cleanup
 branches. HTTP tests, PHPUnit and the release audit are prerequisites. They are not game
-evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/ALPHA-ACCEPTANCE.md`.
+evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/design/ALPHA-ACCEPTANCE.md`.
 
 ## Current dialogue return fixes
 
@@ -339,6 +511,8 @@ evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/ALPH
   action amounts, provider fallback, contention and fresh request ownership.
 - [x] Current-binary stub proves tool/context isolation; synthetic live checks
   exercise Codex, forced OpenRouter fallback and SYNTH driver parsing.
+- [x] Native `/talk` ignores the selected model slot (primary connector only); Home, runtime status and one
+  `[talk]` log line per slot change now say so. Routing is unchanged; disposable-stack evidence only.
 - [ ] Comparative in-game model-slot, latency, character quality, cancellation,
   fallback and sustained-load evidence. Backend/provider proof does not satisfy
   this gate. See [CODEX-LOCAL-PROVIDER.md](CODEX-LOCAL-PROVIDER.md).
@@ -465,6 +639,20 @@ evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/ALPH
       and runtime data survive normal startup; failures show an actionable message.
 - [ ] Clean machine: following the README on a fresh WSL install gives `health.php` with
       a healthy database, schema and background processor on `127.0.0.1:8087`.
+- [x] `health.php` from the exact source on a disposable PostgreSQL 17.11 (pgvector 0.8.7, PHP 8.4.27)
+      on port 55432 set through configuration, with a synthetic custom config loaded once (marker): 200
+      when current, including while both advisory locks are held (~0.27 s); 503 with the matching
+      `schema_migrations` for an empty database and a true pre-ledger install (`missing`), an unknown
+      record (`unknown`), a missing `vendor/`, an unreachable server and `SQL_ASCII`; `pending` only
+      as an owner-run synthetic fixture. Fresh install and an idempotent rerun pass; no health
+      request writes the log or database. `tools/bootstrap-database.php` exits 1 when unreachable.
+- [x] Quickstart refusal: an HTTP fixture gives GET 503 and a refused POST with no writes. In a
+      browser, the healthy screen showed, then with an injected unknown ledger record a real Save
+      and Continue displayed the refusal. The GET recovery page was checked visually at 1280 and
+      390 px with no narrow overflow. A browser check with the database unreachable was not run.
+- [x] Focused PHP tests: 35 tests, 5,001 assertions, no failures, errors or skips; the release
+      audit covers 548 PHP files.
+- [ ] Hosted CI on the PostgreSQL 17 PGDG cluster (Actions are disabled).
 - [ ] Re-running the database and deploy scripts is idempotent. Configuration, voices,
       uploads and the database stay intact without `-Reset`.
 - [ ] Upgrading from an earlier SYNTH install applies only the pending migrations. Existing
@@ -496,8 +684,19 @@ evidence. In-game flat and VR checks are listed in the SYNTH client's `docs/ALPH
       custom/locked profiles retain their edits. Check tatos, caps, common chems and
       radroach pronunciation with the selected voice provider.
 
-- [ ] Quickstart saves the LLM connector, TTS and STT. Missing optional keys fail cleanly,
-      without PHP warnings.
+- [x] Quickstart saves the LLM connector, TTS and STT. Missing optional keys fail cleanly,
+      without PHP warnings. Disposable PostgreSQL 17.11 and PHP 8.4 with `error_reporting=-1`, mock
+      provider only, a keyless LLM connector and no TTS, STT or ITT connector: every dashboard and
+      connector page, a legacy game turn, `/talk`, the Quickstart saves (blank API keys, TTS `none`
+      and a keyless TTS and STT choice) and the service manager tasks. The run logged 6 warnings
+      and deprecations from web requests and 25 from the CLI before the fix, and 0 and 0 after.
+      Before the voice-optional change `/talk` without a usable TTS connector ended with
+      `native_turn_ineligible` / `tts_profile_unsupported`; it now completes as text (see the
+      voice-optional item below). Not covered: live providers and a real recall service.
+- [x] Voice optional on `/talk`: a profile with no TTS connector, a TTS provider that fails, and a
+      provider that returns silent audio each deliver every line as text with a correct
+      `text_presented` receipt, history and no PHP warnings; working TTS is unchanged. Disposable
+      PostgreSQL 17, mock providers only. In game: unverified (see the client acceptance list).
 - [ ] The STT diagnostic shows a clear message when no local sample is present and
       transcribes a locally supplied WAV.
 - [ ] Theme: headings and monospace text render with the system fallback fonts.
@@ -601,3 +800,97 @@ chosen. The remaining history and publication decisions below need human directi
 - [ ] Flat addressed participants remain still while a reply or NPC exchange is pending; bystanders continue normal AI.
 - [ ] Temporary holds release at completion, cancellation, Stop, combat and before an action; explicit waits and save/load remain correct.
 - [ ] NPC-to-NPC reply and fresh saved relationship publication pass after the exact paired update is installed.
+
+## Ordinary dialogue delivery receipts
+
+The optional protocol v2 grant requires turn ownership. Ordinary NPC lines with pending
+or ready speech can be enrolled. Check the stored exact line and confirm that only
+an accepted heard receipt adds its history. Known text-only responses keep their
+existing history. If enrolled audio fails later, the line stays unheard without an
+explicit accepted presentation receipt. A caption timer supplies no receipt.
+
+Exercise cancellation both before and after receipt commit. An accepted heard row
+survives cancellation. When cancellation revokes a pending line first, a late receipt
+cannot promote it. Owned rechat waits for the exact enrolled parent to be accepted
+as heard before reserving the child. For Whisper and Close, verify hearers against
+the frozen origin capture.
+
+## Dashboard request safety
+
+See [HANDOFF.md](HANDOFF.md#dashboard-request-safety-candidate).
+
+- [x] `php -l` on every changed PHP file; `git diff --check`.
+- [x] `DashboardContentCatalogTest` (7 tests: guard decisions, index and Events/Memories stale links and
+      token-less POSTs refused with rows unchanged, Events/Memories rendered without `conf/conf.php`) on a
+      disposable PostgreSQL 17.11 with pgvector 0.8.7 in a private WSL network namespace, run as `nobody`
+      against a snapshot of the candidate tree. Hosted CI not run.
+- [x] HTTP probe through real Apache 2.4.69 with mod_php 8.4 and the shipped `Require local` /
+      `AllowOverride FileInfo` policy, in the same namespace, on a fresh `synth` database from
+      `tools/bootstrap-database.php`, with no `conf/conf.php`. Results:
+      - Bare index GET and HEAD: `302` to Home. Configuration, logs, schema and the session store are unchanged.
+      - Home GET and HEAD, and profile-loader pages: no log rotation (oversized sentinel logs kept), no
+        worker start, and a deleted optional narrator row stays absent.
+      - The remaining bootstrapping pages (Config Hub, Control Panel, profiles, API badge, LLM/TTS/STT/ITT
+        connectors, Narrator, NPC master and report, Player, Global Settings, AI Response, Request and
+        Relationship logs, Response Queue, Server Plugins, Function Editor, Diaries, PipVision, World
+        Knowledge audit; GET and HEAD): with three oversized known logs, the four optional narrator rows
+        deleted and a malformed NPC JSON row present, a `pg_dump` digest of `synth` and `synth_meta`, the
+        table write counters and the log inodes are unchanged, except the first view of the TTS and STT
+        connector pages, which writes one default connector row. A POST save still seeds the narrator rows
+        and rotates the logs, and the NPC repair still persists on POST and in the CLI.
+      - Without PHP's PostgreSQL extension (CLI `php -n`), Home renders the setup guidance.
+      - Events/Memories, the index tables, the diary book, the adventure log and the event API: these render
+        without the override.
+      - Stale action links: 21 GET and HEAD pairs answer `400` and the vector pages answer `405`.
+      - Refused before session or data: cross-origin, `null`, same-site-port, scheme-mismatch, cross-site
+        fetch metadata, foreign-Referer and evidence-free browser POSTs, and cross-origin Quickstart and
+        package POSTs.
+      - Same-origin event deletes, hidden-type changes, memory delete and LLM connector create/delete
+        succeed with the token. A wrong or missing token answers `403` with no change.
+      - The MiniMe GET probe needs browser evidence; HEAD answers `405`.
+      - Array action values (`delete[]`, `rowid[]`, `value[]`) answer `400` with no change.
+      - Headerless native package `probe` and `packages` calls pass.
+      - Connector views leave the schema unchanged.
+      - Malicious audit dates fall back to today. Regular dates and ISO weeks are kept.
+- [ ] Browser clicks of the converted controls (desktop and narrow, keyboard, confirm and cancel). The
+      evidence above is HTTP only.
+- [ ] Coverage is the scripts that include `lib/runtime_bootstrap.php`, `ui/profile_loader.php` or the guard.
+      Not reached: redirects (`immersion.php`, `native-*.php`), `system_health.php`,
+      `tools/server_version.php`, `synth_setup.php`, the disabled `cmd/action_ai_update_appearance.php`, and
+      included helpers. The private narrator page keeps its own token.
+- [ ] GET writes were converted only on the pages named in the handoff. Other `ui/` scripts were not audited
+      for GET writes. Existing POST forms without a token rely on the origin check.
+- [ ] Not covered: the `ui/tests/*` pages, and an append to an already oversized `synth.log` still rotates it.
+      The first view of the TTS and STT connector pages still writes a default connector row.
+- [ ] Fresh empty database: the index now lands on Home rather than Quickstart. Not checked against an
+      uninitialised database.
+- [ ] DNS rebinding: `ui/` refuses a Host that is not loopback, an IP literal, this machine's name or listed in
+      `SYNTH_ALLOWED_HOSTS` (HANDOFF, Dashboard request safety). Disposable HTTP evidence only; native endpoints
+      are not covered and no real LAN or rebinding browser check has run.
+- [ ] Deploy, installed Apache/PHP-FPM, and in-game plugin package flows: none claimed.
+
+## Write-only credential forms
+
+See [HANDOFF.md](HANDOFF.md#write-only-credential-forms-candidate).
+
+- [x] `php -l` on the changed PHP files; `git diff --check`.
+- [x] HTTP probe on a disposable PostgreSQL 17.11 with pgvector in a private network namespace, a fresh Doctrine
+      install and a loopback mock provider, with synthetic keys only: 84 credential checks (no saved key in page
+      HTML, scripts or redirects; blank keeps, Clear empties only its row; token, method and malformed-key
+      refusals; saved-key Test resolved server-side) and 77 case-variant and stale-form checks (lowest-id card,
+      distinct variant rows, stale bulk forms refused before writing, first save of a missing preset). No
+      synthetic key appeared in application, PHP or request logs.
+- [x] The 159 dashboard request-safety HTTP checks through real Apache and `DashboardContentCatalogTest`
+      (7 tests, 328 assertions) on the merged tree.
+- [x] Release-tree audit: 549 PHP files linted, 374 JSON files validated.
+- [x] Disposable browser inspection at desktop width and 390 px: saved-key inputs empty; a saved case-variant
+      Test returned HTTP 200 from the mock provider.
+- [ ] A 5 px horizontal overflow remains on the API Keys page at 390 px.
+- [ ] Browser keyboard, Save, Clear and confirm/cancel workflows. The evidence above is HTTP plus page inspection.
+- [x] Custom-key Delete id: on disposable PostgreSQL 17.11 in the same namespace setup, a valid custom id deletes
+      only that row; 15 malformed forms, a missing id and canonical or case-variant preset ids answer
+      `err=not_found` with the table unchanged; a foreign-key-referenced row answers `err=save_failed` and is
+      kept; token, array and GET refusals are unchanged; no PHP warnings. The same probe on the previous source
+      deleted another row for 8 malformed forms. Browser click-through of Delete is not checked.
+- [ ] Custom-key create computes its id in PHP (`max(100, highest id + 1)`); concurrent creates are unchecked.
+- [ ] Real provider keys, the installed runtime, hosted CI (Actions disabled), deploy and in-game use: none claimed.

@@ -9,11 +9,8 @@ synthRuntimeBootstrap($enginePath, [
  'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "action_catalog.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "narrator.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "core_profiles.class.php");
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "tts_connector.class.php");
 
 // Determine web root
 $scriptPath = $_SERVER['SCRIPT_NAME'];
@@ -49,7 +46,7 @@ function narratorManagementGetNarratorActions()
  return [];
  }
 
- $rows = $GLOBALS["db"]->fetchAll("
+ $rows = \Synth\Bootstrap::db()->fetchAll("
  SELECT
  v.code_name,
  v.action_name,
@@ -144,15 +141,7 @@ if (
  }
 
  $customPrompt = trim((string)($_POST['custom_prompt'] ?? ''));
- $setCustomPromptSql = $customPrompt === '' ? 'NULL' : $GLOBALS["db"]->escapeLiteral($customPrompt);
- $updatedAtSql = $GLOBALS["db"]->escapeLiteral(date('Y-m-d H:i:s'));
- $promptKeySql = $GLOBALS["db"]->escapeLiteral($promptKey);
- $result = $GLOBALS["db"]->execQuery(
- "UPDATE prompts
- SET custom_prompt = {$setCustomPromptSql},
- updated_at = {$updatedAtSql}
- WHERE prompt_key = {$promptKeySql}"
- );
+ $result = \Synth\Core\DbManager\Dao\PromptDao::current()->setCustom((string)$promptKey, $customPrompt === '' ? null : $customPrompt);
  echo json_encode([
  'success' => (bool)$result,
  'message' => $result ? 'Prompt saved successfully.' : 'Failed to save prompt.'
@@ -168,14 +157,7 @@ if (
  exit;
  }
 
- $updatedAtSql = $GLOBALS["db"]->escapeLiteral(date('Y-m-d H:i:s'));
- $promptKeySql = $GLOBALS["db"]->escapeLiteral($promptKey);
- $result = $GLOBALS["db"]->execQuery(
- "UPDATE prompts
- SET custom_prompt = NULL,
- updated_at = {$updatedAtSql}
- WHERE prompt_key = {$promptKeySql}"
- );
+ $result = \Synth\Core\DbManager\Dao\PromptDao::current()->setCustom((string)$promptKey, null);
  echo json_encode([
  'success' => (bool)$result,
  'message' => $result ? 'Custom prompt cleared.' : 'Failed to clear prompt.'
@@ -188,13 +170,13 @@ if (
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_narrator'])) {
  try {
  $roleplayName = Narrator::normalizeRoleplayName($_POST['roleplay_name'] ?? Narrator::DEFAULT_ROLEPLAY_NAME);
- $playerName = trim((string)($GLOBALS['PLAYER_NAME'] ?? ''));
+ $playerName = trim((string)(\Synth\Bootstrap::config('PLAYER_NAME') ?? ''));
  if ($playerName !== '' && strcasecmp($roleplayName, $playerName) === 0) {
  throw new InvalidArgumentException('Narrator roleplay name cannot match the player name.');
  }
- $escapedRoleplayName = $GLOBALS["db"]->escape($roleplayName);
- $matchingNpc = $GLOBALS["db"]->fetchOne(
- "SELECT npc_name FROM core_npc_master WHERE LOWER(npc_name) = LOWER('{$escapedRoleplayName}') LIMIT 1"
+ $escapedRoleplayName = \Synth\Bootstrap::db()->escape($roleplayName);
+ $matchingNpc = \Synth\Bootstrap::db()->fetchOne(
+ "SELECT npc_name FROM core_npc WHERE LOWER(npc_name) = LOWER('{$escapedRoleplayName}') LIMIT 1"
  );
  if ($matchingNpc) {
  throw new InvalidArgumentException('Narrator roleplay name cannot match an existing NPC name.');
@@ -343,24 +325,24 @@ $questCommentCooldown = $narrator->getInt('quest_comment_cooldown', 3);
 $hideFromContext = $narrator->getBool('hide_from_context', false);
 $inlineNarrationMode = strtolower(trim((string)($narrator->get('inline_narration_mode') ?? '')));
 if (!in_array($inlineNarrationMode, ['disabled', 'narrator', 'npc', 'text_only'], true)) {
- if (isset($GLOBALS['INLINE_NARRATION_MODE']) && in_array(strtolower(trim((string)$GLOBALS['INLINE_NARRATION_MODE'])), ['disabled', 'narrator', 'npc', 'text_only'], true)) {
- $inlineNarrationMode = strtolower(trim((string)$GLOBALS['INLINE_NARRATION_MODE']));
+ if (\Synth\Bootstrap::has('INLINE_NARRATION_MODE') && in_array(strtolower(trim((string)\Synth\Bootstrap::config('INLINE_NARRATION_MODE'))), ['disabled', 'narrator', 'npc', 'text_only'], true)) {
+ $inlineNarrationMode = strtolower(trim((string)\Synth\Bootstrap::config('INLINE_NARRATION_MODE')));
  } else {
  $inlineNarrationMode = 'disabled';
  }
 }
 $removePlayerAutochatAsterisks = $narrator->getBool(
  'remove_player_autochat_asterisks',
- isset($GLOBALS['REMOVE_PLAYER_AUTOCHAT_ASTERISKS']) ? (bool)$GLOBALS['REMOVE_PLAYER_AUTOCHAT_ASTERISKS'] : true
+ \Synth\Bootstrap::has('REMOVE_PLAYER_AUTOCHAT_ASTERISKS') ? (bool)\Synth\Bootstrap::config('REMOVE_PLAYER_AUTOCHAT_ASTERISKS') : true
 );
 $preserveAsterisksInContext = $narrator->getBool('preserve_asterisks_in_context', false);
 $removeAsterisksFromPlayerInput = $narrator->getBool(
  'remove_asterisks_from_player_input',
- isset($GLOBALS['REMOVE_ASTERISKS_FROM_PLAYER_INPUT']) ? (bool)$GLOBALS['REMOVE_ASTERISKS_FROM_PLAYER_INPUT'] : true
+ \Synth\Bootstrap::has('REMOVE_ASTERISKS_FROM_PLAYER_INPUT') ? (bool)\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_PLAYER_INPUT') : true
 );
 $removeAsterisksFromNpcOutput = $narrator->getBool(
  'remove_asterisks_from_npc_output',
- isset($GLOBALS['REMOVE_ASTERISKS_FROM_NPC_OUTPUT']) ? (bool)$GLOBALS['REMOVE_ASTERISKS_FROM_NPC_OUTPUT'] : true
+ \Synth\Bootstrap::has('REMOVE_ASTERISKS_FROM_NPC_OUTPUT') ? (bool)\Synth\Bootstrap::config('REMOVE_ASTERISKS_FROM_NPC_OUTPUT') : true
 );
 $diaryEnabled = $narrator->getBool('diary_enabled', false);
 $autoDiaryEnabled = $narrator->getBool('auto_diary_enabled', false);
@@ -385,7 +367,6 @@ $profileMgr = new CoreProfile();
 $allProfiles = $profileMgr->readAll();
 
 // Load connector data for display
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "core" . DIRECTORY_SEPARATOR . "llm_connector.class.php");
 $connectorMgr = new LLMConnector();
 $allConnectors = $connectorMgr->readAll();
 $ttsConnectorMgr = new TTSConnector();
@@ -410,18 +391,7 @@ foreach ($allProfiles as $prof) {
 // Get current profile data
 $currentProfileData = $profilesConnById[$profileId] ?? null;
 
-$advancedPromptOrderSql = [];
-foreach ($advancedPromptKeys as $index => $advancedPromptKey) {
- $advancedPromptOrderSql[] = "WHEN " . $GLOBALS["db"]->escapeLiteral($advancedPromptKey) . " THEN " . ($index + 1);
-}
-
-$advancedPromptRows = $GLOBALS["db"]->fetchAll(
- "SELECT prompt_key, default_prompt, custom_prompt, description
- FROM prompts
- WHERE prompt_key IN (" . implode(', ', array_map([$GLOBALS["db"], 'escapeLiteral'], $advancedPromptKeys)) . ")
- ORDER BY CASE prompt_key " . implode(' ', $advancedPromptOrderSql) . " ELSE 999 END"
-);
-$advancedPrompts = is_array($advancedPromptRows) ? $advancedPromptRows : [];
+$advancedPrompts = \Synth\Core\DbManager\Dao\PromptDao::current()->rowsForKeys(array_values($advancedPromptKeys));
 require_once __DIR__.DIRECTORY_SEPARATOR.'narrator_private_definitions.php';
 $privateNarratorResult = narrator_private_handle_post();
 
@@ -439,21 +409,7 @@ if (!$isEmbed) {
 ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/main.css"><style>
  /* Font Face Declaration */
  /* Override main container styles */
- main {
- padding-top: <?php echo $isEmbed ? '20px' : '80px'; ?>;
- padding-bottom: 40px;
- padding-left: 5%;
- padding-right: 5%;
- /*width: 100%;*/
- margin: 0;
- display: flex;
- justify-content: center;
- }
 
- .page-container {
- width: 100%;
- max-width: 1200px;
- }
 
  /* Override footer styles */
  footer {
@@ -1263,10 +1219,7 @@ if (!$isEmbed) {
 
  /* Responsive Design */
  @media (max-width: 768px) {
- main {
- padding-left: 5%;
- padding-right: 5%;
- }
+
 
  .content-grid {
  grid-template-columns: 1fr;
@@ -1287,10 +1240,7 @@ if (!$isEmbed) {
  }
 
  @media (max-width: 480px) {
- main {
- padding-left: 2%;
- padding-right: 2%;
- }
+
 
  .page-header h1 {
  font-size: 1.5em;
@@ -1314,7 +1264,7 @@ if (!$isEmbed) {
  }
 </style><?php if ($isEmbed): ?><link rel="stylesheet" href="<?php echo $webRoot; ?>/ui/css/synth-theme.css?v=<?php echo filemtime(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'css' . DIRECTORY_SEPARATOR . 'synth-theme.css'); ?>"><style>
  /* Embedded in hub: remove extra top padding since navbar is hidden */
- main { padding-top: 20px; }
+
 </style><?php endif; ?><main><div class="page-container"><div id="toast" class="toast-notification <?php echo $saveSuccess ? '' : 'error'; ?>"><span class="message"><?php echo htmlspecialchars($saveMessage); ?></span></div><?php if ($saveSuccess || $saveMessage): ?><script>
  setTimeout(function(){
  try{
@@ -1325,9 +1275,7 @@ if (!$isEmbed) {
  }
  }catch(_e){}
  }, 50);
- </script><?php endif; ?><div class="page-header"><h1>
- Narrator Management
- </h1><p>Configure narrator behavior and settings</p></div><form method="post" action=""><button type="submit" class="btn-save" name="save_narrator" value="1">Save Narration Settings</button><div class="content-grid"><!-- Core Settings Section --><div class="content-section"><h2>Core Settings</h2><label for="roleplay_name">Narrator Name</label><input type="text" id="roleplay_name" name="roleplay_name" maxlength="64" value="<?php echo htmlspecialchars($roleplayName); ?>" placeholder="The Narrator"><span class="hint">Changes how the narrator is identified in prompts, LLM context, subtitles, and history displays. Internal routing, storage, actions, and TTS continue to use The Narrator.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="enabled" name="enabled" value="1" <?php echo $enabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Narrator</span></label><span class="hint">Enable or disable the narrator system entirely.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="hide_from_context" name="hide_from_context" value="1" <?php echo $hideFromContext ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Hide Narrator from NPC Context</span></label><span class="hint">Hide Narrator-spoken dialogue lines from NPC context.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="diary_enabled" name="diary_enabled" value="1" <?php echo $diaryEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Narrator Diary</span></label><span class="hint">Allow The Narrator to write manual diary entries from narrator-targeted diary actions.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="auto_diary_enabled" name="auto_diary_enabled" value="1" <?php echo $autoDiaryEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Narrator Auto Diary</span></label><span class="hint">Allow The Narrator to join sleep and wait auto-diary generation. This does not affect manual narrator diary actions.</span></div><!-- Narration Section --><div class="content-section"><h2>Inline Narration</h2><label for="inline_narration_mode">Inline Narration Mode</label><select id="inline_narration_mode" name="inline_narration_mode"><option value="disabled" <?php echo $inlineNarrationMode === 'disabled' ? 'selected' : ''; ?>>Disabled</option><option value="narrator" <?php echo $inlineNarrationMode === 'narrator' ? 'selected' : ''; ?>>Narrator</option><option value="npc" <?php echo $inlineNarrationMode === 'npc' ? 'selected' : ''; ?>>NPC</option><option value="text_only" <?php echo $inlineNarrationMode === 'text_only' ? 'selected' : ''; ?>>Text Only</option></select><span class="hint">Controls leading *narration* blocks. Narrator uses The Narrator voice, NPC speaks the full line, Text Only displays the narration but speaks only the dialogue, and Disabled turns off special routing.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_asterisks_from_player_input" name="remove_asterisks_from_player_input" value="1" <?php echo $removeAsterisksFromPlayerInput ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove Player Input Asterisks From TTS</span></label><span class="hint">Filters *asterisked* player actions/emphasis from player TTS only. The in-game player subtitle echo keeps the visible *text* either way. Turn this off if you want the player voice to speak asterisked text too.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_asterisks_from_npc_output" name="remove_asterisks_from_npc_output" value="1" <?php echo $removeAsterisksFromNpcOutput ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove NPC Output Asterisks</span></label><span class="hint">Filters *asterisked* NPC narration/emotes from NPC speech and subtitles. Text Only always keeps leading narration visible. Turn this off if you want NPCs in other modes to keep or speak their own asterisked text.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_player_autochat_asterisks" name="remove_player_autochat_asterisks" value="1" <?php echo $removePlayerAutochatAsterisks ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove Player Autochat Astreisk</span></label><span class="hint">Keeps AUTOCHAT and `**` player respeech spoken-only by stripping leading narration and *asterisked* narration from the rewritten player line. Turn this off if you want rewritten player text to keep one short leading *narration* block.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="preserve_asterisks_in_context" name="preserve_asterisks_in_context" value="1" <?php echo $preserveAsterisksInContext ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Keep NPC Narration Description in Context History</span></label><span class="hint">Keep *narration* descriptions intact in the eventlog context history. NPCs will be able to see these descriptions in their prompts..</span></div><!-- Welcome Message Section --><div class="content-section"><h2>Welcome Message</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="welcome_enabled" name="welcome_enabled" value="1" <?php echo $welcomeEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Welcome Message on Load</span></label><span class="hint">The Narrator will give you a quick recap of what happened previously after you have loaded a save game.</span><label for="welcome_cooldown">Welcome Message Cooldown (minutes)</label><input type="number" id="welcome_cooldown" name="welcome_cooldown" value="<?php echo htmlspecialchars((string)$welcomeCooldown); ?>" min="1" max="1440"><span class="hint">Minimum time in minutes between welcome messages. Range: 1-1440 (24 hours), Default: 10 minutes</span></div><!-- Random Narration Section --><div class="content-section"><h2>Random Narration</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="random_enabled" name="random_enabled" value="1" <?php echo $randomEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Random Narration</span></label><span class="hint">Enable random Narrator interjections. The Narrator will occasionally add visual scene descriptions during conversations.</span><label for="random_chance">Random Narration Chance (%)</label><input type="number" id="random_chance" name="random_chance" value="<?php echo htmlspecialchars((string)$randomChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that the Narrator will interject with a scene description. Default: 15%</span><label for="random_cooldown">Random Narration Cooldown</label><input type="number" id="random_cooldown" name="random_cooldown" value="<?php echo htmlspecialchars((string)$randomCooldown); ?>" min="0" max="10"><span class="hint">Minimum number of conversation rounds between Narrator interjections. Prevents narration spam. Range: 0-10, Default: 2</span></div><div class="content-section"><h2>Bored Events</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="bored_enabled" name="bored_enabled" value="1" <?php echo $boredEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Allow Narrator Bored Events</span></label><span class="hint">When enabled, bored events can sometimes route through The Narrator instead of the selected NPC.</span><label for="bored_chance">Narrator Bored Event Chance (%)</label><input type="number" id="bored_chance" name="bored_chance" value="<?php echo htmlspecialchars((string)$boredChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that an eligible bored event will be rerouted to The Narrator. Default: 25%</span></div><!-- Quest Comments Section --><div class="content-section"><h2>Quest Comments</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="quest_comment_enabled" name="quest_comment_enabled" value="1" <?php echo $questCommentEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Quest Comments</span></label><span class="hint">Narrator will comment on quest objective updates.</span><label for="quest_comment_chance">Quest Comment Chance (%)</label><input type="number" id="quest_comment_chance" name="quest_comment_chance" value="<?php echo htmlspecialchars((string)$questCommentChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that Narrator will comment on quest updates. Default: 10%</span><label for="quest_comment_cooldown">Quest Comment Cooldown (minutes)</label><input type="number" id="quest_comment_cooldown" name="quest_comment_cooldown" value="<?php echo htmlspecialchars((string)$questCommentCooldown); ?>" min="1" max="60"><span class="hint">Minimum time in minutes between quest comments. Prevents spam. Range: 1-60 minutes, Default: 3 minutes</span></div></div><!-- Profile & Voice Section --><div class="content-grid"><div class="content-section"><h2>Profile & Voice</h2><label for="profile_id">Profile</label><select id="profile_id" name="profile_id"><?php foreach ($allProfiles as $profile): ?><option value="<?php echo htmlspecialchars((string)$profile['id']); ?>" <?php echo ($profileId == $profile['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($profile['label'] ?? 'Profile ' . $profile['id']); ?></option><?php endforeach; ?></select><span class="hint">LLM connector profile for The Narrator.</span><label for="voiceid">Voice ID</label><input type="text" id="voiceid" name="voiceid" value="<?php echo htmlspecialchars($voiceid); ?>" placeholder="TheNarrator"><span class="hint">TTS voice identifier for The Narrator.</span><label for="worldknowledge">Knowledge Tags</label><input type="text" id="worldknowledge" name="worldknowledge" placeholder="Comma-separated knowledge tags (e.g., knowall, knowsome, knownone)" value="<?php echo htmlspecialchars($worldknowledge); ?>"><span class="hint">Comma-separated knowledge tags used by knowledge systems for lookup restrictions.</span></div><div class="content-section"><h2>Selected Profile Connectors</h2><?php
+ </script><?php endif; ?><?php require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'nav_bridge.php'; echo synth_page_head('Narrator Management', 'Configure narrator behavior and settings'); ?><form method="post" action=""><button type="submit" class="btn-save" name="save_narrator" value="1">Save Narration Settings</button><div class="content-grid"><!-- Core Settings Section --><div class="content-section"><h2>Core Settings</h2><label for="roleplay_name">Narrator Name</label><input type="text" id="roleplay_name" name="roleplay_name" maxlength="64" value="<?php echo htmlspecialchars($roleplayName); ?>" placeholder="The Narrator"><span class="hint">Changes how the narrator is identified in prompts, LLM context, subtitles, and history displays. Internal routing, storage, actions, and TTS continue to use The Narrator.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="enabled" name="enabled" value="1" <?php echo $enabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Narrator</span></label><span class="hint">Enable or disable the narrator system entirely.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="hide_from_context" name="hide_from_context" value="1" <?php echo $hideFromContext ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Hide Narrator from NPC Context</span></label><span class="hint">Hide Narrator-spoken dialogue lines from NPC context.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="diary_enabled" name="diary_enabled" value="1" <?php echo $diaryEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Narrator Diary</span></label><span class="hint">Allow The Narrator to write manual diary entries from narrator-targeted diary actions.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="auto_diary_enabled" name="auto_diary_enabled" value="1" <?php echo $autoDiaryEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Narrator Auto Diary</span></label><span class="hint">Allow The Narrator to join sleep and wait auto-diary generation. This does not affect manual narrator diary actions.</span></div><!-- Narration Section --><div class="content-section"><h2>Inline Narration</h2><label for="inline_narration_mode">Inline Narration Mode</label><select id="inline_narration_mode" name="inline_narration_mode"><option value="disabled" <?php echo $inlineNarrationMode === 'disabled' ? 'selected' : ''; ?>>Disabled</option><option value="narrator" <?php echo $inlineNarrationMode === 'narrator' ? 'selected' : ''; ?>>Narrator</option><option value="npc" <?php echo $inlineNarrationMode === 'npc' ? 'selected' : ''; ?>>NPC</option><option value="text_only" <?php echo $inlineNarrationMode === 'text_only' ? 'selected' : ''; ?>>Text Only</option></select><span class="hint">Controls leading *narration* blocks. Narrator uses The Narrator voice, NPC speaks the full line, Text Only displays the narration but speaks only the dialogue, and Disabled turns off special routing.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_asterisks_from_player_input" name="remove_asterisks_from_player_input" value="1" <?php echo $removeAsterisksFromPlayerInput ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove Player Input Asterisks From TTS</span></label><span class="hint">Filters *asterisked* player actions/emphasis from player TTS only. The in-game player subtitle echo keeps the visible *text* either way. Turn this off if you want the player voice to speak asterisked text too.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_asterisks_from_npc_output" name="remove_asterisks_from_npc_output" value="1" <?php echo $removeAsterisksFromNpcOutput ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove NPC Output Asterisks</span></label><span class="hint">Filters *asterisked* NPC narration/emotes from NPC speech and subtitles. Text Only always keeps leading narration visible. Turn this off if you want NPCs in other modes to keep or speak their own asterisked text.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="remove_player_autochat_asterisks" name="remove_player_autochat_asterisks" value="1" <?php echo $removePlayerAutochatAsterisks ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Remove Player Autochat Astreisk</span></label><span class="hint">Keeps AUTOCHAT and `**` player respeech spoken-only by stripping leading narration and *asterisked* narration from the rewritten player line. Turn this off if you want rewritten player text to keep one short leading *narration* block.</span><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="preserve_asterisks_in_context" name="preserve_asterisks_in_context" value="1" <?php echo $preserveAsterisksInContext ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Keep NPC Narration Description in Context History</span></label><span class="hint">Keep *narration* descriptions intact in the eventlog context history. NPCs will be able to see these descriptions in their prompts..</span></div><!-- Welcome Message Section --><div class="content-section"><h2>Welcome Message</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="welcome_enabled" name="welcome_enabled" value="1" <?php echo $welcomeEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Welcome Message on Load</span></label><span class="hint">The Narrator will give you a quick recap of what happened previously after you have loaded a save game.</span><label for="welcome_cooldown">Welcome Message Cooldown (minutes)</label><input type="number" id="welcome_cooldown" name="welcome_cooldown" value="<?php echo htmlspecialchars((string)$welcomeCooldown); ?>" min="1" max="1440"><span class="hint">Minimum time in minutes between welcome messages. Range: 1-1440 (24 hours), Default: 10 minutes</span></div><!-- Random Narration Section --><div class="content-section"><h2>Random Narration</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="random_enabled" name="random_enabled" value="1" <?php echo $randomEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Random Narration</span></label><span class="hint">Enable random Narrator interjections. The Narrator will occasionally add visual scene descriptions during conversations.</span><label for="random_chance">Random Narration Chance (%)</label><input type="number" id="random_chance" name="random_chance" value="<?php echo htmlspecialchars((string)$randomChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that the Narrator will interject with a scene description. Default: 15%</span><label for="random_cooldown">Random Narration Cooldown</label><input type="number" id="random_cooldown" name="random_cooldown" value="<?php echo htmlspecialchars((string)$randomCooldown); ?>" min="0" max="10"><span class="hint">Minimum number of conversation rounds between Narrator interjections. Prevents narration spam. Range: 0-10, Default: 2</span></div><div class="content-section"><h2>Bored Events</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="bored_enabled" name="bored_enabled" value="1" <?php echo $boredEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Allow Narrator Bored Events</span></label><span class="hint">When enabled, bored events can sometimes route through The Narrator instead of the selected NPC.</span><label for="bored_chance">Narrator Bored Event Chance (%)</label><input type="number" id="bored_chance" name="bored_chance" value="<?php echo htmlspecialchars((string)$boredChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that an eligible bored event will be rerouted to The Narrator. Default: 25%</span></div><!-- Quest Comments Section --><div class="content-section"><h2>Quest Comments</h2><label class="toggle-row"><div class="toggle-switch"><input type="checkbox" id="quest_comment_enabled" name="quest_comment_enabled" value="1" <?php echo $questCommentEnabled ? 'checked' : ''; ?>><span class="toggle-slider"></span></div><span class="toggle-label">Enable Quest Comments</span></label><span class="hint">Narrator will comment on quest objective updates.</span><label for="quest_comment_chance">Quest Comment Chance (%)</label><input type="number" id="quest_comment_chance" name="quest_comment_chance" value="<?php echo htmlspecialchars((string)$questCommentChance); ?>" min="1" max="100"><span class="hint">Probability (1-100) that Narrator will comment on quest updates. Default: 10%</span><label for="quest_comment_cooldown">Quest Comment Cooldown (minutes)</label><input type="number" id="quest_comment_cooldown" name="quest_comment_cooldown" value="<?php echo htmlspecialchars((string)$questCommentCooldown); ?>" min="1" max="60"><span class="hint">Minimum time in minutes between quest comments. Prevents spam. Range: 1-60 minutes, Default: 3 minutes</span></div></div><!-- Profile & Voice Section --><div class="content-grid"><div class="content-section"><h2>Profile & Voice</h2><label for="profile_id">Profile</label><select id="profile_id" name="profile_id"><?php foreach ($allProfiles as $profile): ?><option value="<?php echo htmlspecialchars((string)$profile['id']); ?>" <?php echo ($profileId == $profile['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($profile['label'] ?? 'Profile ' . $profile['id']); ?></option><?php endforeach; ?></select><span class="hint">LLM connector profile for The Narrator.</span><label for="voiceid">Voice ID</label><input type="text" id="voiceid" name="voiceid" value="<?php echo htmlspecialchars($voiceid); ?>" placeholder="TheNarrator"><span class="hint">TTS voice identifier for The Narrator.</span><label for="worldknowledge">Knowledge Tags</label><input type="text" id="worldknowledge" name="worldknowledge" placeholder="Comma-separated knowledge tags (e.g., knowall, knowsome, knownone)" value="<?php echo htmlspecialchars($worldknowledge); ?>"><span class="hint">Comma-separated knowledge tags used by knowledge systems for lookup restrictions.</span></div><div class="content-section"><h2>Selected Profile Connectors</h2><?php
  // Helper function to get connector label
  $getConnectorLabel = function($id) use ($llmById) {
  return htmlspecialchars($llmById[$id] ?? '');

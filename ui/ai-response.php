@@ -2,6 +2,11 @@
 
 $enginePath = __DIR__ . DIRECTORY_SEPARATOR . ".." . DIRECTORY_SEPARATOR;
 
+// Clearing the log is a confirmed same-origin POST with the dashboard form token; the old GET link is refused.
+// Both are decided before bootstrap.
+require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "management_request_guard.php");
+$cleanLogRequested = synthManagementActionGate(['cleanlog']);
+
 require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
 synthRuntimeBootstrap($enginePath, [
     'load_general_settings' => true,
@@ -9,7 +14,7 @@ synthRuntimeBootstrap($enginePath, [
     'load_narrator' => true,
 ]);
 
-require_once($enginePath . "lib" . DIRECTORY_SEPARATOR . "logger.php");
+require_once($enginePath . "lib/legacy_logger.php");
 
 $scriptPath = $_SERVER['SCRIPT_NAME'];
 $uiPos = strpos($scriptPath, '/ui/');
@@ -40,10 +45,10 @@ function synthAiResponseFormatLocalTs($value)
     return $dt->format("d-m-Y H:i:s");
 }
 
-function synthAiResponseSafeFetchAll($db, $query)
+function synthAiResponseSafeFetchAll(callable $fetch)
 {
     try {
-        return $db->fetchAll($query);
+        return $fetch();
     } catch (Throwable $exception) {
         if (class_exists('Logger')) {
             Logger::warn("AI response page query failed: " . $exception->getMessage());
@@ -55,7 +60,7 @@ function synthAiResponseSafeFetchAll($db, $query)
 function synthAiResponseSafeDeleteLog($db)
 {
     try {
-        $db->delete("log", "true");
+        \Synth\Core\DbManager\Dao\LogDao::current($db)->deleteAll();
         return true;
     } catch (Throwable $exception) {
         if (class_exists('Logger')) {
@@ -721,30 +726,26 @@ function synthAiResponseBuildUrl($page, $limit, array $extraParams = [])
     return "ai-response.php?" . http_build_query($params);
 }
 
-$db = $GLOBALS["db"];
+$db = \Synth\Bootstrap::db();
 $limit = isset($_GET["limit"]) ? intval($_GET["limit"]) : 50;
 $limit = max(10, min(500, $limit));
 $page = isset($_GET["page"]) ? intval($_GET["page"]) : 1;
 $page = max(1, $page);
 $offset = ($page - 1) * $limit;
 
-if (isset($_GET["cleanlog"]) && $_GET["cleanlog"]) {
+$aiResponseCsrfToken = synthManagementCsrfToken();
+if ($cleanLogRequested) {
     synthAiResponseSafeDeleteLog($db);
-    header("Location: ai-response.php");
+    header("Location: ai-response.php", true, 303);
     exit;
 }
 
-$totalRow = synthAiResponseSafeFetchAll($db, "SELECT COUNT(*) AS total FROM log");
+$totalRow = synthAiResponseSafeFetchAll(static fn() => [["total" => \Synth\Core\DbManager\Dao\LogDao::current($db)->countAll()]]);
 $totalRecords = intval($totalRow[0]["total"] ?? 0);
 $totalPages = max(1, (int)ceil($totalRecords / $limit));
 
 if (isset($_GET["export"]) && ($_GET["export"] === "1" || $_GET["export"] === "log")) {
-    $allRows = synthAiResponseSafeFetchAll(
-        $db,
-        "SELECT A.*, ROWID
-         FROM log a
-         ORDER BY localts DESC, rowid DESC"
-    );
+    $allRows = synthAiResponseSafeFetchAll(static fn() => \Synth\Core\DbManager\Dao\LogDao::current($db)->newestFirst());
 
     $extraColumns = [];
     foreach ($allRows as $row) {
@@ -780,13 +781,7 @@ if (isset($_GET["export"]) && ($_GET["export"] === "1" || $_GET["export"] === "l
     exit;
 }
 
-$rows = synthAiResponseSafeFetchAll(
-    $db,
-    "SELECT A.*, ROWID
-     FROM log a
-     ORDER BY localts DESC, rowid DESC
-     LIMIT " . intval($limit) . " OFFSET " . intval($offset)
-);
+$rows = synthAiResponseSafeFetchAll(static fn() => \Synth\Core\DbManager\Dao\LogDao::current($db)->newestFirst(intval($limit), intval($offset)));
 
 $extraColumns = [];
 foreach ($rows as $row) {
@@ -802,6 +797,8 @@ $promptModalContentById = [];
 
 $TITLE = "AI Responses";
 $BODY_CLASS = 'hub-page';
+// The Roleplay tab row (tmpl/events_memories_navigation.php, from ui/nav.php) is this page's section row.
+$SYNTH_NAV_OWN_ROW = true;
 ob_start();
 include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.html");
 ?>
@@ -1184,6 +1181,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
         <?php
         $eventsMemoriesActiveTab = 'responselog';
         include(__DIR__ . DIRECTORY_SEPARATOR . 'tmpl' . DIRECTORY_SEPARATOR . 'events_memories_navigation.php');
+        echo synth_page_head('AI Responses', 'Every AI response, with the context sent to the LLM.');
         ?>
 
         <div id="responselog-tab" class="tab-content">
@@ -1201,7 +1199,7 @@ include(__DIR__ . DIRECTORY_SEPARATOR . "tmpl" . DIRECTORY_SEPARATOR . "head.htm
                     <a class="btn-base btn-primary" href="<?php echo synthAiResponseH(synthAiResponseBuildUrl($page + 1, $limit)); ?>">Next</a>
                 <?php endif; ?>
                 <div style="margin-left:auto; display:flex; gap:10px; flex-wrap:wrap;">
-                    <button onclick="if(confirm('This will clear all the entries in the Response Log. ARE YOU SURE?')) window.location.href='ai-response.php?cleanlog=true'" class="btn-base btn-danger" style="padding: 8px 12px; font-size: 0.9em;">Clean Response Log</button>
+                    <form method="post" action="ai-response.php" style="display: contents;"><input type="hidden" name="csrf_token" value="<?php echo synthAiResponseH($aiResponseCsrfToken); ?>"><button type="submit" name="cleanlog" value="1" onclick="return confirm('This will clear all the entries in the Response Log. ARE YOU SURE?')" class="btn-base btn-danger" style="padding: 8px 12px; font-size: 0.9em;">Clean Response Log</button></form>
                     <button onclick="window.open('<?php echo synthAiResponseH(synthAiResponseBuildUrl($page, $limit, ['export' => 1])); ?>', '_blank')" class="btn-base btn-primary" style="padding: 8px 12px; font-size: 0.9em;">Export Response Log</button>
                 </div>
             </div>

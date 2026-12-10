@@ -2,14 +2,14 @@
 
 namespace Synth\Drivers\Tts;
 
-use Synth\Core\SpeechDriver;
 
-require_once dirname(__DIR__, 2).'/core/contracts/dialogue.php';
 
 // Explicit profile speech planning and the durable TTS queue edge. Plans carry only the profile connector's
 // own provider block and the resolved NPC voice, never another provider or per-turn prompt globals.
-final class ProfileSpeechDriver implements SpeechDriver
+final class ProfileSpeechDriver implements TtsDriverInterface
 {
+    public const NAME = 'profile-speech';
+
     // Drivers whose existing speech plan is portable to the durable TTS worker.
     private const PORTABLE = ['xtts-fastapi', 'chatterbox', 'pockettts', 'cartesia', 'inworld'];
 
@@ -21,6 +21,8 @@ final class ProfileSpeechDriver implements SpeechDriver
     public function __construct(private $db, private string $root, private array $serverConfig,
         private \SYNTHClaimedRequest $owner, private \Closure $legacy) {}
 
+    public function getName(): string { return self::NAME; }
+
     public function settings(array $npcRow, array $profile): ?array
     {
         return ($this->legacy)(fn() => $this->resolve($npcRow, $profile));
@@ -29,8 +31,6 @@ final class ProfileSpeechDriver implements SpeechDriver
     // TTSConnector and NpcMaster read the shared connection and voice directories from their legacy scope.
     private function resolve(array $npcRow, array $profile): ?array
     {
-        require_once dirname(__DIR__, 2).'/lib/core/tts_connector.class.php';
-        require_once dirname(__DIR__, 2).'/lib/core/npc_master.class.php';
         $tts = new \TTSConnector();
         $connectorId = intval($profile['tts_connector_id'] ?? 0);
         $connector = $connectorId > 0 ? $tts->getById($connectorId) : null;
@@ -61,9 +61,10 @@ final class ProfileSpeechDriver implements SpeechDriver
 
     public function queue(array $speaker, string $lineId, string $text, array $settings): string
     {
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_plan.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_jobs.php';
-        require_once dirname(__DIR__, 2).'/lib/synth_tts_worker.php';
+        $this->messageId = null;
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_plan.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_jobs.php';
+        require_once dirname(__DIR__, 2).'/managers/TtsStudio/Native/synth_tts_worker.php';
         $name = strval($speaker['display_name']);
         $plan = ($this->legacy)(fn() => synth_capture_tts_plan($this->root, $name, $text, 'default', $text, $settings, $speaker));
         if (empty($plan['portable'])) throw new \RuntimeException('speech_unavailable');
@@ -71,7 +72,17 @@ final class ProfileSpeechDriver implements SpeechDriver
             'cache_seed' => $plan['cache_seed'], 'cache_key' => md5($plan['cache_seed']), 'tts_plan' => $plan, 'utterance_id' => $lineId];
         // Admission commits under the claimed owner; the worker launch follows outside the transaction.
         $job = synth_tts_enqueue_job($this->db, $entry, $this->root, $this->owner);
+        // The queue message exists before the worker can finish, so the worker always has one to complete.
+        $this->messageId = \Synth\Managers\MessageHandler\SpeechMessages::admit($this->owner->event, $lineId);
         ($this->legacy)(fn() => synth_tts_launch_job($job, $this->root));
         return $entry['cache_key'];
     }
+
+    /** The queue message id of the line queued last, or null when the client does not use the queue. */
+    public function messageId(): ?int
+    {
+        return $this->messageId;
+    }
+
+    private ?int $messageId = null;
 }

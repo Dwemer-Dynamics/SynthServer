@@ -1,0 +1,50 @@
+{#
+  Player (/ui/configuration?tab=player), chevo's Player tab: the player's background, the player diary, the quests the
+  game reported and what the player has read. ui/assets/player.js reads GET /api/v1/player/summary and saves the
+  background with PATCH /api/v1/player/background (the edit API's write gate). Player voice, stats and inventory stay
+  on the classic Player page (ui/core/player_management.php) until they move here.
+#}
+{% extends 'layouts/page.twig' %}
+{% set page = {key: 'player', class: 'player-page', title: 'Player'} %}
+{% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/home.css">{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/core/player_management.php">Voice, stats &amp; inventory</a>{% endset %}{{ ui.page_head(page.title, 'Who the Sole Survivor is, what they wrote and what they are doing. NPCs read the background.', {actions_html: actions}) }}{% endblock %}
+{% block page_body %}
+<p class="synth-status" data-status role="status">Loading the player…</p>
+<div class="pl-grid">
+    <form class="synth-card hd-card pl-background" data-background aria-labelledby="player-background-heading" hidden>
+        <div class="hd-card-head"><h2 id="player-background-heading">Background</h2><button type="submit" class="btn-primary btn-sm" data-save disabled>Save</button></div>
+        <label for="player-name">Player name</label>
+        <input id="player-name" data-field="name" readonly aria-describedby="player-name-help">
+        <p id="player-name-help" class="synth-muted">Read from the game when a save loads.</p>
+        <label for="player-appearance">Appearance</label>
+        <textarea id="player-appearance" data-field="appearance" rows="3" maxlength="20000" placeholder="How the Sole Survivor looks…"></textarea>
+        <label for="player-bio">Biography</label>
+        <textarea id="player-bio" data-field="bio" rows="6" maxlength="20000" placeholder="Backstory and character context…"></textarea>
+        <label class="pl-check"><input type="checkbox" data-field="bio_known_by_all"> Every NPC knows this biography <span class="synth-muted">(otherwise only the Narrator)</span></label>
+        <label for="player-speech">Speech style</label>
+        <textarea id="player-speech" data-field="speech_style" rows="3" maxlength="20000" placeholder="How the Sole Survivor talks…"></textarea>
+        <fieldset class="pl-diary-switches">
+            <legend>Player diary</legend>
+            <label class="pl-check"><input type="checkbox" data-field="diary_enabled"> Let the player write diary entries</label>
+            <label class="pl-check"><input type="checkbox" data-field="auto_diary_enabled"> Write one automatically when sleeping</label>
+            <label class="pl-check"><input type="checkbox" data-field="auto_diary_wait_enabled"> …and when waiting</label>
+        </fieldset>
+        <p class="synth-status" data-save-status role="status"></p>
+    </form>
+    <div class="hd-stack">
+        <section class="synth-card hd-card" id="player-diary" aria-labelledby="player-diary-heading">
+            <div class="hd-card-head"><h2 id="player-diary-heading">Player Diary</h2><a class="hd-link" href="{{ ui_base_path }}/diaries.php?role=player">All entries</a></div>
+            <div data-diary><p class="synth-muted">Loading…</p></div>
+        </section>
+        <section class="synth-card hd-card" id="player-quests" aria-labelledby="player-quests-heading">
+            <div class="hd-card-head"><h2 id="player-quests-heading">Active Quests</h2></div>
+            <div data-quests><p class="synth-muted">Loading…</p></div>
+        </section>
+    </div>
+</div>
+<section class="synth-card hd-card" id="player-readables" aria-labelledby="player-readables-heading">
+    <div class="hd-card-head"><h2 id="player-readables-heading">Notes, terminals &amp; magazines</h2><span class="synth-muted">The newest 25 reads</span></div>
+    <div data-readables><p class="synth-muted">Loading…</p></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ ui_base_path }}/assets/player.js" defer></script>{% endblock %}

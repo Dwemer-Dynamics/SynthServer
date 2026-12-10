@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'media_store.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'drivers/tts/Native/media_store.php';
 
 function synth_media_error(int $status, string $code, string $message): void
 {
@@ -26,7 +26,7 @@ try {
     $id = synth_media_validate_id(ltrim(rawurldecode(strval($_SERVER['PATH_INFO'] ?? '')), '/'));
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'runtime_bootstrap.php';
     synthRuntimeBootstrap(__DIR__, ['run_db_updates' => false]);
-    $db = $GLOBALS['db'] ?? null;
+    $db = \Synth\Bootstrap::db() ?? null;
 
     if ($method === 'PUT') {
         $contentType = strtolower(trim(explode(';', strval($_SERVER['CONTENT_TYPE'] ?? ''), 2)[0]));

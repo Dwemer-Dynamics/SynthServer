@@ -41,17 +41,34 @@ acceptance has not been performed.** See [docs/HANDOFF.md](docs/HANDOFF.md) and
 |---|---|---|
 | SYNTH client | Windows, Fallout 4 / Fallout 4 VR | sends to `BaseUrl` |
 | Apache and PHP (normal) | WSL, `/var/www/html/Synthserver` | `http://127.0.0.1:8087/Synthserver/` |
-| PostgreSQL with `pgvector` and `pg_trgm` | WSL, database `synth` | `127.0.0.1:5432`, loopback only |
+| PostgreSQL 17 with `pgvector` and `pg_trgm` | WSL, database `synth` | `127.0.0.1:5432`, loopback only |
 | Optional standalone dev launcher | Windows PHP, `start-dev.ps1` | `http://127.0.0.1:8085/Synthserver/` by default |
 
 The client's default `BaseUrl=http://127.0.0.1:8087/Synthserver/` matches the Apache site in
-`tools/apache/synthserver.conf`. Apache allows local requests only.
+`tools/apache/synthserver.conf`. Apache allows local requests only. The dashboard also refuses a `Host` header that
+is not loopback, an IP address or this machine's name; to open it by another name, list that name in
+`SYNTH_ALLOWED_HOSTS` (see [docs/HANDOFF.md](docs/HANDOFF.md), Dashboard request safety).
 
 ## Install
 
 1. **WSL environment.** You need a WSL 2 distribution with `sudo`, `rsync`, Apache 2, PHP 8
-   (CLI plus the Apache module, with the `curl`, `mbstring`, `pgsql` and `xml` extensions) and
-   PostgreSQL with `pgvector`. A DwemerDistro installation provides this environment.
+   (CLI plus the Apache module, with the `curl`, `mbstring`, `pgsql` and `xml` extensions),
+   Composer on the default `sudo` `PATH`, and PostgreSQL 17 with `pgvector`. Check each one in your
+   distribution, including DwemerDistro, and install any that are missing with its package
+   manager first; the deploy script does not install them. On Debian or Ubuntu, PostgreSQL 17 and
+   its `pgvector` package come from the PostgreSQL project's apt repository (PGDG):
+
+   ```bash
+   sudo apt-get install --yes postgresql-common
+   sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+   sudo apt-get install --yes postgresql-17 postgresql-client-17 postgresql-17-pgvector
+   pg_lsclusters
+   ```
+
+   `pg_lsclusters` must show a 17 cluster online. The database script below runs in your default
+   WSL distribution and reaches that distribution's default PostgreSQL cluster (port 5432), the
+   port the sample `$SYNTH_DB_PORT` uses. For any other port or cluster, create the database
+   manually and set `$SYNTH_DB_PORT` (and the other `$SYNTH_DB_*` values) in `conf/conf.php`.
 2. **Database role.** Create the loopback-only role used by the sample configuration, if it
    does not exist:
 
@@ -61,23 +78,34 @@ The client's default `BaseUrl=http://127.0.0.1:8087/Synthserver/` matches the Ap
 
    `dwemer`/`dwemer` is a local development default. Keep PostgreSQL bound to loopback.
 3. **Checkout.** Clone this repository on Windows into a folder named `Synthserver`.
-4. **Database.** This step uses your default WSL distribution and needs passwordless `sudo`:
+4. **Database.** This step uses your default WSL distribution and needs passwordless `sudo` and the
+   production dependencies. Install them from the tracked `composer.lock` in the checkout root first:
+
+   ```bash
+   composer install --no-dev --no-interaction --prefer-dist
+   ```
+
+   Then create and migrate the database:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\tools\create-synth-db-wsl.ps1
    ```
 
-   The script creates `synth` as a UTF-8 database if it is missing, enables the extensions,
-   imports `data/database_default.sql` only when the baseline schema is absent, and runs the
-   idempotent migration chain (`tools/bootstrap-database.php` → `debug/db_updates.php`). It
-   **never drops data** unless you pass `-Reset`.
+   The script creates `synth` as a UTF-8 database if it is missing, enables the extensions and
+   runs the migrations (`tools/bootstrap-database.php`, see
+   [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md)). On an empty database the baseline
+   migration installs the complete schema and stock data in one transaction. Without `vendor/` it fails before
+   touching the database. It **never drops data** unless you pass `-Reset`.
 5. **Deploy to Apache:**
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\tools\deploy-synthserver-wsl.ps1 -Distro <your-wsl-distro>
    ```
 
-   The script only deploys to `/var/www/html/Synthserver`. It preserves `conf/conf.php`,
+   The script only deploys to `/var/www/html/Synthserver`. It installs the production PHP
+   dependencies from the tracked `composer.lock` with the distribution's Composer, and syncs them
+   before the source (see [docs/DOCTRINE-SETTINGS-PILOT.md](docs/DOCTRINE-SETTINGS-PILOT.md)).
+   This step needs network access to the locked package sources. It preserves `conf/conf.php`,
    voices, uploads, caches and logs. It creates `conf/conf.php` from `conf/conf.sample.php` only
    when the file is missing. It installs the Apache site only after `apache2ctl configtest`
    passes. When `-Distro` is omitted, it uses the DwemerDistro default distribution name.
@@ -105,9 +133,19 @@ The client's default `BaseUrl=http://127.0.0.1:8087/Synthserver/` matches the Ap
    `sudo apt-get install --only-upgrade -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $(dpkg-query -W -f='${binary:Package} ' 'phpX.Y*' libapache2-mod-phpX.Y)`.
    Stop if apt proposes removing packages; a full distribution upgrade is not needed. Restart
    Apache, PHP-FPM and PHP workers, then deploy again. A refused deployment changes no configuration, data or database. The deploy script
-   never installs packages.
+   never installs distribution (apt) packages; the only packages it installs are the locked
+   Composer dependencies, into a private staging directory. If Composer is missing it stops
+   before changing the deployment target.
 6. **Check.** Open `http://127.0.0.1:8087/Synthserver/health.php`, then
-   `http://127.0.0.1:8087/Synthserver/ui/quickstart.php`.
+   `http://127.0.0.1:8087/Synthserver/ui/quickstart.php`. Health answers HTTP 200 only when the
+   database, its UTF8 encoding, the schema and the migration ledger are ready. Otherwise it answers
+   503 with an `error` naming the fix, for example running `php tools/bootstrap-database.php` in
+   the server root (see [docs/SCHEMA-MIGRATIONS.md](docs/SCHEMA-MIGRATIONS.md#readiness)). The
+   `background_processor` field is advisory. `health.php?check=live|db|api-keys|npcs|llm|all` answers
+   one granular, read-only question each ([docs/HEALTH-CHECKS.md](docs/HEALTH-CHECKS.md)). While the database is unreachable or not ready,
+   Quickstart answers 503 with a link to health.php (its GET also requires a current migration
+   ledger and installed vendor dependencies) and its saves are refused before any settings are
+   saved.
 
 ### Optional development launcher
 
@@ -122,7 +160,7 @@ powershell -ExecutionPolicy Bypass -File .\start-dev.ps1 -Port 8087 # match the 
 ```
 
 The launcher serves the checkout's parent folder with the PHP built-in server. It still needs
-the WSL database above. If you keep port 8085, set the client's `BaseUrl` to match.
+the WSL database above, and `composer install --no-dev` in the checkout root. If you keep port 8085, set the client's `BaseUrl` to match.
 
 ## Configuration
 
@@ -165,14 +203,51 @@ validates JSON and World Knowledge checksums, and checks the TTS, STT and ITT dr
 rejects runtime files, vendored test dependencies and assets without verified redistribution
 rights.
 
-Unit-test dependencies are not committed. Run PHPUnit only against a **disposable** PostgreSQL
-with pgvector and the `dwemer` role (see `.github/workflows/server.yml`):
+### Tests
+
+Unit-test dependencies are not committed. Run PHPUnit only against a **disposable** PostgreSQL 17
+cluster with pgvector and a `dwemer` superuser (password `dwemer`), never the live one. On the
+DwemerDistro machine the live cluster `17/dwemer` on port 5432 serves chevo, Dialectic and SYNTH;
+tests use the shared test cluster `17/regress` on port **5433**. CI builds the same kind of
+cluster on 5433 (see `.github/workflows/server.yml`). The suite is a small core (list in
+[docs/SERVER-FILE-LAYOUT.md](docs/SERVER-FILE-LAYOUT.md#tests)):
 
 ```bash
-cd unittests
 composer install
-./vendor/bin/phpunit
+PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit
 ```
+
+The test server is `SYNTH_DB_HOST`/`SYNTH_DB_PORT` when set, otherwise `PGHOST`/`PGPORT`, otherwise
+`localhost:5432`; the database is `SYNTH_DB_NAME` or `testdb`. The PHPUnit bootstrap
+(`tests/bootstrap.php`) **refuses to start**, before any connection, when
+that is local port 5432 or the database is a live name (`dwemer`, `synth`). Otherwise it exports
+the full `SYNTH_DB_*` settings and `SYNTH_TEST_ENVIRONMENT=1`, and every `php -S` server, worker and
+CLI child a test spawns takes its environment from `synthTestDatabaseEnvironment()`
+(`tests/Fixtures/test_database_guard.php`). While `SYNTH_TEST_ENVIRONMENT=1` is set,
+`lib/db_connection_settings.php` and the `sql` class also refuse local port 5432, a live database
+name, and the 5432 fallback when no `SYNTH_DB_PORT` is set. Production never sets the marker. On a
+throwaway machine whose only cluster is 5432, `SYNTH_TEST_SHARE_LIVE_SERVER=1` turns the refusal off.
+
+Give every run its own databases with `SYNTH_TEST_DB_SUFFIX` (1-24 characters of a-z, 0-9
+and `_`): the tests then use `testdb_<suffix>`, `testdb_bkp_<suffix>` and
+`dwemer_unit_keys_<suffix>` instead of the shared names, so runs with different suffixes can
+run at the same time on the 5433 cluster without a lock. Run only the tests for the code you
+touched, capped at 10 minutes, and drop your databases afterwards:
+
+```bash
+SYNTH_TEST_DB_SUFFIX=p39 PGHOST=localhost PGPORT=5433 timeout 10m ./vendor/bin/phpunit --filter NpcEditor
+for db in testdb testdb_bkp dwemer_unit_keys; do
+  psql "host=localhost port=5433 dbname=postgres user=dwemer password=dwemer" -c "DROP DATABASE IF EXISTS ${db}_p39 WITH (FORCE)"
+done
+```
+
+A run without a suffix uses the shared names, so it still goes **one at a time** across every
+chat and session, SYNTH and CHIM 4 alike: hold the lock file `D:\build\chevo-test-db.lock`
+(`/mnt/d/build/chevo-test-db.lock` in WSL) only for that capped command, for example
+`flock /mnt/d/build/chevo-test-db.lock timeout 15m env PGHOST=localhost PGPORT=5433 ./vendor/bin/phpunit --filter <Test>`.
+The full suite runs in CI on the pull request; do not run it per lane on the shared machine.
+Never run tests, migrations or scratch databases against 5432, and never stop or restart the live
+cluster.
 
 Set `SYNTH_CLIENT_ROOT` to a SYNTH checkout to enable the cross-repository wiring test.
 

@@ -266,9 +266,13 @@ The last inspected live chain was tight/no_candidate, not a failed HTTP request.
 
 The paired SYNTH client warms one child's first WAV but keeps complete-response,
 parent-delivery and fresh-scene gates. Its manual acceptance matrix is in
-SYNTH `docs/CONVERSATION-PARITY-GOAL.md`. No voiced multi-NPC continuation or
+SYNTH `docs/design/CONVERSATION-PARITY-GOAL.md`. No voiced multi-NPC continuation or
 audible interruption has been newly proven in game. Unit test counts are not that proof.
 
 The parent contract and durable routing/decision work must land as a coherent
 source milestone before enabling the native path. Do not call this complete
 from the diagnostic or replace it with a name-key patch.
+
+## Conversation id and rechat chains
+
+`dialogue.conversation` adds a client-created `conversation_id` that a rechat trigger carries like any other player-conversation request. It groups several rechat chains and the turns around them; it does not replace chain ownership, parent proof or any rechat gate. A cut-off (`interrupted`) parent never releases a child: only a heard parent does. An explicit cancel with `scope: conversation` revokes the in-flight requests of that conversation, rechat children included, by the same request-level revocation a single-request cancel uses.

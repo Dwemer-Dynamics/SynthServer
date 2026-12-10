@@ -145,7 +145,7 @@ refuses any approval or orphan approval history. It does not alter the native wi
 protocol, current control revisions or accepted narrative results. Apply rollback011
 before earlier empty narrative rollbacks; populated journals require verified backups.
 
-lib/synth_middleterm_approval.php is an internal backend contract, not yet called by
+managers/MemoryManager/Native/synth_middleterm_approval.php is an internal backend contract, not yet called by
 the public control endpoint. Confirmation accepts exact session/generation/snapshot,
 actor/narrative IDs, expected control revision, expected_plan_sha256 and a 32-hex token.
 It validates the current saved plan and appends its immutable receipt plus history in
@@ -218,7 +218,7 @@ execution lifecycle. Deployment, game and separate headset acceptance remain ope
 
 ## Exact-target regeneration preflight (2026-09-07)
 
-The pure saved-data planner in lib/synth_middleterm_regeneration.php runs inside its
+The pure saved-data planner in managers/MemoryManager/Native/synth_middleterm_regeneration.php runs inside its
 caller's bounded transaction. It selects one owned narrative, its own effective
 prior (not whichever narrative is latest), and only validated current replacements
 of its originally pinned short-term source families. Frozen positions, IDs, original
@@ -593,7 +593,7 @@ The original 152-check evidence below remains historical, not the updated probe 
   renewable private leases fence retries, cancellation and replacement attempts.
 - Existing scheduler invokes one native dispatch independently of automatic
   short-term summary enablement. Explicit NPC policy still overrides profile inheritance.
-- Both main_synth_pipeline.php and synth_prompt_manager.php use native saved recall
+- Both main_synth_pipeline.php and the (since removed) synth_prompt_manager.php used native saved recall
   without a legacy middle_term_memory fallback. Legacy requests retain their reader.
 - A disposable clone of synth_parity_context_20260904 passes 152 checks: schema
   reapplication; empty rollback and populated refusal; 4/5 and 9/10 thresholds;

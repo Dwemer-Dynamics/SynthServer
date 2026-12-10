@@ -1,28 +1,30 @@
 <?php
 
+require_once __DIR__ . '/../lib/autoload.php';
+
 error_reporting(E_ALL);
 ini_set("display_errors", "0");
 ini_set("log_errors", "1");
 
 $root = dirname(__DIR__);
 $path = $root . DIRECTORY_SEPARATOR;
-$GLOBALS["ENGINE_PATH"] = $path;
-$GLOBALS["SYNTH_RESPONSE_FORMAT"] = "json";
-$GLOBALS["SYNTH_RESPONSE_STREAMING"] = false;
-$GLOBALS["SYNTH_GAME_ID"] = "fo4";
-$GLOBALS["SYNTH_WORLD_NAME"] = "Commonwealth";
-$GLOBALS["SYNTH_NAME"] = "Player";
-$GLOBALS["TTS_FFMPEG_FILTERS"] = [];
-$GLOBALS["AUDIT_RUNID_REQUEST"] = "player_menu_tts_play";
+\Synth\Bootstrap::set('ENGINE_PATH', $path);
+\Synth\Bootstrap::set('SYNTH_RESPONSE_FORMAT', "json");
+\Synth\Bootstrap::set('SYNTH_RESPONSE_STREAMING', false);
+\Synth\Bootstrap::set('SYNTH_GAME_ID', "fo4");
+\Synth\Bootstrap::set('SYNTH_WORLD_NAME', "Commonwealth");
+\Synth\Bootstrap::set('SYNTH_NAME', "Player");
+\Synth\Bootstrap::set('TTS_FFMPEG_FILTERS', []);
+\Synth\Bootstrap::set('AUDIT_RUNID_REQUEST', "player_menu_tts_play");
 
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "runtime_bootstrap.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "request.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "response.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "auditing.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "logger.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "synth_tts.php");
+require_once($path . "managers/ListenerManager/Native/request.php");
+require_once($path . "managers/MessageHandler/Native/response.php");
+require_once($path . "managers/ServerStatus/Native/auditing.php");
+require_once($path . "lib/legacy_logger.php");
+require_once($path . "managers/TtsStudio/Native/synth_tts.php");
 require_once($path . "lib" . DIRECTORY_SEPARATOR . "chat_helper_functions.php");
-require_once($path . "lib" . DIRECTORY_SEPARATOR . "player_tts_helpers.php");
+require_once($path . "managers/TtsStudio/Native/player_tts_helpers.php");
 
 function synthGeneratePlayerTtsCacheNow(string $line, string $cachePath): void
 {
@@ -30,16 +32,16 @@ function synthGeneratePlayerTtsCacheNow(string $line, string $cachePath): void
         return;
     }
 
-    $oldGameRequest = $GLOBALS["gameRequest"] ?? null;
+    $oldGameRequest = \Synth\Bootstrap::gameRequest() ?? null;
     $hadGameRequest = array_key_exists("gameRequest", $GLOBALS);
-    $oldWriteOutput = $GLOBALS["PLAYER_TTS_WRITE_OUTPUT"] ?? null;
+    $oldWriteOutput = \Synth\Bootstrap::config("PLAYER_TTS_WRITE_OUTPUT") ?? null;
     $hadWriteOutput = array_key_exists("PLAYER_TTS_WRITE_OUTPUT", $GLOBALS);
-    $oldAvoidCache = $GLOBALS["AVOID_TTS_CACHE"] ?? null;
+    $oldAvoidCache = \Synth\Bootstrap::config("AVOID_TTS_CACHE") ?? null;
     $hadAvoidCache = array_key_exists("AVOID_TTS_CACHE", $GLOBALS);
-    $oldExpectedCachePath = $GLOBALS["PLAYER_TTS_EXPECTED_CACHE_PATH"] ?? null;
+    $oldExpectedCachePath = \Synth\Bootstrap::config("PLAYER_TTS_EXPECTED_CACHE_PATH") ?? null;
     $hadExpectedCachePath = array_key_exists("PLAYER_TTS_EXPECTED_CACHE_PATH", $GLOBALS);
 
-    $playerPrefix = trim((string)($GLOBALS["PLAYER_NAME"] ?? "Player"));
+    $playerPrefix = trim((string)(\Synth\Bootstrap::config("PLAYER_NAME") ?? "Player"));
     if ($playerPrefix === "") {
         $playerPrefix = "Player";
     }
@@ -53,11 +55,11 @@ function synthGeneratePlayerTtsCacheNow(string $line, string $cachePath): void
 
     try {
         $gameRequest = &$playerTtsRequest;
-        $GLOBALS["gameRequest"] = &$playerTtsRequest;
-        $GLOBALS["PLAYER_TTS_WRITE_OUTPUT"] = false;
-        $GLOBALS["AVOID_TTS_CACHE"] = false;
-        $GLOBALS["PLAYER_TTS_EXPECTED_CACHE_PATH"] = $cachePath;
-        require($GLOBALS["ENGINE_PATH"] . "processor" . DIRECTORY_SEPARATOR . "player_tts.php");
+        \Synth\Bootstrap::bind('gameRequest', $playerTtsRequest);
+        \Synth\Bootstrap::set('PLAYER_TTS_WRITE_OUTPUT', false);
+        \Synth\Bootstrap::set('AVOID_TTS_CACHE', false);
+        \Synth\Bootstrap::set('PLAYER_TTS_EXPECTED_CACHE_PATH', $cachePath);
+        require(\Synth\Bootstrap::enginePath() . "processor" . DIRECTORY_SEPARATOR . "player_tts.php");
 
         if (!is_file($cachePath) || filesize($cachePath) <= 44) {
             Logger::warn("[Player TTS] Inline generation did not create expected cache" . Logger::formatContext([
@@ -66,24 +68,24 @@ function synthGeneratePlayerTtsCacheNow(string $line, string $cachePath): void
         }
     } finally {
         if ($hadGameRequest) {
-            $GLOBALS["gameRequest"] = $oldGameRequest;
+            \Synth\Bootstrap::set('gameRequest', $oldGameRequest);
         } else {
-            unset($GLOBALS["gameRequest"]);
+            \Synth\Bootstrap::forget('gameRequest');
         }
         if ($hadWriteOutput) {
-            $GLOBALS["PLAYER_TTS_WRITE_OUTPUT"] = $oldWriteOutput;
+            \Synth\Bootstrap::set('PLAYER_TTS_WRITE_OUTPUT', $oldWriteOutput);
         } else {
-            unset($GLOBALS["PLAYER_TTS_WRITE_OUTPUT"]);
+            \Synth\Bootstrap::forget('PLAYER_TTS_WRITE_OUTPUT');
         }
         if ($hadAvoidCache) {
-            $GLOBALS["AVOID_TTS_CACHE"] = $oldAvoidCache;
+            \Synth\Bootstrap::set('AVOID_TTS_CACHE', $oldAvoidCache);
         } else {
-            unset($GLOBALS["AVOID_TTS_CACHE"]);
+            \Synth\Bootstrap::forget('AVOID_TTS_CACHE');
         }
         if ($hadExpectedCachePath) {
-            $GLOBALS["PLAYER_TTS_EXPECTED_CACHE_PATH"] = $oldExpectedCachePath;
+            \Synth\Bootstrap::set('PLAYER_TTS_EXPECTED_CACHE_PATH', $oldExpectedCachePath);
         } else {
-            unset($GLOBALS["PLAYER_TTS_EXPECTED_CACHE_PATH"]);
+            \Synth\Bootstrap::forget('PLAYER_TTS_EXPECTED_CACHE_PATH');
         }
     }
 }
@@ -111,7 +113,7 @@ function synthSpawnPlayerTtsWorker(string $line, string $cachePath): void
     }
     if (@file_put_contents($jobPath, json_encode([
         "line" => $line,
-        "player_name" => $GLOBALS["PLAYER_NAME"] ?? "Player",
+        "player_name" => \Synth\Bootstrap::config("PLAYER_NAME") ?? "Player",
         "cache_path" => $cachePath,
         "lock_path" => $lockPath,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) {
@@ -145,14 +147,14 @@ synthRuntimeBootstrap($path, [
 $event = synth_decode_event_from_request();
 $payload = strval($event["payload"] ?? "");
 
-$GLOBALS["SYNTH_REQUEST_EVENT"] = $event;
+\Synth\Bootstrap::set('SYNTH_REQUEST_EVENT', $event);
 $gameRequest = [
     "player_menu_tts_play",
     strval($event["ts"] ?? time()),
     strval($event["gamets"] ?? time()),
     $payload,
 ];
-$GLOBALS["gameRequest"] = &$gameRequest;
+\Synth\Bootstrap::bind('gameRequest', $gameRequest);
 
 synth_start_json_response_buffer();
 
