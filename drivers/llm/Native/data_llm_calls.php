@@ -558,7 +558,7 @@ function call_llm_internal() {
 
         }
         // This is intended to stop the generation as soon as user input is detected, so we will attend new request instead of keeping generating this
-        $user_input_after=\Synth\Bootstrap::db()->fetchAll("select rowid as N from core_context_event where type='user_input' and ts>$gameRequest[1] LIMIT 1"); // 2.1ms, faster than count(*)
+        $user_input_after=(new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db()))->userInputAfter($gameRequest[1]);
         if (isset($user_input_after[0]))
             if (isset($user_input_after[0]["N"]))
                 if ($user_input_after[0]["N"]>0) {
@@ -793,9 +793,9 @@ function call_llm_internal() {
 
                             error_log("[ACTION POSTFILTER TravelTo]  $localtarget => {$mang4[0]} => $destination");
 
-                            $destinationName=\Synth\Bootstrap::db()->escape(trim($destination));
-                            $dbDestination=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(name, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
-                            $dbDestinationRegion=\Synth\Bootstrap::db()->fetchOne("SELECT name, similarity(worldspace, '$destinationName') AS sim,formid FROM core_location_legacy ORDER BY sim DESC LIMIT 1");
+                            $locations=new \Synth\Core\DbManager\Dao\DriverLookupDao(\Synth\Bootstrap::db());
+                            $dbDestination=$locations->nearestLocation(trim($destination));
+                            $dbDestinationRegion=$locations->nearestWorldspace(trim($destination));
 
                             $contextDestinations=DataPosibleLocationsToGo();
 
@@ -1014,8 +1014,7 @@ function call_llm_internal() {
                     continue;
                 }
 
-                \Synth\Bootstrap::db()->insert(
-                    'core_action_issued',
+                (new \Synth\Core\DbManager\Dao\ActionOutputDao(\Synth\Bootstrap::db()))->recordIssued(
                     array(
                         'action' => $actionName,
                         'fullcall' =>$singleaction,

@@ -508,8 +508,7 @@ class Player2JsonDriver
             Logger::error(trim(print_r($error,true)));
 
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => $error["message"]
@@ -529,8 +528,7 @@ class Player2JsonDriver
                 trigger_error($error_message, E_USER_WARNING);
 
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $error_message
@@ -542,8 +540,7 @@ class Player2JsonDriver
                 return null;
             } else  {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => "Ok"

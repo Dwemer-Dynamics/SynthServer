@@ -339,8 +339,7 @@ class GoogleOpenAiJsonDriver
             Logger::error(print_r($error,true));
 
             if (\Synth\Bootstrap::db()) {
-                \Synth\Bootstrap::db()->insert(
-                'core_audit_request',
+                (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => $error["message"]
@@ -360,8 +359,7 @@ class GoogleOpenAiJsonDriver
                 trigger_error($error_message, E_USER_WARNING);
 
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                         array(
                             'request' => json_encode($data),
                             'result' => $error_message
@@ -373,8 +371,7 @@ class GoogleOpenAiJsonDriver
                 return null;
             } else  {
                 if (\Synth\Bootstrap::db()) {
-                    \Synth\Bootstrap::db()->insert(
-                    'core_audit_request',
+                    (new \Synth\Core\DbManager\Dao\ProviderAuditDao(\Synth\Bootstrap::db()))->record(
                     array(
                         'request' => json_encode($data),
                         'result' => "Ok"
