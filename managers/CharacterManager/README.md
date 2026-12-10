@@ -50,3 +50,9 @@ profile when input arrived without a connector, the funcret follow-up's actor, a
 and welcome prompt for a welcome or quest comment. It then ends a turn that needs no model (`MUST_END`,
 `INJECTION_LOG`) and records the previous speaker of a `continue`. Moved unchanged from `main_synth_pipeline.php`
 (R07b); the welcome and quest comment loaders, which differed only in their log tag, are one method.
+
+## TurnNarratorScope
+
+`TurnNarratorScope::resync()` runs before the prompt is built. It marks direct Narrator dialogue
+(`DIRECT_NARRATOR_DIALOGUE`) and re-loads the Narrator's profile, connector and character for a Narrator-scoped turn that
+loaded an NPC profile. Moved unchanged from `main_synth_pipeline.php` (R07b).

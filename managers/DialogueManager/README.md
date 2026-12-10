@@ -37,6 +37,10 @@ their arguments as before; later R07 packages type them.
 | Party cache and `IS_NPC` (R07b) | `ContextManager\TurnPartyContext` |
 | Rechat pre-management (R07b) | `Conversation\TurnRechatPreparation` (returns the history filter) |
 | Game events that need no model call, formerly `processor/comm.php` (R07b) | `ListenerManager\TurnEvents` (returns `MUST_END`) |
+| Narrator re-sync for Narrator-scoped turns (R07b) | `CharacterManager\TurnNarratorScope` |
+| Trainer NPC training action (R07b) | `ActionsManager\TurnTrainingAction` |
+| Model request, formerly `processor/request.php`, combat bark limits, safe stop (R07b) | `PromptManager\TurnRequestBuilder` (returns the request) |
+| People, location and party caches, audience scope, event log row (R07b) | `ContextManager\TurnPeopleScope` |
 | Default profile, funcret actor, Narrator welcome and quest comment, early end (R07b) | `CharacterManager\TurnRuntimePreparation` |
 | History window, world context, offered memory, mode notes | `ContextManager\TurnHistoryLoader` (returns `TurnHistory`) |
 | System prompt | `PromptManager\TurnPromptBuilder` (returns `TurnSystemPrompt`) |
@@ -45,9 +49,8 @@ their arguments as before; later R07 packages type them.
 ### Still in the pipeline
 
 These sections stay in `main_synth_pipeline.php` because they include legacy files at global scope
-(`processor/misc.php`, `narrator_init.php`, `request.php`, `funcret.php`, `worldknowledge.php`,
+(`processor/misc.php`, `narrator_init.php`, `funcret.php`, `worldknowledge.php`,
 `postrequest.php`, `prompt.includes.php`, `synth_modes.php`) that read and write the pipeline's local variables directly,
-or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the request
-override, the people scope and event log row, the gift, wait, combat identification and reading shortcuts, the rechat
+or sit between such includes: the request setup, the fast commands and MAIN lock, the prompt includes and cue injections, the gift, wait, combat identification and reading shortcuts, the rechat
 action filter and Rolemaster state, World Knowledge, compact history and chain history, the call building, the diary
 call, the model call itself and `processor/postrequest.php`. They move once those included files become classes.

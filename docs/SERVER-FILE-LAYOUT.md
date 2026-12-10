@@ -139,7 +139,7 @@ blanket approval (2026-12-08) for deleting a legacy file that a merged R package
 | Loose `managers/*.php` files | `managers/<Name>/` | R02 |
 | `connector/`, `tts/`, `stt/`, `itt/` and `ext/relationship_system` shim roots | `drivers/<kind>/`, `managers/Relationships/Legacy` (removed) | R03 |
 | `unittests/` (own `composer.json`, `phpunit.xml`, fixtures, loopback harness) | the core suite in `tests/<Area>/`; the rest deleted (removed) | R04 |
-| `main_synth_pipeline.php`, `functions/`, `processor/{request,postrequest}.php`, `prompts/`, `prompt.includes.php` | `api/v2` classes and managers (R05 moved routing, the claim and the state-only families; the turn dialogue remains) | R05, R07, R14 |
+| `main_synth_pipeline.php`, `functions/`, `processor/postrequest.php`, `prompts/`, `prompt.includes.php` | `api/v2` classes and managers (R05 moved routing, the claim and the state-only families; the turn dialogue remains) | R05, R07, R14 |
 | Logic in the root game files (`itt.php`, `vsx.php`, `media.php`, `diary_status.php`, `tts_status.php`, `processor/npc_tts_play.php`) and the unreachable `gamedata.php` and `stt.php` | `api/v1/GameEndpoints` classes and managers; the allowed roots are shims, `gamedata.php` and `stt.php` deleted (removed); `main.php` stays on `api/v2` | R06 |
 | `api/v1/LegacyEntry.php` | real `api/v1/<area>/` handlers | R06, R12 |
 | `Native/` and `Legacy/` folders under `managers/`, `drivers/` and `workers/` | classes in the same folder | R07 |

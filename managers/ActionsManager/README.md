@@ -92,3 +92,8 @@ exchange, or `social_task_rejected` with a `social_*` code. api/v2 `PipelineRout
 `TurnActionScope::enable()` decides whether a legacy dialogue turn may offer actions (`FUNCTIONS_ARE_ENABLED`) from its
 request type and strips the speaker prefix from instructions and suggestions. It takes the turn's
 `DialogueManager\TurnContext` and was moved unchanged from `main_synth_pipeline.php` (R07b).
+
+## Turn training action
+
+`TurnTrainingAction::offer()` adds a trainer NPC's `Train<Skill>` action, with its tier, when the Training action is
+enabled. Moved unchanged from `main_synth_pipeline.php` (R07b).
