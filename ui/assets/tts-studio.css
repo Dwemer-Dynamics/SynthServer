@@ -47,3 +47,19 @@
     .tts-detail-grid { grid-template-columns: minmax(0, 1fr); }
     .tts-voice-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
+
+/* Pronunciations (templates/pronunciations.twig): the rule form beside Play with, then the rule table. */
+.pron-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--synth-space-5); }
+.pron-with-play { display: flex; align-items: center; gap: var(--synth-space-2); }
+.pron-with-play input { flex: 1 1 auto; min-width: 0; }
+.pron-play { flex: 0 0 auto; min-width: 36px; padding: 0 var(--synth-space-2); }
+.pron-check { display: flex; align-items: center; gap: var(--synth-space-2); flex: 0 0 auto; }
+.pron-check input { width: auto; margin: 0; }
+.pron-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.pron-off td { opacity: .65; }
+.pron-actions { margin: 0; flex-wrap: nowrap; }
+
+@media (max-width: 760px) {
+    .pron-top { grid-template-columns: minmax(0, 1fr); }
+    .pron-actions { flex-wrap: wrap; }
+}

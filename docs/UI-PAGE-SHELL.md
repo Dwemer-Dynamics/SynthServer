@@ -142,7 +142,9 @@ Settings > AI & Voice > TTS Studio followed (P43): `/ui/tts-studio?tab=samples|x
 and auditions through them; its uploads, sync, re-sync, delete, speaker list and batch stay on `ui/xtts_clone.php?tab=<key>`,
 linked from the tab. Higgs TTS 3 has no SYNTH driver, so its tab only says so. Fallback Voices edits each TTS connector's
 `fallback_male` and `fallback_female` metadata through the edit API. `core/config_hub.php?tab=xtts` and
-`xtts_clone.php?tab=samples` answer 302 there; Pronunciations stays on the classic page.
+`xtts_clone.php?tab=samples` answer 302 there. Pronunciations is `/ui/tts-studio/pronunciations` (`pronunciations.twig`,
+`assets/pronunciations.js`): the rules over `/api/v1/tts/pronunciations` (edit API write gate), with ▶ buttons that speak a
+spelling through the Audition route; `xtts_clone.php?tab=pronunciations` answers 302 there.
 
 Their Configuration hub tabs (`globals`, `profiles`, `prompts`) answer 302 there; `ui/global_settings.php`,
 `ui/core/core_profiles.php` and `ui/prompts_manager.php` stay reachable until R13 for presets, connector tests, import
