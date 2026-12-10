@@ -5,7 +5,7 @@
 
 function returnLines($lines,$writeOutput=true,$modelResponse=false)
 {
-    $db = &\Synth\Bootstrap::ref('db'); $startTime = &\Synth\Bootstrap::ref('startTime'); $forceMood = &\Synth\Bootstrap::ref('forceMood'); $staticMood = &\Synth\Bootstrap::ref('staticMood'); $talkedSoFar = &\Synth\Bootstrap::ref('talkedSoFar'); $FORCED_STOP = &\Synth\Bootstrap::ref('FORCED_STOP'); $TRANSFORMER_FUNCTION = &\Synth\Bootstrap::ref('TRANSFORMER_FUNCTION'); $receivedData = &\Synth\Bootstrap::ref('receivedData');
+    $db = &\Synth\Bootstrap::ref('db'); $startTime = &\Synth\Bootstrap::ref('startTime'); $forceMood = &\Synth\Bootstrap::ref('forceMood'); $staticMood = &\Synth\Bootstrap::ref('staticMood'); $talkedSoFar = &\Synth\Managers\DialogueManager\TurnState::current()->talkedSoFar; $FORCED_STOP = &\Synth\Bootstrap::ref('FORCED_STOP'); $TRANSFORMER_FUNCTION = &\Synth\Bootstrap::ref('TRANSFORMER_FUNCTION'); $receivedData = &\Synth\Bootstrap::ref('receivedData');
 
     $canonSpeechPolicy=synth_character_current_speech_policy();
     $canonSpeechEmitted=(bool)(\Synth\Bootstrap::config('SYNTH_CANONICAL_SPEECH_EMITTED') ?? false);

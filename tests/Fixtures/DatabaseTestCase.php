@@ -68,10 +68,8 @@ abstract class DatabaseTestCase extends TestCase
         DaoTestDoubles::forgetBooted();
         $this->copyTestDB();
         $GLOBALS['SEMAPHORES_TIMEOUT'] = 1;
-        // main.php is required from test-method scope, so initialize the stream
-        // collections explicitly in the global scope used by the pipeline.
-        $GLOBALS['talkedSoFar'] = [];
-        $GLOBALS['alreadysent'] = [];
+        // The model call's spoken lines and sent actions start empty (TurnState, not globals).
+        \Synth\Managers\DialogueManager\TurnState::begin();
         $this->setUpDatabaseDefaults();
         $this->setUpDefaultMinimeMocks();
         $this->setUpDefaultConnectorMocks();
@@ -93,7 +91,7 @@ abstract class DatabaseTestCase extends TestCase
         unset($GLOBALS['SYNTH_CLIENT_CAPABILITIES']);
         unset($GLOBALS['SYNTH_JSON_RESPONSE_LINES'], $GLOBALS['SYNTH_JSON_RESPONSE_CLOSED']);
         unset($GLOBALS['mockConnectorSend'], $GLOBALS['mockConnectorResponseMetaData']);
-        unset($GLOBALS['talkedSoFar'], $GLOBALS['alreadysent']);
+        \Synth\Managers\DialogueManager\TurnState::begin();
         unset($GLOBALS['SEMAPHORES_TIMEOUT']);
         unset($_GET["data"], $_GET["DATA"], $_SERVER["QUERY_STRING"]);
         // The runtime configuration lives in the ConfigManager projection, not in $GLOBALS: start each test without it.
