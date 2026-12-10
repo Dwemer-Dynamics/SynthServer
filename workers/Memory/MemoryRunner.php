@@ -3,7 +3,7 @@
 /**
  * The memory worker's work: one native dispatch pass, and one persisted memory job.
  *
- * `service/memory_dispatch.php` and `service/memory_worker.php` are thin hooks that call this class in a fresh CLI
+ * `workers/Memory/memory_dispatch.php` and `workers/Memory/memory_worker.php` are thin hooks that call this class in a fresh CLI
  * process; each process opens its own database connection through the runtime bootstrap. The job and dispatch
  * functions stay in `workers/Memory/Native/`; recall, ranking, diary state and middle-term policy are in
  * `managers/MemoryManager/Native/`.

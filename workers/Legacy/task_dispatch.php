@@ -3,17 +3,17 @@
 // Runs one legacy manager task once, in a fresh process: the entry point of the dynamicprofile
 // and player2health workers (workers/Legacy/LegacyTaskWorker.php), and "middleterm-legacy", the
 // legacy-store half of the middleterm task that the native middleterm worker still launches.
-// The task body is the one service/manager.php runs; only the fork is replaced by the process boundary.
-require_once __DIR__ . '/../lib/autoload.php';
+// The task body is the one workers/Legacy/manager.php runs; only the fork is replaced by the process boundary.
+require_once __DIR__ . '/../../lib/autoload.php';
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 const SYNTH_TASK_DISPATCH_TASKS = ['dynamicprofile', 'middleterm', 'middleterm-legacy', 'player2health'];
 if ($argc !== 2 || !in_array($argv[1], SYNTH_TASK_DISPATCH_TASKS, true)) {
-    fwrite(STDERR, "Usage: php service/task_dispatch.php <" . implode('|', SYNTH_TASK_DISPATCH_TASKS) . ">\n");
+    fwrite(STDERR, "Usage: php workers/Legacy/task_dispatch.php <" . implode('|', SYNTH_TASK_DISPATCH_TASKS) . ">\n");
     exit(2);
 }
 $taskname = $argv[1];
 @ob_end_clean();
-\Synth\Bootstrap::set('ENGINE_ROOT', __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR);
+\Synth\Bootstrap::set('ENGINE_ROOT', __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/lib/core_utils.php';
