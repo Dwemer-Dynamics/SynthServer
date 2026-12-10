@@ -53,6 +53,14 @@ unset($synthApiPath, $synthApiMatch);
 // routes also read through Synth\Lib\RequestBody, which never pulls more than the limit from the connection.
 require_once dirname(__DIR__) . '/lib/autoload.php';
 require_once dirname(__DIR__) . '/lib/RequestBody.php';
+
+// The MCP endpoint answers before the extension hooks below, so no extension filter reads an agent's calls or the data
+// they return, and no extension can answer in its place (managers/McpAdapter/README.md).
+if ($route === 'mcp') {
+    require __DIR__ . '/v1/mcp.php';
+    return;
+}
+
 $synthApiBodyLimits = [
     'speech/transcribe' => 16777216 + 65536, // a 16 MiB recording plus multipart framing
     'narrator/transcribe' => 16777216 + 65536, // the private narrator's recording, bounded like speech/transcribe

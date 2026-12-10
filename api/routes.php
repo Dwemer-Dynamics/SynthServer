@@ -58,10 +58,16 @@ $synthApiRoutes = [
     'home/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/summary' => [['GET', 'HEAD'], 'home/summary.php'],
     'player/background' => [['PATCH'], 'player/background.php'],
+    // The Prompts Manager (P35): the prompt texts, and one prompt's custom wording (below).
+    'prompts' => [['GET', 'HEAD'], 'prompts/texts.php'],
 ];
 
 if (preg_match('#^locations/catalog/[^/]+$#D', $route) === 1) {
     $synthApiRoutes[$route] = [['GET', 'HEAD'], 'locations/catalog.php'];
+}
+
+if (preg_match('#^prompts/[^/]+$#D', $route) === 1) {
+    $synthApiRoutes[$route] = [['PATCH'], 'prompts/texts.php'];
 }
 
 if (preg_match('#^messages/([^/]+)$#', $route, $synthApiMessage) === 1) {

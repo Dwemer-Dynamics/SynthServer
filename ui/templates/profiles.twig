@@ -1,0 +1,34 @@
+{#
+  World > Characters > Profiles (/ui/configuration?tab=profiles), chevo's Profiles page in SYNTH form: the profile list
+  beside one profile's editor. A profile is the connector set, prompt and setting overrides the NPCs assigned to it use.
+  The profile that new NPCs start with is shown as NPC defaults; it and the Narrator's default profile cannot be deleted,
+  and Make NPC default / Make Narrator default move them (PUT /api/v1/edit/profile/{id}/default). ui/assets/profiles.js
+  (SynthUi.page('profiles')) reads /api/v1/edit/profile, the LLM and TTS connectors and the config schema, and Save All
+  writes the changed columns of one profile with PATCH /api/v1/edit/profile/{id}. The backup dialogue connectors (P13) are
+  llm_fallback_id and metadata LLM_FALLBACK_2_ID/LLM_FALLBACK_3_ID, used only with LLM Fallback Chain on.
+  Import, export, rules and the advanced metadata JSON stay on ui/core/core_profiles.php until R13.
+#}
+{% extends 'layouts/page.twig' %}
+{% set page = {key: 'profiles', class: 'profiles-page', title: 'Profiles'} %}
+{% block styles %}<link rel="stylesheet" href="{{ ui_base_path }}/assets/settings.css">{% endblock %}
+{% block page_attrs %} data-labels="{{ setting_labels|json_encode }}"{% endblock %}
+{% block page_head %}{% import 'components/ui.twig' as ui %}{% set actions %}<a class="button" href="{{ ui_base_path }}/core/core_profiles.php">Import &amp; export</a>{% endset %}{{ ui.page_head(page.title, 'Connectors, prompt and setting overrides shared by the NPCs that use each profile.', {actions_html: actions}) }}{% endblock %}
+{% block page_body %}
+{% import 'components/ui.twig' as ui %}
+<div class="pf-layout">
+    <aside class="pf-side" aria-label="Profiles">
+        <form class="pf-add" data-pf-new>
+            <label class="visually-hidden" for="pf-new-name">New profile name</label>
+            <input id="pf-new-name" type="text" maxlength="200" placeholder="New profile name" autocomplete="off" required>
+            <button type="submit" class="btn-save">New</button>
+        </form>
+        <p class="synth-status" data-pf-side-status role="status"></p>
+        <ul class="pf-list" data-pf-list aria-busy="true"></ul>
+    </aside>
+    <section class="pf-editor synth-card" data-pf-editor aria-live="polite">
+        {{ ui.loading('Loading profiles…') }}
+    </section>
+</div>
+{{ ui.toast() }}
+{% endblock %}
+{% block scripts %}<script src="{{ ui_base_path }}/assets/profiles.js" defer></script>{% endblock %}
