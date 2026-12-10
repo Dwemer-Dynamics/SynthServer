@@ -135,8 +135,8 @@ class ProtocolEventDao
     }
 
     /**
-     * The request id of the first trigger of this generation that carries this player reaction or companion combat comment
-     * event id for this playthrough: null when none, false when the read failed.
+     * The request id of the first trigger of this generation that carries this player reaction, companion combat comment or
+     * world reaction event id for this playthrough: null when none, false when the read failed.
      */
     public function firstReactionRequestId(string $sessionId, int $generation, string $eventId, string $playthroughId): string|null|false
     {
@@ -144,7 +144,7 @@ class ProtocolEventDao
             $row = $this->connection()->fetchAssociative(
                 "SELECT request_id FROM public.core_protocol_event
                  WHERE session_id = :session AND generation = :generation AND event_type = 'trigger'
-                   AND canonical_event->'payload'->>'kind' IN ('player_reaction','companion_combat_comment')
+                   AND canonical_event->'payload'->>'kind' IN ('player_reaction','companion_combat_comment','world_reaction')
                    AND canonical_event->'payload'->>'event_id' = :event
                    AND canonical_event->'payload'->'actor'->>'playthrough_id' = :playthrough ORDER BY id LIMIT 1",
                 ['session' => $sessionId, 'generation' => $generation, 'event' => $eventId, 'playthrough' => $playthroughId]
@@ -157,28 +157,31 @@ class ProtocolEventDao
     }
 
     /**
-     * The unprompted lines (player reactions, post-combat remarks, bored lines) of this session and playthrough asked in the
-     * last $seconds that reached the client as dialogue, newest first, other than $excludeRequestId. Each row has the trigger
-     * kind, the asked actor, the reacted player event's kind (null for a bored line) and when it was asked (Unix seconds).
+     * The unprompted lines (player and world reactions, post-combat remarks, bored lines) of this session and playthrough
+     * asked in the last $seconds that reached the client as dialogue, newest first, other than $excludeRequestId. Each row
+     * has the trigger kind, the NPC who spoke its first line (the server may have picked another offered NPC than the
+     * asked actor), the commented player or world event's kind (null for a bored line) and when it was asked (Unix seconds).
      * False when the read failed.
      *
-     * @return list<array{kind: string, actor: string, player_event_kind: ?string, at: string}>|false
+     * @return list<array{kind: string, speaker: string, event_kind: ?string, at: string}>|false
      */
     public function unpromptedLinesSince(string $sessionId, int $generation, string $playthroughId, int $seconds, string $excludeRequestId): array|false
     {
         try {
             return $this->connection()->fetchAllAssociative(
-                "SELECT p.canonical_event->'payload'->>'kind' AS kind, p.canonical_event->'payload'->'actor' AS actor,
+                "SELECT p.canonical_event->'payload'->>'kind' AS kind, r.speaker,
                         (SELECT (h.event_payload->>'party')::jsonb->'input_event'->>'kind' FROM public.core_history_event h
-                          WHERE h.session_id = p.session_id AND h.generation = p.generation AND h.event_payload->>'type' = 'player_event'
-                            AND (h.event_payload->>'party')::jsonb->>'event_id' = p.canonical_event->'payload'->>'event_id' LIMIT 1) AS player_event_kind,
+                          WHERE h.session_id = p.session_id AND h.generation = p.generation
+                            AND h.event_payload->>'type' IN ('player_event','world_event')
+                            AND (h.event_payload->>'party')::jsonb->>'event_id' = p.canonical_event->'payload'->>'event_id' LIMIT 1) AS event_kind,
                         EXTRACT(EPOCH FROM p.received_at) AS at
                  FROM public.core_protocol_event p
+                 JOIN LATERAL (SELECT r.speaker FROM public.core_dialogue_route r
+                    WHERE r.session_id = p.session_id AND r.request_id = p.request_id ORDER BY r.created_at, r.line_id LIMIT 1) r ON true
                  WHERE p.session_id = :session AND p.generation = :generation AND p.event_type = 'trigger'
-                   AND p.canonical_event->'payload'->>'kind' IN ('player_reaction','companion_combat_comment','bored')
+                   AND p.canonical_event->'payload'->>'kind' IN ('player_reaction','companion_combat_comment','world_reaction','bored')
                    AND p.canonical_event->'payload'->'actor'->>'playthrough_id' = :playthrough
                    AND p.received_at > clock_timestamp() - make_interval(secs => :seconds) AND p.request_id <> :exclude
-                   AND EXISTS (SELECT 1 FROM public.core_dialogue_route r WHERE r.session_id = p.session_id AND r.request_id = p.request_id)
                  ORDER BY p.received_at DESC, p.id DESC",
                 ['session' => $sessionId, 'generation' => $generation, 'playthrough' => $playthroughId, 'seconds' => $seconds,
                  'exclude' => $excludeRequestId]

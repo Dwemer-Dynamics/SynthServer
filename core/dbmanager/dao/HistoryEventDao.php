@@ -388,6 +388,29 @@ class HistoryEventDao
     }
 
     /**
+     * The party document (as JSON text) and the milliseconds since it was recorded of the world event with this event id in
+     * this session and playthrough; null when none, false when the read failed.
+     *
+     * @return array{party: string, elapsed_ms: string}|null|false
+     */
+    public function worldEventEvidence(string $sessionId, int $generation, string $playthroughId, string $eventId): array|null|false
+    {
+        try {
+            $row = $this->connection()->fetchAssociative(
+                "SELECT (event_payload->>'party')::jsonb AS party, EXTRACT(EPOCH FROM (clock_timestamp()-recorded_at))*1000 AS elapsed_ms
+                 FROM public.core_history_event
+                 WHERE session_id = ? AND generation = ? AND playthrough_id = ? AND event_payload->>'type' = 'world_event'
+                   AND (event_payload->>'party')::jsonb->>'event_id' = ? ORDER BY id LIMIT 1",
+                [$sessionId, $generation, $playthroughId, $eventId]
+            );
+        } catch (\Doctrine\DBAL\Exception) {
+            return false;
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    /**
      * Publishes a native wait consequence in one statement: an emitted infoaction context event and the history event that wraps
      * it together with the consequence document. Throws when the statement fails.
      */

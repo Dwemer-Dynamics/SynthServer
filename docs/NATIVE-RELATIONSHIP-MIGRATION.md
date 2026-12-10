@@ -137,7 +137,7 @@ validation, local installation and manual flat/VR acceptance remain separate ste
 - `RelationshipManager::getRelationships` selects `core_npc_master` by display name.
   `parseChanges` rewrites the profile's `extended_data.relationships` by that row's ID.
   Neither operation uses canonical actor identity or the saved history frontier.
-- The dedicated path in `managers/Relationships/Legacy/postrequest.php` selects the latest
+- The dedicated path in `managers/Relationships/TurnRelationshipEvaluation.php` selects the latest
   speech listener and NPC IDs by names before queueing. Its worker needs a coordinated
   migration; replacing only the inline parser would leave the dedicated path unsafe.
 - Connection-local PostgreSQL probe `relationship-isolation-audit.php` in

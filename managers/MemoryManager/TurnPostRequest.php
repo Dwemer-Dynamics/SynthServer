@@ -35,7 +35,7 @@ final class TurnPostRequest
         $gameRequest = &$turn->gameRequest;
 
         $minimeEnabled = isMinimeT5Enabled();
-        $worldknowledgeInfiniumEnabled = isWorldKnowledgeSettingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
+        $worldknowledgeInfiniumEnabled = \Synth\Managers\WorldKnowledgeManager\TurnWorldKnowledge::settingEnabled(\Synth\Bootstrap::config("WORLDKNOWLEDGE_INFINIUM") ?? false);
 
         if ($minimeEnabled) {
             // Use the managed WORLDKNOWLEDGE_INFINIUM global setting.
