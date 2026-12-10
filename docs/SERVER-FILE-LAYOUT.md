@@ -146,7 +146,7 @@ blanket approval (2026-12-08) for deleting a legacy file that a merged R package
 | `core/dbmanager/Legacy/`, `core/dbmanager/repositories/`, `lib/postgresql.class.php`, raw SQL outside `core/` | DAOs and system entities | R08 |
 | `service/` and `processor/*worker*.php` | `workers/<Name>/`, `bin/worker.php`, `bin/synth-services.sh`, `examples/services/` | R09 |
 | `conf/`, `lib/settings.php`, settings in `$GLOBALS` | `config/` and `managers/ConfigManager` | R10 |
-| Legacy `ui/*.php` pages, the `ui/core/config_hub.php` and `ui/control_panel.php` iframe hubs, `?embed=1`, `ui/tmpl/nav_bridge.php`, `ui/tmpl/head.html`, `ui/tmpl/navbar.php` | Slim and Twig pages in `ui/` | R11, R12, R13 |
+| Legacy `ui/*.php` pages still in use (their features are not ported yet; list in [UI-PAGE-SHELL.md](UI-PAGE-SHELL.md#classic-pages-after-the-cutover-r13)) and their shell `ui/tmpl/nav_bridge.php`, `ui/tmpl/head.html`, `ui/tmpl/navbar.php`. The iframe hubs and `?embed=1` are gone (R13) | Slim and Twig pages in `ui/` | R11, R12, R13 |
 | `debug/` | migrations and `tools/` | R14 |
 
 Do not move or rename these in an ordinary feature PR. An R-series package is the dedicated PR that

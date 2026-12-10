@@ -1119,11 +1119,11 @@ $debugPaneLink = false;
                         <div class="stat-value"><?php echo synth_home_number($npcCount); ?></div>
                         <div class="stat-label">Encountered NPCs</div>
                     </div>
-                    <a class="stat-card action-card stat-link" href="<?php echo synth_home_h($webRoot); ?>/ui/core/config_hub.php?tab=npcbio" title="Browse installed character backgrounds">
+                    <a class="stat-card action-card stat-link" href="<?php echo synth_home_h($webRoot); ?>/ui/configuration?tab=npcbio" title="Browse installed character backgrounds">
                         <div class="stat-value"><?php echo $characterTemplateCount === null ? 'Unavailable' : synth_home_number($characterTemplateCount); ?></div>
                         <div class="stat-label">Character templates</div>
                     </a>
-                    <a class="stat-card action-card stat-link" href="<?php echo synth_home_h($webRoot); ?>/ui/core/config_hub.php?tab=worldknowledge" title="Browse installed world knowledge">
+                    <a class="stat-card action-card stat-link" href="<?php echo synth_home_h($webRoot); ?>/ui/configuration?tab=worldknowledge" title="Browse installed world knowledge">
                         <div class="stat-value"><?php echo $worldLoreCount === null ? 'Unavailable' : synth_home_number($worldLoreCount); ?></div>
                         <div class="stat-label">World lore articles</div>
                     </a>

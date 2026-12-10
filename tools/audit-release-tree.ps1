@@ -109,7 +109,7 @@ try {
         'prompts/prompts.php',
         'service/manager.php',
         'ui/home.php',
-        'ui/core/config_hub.php',
+        'ui/public/index.php',
         'ui/tmpl/head.html',
         'ui/tmpl/navbar.php',
         'ui/tmpl/footer.html',

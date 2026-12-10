@@ -960,9 +960,7 @@ body .synth-navbar-wrapper .profile-select-btn:hover {
 }
 
 body .tab-content,
-body.hub-page .tab-content,
-body.hub-page .embed-wrap,
-body .embed-frame {
+body.hub-page .tab-content {
     border-color: var(--synth-border) !important;
     background: var(--synth-bg) !important;
     background-image: none !important;
