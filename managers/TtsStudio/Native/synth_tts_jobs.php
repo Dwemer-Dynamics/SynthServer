@@ -72,34 +72,23 @@ function synth_tts_enqueue_job($db, array $entry, string $root, ?SYNTHClaimedReq
         }
         fclose($file);$file=null;
         $admit=static function($connection) use($db,$event,$input,$hash,$id,$actor,$root,&$keep): int {
-            $origin=@pg_query_params($connection,"SELECT 1 FROM public.core_protocol_event p JOIN public.core_request_execution e
-                USING(session_id,request_id,generation,turn_id) WHERE p.session_id=$1 AND p.request_id=$2 AND p.generation=$3
-                AND p.event_sha256=e.request_sha256 AND p.event_sha256=$4",[$event['session_id'],$event['request_id'],$event['generation'],
-                    hash('sha256',synth_protocol_canonical_json($event))]);
-            if (!$origin || !pg_fetch_assoc($origin)) throw new LogicException('Speech ingress mismatch');
-            $prior=@pg_query_params($connection,"SELECT id,payload->>'input_sha256' AS input_sha256 FROM public.core_worker_job
-                WHERE job_type='tts' AND payload->>'schema'='synth.tts.job.v1' AND session_id=$1 AND request_id=$2
-                    AND generation=$3 AND utterance_id=$4 ORDER BY id LIMIT 1",[$event['session_id'],$event['request_id'],$event['generation'],$input['utterance_id']]);
-            if (!$prior) throw new RuntimeException('Unable to check speech admission');
-            if ($row=pg_fetch_assoc($prior)) {
+            if (!\Synth\Core\DbManager\Dao\TtsStudioDao::speechOriginExists($connection,$event,hash('sha256',synth_protocol_canonical_json($event))))
+                throw new LogicException('Speech ingress mismatch');
+            if ($row=\Synth\Core\DbManager\Dao\TtsStudioDao::admittedJob($connection,$event,$input['utterance_id'])) {
                 if (!hash_equals($hash,$row['input_sha256'])) throw new LogicException('Speech utterance input changed');
                 return intval($row['id']);
             }
             $payload=json_encode(['schema'=>'synth.tts.job.v1','context_sequence'=>$event['context_sequence'],
                 'input_id'=>$id,'input_sha256'=>$hash],JSON_THROW_ON_ERROR);
-            $insert=@pg_query_params($connection,"INSERT INTO public.core_worker_job
-                (job_type,session_id,request_id,turn_id,generation,actor_identity_id,utterance_id,cache_key,payload,deadline_at)
-                VALUES('tts',$1,$2,$3,$4,$5,$6,$7,$8::jsonb,clock_timestamp()+INTERVAL '30 seconds') RETURNING id",
-                [$event['session_id'],$event['request_id'],$event['turn_id'],$event['generation'],$actor,$input['utterance_id'],$input['cache_key'],$payload]);
-            if (!$insert || !($row=pg_fetch_assoc($insert))) throw new RuntimeException('Unable to admit speech job');
+            $jobId=\Synth\Core\DbManager\Dao\TtsStudioDao::admitJob($connection,$event,$actor,$input['utterance_id'],$input['cache_key'],$payload);
             // Publish pending before the admission transaction exposes work to the dispatcher.
             // Re-admission of an existing utterance must never downgrade already-ready status.
-            if (!synth_write_npc_tts_status($input['cache_key'],'pending',['job_id'=>intval($row['id'])],$root)) {
+            if (!synth_write_npc_tts_status($input['cache_key'],'pending',['job_id'=>$jobId],$root)) {
                 throw new RuntimeException('Unable to publish admitted speech status');
             }
             // Retain the input even if an outer transaction later fails; no recovery ever trusts an unregistered file.
             $keep=true;
-            return intval($row['id']);
+            return $jobId;
         };
         return $owner!==null ? $db->withClaimedRequestLock($owner,$admit,2000) : $db->withNativeRequestLock($admit,2000);
     } finally {
@@ -153,13 +142,7 @@ function synth_tts_run_job($db, int $jobId, string $root, callable $generate): b
         $actor=synth_tts_job_validate_entry($db,$input,$event,$root);
         if ($actor!==($job['actor_identity_id']===null ? null : intval($job['actor_identity_id']))) throw new LogicException('Speech job actor mismatch');
         $token=$db->withNativeRequestLock(static function($connection) use($jobId): ?string {
-            $claimed=@pg_query_params($connection,"UPDATE public.core_worker_job SET state='running',attempts=attempts+1,
-                lease_token=$2,lease_until=LEAST(deadline_at,clock_timestamp()+INTERVAL '5 seconds'),updated_at=clock_timestamp()
-                WHERE id=$1 AND attempts<3 AND available_at<=clock_timestamp() AND deadline_at>clock_timestamp()
-                    AND (state='pending' OR (state='running' AND lease_until<=clock_timestamp())) RETURNING lease_token",
-                [$jobId,bin2hex(random_bytes(16))]);
-            if (!$claimed) throw new RuntimeException('Unable to claim speech attempt');
-            return pg_fetch_assoc($claimed)['lease_token'] ?? null;
+            return \Synth\Core\DbManager\Dao\TtsStudioDao::claimAttempt($connection,$jobId);
         },2000);
         if ($token===null) return false;
         \Synth\Bootstrap::set('SYNTH_TTS_JOB_LEASE', ['id'=>$jobId,'token'=>$token,'heartbeat_at'=>microtime(true)]);
@@ -168,10 +151,7 @@ function synth_tts_run_job($db, int $jobId, string $root, callable $generate): b
             $status=synth_read_npc_tts_status($input['cache_key'],$root);
             if (($status['status'] ?? '')!=='ready' || !is_array($status['media'] ?? null)) throw new RuntimeException('Speech media unavailable');
             synth_media_require_ready($db,$status['media']);
-            $done=@pg_query_params($connection,"UPDATE public.core_worker_job SET state='ready',lease_token=NULL,
-                lease_until=NULL,last_error=NULL,updated_at=clock_timestamp() WHERE id=$1 AND state='running' AND lease_token=$2
-                AND lease_until>clock_timestamp() AND deadline_at>clock_timestamp()",[$jobId,$token]);
-            if (!$done || pg_affected_rows($done)!==1) throw new RuntimeException('Unable to finish speech attempt');
+            \Synth\Core\DbManager\Dao\TtsStudioDao::finishAttempt($connection,$jobId,$token);
             return true;
         },2000);
     } catch (Throwable $error) {
