@@ -12,13 +12,11 @@ hero inside the gutters.
 (a top-level menu by owner decision), World (Characters; Places & Lore),
 Settings (Settings; AI & Voice) and Control Panel (Diagnostics; Monitoring;
 Data & Tools). The menus only regroup the lists' items by key (`$pick`); the
-lists stay the legacy hubs' own tab rows. It is include-only. Two readers draw
-from it:
-
-- the Slim/Twig dashboard, as the Twig global `nav`
-  (`ui/templates/components/top-nav.twig` and `synth-nav.twig`);
-- the classic `ui/*.php` pages still in use, through `ui/tmpl/nav_bridge.php`,
-  which `ui/tmpl/navbar.php` calls.
+lists stay the legacy hubs' own tab rows. It is include-only. The Slim/Twig
+dashboard reads it through `ui/public/navigation.php` as the Twig global `nav`
+(`ui/templates/components/top-nav.twig` and `synth-nav.twig`). R13d deleted the
+classic shell (`ui/tmpl/head.html`, `navbar.php`, `nav_bridge.php`) that drew the
+same bar in PHP.
 
 Each tab's `href` is its current URL below `/ui`. `page` names the script the
 tab shows, so a page opened on its own still marks its menu and tab; `default`
@@ -42,11 +40,10 @@ The SYNTH counterpart of chevo's `ui/public/index.php`, `ui/assets/lib` and
   Home (R13). `/database-manager` (the old Database Manager link) opens the
   Database page (P44).
 - **Legacy redirects** (`ui/public/legacy-redirects.php`): one table of old
-  URLs that now open a Slim page or a classic page. The Slim side reads it as
-  `$legacyRedirect`; a classic `ui/*.php` script still in use calls
-  `synth_legacy_redirect_send()` before any bootstrap work. The scripts R13
-  retired are sent to the Slim app by `.htaccess`, which answers them from the
-  same table (404 when no rule matches). Each port adds its rows.
+  URLs that now open a Slim page, read as `$legacyRedirect` through
+  `synth_legacy_redirect()` (`ui/public/navigation.php`). The scripts R13 and
+  R13d retired are sent to the Slim app by `.htaccess`, which answers them from
+  the table (404 when no rule matches). Each port adds its rows.
 - **Templates**: a page extends `layouts/page.twig` and sets `page.key`, which
   becomes `data-page` on the root next to `data-ui-base`, `data-api-base`
   (`/api/v1/edit`) and `data-api-root` (`/api/v1`).
@@ -241,15 +238,14 @@ the Event Log's two views (`components/roleplay-views.twig`) under the header:
 Export buttons of both headers.
 Active Quests (`events-memories.php?tab=quests`) open the Player page's quest card.
 
-## Classic pages after the cutover (R13)
+## Classic pages after the cutover (R13, R13d)
 
 R13 retired the iframe hubs (`ui/core/config_hub.php`, `ui/control_panel.php`, `ui/events-memories.php`), their
-`?embed=1` mode and every classic page a port fully replaced. Their URLs answer 302 from
-`ui/public/legacy-redirects.php`. These classic pages stay, because a feature on them is not ported yet. Each draws
-the shared bar through `ui/tmpl/head.html` and `navbar.php` and is linked from its Slim page or its menu:
-
-| Classic page | Kept for | Linked from |
-| --- | --- | --- |
+`?embed=1` mode and every classic page a port fully replaced; R13d ported the rest (the NPC master tools, the diary
+archive and log, the image gallery, Quickstart and setup, Home and the two log pages) and deleted the classic shell
+(`ui/tmpl/head.html`, `navbar.php`, `nav_bridge.php`). Every retired URL answers 302 from
+`ui/public/legacy-redirects.php`. Only the connector test tools (`ui/tests/*-test.php`, `ui/core/tests/llmtest.php`,
+`apikey_test.php`) remain classic PHP; the Slim pages open them in a dialog, with `ui/tmpl/tool_head.php` as their head.
 
 R13b also ported the last small World and Control Panel pages and retired their classic scripts (302 to the new URLs):
 
@@ -280,20 +276,18 @@ R13b's fourth part added Narration and the Action Editor's owner-scoped edits:
 
 ## Page shell: `ui/assets/page-shell.css`
 
-Both shells load it last (`layouts/shell.twig`, and `ui/tmpl/head.html` for
-legacy pages).
+`layouts/shell.twig` loads it last, as does `ui/tmpl/tool_head.php` for the
+connector test tools.
 
-- **The frame owns the gutters.** `main.synth-page-frame` in the Twig shell, and
-  the body of a legacy page (`body.synth-shell`), carry 10% side gutters on
+- **The frame owns the gutters.** `main.synth-page-frame` in the Twig shell carries 10% side gutters on
   desktop (`--synth-page-gutter`), 4% below 1200px and 10px at 760px and below,
   plus 10px top spacing below the bar. A page root adds no horizontal padding,
   side margin, centring or `max-width`, and no top padding. Inner pieces may
   still limit their own width.
-- **No menu.** A popup tool (`$HIDE_NAVBAR`) or a partial load (`body.synth-embedded`)
+- **No menu.** A connector test tool (`body.synth-embedded`, `ui/tmpl/tool_head.php`)
   draws no menu and keeps only a 10px edge. The iframe hubs and `?embed=1` are gone (R13).
 - **One header bar.** Every page opens with one header: `components/ui.twig`
-  `page_head(title, note, opts)` on Twig pages, `synth_page_head($title, $note,
-  $actions)` on legacy pages. Both write `.page-header.chim-page-head.synth-page-head`
+  `page_head(title, note, opts)`. It writes `.page-header.chim-page-head.synth-page-head`
   with the title (`.chim-page-head-title.synth-page-head-title`), a one-line
   purpose and optional actions at the right end.
 - The active menu and tab are marked by colour and an inset underline only, so

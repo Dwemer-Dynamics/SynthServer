@@ -3,11 +3,9 @@
 /**
  * Every tab list and top menu of the SYNTH web UI, in one place.
  *
- * Two readers draw the same navigation from it:
- *  - the Slim/Twig dashboard: ui/public/index.php gives it to every template as the Twig global `nav`
- *    (components/top-nav.twig draws the bar, components/synth-nav.twig the row under it);
- *  - the classic ui/*.php pages still in use: ui/tmpl/nav_bridge.php draws the same bar and row in PHP.
- * A tab added here therefore appears in every menu without editing another list.
+ * The Slim/Twig dashboard reads it: ui/public/index.php (through navigation.php) gives it to every template as the Twig
+ * global `nav` (components/top-nav.twig draws the bar, components/synth-nav.twig the row under it). A tab added here
+ * therefore appears in every menu without editing another list.
  *
  * Hrefs are relative to the UI base path (/ui) and point at each page's current URL. `page` is the script a tab
  * shows (relative to ui/), so a page opened on its own still marks its tab and menu. `default` marks the tab a section
@@ -167,7 +165,7 @@ $navigation['synth'] = [
         ['llm', 'ttscfg', 'xtts', 'sttcfg', 'pipvision', 'keys'])],
 ];
 
-// The top bar's menus in bar order (components/top-nav.twig, ui/tmpl/nav_bridge.php), each with its icon and sections.
+// The top bar's menus in bar order (components/top-nav.twig), each with its icon and sections.
 // Home is the brand image. The "Pages" menu of narrow screens lists the same sections in the same order, and the row
 // under the bar shows the sections of the page's own menu. `also` lists the pages (relative to ui/) that have no tab of
 // their own but belong to the menu, so the bar still marks it there.

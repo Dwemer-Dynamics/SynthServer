@@ -1,14 +1,14 @@
 <?php
 
 /**
- * Runs the Slim/Twig dashboard under the application's /ui path, next to the legacy ui/*.php pages.
+ * Runs the Slim/Twig dashboard under the application's /ui path.
  *
  * .htaccess (and router.php, which reads it) sends the bare /ui/ (Home), extension-less paths such as /ui/configuration,
  * the /ui/assets/ files and the URLs of the retired classic scripts (R13: the iframe hubs and the replaced pages) here.
- * The classic ui/*.php pages still in use answer their own URLs. Pages are ported one at a time (docs/CHEVO-PARITY.md):
- * each port adds a row to a page table below, its legacy URLs to legacy-redirects.php and a `route` flag to its
- * ui/nav.php tab. Navigation is ui/nav.php; every page renders inside layouts/shell.twig (through layouts/page.twig),
- * the same shell the classic pages draw with ui/tmpl/nav_bridge.php.
+ * R13d retired the last classic pages and their shell; only the connector test tools (ui/tests, ui/core/tests) answer
+ * their own URLs. A page adds a row to a page table below, its old URLs to legacy-redirects.php and a `route` flag to its
+ * ui/nav.php tab. Navigation is ui/nav.php (read through navigation.php); every page renders inside layouts/shell.twig
+ * (through layouts/page.twig).
  *
  * Routes, as in chevo (abeiro/chevo ui/public/index.php):
  *   /configuration?tab=<hub tab>               $configurationPages
@@ -70,12 +70,12 @@ $twigEnvironment->addGlobal('api_root_path', $synthApiRootPath);
 $twigEnvironment->addGlobal('api_base_path', $synthApiBasePath);
 // The legacy theme (ui/css/synth-theme.css) is linked, not copied; it imports the --synth-* tokens (ui/assets/css/tokens.css).
 $twigEnvironment->addGlobal('synth_theme_href', $synthAppBasePath . '/ui/css/synth-theme.css');
-// The navigation (ui/nav.php) through the legacy shell bridge, so both shells read the same lists the same way.
-require_once dirname(__DIR__) . '/tmpl/nav_bridge.php';
+// The navigation (ui/nav.php) and the legacy redirect lookup (navigation.php).
+require_once __DIR__ . '/navigation.php';
 $navigation = synth_nav();
 $twigEnvironment->addGlobal('nav', $navigation);
 $twigEnvironment->addGlobal('synth_dev_build', synth_nav_dev_build());
-// The session form token shared with the legacy pages. It is created only when a template asks for it.
+// The dashboard session token (lib/management_request_guard.php). It is created only when a template asks for it.
 $twigEnvironment->addFunction(new TwigFunction('csrf_token', static fn(): string => synthManagementCsrfToken()));
 
 // Middleware runs last added first: errors, then the guard, then routing, then Twig.
@@ -131,8 +131,7 @@ $app->get('/about-style', static function (ServerRequestInterface $request, Resp
 
 // Old bookmarks the Slim side still answers: the rows of ui/public/legacy-redirects.php keyed by a Slim path
 // (configuration, tts-studio, …). Each redirects (302, Cache-Control: no-store) before any page is chosen. The rows
-// keyed by a classic script are answered by that script itself (synth_legacy_redirect_send()) while it exists, and
-// here once R13 retired it (the route at the end).
+// keyed by a retired classic script are answered by the route at the end, where .htaccess sends those URLs.
 $legacyRedirect = static function (ServerRequestInterface $request) use ($synthUiBasePath): ?string {
     $path = substr($request->getUri()->getPath(), strlen($synthUiBasePath));
     $path = trim($path, '/');

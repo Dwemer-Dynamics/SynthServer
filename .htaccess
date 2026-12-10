@@ -46,7 +46,7 @@ RewriteRule ^ui/core/tests/(?:apikey_test|llmtest)\.php$ - [L]
 
 # Dashboard static assets.
 RewriteRule ^ui/(?:css|js|images|addons/pmstt)/.+\.(?:css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf)$ - [L,NC]
-# The bundled Bootstrap the legacy pages load (ui/tmpl/head.html, quickstart): these two files only, nothing else in ui/lib.
+# The bundled Bootstrap the connector test tools load (ui/tmpl/tool_head.php): these two files only, nothing else in ui/lib.
 RewriteRule ^ui/lib/ui/bootstrap/bootstrap\.(?:min\.css|bundle\.min\.js)$ - [L]
 
 # Generated media the dashboard plays or shows: cached speech and the image gallery and portraits.

@@ -1,11 +1,9 @@
 <?php
 
 /**
- * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page or a classic page still in use.
- * ui/public/index.php reads it as $legacyRedirect, and the classic ui/*.php scripts that still answer read it through
- * synth_legacy_redirect_send() (ui/tmpl/nav_bridge.php), so a bookmark of a moved page answers 302 whichever server
- * path it takes. The scripts the cutover (R13) retired are gone; .htaccess sends their URLs to ui/public/index.php,
- * which answers them from this table.
+ * The legacy redirect table: old dashboard URLs that now open a Slim/Twig page. ui/public/index.php reads it as
+ * $legacyRedirect (synth_legacy_redirect() in navigation.php). The classic scripts the cutover (R13, R13d) retired are
+ * gone; .htaccess sends their URLs to ui/public/index.php, which answers them from this table.
  *
  * Keys are paths relative to ui/: a legacy script (control_panel.php) or a Slim path (configuration). Each rule:
  *   tab     optional: the rule applies only when ?tab= has this value; without it, to every request of that path.

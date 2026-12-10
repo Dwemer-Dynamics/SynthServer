@@ -1,7 +1,6 @@
 /*
-  The SYNTH top bar and the section row under it, for both shells: the Slim/Twig layouts/shell.twig
-  (components/top-nav.twig, components/synth-nav.twig) and the legacy pages (ui/tmpl/nav_bridge.php through
-  navbar.php). The fixed, animated banner behind the bar is .synth-navbar-wrapper in ui/css/navbar.css.
+  The SYNTH top bar and the section row under it, for the Slim/Twig layouts/shell.twig
+  (components/top-nav.twig, components/synth-nav.twig). The fixed, animated banner behind the bar is .synth-navbar-wrapper in ui/css/navbar.css.
 
   The bar uses the page gutter of page-shell.css, so the brand lines up with the page header below it. The page's
   menu and tab are marked by colour and an inset underline only, never by a size or weight change, so marking one
