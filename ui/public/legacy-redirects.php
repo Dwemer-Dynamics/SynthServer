@@ -139,4 +139,14 @@ return [
     'adventurelog.php' => [
         ['to' => '/?section=roleplay&tab=adventure', 'drop' => ['tab', 'embed', 'date', 'month', 'year', 'fallout']],
     ],
+    // R13b: classic Settings and AI & Voice pages whose last features (presets, tests, pickers) moved to the Slim pages.
+    // Their own form and editing arguments do not travel.
+    'global_settings.php' => [['to' => '/configuration?tab=settings', 'drop' => ['tab', 'embed', 'saved']]],
+    'core/api_badge.php' => [['to' => '/configuration?tab=keys', 'drop' => ['tab', 'embed', 'err', 'saved']]],
+    'core/tts_connectors.php' => [['to' => '/configuration?tab=ttscfg', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'stt_connectors.php' => [['to' => '/configuration?tab=sttcfg', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'itt_connectors.php' => [['to' => '/configuration?tab=pipvision', 'drop' => ['tab', 'embed', 'edit', 'partial']]],
+    'core/llm_connectors.php' => [['to' => '/configuration?tab=llm', 'drop' => ['tab', 'embed', 'edit', 'partial', 'export']]],
+    'core/core_profiles.php' => [['to' => '/configuration?tab=profiles', 'drop' => ['tab', 'embed', 'edit', 'export', 'error']]],
+    'prompts_manager.php' => [['to' => '/configuration?tab=prompts', 'drop' => ['tab', 'embed', 'action']]],
 ];

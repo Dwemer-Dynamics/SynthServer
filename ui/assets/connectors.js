@@ -9,7 +9,9 @@
  *   PUT   /edit/<entity>/<id>/key      the key the connector names (a reference, never a key).
  * Presets start a new draft from a service's defaults and Import reads the legacy one-connector CSV files; neither writes
  * anything until Create. Driver fields that are not columns are kept in the record's metadata, beside any metadata the
- * editor does not show. Nothing here calls a provider.
+ * editor does not show. Clone starts a draft from a saved connector. Only two buttons reach a provider, and only when
+ * pressed: Test opens the kind's test page (TEST_PAGES; the classic popup tools) in a dialog, and Models (LLM, for an
+ * OpenRouter or Groq endpoint) lists the provider's models as suggestions for the Model field.
  */
 SynthUi.page('connectors', ctx => {
     'use strict';
@@ -25,6 +27,13 @@ SynthUi.page('connectors', ctx => {
     // Columns the workbench draws itself, or never writes (the key binding has its own route).
     const OWN = ['id', 'label', 'driver', 'url', 'model', 'metadata', 'api_key_id', 'local_api_key_id'];
     const READY = {configured: 'is-ok', incomplete: 'is-warning', disabled: ''};
+    // The test page of each tab, below /ui. STT and ITT test the active connector of their kind, so they take no id.
+    const TEST_PAGES = {llm: ['/core/tests/llmtest.php', true], ttscfg: ['/tests/tts-test.php', true],
+        sttcfg: ['/tests/stt-test.php', false], pipvision: ['/tests/itt-test.php', false]};
+    const testDialog = root.querySelector('#cw-test');
+    const testFrame = testDialog.querySelector('iframe');
+    testDialog.querySelector('[data-close]').addEventListener('click', () => testDialog.close());
+    testDialog.addEventListener('close', () => { testFrame.src = 'about:blank'; });
 
     let schema = null;
     let setup = null;
@@ -172,6 +181,41 @@ SynthUi.page('connectors', ctx => {
         const label = control('label', 'string', record.label, {label: 'Name', nullable: false});
         const urlField = control('url', 'string', record.url, {label: 'Endpoint URL'});
         const model = kind === 'LLM' ? control('model', 'string', record.model, {label: 'Model'}) : null;
+        if (model) {
+            // Models: the provider's list as suggestions for the field, read only when pressed.
+            const choices = h('datalist', {id: 'cw-model-choices'});
+            const browse = h('button', {type: 'button', class: 'btn-sm', text: 'Models', title: 'List the models of an OpenRouter or Groq endpoint'});
+            model.input.setAttribute('list', choices.id);
+            model.wrap.append(browse, choices);
+            browse.addEventListener('click', async event => {
+                event.preventDefault();
+                const endpoint = (urlField.input.value || urlField.input.placeholder).toLowerCase();
+                const groq = endpoint.includes('groq.com');
+                if (!groq && !endpoint.includes('openrouter.ai')) { toast('Model lists are available for OpenRouter and Groq endpoints.', {kind: 'error'}); return; }
+                browse.disabled = true;
+                try {
+                    let items;
+                    if (groq) {
+                        if (!key.select.value) throw new Error('Choose the Groq API key first.');
+                        const answer = await api.json(url.ui('/cmd/action_groq_get_models.php'), {method: 'POST', body: {api_key_id: key.select.value}, signal});
+                        if (!Array.isArray(answer)) throw new Error(answer?.error || 'Groq did not list its models.');
+                        items = answer.map(item => [String(item.id ?? ''), '']);
+                    } else {
+                        const response = await fetch('https://openrouter.ai/api/v1/models', {signal, credentials: 'omit', cache: 'no-store'});
+                        if (!response.ok) throw new Error('OpenRouter answered ' + response.status + '.');
+                        items = ((await response.json()).data ?? []).map(item => [String(item.id ?? ''), String(item.name ?? '')]);
+                    }
+                    items = items.filter(([id]) => id).sort((a, b) => a[0].localeCompare(b[0]));
+                    choices.replaceChildren(...items.map(([value, text]) => h('option', {value, text})));
+                    toast(items.length + ' models listed. Type in the Model field to pick one.');
+                    model.input.focus();
+                } catch (error) {
+                    if (error?.name !== 'AbortError') toast(error.message || 'The models could not be listed.', {kind: 'error'});
+                } finally {
+                    browse.disabled = false;
+                }
+            });
+        }
         const providerBox = h('div', {class: 'cw-grid'});
         const providerSet = h('fieldset', {class: 'cw-provider'}, h('legend', {text: 'Service settings'}), providerBox);
         const keyBox = h('div');
@@ -198,6 +242,15 @@ SynthUi.page('connectors', ctx => {
 
         const save = h('button', {type: 'button', class: 'btn-save', text: draft.saved ? 'Save' : 'Create'});
         const exportButton = draft.saved ? h('button', {type: 'button', text: 'Export CSV'}) : null;
+        const testButton = draft.saved ? h('button', {type: 'button', class: 'btn-primary', text: 'Test',
+            title: TEST_PAGES[data.tab]?.[1] ? 'Test the saved connector with its provider' : 'Test the active ' + kind + ' connector with its provider'}) : null;
+        const cloneButton = draft.saved ? h('button', {type: 'button', text: 'Clone'}) : null;
+        // STT: the browser's own speech recognition page (ui/addons/pmstt), as on the classic page.
+        const browserStt = data.tab === 'sttcfg' ? h('button', {type: 'button', text: 'Google Free STT'}) : null;
+        browserStt?.addEventListener('click', () => {
+            testFrame.src = url.ui('/addons/pmstt/index.html', {cb: Date.now()});
+            testDialog.showModal();
+        });
         const remove = draft.saved ? h('button', {type: 'button', class: 'danger', text: 'Delete'}) : null;
         const formStatus = h('p', {class: 'synth-status', role: 'status'});
 
@@ -206,7 +259,7 @@ SynthUi.page('connectors', ctx => {
             const values = {label: label.read(), driver: driverSelect.value || null, url: urlField.read()};
             if (model) values.model = model.read();
             advanced.forEach(entry => { values[entry.field.name] = entry.read(); });
-            if (driverFields.length) {
+            if (driverFields.length || (!draft.saved && Object.keys(metadata).length)) {
                 const next = {...metadata};
                 driverFields.forEach(entry => { const value = entry.read(); if (value === null) delete next[entry.field.name]; else next[entry.field.name] = value; });
                 values.metadata = next;
@@ -247,6 +300,17 @@ SynthUi.page('connectors', ctx => {
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         });
+        testButton?.addEventListener('click', () => {
+            if (dirty && !window.confirm('The test uses the saved connector, not the unsaved changes. Test anyway?')) return;
+            const [path, byId] = TEST_PAGES[data.tab];
+            testFrame.src = url.ui(path, byId ? {connector_id: record.id} : {});
+            testDialog.showModal();
+        });
+        cloneButton?.addEventListener('click', () => {
+            const copy = {...record, label: (record.label || kind + ' connector') + ' (copy)'};
+            delete copy.id;
+            startDraft(copy, true);
+        });
         remove?.addEventListener('click', async () => {
             if (busy || !window.confirm('Delete the ' + kind + ' connector ' + (record.label || record.id) + '? Profiles that use it lose it.')) return;
             busy = true;
@@ -270,7 +334,7 @@ SynthUi.page('connectors', ctx => {
             keyBox,
             providerSet,
             ...(advanced.length ? [h('details', {class: 'cw-advanced'}, h('summary', {text: 'Advanced'}), h('div', {class: 'cw-grid'}, advanced.map(entry => entry.wrap)))] : []),
-            h('div', {class: 'synth-toolbar cw-actions'}, save, exportButton, remove),
+            h('div', {class: 'synth-toolbar cw-actions'}, save, testButton, browserStt, cloneButton, exportButton, remove),
             formStatus);
         renderList();
     };
