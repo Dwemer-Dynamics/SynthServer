@@ -104,7 +104,7 @@ abstract class DatabaseTestCase extends TestCase
     // migrations), emptied for every test and holding the one OpenRouter test key the connector tests expect.
     private function useSharedKeyStoreFixture($db): void
     {
-        require_once dirname(__DIR__, 2).'/core/dbmanager/repositories/ApiBadgeRepository.php';
+        require_once dirname(__DIR__, 2).'/core/dbmanager/dao/ApiKeyRowsDao.php';
         $admin = pg_connect('host=localhost dbname=postgres user=dwemer password=dwemer', PGSQL_CONNECT_FORCE_NEW);
         if (!pg_fetch_row(pg_query($admin, "SELECT 1 FROM pg_database WHERE datname = '".self::$keyStoreDatabaseName."'"))) {
             pg_query($admin, 'CREATE DATABASE '.self::$keyStoreDatabaseName);
@@ -116,9 +116,9 @@ abstract class DatabaseTestCase extends TestCase
             created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), deleted_at timestamptz, secret text)");
         pg_query($shared, 'TRUNCATE public.api_keys');
         pg_close($shared);
-        \Synth\Core\ApiBadgeRepository::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
+        \Synth\Core\DbManager\Dao\ApiKeyRowsDao::useSharedStore(\Synth\Core\SharedApiKeyStore::forSettings(
             ['host' => 'localhost', 'port' => synthTestDatabaseSettings()['port'], 'dbname' => self::$keyStoreDatabaseName, 'user' => 'dwemer', 'password' => 'dwemer']));
-        (new \Synth\Core\ApiBadgeRepository($db))->add('OpenRouter', 'openrouterjson_key');
+        (new \Synth\Core\DbManager\Dao\ApiKeyRowsDao($db))->add('OpenRouter', 'openrouterjson_key');
     }
 
     private function setUpDatabaseDefaults(): void

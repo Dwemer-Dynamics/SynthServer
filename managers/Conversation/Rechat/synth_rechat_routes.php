@@ -315,9 +315,9 @@ function synth_rechat_listener_wire(array $event, array $line, array $route, str
 // (speech_role player) and /talk never qualify. enrollEmittedLine repeats every check against the stored rows.
 function synth_rechat_receipt_candidate(array $event, array $metadata, array $speaker, array $context): bool
 {
-    require_once dirname(__DIR__, 3).'/core/dbmanager/repositories/UtteranceRepository.php';
+    require_once dirname(__DIR__, 3).'/core/dbmanager/dao/UtteranceDao.php';
     if (($metadata['speech_role'] ?? null)!=='npc' || isset($speaker['kind'])
-        || !\Synth\Core\UtteranceRepository::ordinaryOrigin($event,\Synth\Core\UtteranceRepository::DELIVERY_RECEIPTS)) return false;
+        || !\Synth\Core\DbManager\Dao\UtteranceDao::ordinaryOrigin($event,\Synth\Core\DbManager\Dao\UtteranceDao::DELIVERY_RECEIPTS)) return false;
     $key=synth_rechat_actor_key($speaker);
     return $key!==null && $key!==synth_rechat_actor_key($context['player'] ?? []);
 }
@@ -398,8 +398,8 @@ function synth_rechat_record_emitted_route($db, array $event, string $wire, arra
             $marked=json_encode($marked,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
             if (@pg_query($connection,'SAVEPOINT synth_delivery_receipt')===false) throw new RuntimeException('Unable to open receipt enrolment');
             $persist($marked);
-            if (\Synth\Core\UtteranceRepository::enrollEmittedLine($connection,$event,$marked,'npc',
-                \Synth\Core\UtteranceRepository::DELIVERY_RECEIPTS)) {
+            if (\Synth\Core\DbManager\Dao\UtteranceDao::enrollEmittedLine($connection,$event,$marked,'npc',
+                \Synth\Core\DbManager\Dao\UtteranceDao::DELIVERY_RECEIPTS)) {
                 if (@pg_query($connection,'RELEASE SAVEPOINT synth_delivery_receipt')===false) throw new RuntimeException('Unable to close receipt enrolment');
                 return $marked;
             }

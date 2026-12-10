@@ -1,6 +1,8 @@
 <?php
 
-namespace Synth\Core;
+namespace Synth\Core\DbManager\Dao;
+
+use Synth\Core\NarratorRejected;
 
 require_once dirname(__DIR__, 2).'/contracts/narrator.php';
 
@@ -9,7 +11,7 @@ require_once dirname(__DIR__, 2).'/contracts/narrator.php';
 // runtime session generation. Every write runs under the explicit claimed owner's session lock and transaction, the
 // same lock the context claim takes, so a publication captures either all or none of each private change. Nothing
 // here writes eventlog, history_events or any diary/memory source.
-class PrivateNarratorRepository
+class PrivateNarratorDao
 {
     public const LIBRARY_LIMIT = 16;
 
