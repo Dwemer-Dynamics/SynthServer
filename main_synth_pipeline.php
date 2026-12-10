@@ -2405,6 +2405,28 @@ if ($combatIdentification!==null) {
     terminate();
 }
 
+// Companion reading aloud (managers/BookManager): a "read me <title>", "keep reading" or "stop reading" line to the addressed
+// NPC. A passage is that NPC's ordinary speech (history, subtitles, voice) with no model call; it counts as read once emitted.
+// "Stop reading" ends the reading and the turn goes on as usual, like every other line.
+$companionReading=null;
+if (!$synthAutoChat && !empty(\Synth\Bootstrap::claimedRequest())) {
+    $readingEvent=\Synth\Bootstrap::requestEvent()['json'] ?? [];
+    $companionReading=\Synth\Managers\BookManager\CompanionReading::reply($db,$readingEvent,
+        static fn()=>synth_protocol_current_context($db,$readingEvent),$transcript ?? null,strval(\Synth\Bootstrap::config('SYNTH_NAME') ?? ''));
+}
+if ($companionReading!==null) {
+    synth_protocol_assert_request_active();
+    require $path.'processor/player_tts.php';
+    \Synth\Bootstrap::set('SCRIPTLINE_LISTENER', $companionReading['listener']['display_name'] ?? \Synth\Bootstrap::config('PLAYER_NAME'));
+    returnLines($companionReading['lines'],true,false);
+    synth_protocol_assert_request_active();
+    ($companionReading['commit'])();
+    synth_protocol_ensure_response_started();
+    synth_protocol_write_response_line('status',['code'=>'companion_reading_passage'],synth_protocol_next_line_suffix('status'));
+    synth_emit_buffered_json_response();
+    terminate();
+}
+
 // One 60-second RPG window per native save/player owner (legacy requests remain global).
 $rpgCommentEventMap = [
     'combatend'     => 'combat_end',
@@ -2420,7 +2442,7 @@ $rpgCommentEventType = $rpgCommentEventMap[$gameRequest[0]] ?? null;
 if (!empty($rpgCommentEventType)) {
     require_once $path.'managers/ActionsManager/Native/rpg_comment.php';
     try {
-        $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? []);
+        $rpgAllowed = synthClaimRpgCommentCooldown(\Synth\Bootstrap::db(), \Synth\Bootstrap::requestEvent()['json'] ?? [], $rpgCommentEventType);
     } catch (Throwable $error) {
         Logger::warn('RPG comment skipped: cooldown ownership or claim unavailable.');
         terminate();

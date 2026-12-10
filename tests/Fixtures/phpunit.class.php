@@ -11,7 +11,7 @@ class sql
 
     private static function ensureLink(): void
     {
-        $connString = "host=localhost dbname=testdb user=dwemer password=dwemer";
+        $connString = synthTestConnectionString();
         if (self::$link) {
             try {
                 if (pg_connection_status(self::$link) === PGSQL_CONNECTION_OK) {

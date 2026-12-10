@@ -14,7 +14,7 @@ final class JevWaitHandoffTest extends DatabaseTestCase
 
     public function setUp(): void {
         parent::setUp();
-        $this->connection=pg_connect('host=localhost dbname=testdb user=dwemer password=dwemer',PGSQL_CONNECT_FORCE_NEW);
+        $this->connection=pg_connect(synthTestConnectionString(),PGSQL_CONNECT_FORCE_NEW);
         $this->assertNotFalse($this->connection);
         $this->template=json_decode(file_get_contents(dirname(__DIR__,2).'/protocol/v2/fixtures/valid/context-wait-released.json'),true,32,JSON_THROW_ON_ERROR);
         $this->template['capabilities']=array_values(array_unique([...$this->template['capabilities'],
@@ -30,7 +30,7 @@ final class JevWaitHandoffTest extends DatabaseTestCase
         $listener=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);
         $this->assertIsResource($listener);$this->address=stream_socket_get_name($listener,false);fclose($listener);
         $this->log=tempnam(sys_get_temp_dir(),'synth-jev-wait-http-');
-        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>'testdb']);unset($environment['PHPUNIT_TEST']);
+        $environment=synthTestDatabaseEnvironment(['SYNTH_DB_NAME'=>synthTestDatabaseName()]);unset($environment['PHPUNIT_TEST']);
         $environment['SYNTH_BACKGROUND_START_SCRIPT']='/nonexistent-disposable-background-script';
         $pipes=[];
         $this->server=proc_open([PHP_BINARY,'-d','output_buffering=4096','-d',

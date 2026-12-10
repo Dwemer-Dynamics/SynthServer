@@ -26,8 +26,9 @@ and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant
   valid UTF-8, a plain plugin file name. `text_truncated` without text is rejected.
 - Storage reuses the observation timeline: one `synth.eventlog` row of type `reading_event` plus its
   `history_events` row, written inside context admission's session lock with the same frontier rules
-  as quest and player events. There is no new table, column or migration. The context snapshot does
-  not keep the text; the history row is the only copy.
+  as quest and player events. The context snapshot does not keep the text. A reading with text from a
+  plugin form is also kept once in `core_book`, keyed by plugin and plugin-local form id, and its
+  history row names the `book_id` (see `managers/BookManager/README.md`).
 - Idempotency: the same `event_id` in the same session, generation and playthrough with the same
   content is a no-op; different content is a conflict (HTTP 409) that rolls the admission back. The lookup
   reaches back 256 contexts only, so its cost does not grow with history; a retry always reuses its capture
@@ -39,5 +40,5 @@ and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant
 
 ## Not stored
 
-No per-playthrough read registry, no full text beyond 4000 characters and no content-hash dedup.
-Those need storage and belong to the persistence redesign; see the addendum filed with that work.
+No full text beyond 4000 characters, no title-only text and no text of a runtime-created (`0xFF`) form.
+Companion reading aloud reads from `core_book`; see `managers/BookManager/README.md`.
