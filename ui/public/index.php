@@ -166,6 +166,8 @@ $configurationPages = [
     'locations' => ['template' => 'locations.twig', 'menu' => 'world', 'tab' => 'locations', 'no_store' => true],
     // P42: the read-only Action Catalog over the action registry (managers/ActionsManager/ActionCatalog).
     'actioncatalog' => ['template' => 'action-catalog.twig', 'menu' => 'world', 'tab' => 'actioncatalog', 'no_store' => true],
+    // P39: the NPC list and editor over the edit API. World > Characters, as in chevo.
+    'npc' => ['template' => 'npcs.twig', 'menu' => 'world', 'tab' => 'npc', 'no_store' => true],
 ];
 $sectionPages = [
     // Home is the section's page with no tab (/?section=home, P40).

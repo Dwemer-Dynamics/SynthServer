@@ -29,7 +29,7 @@ $navigation = [
     'settings' => [
         ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/core/config_hub.php?tab=globals', 'page' => 'global_settings.php'],
         ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/core/config_hub.php?tab=profiles', 'page' => 'core/core_profiles.php'],
-        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/core/config_hub.php?tab=npc', 'page' => 'core/npc_master.php', 'default' => true],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'page' => 'core/player_management.php', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/core/config_hub.php?tab=narrator', 'page' => 'core/narrator_management.php'],
     ],
