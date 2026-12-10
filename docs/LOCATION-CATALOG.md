@@ -3,7 +3,8 @@
 **Status: implemented (P03), not verified in game.** The server stores the catalog (`managers/LocationManager/LocationStore.php`),
 answers an init with a sync verdict, wakes the game to re-export, and adds a place note and a `nearby` line to native turns.
 The paired SYNTH change adds the flat game reader, the Utilities trigger, the first-entry upsert and the automatic export, and
-advertises the capability on the flat lane only. No export from a real game has been checked yet, so the **(confirm)** items of
+advertises the capability on the flat lane only. The Locations page (`/ui/configuration?tab=locations`, P41) browses the catalog
+read-only through `GET /api/v1/locations/catalog` (section 8). No export from a real game has been checked yet, so the **(confirm)** items of
 section 2 (keyword list, marker sources, discovered state) are still the design's reading.
 
 Today the server knows only the player's own place: [LOCATION-ANCESTRY.md](LOCATION-ANCESTRY.md) carries the current
@@ -295,3 +296,21 @@ replaces it, and falls back to it when the catalog has nothing.
 - **VR.** The fields are identical, but the VR adapter's ability to read these records is unproven; the capability is simply not
   advertised there until it is.
 - **Automatic re-export** is decided (plan P03): a plugin-set fingerprint at init, plus the throttled wake hint.
+
+## 8. Locations page (P41)
+
+World > Places & Lore > Locations (`/ui/configuration?tab=locations`) is chevo's Locations page over this catalog. It lists the
+game locations by name, 50 a page, with search (name or editor ID), map worldspace (Commonwealth, Far Harbor, Nuka-World or a
+mod's), region, type (the derived tags) and a discovered/cleared filter. Cleared and discovered are judged for one playthrough:
+the one picked on the page, or by default the one whose state changed last. A sync line shows the location count, the last full
+export, the last resync request and the verdict an init would get now (against the latest init's plugins). A row's dialog
+shows the reference, editor ID, parent and region (as links), map position and its source, tags, keywords, the markers and up
+to 50 places inside.
+
+Reads go through `managers/LocationManager/LocationBrowser` and `GET /api/v1/locations/catalog` (one page with the filter
+choices and sync state) and `GET /api/v1/locations/catalog/{location_id}` (one location). Both sit behind the dashboard's
+management guard, answer `no-store` and refuse unknown query names.
+
+The page is **read-only**. chevo also edits a game location's overrides (shown name, description, type, hidden from prompts)
+and custom locations there. SYNTH stores neither: the edit API's `location*` entities are read-only, and authored locations are
+a later feature (section 1). Adding them needs a table and a write route first; until then a new export is the only change.

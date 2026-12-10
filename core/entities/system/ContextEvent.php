@@ -20,6 +20,12 @@ final class ContextEvent extends AbstractContextEvent
         return self::copyOf($mapped);
     }
 
+    /** The newest game timestamp the event log holds (the game clock as the server last saw it), or null. */
+    public static function latestGamets(): ?int
+    {
+        return ContextEventDao::current()->maxGamets();
+    }
+
     /**
      * Home's playthrough figures: the event count, the newest event's local time, the newest dialogue lines and the
      * latest reported world state (location, worldspace, interior, weather, game_time). Read-only.
