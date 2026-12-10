@@ -206,7 +206,7 @@ final class NpcPerception
         $event = \Synth\Bootstrap::requestEvent()['json'] ?? null;
         $identity = self::identity($speaker);
         if (!is_array($event) || ($event['protocol_version'] ?? 1) !== 2 || !is_string($event['session_id'] ?? null)
-            || $identity === null) {
+            || $identity === null || !self::enabled()) {
             return '';
         }
         $sessionId = $event['session_id'];
@@ -230,6 +230,16 @@ final class NpcPerception
         }
 
         return self::prompt($scan);
+    }
+
+    /** Whether the general setting NPC_PERCEPTION_ENABLED allows the read; on unless stored off, and on when settings are unreadable. */
+    private static function enabled(): bool
+    {
+        try {
+            return \Synth\Managers\ConfigManager\ConfigManager::shared()->effective('NPC_PERCEPTION_ENABLED') !== false;
+        } catch (Throwable) {
+            return true;
+        }
     }
 
     /**
