@@ -64,4 +64,5 @@ Pages on this library so far: `system-health.js`, `connectors.js` (the LLM, TTS,
 (API Keys), and the read-only Control Panel views `request-logs.js`, `response-queue.js`, `cost-breakdown.js`,
 `cache.js`, `relationship-logs.js`, `worldknowledge-audit.js` and `server-logs.js`, then Home (`home.js`) and Player (`player.js`), and the
 library pages `biographies.js`, `descriptions.js` and `worldknowledge.js`, `locations.js` (Locations), the Action Catalog
-`action-catalog.js` and `npcs.js` (SYNTH NPCs).
+`action-catalog.js`, `npcs.js` (SYNTH NPCs), and `settings.js`, `profiles.js` and `prompts.js` (Global Settings, Profiles,
+Prompts Manager).

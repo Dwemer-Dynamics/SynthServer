@@ -53,5 +53,10 @@ return [
         // P39: the NPC list and editor. ui/core/npc_master.php itself stays reachable until R13 (bulk actions, import and
         // export, pictures, history restore, diary and memory controls), linked from the new page.
         ['tab' => 'npc', 'to' => '/configuration?tab=npc'],
+        // P35: Settings, Profiles and the Prompts Manager. global_settings.php, core/core_profiles.php and
+        // prompts_manager.php stay reachable until R13 (presets, connector tests, import/export, default changes).
+        ['tab' => 'globals', 'to' => '/configuration?tab=settings'],
+        ['tab' => 'profiles', 'to' => '/configuration?tab=profiles'],
+        ['tab' => 'prompts', 'to' => '/configuration?tab=prompts'],
     ],
 ];
