@@ -37,7 +37,7 @@ Migration `Version20261208130000` keeps existing automatic diaries on: an NPC wi
 ## Where to change it
 
 - API: `api/v1/diary/wait-consent.php` (`/api/v1/diary/wait-consent`, `/grant`, `/revoke`; POST only).
-- UI: the "Diary consent" block on the NPC editor's Info tab (`ui/core/npc_master.php`), saved at once and not part of Save.
+- UI: the "Diary consent" block on the SYNTH NPCs editor's Info tab (`ui/assets/npcs.js`, R13d), saved at once and not part of Save.
 
 ## Diary request event
 

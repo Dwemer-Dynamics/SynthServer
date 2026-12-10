@@ -28,7 +28,7 @@ $navigation = [
     'settings' => [
         ['key' => 'globals', 'icon' => '🌐', 'label' => 'Global Settings', 'href' => '/configuration?tab=settings', 'route' => true],
         ['key' => 'profiles', 'icon' => '🗃️', 'label' => 'Profiles', 'href' => '/configuration?tab=profiles', 'route' => true],
-        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'page' => 'core/npc_master.php', 'default' => true, 'route' => true],
+        ['key' => 'npc', 'icon' => '🌟', 'label' => 'SYNTH NPCs', 'href' => '/configuration?tab=npc', 'default' => true, 'route' => true],
         ['key' => 'player', 'icon' => '👤', 'label' => 'Player', 'href' => '/configuration?tab=player', 'route' => true],
         ['key' => 'narrator', 'icon' => '🗣️', 'label' => 'Narration', 'href' => '/configuration?tab=narrator', 'route' => true],
     ],

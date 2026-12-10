@@ -64,3 +64,10 @@ every unlocked NPC, move the NPCs on one profile to another; each needs its type
 image gallery (copied to `data/pictures/profile`, stored as `metadata.portrait`). Routes: `GET /api/v1/npcs/pictures`,
 `POST /api/v1/npcs/bulk/{unlock|delete|switch-profile}` and `POST /api/v1/npcs/{id}/picture` (`api/v1/npc/admin.php`; the
 edit API write gate and the session token). Export, import and history restore run on the page through the edit API.
+R13d moved the classic page's last tools here and deleted `ui/core/npc_master.php` and `npc_report.php`:
+`GET /api/v1/npcs/{id}/template` (`NpcAdmin::template`, Reset from template: the biography template with the NPC's
+saved name; the page fills the form and Save keeps it), `POST /api/v1/npcs/{id}/evolution-report`
+(`NpcAdmin::evolutionReport`, one call to the Memory summary connector) and AI Generate Profile,
+`POST /api/v1/npcs/{id}/ai-profile/preview` and `POST /api/v1/npcs/{id}/ai-profile` (`api/v1/npc/ai.php`, a call-through to
+the legacy generator in `ui/cmd/ai_profile_generation_service.php`, which writes the profile). Model calls run only when
+pressed, behind the same gate and token.
