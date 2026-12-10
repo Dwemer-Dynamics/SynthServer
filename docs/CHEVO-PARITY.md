@@ -360,7 +360,7 @@ repository's `docs/design/FEATURE-PARITY-MATRIX.md`.
 | Action set | Caps, items, follow, wait, seat, move, equip, consume, barter, attack | partial | P15, P16 |
 | Decision service | One-off two-step call and Jev | partial | P05 |
 | Chat modes: Hypnosis, Smart Wait; Director scenes | Mode names and legacy Director only | partial | P18 |
-| Event comments, combat barks, bored lines, kill detail | `rpg_comment.php` (level-up), combat end, auto greeting | partial | P14 |
+| Event comments, combat barks, bored lines, kill detail | `EventCommentCatalog` and `EventCommentSpeaker` admission for v2 level-up and post-combat comments; client-chosen speaker; combat barks and bored lines from the client; no kill detail or new events yet | partial | P14 |
 | Gestures | — | missing | P49 |
 | Private thoughts | — | missing | P11 |
 | Memory workers and memory administration | `workers/Memory`; delete only | partial | P10 |

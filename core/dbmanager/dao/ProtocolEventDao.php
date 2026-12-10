@@ -156,6 +156,38 @@ class ProtocolEventDao
         return $row === false ? null : (string) $row['request_id'];
     }
 
+    /**
+     * The unprompted lines (player reactions, post-combat remarks, bored lines) of this session and playthrough asked in the
+     * last $seconds that reached the client as dialogue, newest first, other than $excludeRequestId. Each row has the trigger
+     * kind, the asked actor, the reacted player event's kind (null for a bored line) and when it was asked (Unix seconds).
+     * False when the read failed.
+     *
+     * @return list<array{kind: string, actor: string, player_event_kind: ?string, at: string}>|false
+     */
+    public function unpromptedLinesSince(string $sessionId, int $generation, string $playthroughId, int $seconds, string $excludeRequestId): array|false
+    {
+        try {
+            return $this->connection()->fetchAllAssociative(
+                "SELECT p.canonical_event->'payload'->>'kind' AS kind, p.canonical_event->'payload'->'actor' AS actor,
+                        (SELECT (h.event_payload->>'party')::jsonb->'input_event'->>'kind' FROM public.core_history_event h
+                          WHERE h.session_id = p.session_id AND h.generation = p.generation AND h.event_payload->>'type' = 'player_event'
+                            AND (h.event_payload->>'party')::jsonb->>'event_id' = p.canonical_event->'payload'->>'event_id' LIMIT 1) AS player_event_kind,
+                        EXTRACT(EPOCH FROM p.received_at) AS at
+                 FROM public.core_protocol_event p
+                 WHERE p.session_id = :session AND p.generation = :generation AND p.event_type = 'trigger'
+                   AND p.canonical_event->'payload'->>'kind' IN ('player_reaction','companion_combat_comment','bored')
+                   AND p.canonical_event->'payload'->'actor'->>'playthrough_id' = :playthrough
+                   AND p.received_at > clock_timestamp() - make_interval(secs => :seconds) AND p.request_id <> :exclude
+                   AND EXISTS (SELECT 1 FROM public.core_dialogue_route r WHERE r.session_id = p.session_id AND r.request_id = p.request_id)
+                 ORDER BY p.received_at DESC, p.id DESC",
+                ['session' => $sessionId, 'generation' => $generation, 'playthrough' => $playthroughId, 'seconds' => $seconds,
+                 'exclude' => $excludeRequestId]
+            );
+        } catch (\Doctrine\DBAL\Exception) {
+            return false;
+        }
+    }
+
     /** The request id of the first quest_updated trigger recorded for this context sequence, or null. */
     public function firstQuestUpdateRequestId(string $sessionId, int $generation, string $contextSequence): ?string
     {
