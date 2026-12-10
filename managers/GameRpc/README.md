@@ -8,7 +8,7 @@ Synchronous, bounded calls from the server to the running game (chevo: `GameRpcC
 - `GameRpcClient::call($method, $params, $timeoutMs)` returns the game's result array or throws `GameNotConnectedException`,
   `GameTimeoutException`, `GameCallFailedException` (`errorCode`) or `GameRpcException`.
 - `GameRpcMethods`: the closed method list (`ping`, `session.info`, `inventory.player`, `world.nearby_items`, `game.state`,
-  `quests.active`, `actor.inventory`), parameter bounds and the closed error codes. Unknown parameter keys are refused. A method on
+  `quests.active`, `actor.inventory`, `actor.perception`), parameter bounds and the closed error codes. Unknown parameter keys are refused. A method on
   the list is only a request the game may answer; the client answers `method_unavailable` for a feature it does not have.
 - `AdvertisedMethods`: the methods the connected game lists in `session.info` `methods`. Every server caller checks it first; a
   client that does not list methods is treated as answering `ping` and `session.info` only.
@@ -41,6 +41,8 @@ for a request this bridge sent on that same connection. A malformed response clo
   timeout bound to the request's remaining budget (at most 800 ms). Any failure is null, and the prompt goes on without it.
 - `ActiveQuests` and `GET /api/v1/quests/active` (loopback only): a local read of `quests.active` that sends a `request_id` and
   refuses a result whose session, request id or playthrough does not echo the request.
+- `ContextManager\NpcPerception`: when an NPC is asked for a reply, asks `actor.perception` for that NPC with a timeout bound to
+  the same request budget (at most 600 ms). See `managers/ContextManager/README.md`.
 - `RpcLoopback::boundSessions()` (`POST /rpc/sessions`) lists bound sessions for callers, such as workers, that have no session id.
 
 ## Not done

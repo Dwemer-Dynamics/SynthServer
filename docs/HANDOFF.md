@@ -1,5 +1,14 @@
 # Synthserver developer handoff
 
+## NPC perception candidate (P21)
+
+When an NPC is asked for a reply, the server asks the game (game RPC `actor.perception`, flat only) what that NPC has in
+front of its eyes and shows it as `<in_sight>`. The scan is checked and cleaned, stored as the NPC's newest
+(`core_npc_perception`), and reused for 60 seconds in the same session when a live read fails. Not built: chevo's view
+picture, object notes, noticed sightings, the Soulgaze Looks list and a setting. Only the DB-free `tests/GameRpc` cases and
+`php -l` ran; the migration has no structure file yet and never ran on a database. Not run with a game. See `managers/ContextManager/README.md` and [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#npc-perception).
+Paired with the SYNTH client `features/vision`.
+
 ## Confirmed NPC trade candidate
 
 The model's `Barter` action is now a validated one-unit sale offer (exact stack from the NPC's complete observed inventory,
