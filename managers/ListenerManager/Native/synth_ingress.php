@@ -995,6 +995,12 @@ function synth_protocol_validate_payload(string $type, $payload, int $version = 
             synth_protocol_fail('invalid_payload',422,[['field'=>'payload','issue'=>'owned_speech_receipt_required']]);
         }
         $payload['character']=synth_protocol_validate_identity($payload['character'] ?? null,'payload.character');
+    } elseif ($type === 'note_read' || $type === 'note_share') {
+        // Readable notes (managers/ReadingManager/ReadableNotes): v2 only, closed payloads.
+        if ($version!==2) synth_protocol_fail('invalid_payload',422,[['field'=>'payload','issue'=>'note_v2_required']]);
+        synth_protocol_expect_exact_keys($payload,$type==='note_share' ? ['mode'] : ['book','body'],$type==='note_share' ? [] : ['title'],'payload');
+        try {$payload=\Synth\Managers\ReadingManager\ReadableNotes::validatePayload($type,$payload);}
+        catch (DomainException $error) {synth_protocol_fail('invalid_payload',422,[['field'=>'payload','issue'=>$error->getMessage()]]);}
     } elseif (in_array($type,['narrator_command','narrator_turn','narrator_receipt'],true)) {
         require_once dirname(__DIR__, 3).'/lib'.'/synth_private_narrator.php';
         $payload=synth_private_narrator_validate_payload($type,$payload);
@@ -1033,7 +1039,7 @@ function synth_protocol_validate_event(array $event): array
 
     $types = ['init', 'input_text', 'input_audio', 'context', 'activate', 'trigger', 'profile_refresh', 'diary_request', 'action_result', 'cancel', 'halt'];
     if ($version === 2) array_push($types,'control','social_task_request','social_task_progress','speech_receipt',
-        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created',
+        'narrator_command','narrator_turn','narrator_receipt','location_catalog','save_created','note_read','note_share',
         ...\Synth\Managers\NpcRegistration\RuntimeActorWire::TYPES);
     $valid = in_array($version, [1, 2], true)
         && $event['schema'] === 'synth.event.v' . $version
@@ -1056,7 +1062,7 @@ function synth_protocol_validate_event(array $event): array
         synth_protocol_fail('invalid_envelope', 422, [['field' => 'event', 'issue' => 'invalid']]);
     }
     if ($version === 2) {
-        $bound = in_array($event['type'], ['input_text', 'input_audio', 'activate', 'trigger', 'profile_refresh', 'diary_request', 'action_result','social_task_request','social_task_progress','speech_receipt','narrator_command','narrator_turn','narrator_receipt'], true);
+        $bound = in_array($event['type'], ['input_text', 'input_audio', 'activate', 'trigger', 'profile_refresh', 'diary_request', 'action_result','social_task_request','social_task_progress','speech_receipt','narrator_command','narrator_turn','narrator_receipt','note_read','note_share'], true);
         $sequence = $event['context_sequence'];
         if (!is_int($sequence) || $sequence > 9007199254740991
             || ($bound ? $sequence < 1 : $sequence !== 0)) {
@@ -1151,6 +1157,10 @@ function synth_protocol_validate_event(array $event): array
     if ((($event['type']==='speech_receipt' && !$deliveryReceipts) || $conversationIntent || isset($seen['dialogue.native_turn']))
         && ($event['protocol_version']!==2 || !isset($seen['dialogue.native_turn']) || !isset($seen['dialogue.turn_ownership'])))
         synth_protocol_fail('invalid_payload',422,[['field'=>'capabilities','issue'=>'native_turn_capability_required']]);
+    // Readable notes are flat-only; a VR or partial declaration is refused rather than silently ignored.
+    if ((isset($seen['note.read.v1']) || isset($seen['note.share.v1']) || str_starts_with($event['type'],'note_'))
+        && !\Synth\Managers\ReadingManager\ReadableNotes::supported($event,isset($seen['note.share.v1']) || $event['type']==='note_share'))
+        synth_protocol_fail('invalid_payload',422,[['field'=>'capabilities','issue'=>'flat_note_capability_required']]);
     if (str_starts_with($event['type'],'narrator_') && !synth_private_narrator_supported($event))
         synth_protocol_fail('invalid_payload',422,[['field'=>'capabilities','issue'=>'private_narrator_capability_required']]);
     if (\Synth\Managers\Narrator\NarratorObjectIdentity::grantMissing($event))

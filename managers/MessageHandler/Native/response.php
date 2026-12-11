@@ -565,6 +565,9 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     $worldEvents=$status==='init_accepted' && \Synth\Managers\ContextManager\WorldEvent::isOffered($event);
     // Server-picked event comment speakers and world reactions are flat-only.
     $eventComments=$status==='init_accepted' && \Synth\Managers\ContextManager\EventCommentSpeaker::isOffered($event);
+    // Readable notes: only an exact audited flat init with its plugin manifest, on a migrated schema.
+    $readableNotes=$status==='init_accepted' && \Synth\Bootstrap::has('db')
+        && \Synth\Managers\ReadingManager\ReadableNotes::isOffered(\Synth\Bootstrap::db(),$event);
     if ($status === 'init_accepted' && ($event['type'] ?? '') === 'init'
         && ($event['protocol_version'] ?? 1) === 2 && ($event['runtime_variant'] ?? '') === 'flat') {
         $quests = in_array('context.quest_events', $event['capabilities'] ?? [], true);
@@ -629,6 +632,7 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     if ($readingEvents) $statusPayload['reading_events'] = true;
     if ($worldEvents) $statusPayload['world_events'] = true;
     if ($eventComments) $statusPayload['event_comments'] = true;
+    if ($readableNotes) $statusPayload['readable_notes'] = true;
     if ($nativeTurn) $statusPayload['native_turn'] = true;
     if ($deliveryReceipts) $statusPayload['delivery_receipts'] = true;
     if ($status === 'init_accepted' && \Synth\Managers\Conversation\ConversationManager::initGranted($event)) $statusPayload['conversation'] = true;

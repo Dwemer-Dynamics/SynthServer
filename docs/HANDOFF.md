@@ -18,6 +18,14 @@ told to the NPC as a known outcome only. Flat only, behind the `action.trade_con
 See [CONFIRMED-TRADE.md](CONFIRMED-TRADE.md) and [ALPHA-ACCEPTANCE.md](ALPHA-ACCEPTANCE.md#confirmed-npc-trade). Paired with
 the SYNTH client `trade` module; game acceptance is open.
 
+## Readable paper notes candidate (server)
+
+Flat `1.11.240` clients can report a note the player actually opened (`note_read`). The read becomes an immutable,
+private player grant. An explicit `note_share` hands the newest visible read to the bound snapshot's addressed target,
+which then gets the bounded, quoted `<shared_notes>` block on both prompt routes and can read the note aloud (a
+`core_readable` row of kind `note`), only from saves that contain the share. Ported to the `core_*` schema and
+ReadingManager in P27b (2026-12-10); not run against a database or in game. See [READABLE-NOTES.md](READABLE-NOTES.md).
+
 ## Auto Chat candidate
 
 Explicit `AUTOCHAT` rewrites typed or server-transcribed intent into one generated player line,

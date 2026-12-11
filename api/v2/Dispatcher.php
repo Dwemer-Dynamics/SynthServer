@@ -51,6 +51,16 @@ final class Dispatcher
             $output->claimed($owner);
             $output->assertActive();
             if ($route === 'narrator') { $app->privateNarrator($output, $owner, $legacy)->handle($event); return; }
+            // Readable notes: a private read or an explicit share, recorded under this claim (ReadingManager\ReadableNotes).
+            if ($route === 'note') {
+                try { $state = \Synth\Managers\ReadingManager\ReadableNotes::handle($app->db, $owner); }
+                catch (\DomainException $error) {
+                    $output->terminal(str_starts_with($error->getMessage(), 'note_') ? $error->getMessage() : 'note_refused');
+                    return;
+                }
+                $output->ack($event['type'].'_accepted', ['detail' => $state]);
+                return;
+            }
             if ($route === 'conversation') { require_once dirname(__DIR__, 2).'/managers/ContextManager/Native/synth_control.php'; synth_control_note_talk_slot($app->db, $event); $app->dialogue($output, $owner, $legacy)->converse($event); return; }
             try { $state = $app->receipts($owner)->receipt($event); }
             catch (\DomainException $error) {

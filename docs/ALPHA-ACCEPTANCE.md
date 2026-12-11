@@ -221,6 +221,16 @@ See [PROTOCOL.md](PROTOCOL.md#actor-condition-radiation-addictions-effects-limbs
 - [ ] Backup dialogue connectors on native `/talk` (P13): with a failing primary connector and `LLM_FALLBACK_ENABLED`, the
       reply comes from the backup with no repeated or lost line, flat and VR independently. Only fake-driver tests so far.
 
+## Readable paper notes
+
+See [READABLE-NOTES.md](READABLE-NOTES.md). The 2026-11-13 draft ran disposable-PostgreSQL and loopback probes; the
+P27b port to the `core_*` schema and ReadingManager (2026-12-10) is checked by `php -l`, `schema-check --offline` and
+the mirrored protocol verifier only.
+
+- [ ] Migration `Version20261210140000` on a fresh database; its structure file matches the live rendering.
+- [ ] Flat in game: open a note, `/share-note` to Piper, then ask her about it on both routes and ask her to read it
+  aloud. Nick and saves before the share see nothing. VR stays unsupported.
+
 ## Private narrator
 
 - [ ] Reviewed installation upgrade and paired client negotiation (no deployment is part of this change).
