@@ -33,7 +33,7 @@ final class SchemaMigrationOwnerTest extends DatabaseTestCase
     private const ELEVENTH = 'Synth\\Migrations\\Version20261208180000';
     // Automatic first biographies (core_npc_biography_generation).
     private const TWELFTH = 'Synth\\Migrations\\Version20261209100000';
-    // Books and companion reading aloud (P27).
+    // Readables and companion reading aloud (P27, P27b): core_readable, core_companion_reading.
     private const THIRTEENTH = 'Synth\\Migrations\\Version20261209190000';
     // The MCP adapter's access policy and the memory edit audit's mcp channel (managers/McpAdapter).
     private const FOURTEENTH = 'Synth\\Migrations\\Version20261209200000';

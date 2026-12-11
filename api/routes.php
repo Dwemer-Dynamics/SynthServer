@@ -33,7 +33,7 @@ $synthApiRoutes = [
     'plugins/manifest' => [['POST'], 'plugins/manifest.php'],
     'npc/add' => [['POST'], 'npc/add.php'],
     'npc/view' => [['POST'], 'npc/view.php'],
-    'books/read' => [['POST'], 'books/read.php'],
+    'readables/read' => [['POST'], 'readables/read.php'],
     'locations/save' => [['POST'], 'locations/save.php'],
     // The Locations page's catalog reads (P41); one handler answers the list and one location.
     'locations/catalog' => [['GET', 'HEAD'], 'locations/catalog.php'],

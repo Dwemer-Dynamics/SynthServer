@@ -557,9 +557,9 @@ function synth_protocol_encode_ack(string $status, array $detail = [], ?array $w
     // First-observed vanilla dialogue is flat-only; VR and older clients never receive the acknowledgement.
     $observedDialogue=$status==='init_accepted' && ($event['type'] ?? '')==='init' && ($event['protocol_version'] ?? 1)===2
         && ($event['runtime_variant'] ?? '')==='flat' && in_array('context.observed_dialogue',$event['capabilities'] ?? [],true);
-    // Reading context (notes, books, holotapes, terminals) is flat-only; computed before the status chain below.
-    require_once dirname(__DIR__, 3).'/lib'.'/../managers/BookManager/ReadingEvent.php';
-    $readingEvents=$status==='init_accepted' && \Synth\Managers\BookManager\ReadingEvent::isOffered($event);
+    // Reading context (terminals, magazines, holotape titles, mod books) is flat-only; computed before the status chain below.
+    require_once dirname(__DIR__, 3).'/lib'.'/../managers/ReadingManager/ReadingEvent.php';
+    $readingEvents=$status==='init_accepted' && \Synth\Managers\ReadingManager\ReadingEvent::isOffered($event);
     // World events (crime seen, fast travel, furniture, pickups, companion exchanges, downed) are flat-only.
     require_once dirname(__DIR__, 3).'/managers/ContextManager/WorldEvent.php';
     $worldEvents=$status==='init_accepted' && \Synth\Managers\ContextManager\WorldEvent::isOffered($event);

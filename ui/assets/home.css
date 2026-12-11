@@ -233,7 +233,7 @@
     gap: var(--synth-space-2);
 }
 
-:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-books) {
+:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-readables) {
     display: grid;
     gap: var(--synth-space-2);
     margin: 0;
@@ -241,12 +241,12 @@
     list-style: none;
 }
 
-:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-books) > li {
+:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-readables) > li {
     padding: var(--synth-space-2) 0;
     border-bottom: 1px solid var(--synth-border-soft);
 }
 
-:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-books) > li:last-child {
+:where(.home-page, .player-page) :where(.hd-dialogue, .hd-quests, .pl-diary, .pl-readables) > li:last-child {
     border-bottom: 0;
 }
 

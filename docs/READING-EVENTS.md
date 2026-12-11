@@ -1,12 +1,12 @@
 # Player reading events
 
-Flat-only `context.reading_events` (protocol v2). When the player reads a book, note, magazine or
-terminal entry, the client sends the bounded title and text as `payload.reading_event` on its own
+Flat-only `context.reading_events` (protocol v2). When the player reads a terminal entry or magazine,
+plays a holotape or reads a mod book, the client sends the bounded title and text as `payload.reading_event` on its own
 context. The server admits it, writes one history row and lets nearby NPCs refer to it. The client
 side is described in the SYNTH repository's `docs/design/READING-EVENTS.md`; the schema is
 `protocol/v2/schemas/reading-event.schema.json` (mirrored byte for byte).
 
-Source: `managers/BookManager/` (`ReadingEvent`, `ReadingHistory`); thin hooks in `managers/ListenerManager/Native/synth_ingress.php` (closed payload key, validation,
+Source: `managers/ReadingManager/` (`ReadingEvent`, `ReadingHistory`, `CompanionReading`); thin hooks in `managers/ListenerManager/Native/synth_ingress.php` (closed payload key, validation,
 capability gate), `managers/MessageHandler/Native/synth_protocol_state.php` (persist inside context admission, history types)
 and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant).
 
@@ -16,8 +16,9 @@ and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant
   its people token is the target's name alone. A non-target NPC in the audience, the player-side reader and
   every other NPC's diary inputs never see it. A reading without a target is refused (nothing stored).
 - **Paper notes are not captured.** The `note` kind does not exist in the schema or the allowlist; notes stay
-  private under the readable-notes design (shared only on explicit request). Books, magazines, terminal
-  entries and holotape titles only.
+  private under the readable-notes design (shared only on explicit request). Terminal entries, magazines,
+  holotape titles and mod books only. Terminal entries are recorded automatically for the target, a
+  deliberate difference from notes: a terminal is world text, a note a personal item.
 - The grant: an init that is v2, flat and lists `context.reading_events` receives
   `status.reading_events: true`. VR and older clients never do, and a `reading_event` from either is
   rejected before it touches storage (HTTP 422).
@@ -27,8 +28,8 @@ and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant
 - Storage reuses the observation timeline: one `synth.eventlog` row of type `reading_event` plus its
   `history_events` row, written inside context admission's session lock with the same frontier rules
   as quest and player events. The context snapshot does not keep the text. A reading with text from a
-  plugin form is also kept once in `core_book`, keyed by plugin and plugin-local form id, and its
-  history row names the `book_id` (see `managers/BookManager/README.md`).
+  plugin form (not a holotape) is also kept once in `core_readable`, keyed by plugin and plugin-local form id,
+  and its history row names the `readable_id` (see `managers/ReadingManager/README.md`).
 - Idempotency: the same `event_id` in the same session, generation and playthrough with the same
   content is a no-op; different content is a conflict (HTTP 409) that rolls the admission back. The lookup
   reaches back 256 contexts only, so its cost does not grow with history; a retry always reuses its capture
@@ -40,5 +41,6 @@ and `managers/MessageHandler/Native/response.php` (`status.reading_events` grant
 
 ## Not stored
 
-No full text beyond 4000 characters, no title-only text and no text of a runtime-created (`0xFF`) form.
-Companion reading aloud reads from `core_book`; see `managers/BookManager/README.md`.
+No full text beyond 4000 characters, no title-only text, no holotape and no text of a runtime-created (`0xFF`)
+form. Companion reading aloud reads terminal entries, shared notes and mod books from `core_readable`, never a
+magazine or a holotape; see `managers/ReadingManager/README.md`.

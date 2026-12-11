@@ -1,15 +1,15 @@
 <?php
 
 /**
- * One thing the player read, as the client sends it in context.reading_event: a book, note, magazine,
- * terminal entry or holotape title with its bounded text.
+ * One thing the player read, as the client sends it in context.reading_event: a terminal entry,
+ * magazine, holotape title or mod book with its bounded text.
  *
  * The text is copied game content. Nothing here executes or interprets it; it is only checked against
  * the closed contract and quoted for the prompt.
  */
 declare(strict_types=1);
 
-namespace Synth\Managers\BookManager;
+namespace Synth\Managers\ReadingManager;
 
 use DomainException;
 

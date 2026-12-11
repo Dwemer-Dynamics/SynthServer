@@ -1,7 +1,7 @@
 <?php
 
-// The mapped row of public.core_book: one text the player read (a book, magazine, holotape or terminal entry), stored once
-// and shared by every playthrough. Read-only mapping: BookDao writes it with parameterized statements, so Doctrine never
+// The mapped row of public.core_readable: one text the player read (a note, magazine, terminal entry or mod book), stored once
+// and shared by every playthrough. Read-only mapping: ReadableDao writes it with parameterized statements, so Doctrine never
 // flushes it. source "game" is a plugin's record (source_key "<plugin>:<local id>", plus "#<title>" for a terminal entry);
 // "dynamic" is reserved for text written outside the game and nothing writes it yet.
 
@@ -14,8 +14,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Synth\Core\DbManager\Types\PreciseDateTimeType;
 
 #[ORM\Entity(readOnly: true)]
-#[ORM\Table(name: 'core_book', schema: 'public')]
-class AbstractBook
+#[ORM\Table(name: 'core_readable', schema: 'public')]
+class AbstractReadable
 {
     #[ORM\Id]
     #[ORM\Column(type: 'bigint')]

@@ -10,7 +10,7 @@
  *                       imported ({category: {stat: value}}, empty when no save reported them).
  * - GET player/summary  the player's background and voice (player-scope settings), what the game last reported (stats,
  *                       inventory, equipment, skills, survival), the newest player diary entries, the
- *                       reported quests and the newest book, magazine, holotape and terminal reads.
+ *                       reported quests and the newest note, terminal, magazine and holotape reads.
  *
  * Neither calls a provider or the game. Gates: the dashboard's management guard (allowed host, same-origin), as the
  * edit API's reads. The answers hold private playthrough text, so they are never cached. Any query option answers
@@ -99,7 +99,7 @@ if (!isset($route, $method)) {
                 }, $gameKeys)),
                 'diary' => DiaryResult::playerEntries(5),
                 'quests' => Quest::activeList(50),
-                'books' => ContextEvent::readingEvents(25),
+                'readables' => ContextEvent::readingEvents(25),
             ];
         }
     } catch (\Throwable $error) {

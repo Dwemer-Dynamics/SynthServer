@@ -187,14 +187,14 @@ SynthUi.page('player', ctx => {
             h('p', {class: 'synth-muted', text: q.objective || 'No current objective reported.'}))))
             : empty('No quests reported yet. They appear once the game sends the quest log.'));
 
-        const books = Array.isArray(data.books) ? data.books : [];
-        $('[data-books]').replaceChildren(books.length ? h('ul', {class: 'pl-books'}, ...books.map(book => {
-            const text = String(book.text ?? '');
+        const readables = Array.isArray(data.readables) ? data.readables : [];
+        $('[data-readables]').replaceChildren(readables.length ? h('ul', {class: 'pl-readables'}, ...readables.map(item => {
+            const text = String(item.text ?? '');
             const title = text.length > 140 ? text.slice(0, 139) + '…' : text;
             return h('li', {}, h('details', {},
-                h('summary', {}, h('span', {text: title}), h('span', {class: 'synth-muted', text: ' · ' + [book.location, localTime(book.localts)].filter(Boolean).join(' · ')})),
+                h('summary', {}, h('span', {text: title}), h('span', {class: 'synth-muted', text: ' · ' + [item.location, localTime(item.localts)].filter(Boolean).join(' · ')})),
                 h('p', {class: 'pl-entry-text', text})));
-        })) : empty('Nothing read yet. Books, magazines, holotapes and terminal entries appear here after the player reads them.'));
+        })) : empty('Nothing read yet. Notes, terminal entries, magazines and holotapes appear here after the player reads them.'));
     })();
 
     return release;
